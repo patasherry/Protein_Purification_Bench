@@ -8255,7 +8255,7 @@ function onOpt(e){
     syncControls();
   }
   if (['zoomInsetPos', 'zoomInsetSize'].includes(k)) { insetClear(opt); runs.forEach(insetClear); }
-  if (['peakDec', 'path', 'eps', 'extinction', 'protSeq', 'tagSeq', 'tagPreset'].includes(k)) { renderList(); syncAllChargeWarnings(); }
+  if (['peakDec', 'path', 'eps', 'extinction', 'protSeq', 'tagSeq', 'tagPreset', 'tagPos'].includes(k)) { renderList(); syncAllChargeWarnings(); }
   if (k === 'uiTheme') { applyUiTheme(); syncControls(); saveOpt(); }
   if (k === 'qcPassport') cur = v && runs.some(r => r && r.inWf && !r.isStd) ? 'passport' : 'workflow';
   if (k === 'runCond') syncControls();
@@ -9617,20 +9617,28 @@ function targetPI(){
   const s = cleanSeq(opt.protSeq); return s ? seqPI(s) : null;
 }
 function checkBufferCharge(r, k){
-  const pi = targetPI(); if (pi == null) return null;
-  const s = cleanSeq(opt.protSeq);
+  const F = protForms(); if (!F.length) return null;
+  const hasTag = !!(opt.tagPreset || cleanSeq(opt.tagSeq));
+  const form = (r && r.ndForm) ? r.ndForm : (hasTag ? ndForm(r) : 'untagged');
+  const tf = F.find(x => x.k === 'Tagged') || (F.length > 1 ? F[1] : null);
+  const uf = F.find(x => x.k === 'Untagged') || F[0];
+  if (form === 'tagged' && !tf) return null;
+  const sel = form === 'tagged' ? tf : uf;
+  if (!sel || !sel.seq || sel.pi == null || isNaN(sel.pi)) return null;
+  const pi = sel.pi, s = sel.seq;
   const c = runCond(r), val = k === 'mBufA' ? (c.mBufA || r.bufA || '') : (c.mBufB || r.bufB || '');
   const ph = parseBufferPH(val); if (ph == null) return null;
   const diff = Math.abs(ph - pi), z = seqCharge(s, ph), zStr = z != null ? ` (net charge Z = ${z > 0 ? '+' : ''}${fmt(z, 1)})` : '';
+  const formLab = form === 'tagged' ? 'tagged' : 'untagged';
   if (diff <= 0.5) {
-    return {type: 'precip', ph, text: 'Near-pI precipitation warning', title: `Buffer pH ${fmt(ph, 1)} is within 0.5 units of theoretical pI ${fmt(pi, 2)}${zStr}; isoelectric precipitation risk.`};
+    return {type: 'precip', ph, text: 'Near-pI precipitation warning', title: `Buffer pH ${fmt(ph, 1)} is within 0.5 units of theoretical pI ${fmt(pi, 2)}${zStr} (${formLab} form); isoelectric precipitation risk.`};
   }
   const iex = iexType(r);
   if (iex === 'anion' && ph <= pi) {
-    return {type: 'binding', ph, text: 'Anion-exchange opposite-charge non-binding warning', title: `Buffer pH ${fmt(ph, 1)} ≤ pI ${fmt(pi, 2)}${zStr}: protein has net non-negative charge and will not bind to an anion exchanger (flowthrough loss).`};
+    return {type: 'binding', ph, text: 'Anion-exchange opposite-charge non-binding warning', title: `Buffer pH ${fmt(ph, 1)} ≤ pI ${fmt(pi, 2)}${zStr} (${formLab} form): protein has net non-negative charge and will not bind to an anion exchanger (flowthrough loss).`};
   }
   if (iex === 'cation' && ph >= pi) {
-    return {type: 'binding', ph, text: 'Cation-exchange opposite-charge non-binding warning', title: `Buffer pH ${fmt(ph, 1)} ≥ pI ${fmt(pi, 2)}${zStr}: protein has net non-positive charge and will not bind to a cation exchanger (flowthrough loss).`};
+    return {type: 'binding', ph, text: 'Cation-exchange opposite-charge non-binding warning', title: `Buffer pH ${fmt(ph, 1)} ≥ pI ${fmt(pi, 2)}${zStr} (${formLab} form): protein has net non-positive charge and will not bind to a cation exchanger (flowthrough loss).`};
   }
   return null;
 }
@@ -9822,7 +9830,7 @@ $('#pdbCode').addEventListener('keydown', e => { if (e.key === 'Enter') { e.prev
 $('#pdbStatus').addEventListener('click', e => { if (e.target.id === 'pdbPick') $('#pdbFile').click(); });
 $('#pdbFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadStructFile(f); });
 $('#protEnt').addEventListener('change', e => { if (!struct) return; struct.ent = e.target.value; const en = struct.ents.find(x => x.id === struct.ent); if (en) { opt.protSeq = en.seq; opt.protSrc = struct.code; } saveOpt(); syncControls(); render(); });
-['#o-tagPreset', '#o-tagPreset2'].forEach(sel => $(sel).addEventListener('change', e => { if (opt.tagPreset !== e.target.value) { if (opt.tagPreset === 'custom' && e.target.value !== 'custom' && opt.tagSeq) customTagSeq = opt.tagSeq; opt.tagPreset = e.target.value; } opt.tagSeq = opt.tagPreset === 'custom' ? customTagSeq : ''; syncControls(); saveOpt(); render(); }));
+['#o-tagPreset', '#o-tagPreset2'].forEach(sel => $(sel).addEventListener('change', e => { if (opt.tagPreset !== e.target.value) { if (opt.tagPreset === 'custom' && e.target.value !== 'custom' && opt.tagSeq) customTagSeq = opt.tagSeq; opt.tagPreset = e.target.value; } opt.tagSeq = opt.tagPreset === 'custom' ? customTagSeq : ''; syncControls(); saveOpt(); renderList(); syncAllChargeWarnings(); render(); }));
 /* the three forms a purification sees: untagged, tagged, and the tag on its own */
 /* protForms is called once per lane and band on every gel render, and each call works out pI by bisection for three
    sequences: cache it on everything it reads (#1809: Fill labels took 12 s with a gel loaded). Callers get copies. */
@@ -11980,7 +11988,7 @@ function isCleavedStep(r){ const L = prep.on ? wfList() : runs.filter(x => x.inW
   while (cur >= 0 && !seen.has(cur)) { seen.add(cur); const p = par[cur];
     if (hasCleave ? L[cur].prep === 'cleave' : hasProt ? (p >= 0 && pNote(wfFromNoteOf(L[cur]) || String(L[p].note || ''))) : (p >= 0 && typ(L[cur]) === 'Reverse IMAC')) return true;
     cur = p; } return false; }
-const ndForm = r => { if (!r) return 'untagged'; if (r.ndForm) return r.ndForm; if (!r.inWf || !runs.includes(r)) return 'untagged'; return isCleavedStep(r) ? 'untagged' : 'tagged'; };
+function ndForm(r){ if (!r) return 'untagged'; if (r.ndForm) return r.ndForm; if (!r.inWf || !runs.includes(r)) return 'untagged'; return isCleavedStep(r) ? 'untagged' : 'tagged'; }
 function ndEpsFor(runId){
   const man = manEps();
   if (man > 100) return null;
@@ -12072,7 +12080,7 @@ function renderND(){
         ${s.spec ? `<label class="eye" title="Show in the spectra figure"><input type="checkbox" data-ndk="show" ${s.hide ? '' : 'checked'}>plot</label>` : ''}</div></details></div></div>`; }).join('')}</div>`).join('');
 }
 const onNdEdit = e => { const t = e.target, el = $('#ndList'), chg = e.type === 'change', sel = t.tagName === 'SELECT';
-  if (t.dataset.ndr) { const h = t.closest('[data-ndrun]'), r = h && runs.find(x => x.id === h.dataset.ndrun); if (!r) return; const nv = t.type === 'number' ? (t.value === '' ? '' : +t.value) : t.value; if (chg && r[t.dataset.ndr] === nv) return; r[t.dataset.ndr] = nv; if (sel) el._n = -1; el._keep = !sel; try { renderND(); render(); } finally { el._keep = false; } return; }
+  if (t.dataset.ndr) { const h = t.closest('[data-ndrun]'), r = h && runs.find(x => x.id === h.dataset.ndrun); if (!r) return; const nv = t.type === 'number' ? (t.value === '' ? '' : +t.value) : t.value; if (chg && r[t.dataset.ndr] === nv) return; r[t.dataset.ndr] = nv; if (sel) el._n = -1; el._keep = !sel; try { renderND(); render(); syncAllChargeWarnings(); } finally { el._keep = false; } return; }
   const row = t.closest('[data-nd]'), k = t.dataset.ndk; if (!row || !k) return; const s = ndSamples.find(x => x.id === row.dataset.nd); if (!s) return; const v = t.value;
   if (k === 'show') { if (chg && s.hide === !t.checked) return; s.hide = !t.checked; }
   else if (k === 'dil') { const d = numOr(v, 1) || 1; if (chg && s.dil === d) return; s.dil = d; }

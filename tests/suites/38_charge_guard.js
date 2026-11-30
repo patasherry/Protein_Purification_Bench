@@ -99,5 +99,69 @@ const { open, H, suite, src } = require('../lib/harness');
     }
   });
 
+  await T.t('tagged_form_charge_warning_in_workflow_run', async () => {
+    const { p, errs, close } = await open({ width: 1400, height: 1000 });
+    const h = H(p);
+    try {
+      await h.newProject('Tagged Charge Guard Test');
+
+      // Enter target sequence MEEEEEEEEEE (untagged theoretical pI ~3.47)
+      const protInput = p.locator('#protSeq');
+      await protInput.fill('MEEEEEEEEEE');
+      await protInput.dispatchEvent('input');
+      await protInput.dispatchEvent('change');
+      await p.waitForTimeout(200);
+
+      // Select N-terminal His-tag preset (tagged theoretical pI ~4.98)
+      const tagSel = p.locator('#o-tagPreset2, #o-tagPreset').first();
+      await tagSel.selectOption('his');
+      await tagSel.dispatchEvent('change');
+      const posSel = p.locator('#o-tagPos').first();
+      if (await posSel.count() > 0) {
+        await posSel.selectOption('N');
+        await posSel.dispatchEvent('change');
+      }
+      await p.waitForTimeout(200);
+
+      // Add workflow HiTrap Q run
+      await h.addRun(src('his'));
+      const card = p.locator('.trace.run.sel').first();
+
+      // Ensure run conditions details are open
+      const runcond = card.locator('details.runcond');
+      await runcond.evaluate(d => { d.open = true; });
+
+      const colInput = card.locator('[data-k="mCol"]');
+      await colInput.fill('HiTrap Q HP');
+      await colInput.dispatchEvent('change');
+
+      // Set Buffer A pH to 4.8
+      const bufAInput = card.locator('[data-k="mBufA"]');
+      await bufAInput.fill('50 mM Sodium acetate pH 4.8');
+      await bufAInput.dispatchEvent('input');
+      await bufAInput.dispatchEvent('change');
+      await p.waitForTimeout(300);
+
+      // Assert visible charge-warning badge has text "Near-pI precipitation warning" and title identifies tagged form
+      const badgeA = card.locator('[data-charge-badge="mBufA"], .charge-badge, .charge-precip-warn').first();
+      const badgeAVisible = await badgeA.isVisible().catch(() => false);
+      const badgeAText = badgeAVisible ? (await badgeA.textContent().catch(() => '')).trim() : '';
+      const badgeATitle = badgeAVisible ? (await badgeA.getAttribute('title').catch(() => '')) : '';
+
+      T.check(
+        'tagged-near-pi-precipitation-warning',
+        badgeAVisible && /Near-pI precipitation warning/i.test(badgeAText),
+        `Expected near-pI precipitation warning badge visible, got visible=${badgeAVisible}, text="${badgeAText}"`
+      );
+      T.check(
+        'tagged-warning-title-identifies-form',
+        badgeAVisible && /tagged/i.test(badgeATitle),
+        `Expected badge title to identify tagged form, got title="${badgeATitle}"`
+      );
+    } finally {
+      await close();
+    }
+  });
+
   process.exit(T.done() ? 0 : 1);
 })();
