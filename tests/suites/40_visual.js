@@ -65,7 +65,7 @@ const figGeom = p => p.evaluate(() => { const svg = document.querySelector('#pap
     .concat([...svg.querySelectorAll('line[marker-end]')].filter(e => Math.abs(+e.getAttribute('y1') - +e.getAttribute('y2')) < 1).map(e => { const r = e.getBoundingClientRect(); return {x: r.right, y: r.top}; }));
   return {svg: {x: sr.left, y: sr.top, r: sr.right, b: sr.bottom}, T, panels, arrows}; });
 
-(async () => { const T = suite('40_visual'); const t0 = Date.now();
+(async () => { const T = suite('40_visual');
   for (const W of [1400, 390]) { const {p, errs, close} = await open({width: W, height: W < 600 ? 860 : 1000}), h = H(p);
     const steps = []; /* [name, key] */
     await T.t(`${W}:build`, async () => { await h.newProject('Visual ' + W); await h.gb(F.gb); steps.push(['construct', 'construct'], ['transform', 'transform'], ['expr', 'expr'], ['lysis', 'lysis']);
@@ -199,13 +199,15 @@ const figGeom = p => p.evaluate(() => { const svg = document.querySelector('#pap
             T.check(`${tag}:fig-${lay}:sumtable-sticky-hover-match`, !!sumHover && sumHover.c0 === sumHover.c1, JSON.stringify(sumHover));
           }
         } });
-      if (Date.now() - t0 > 420000) { T.check('time-budget', false, 'stopped early to stay under 8 minutes'); break; } }
+      /* no time cut-off (#1828): stopping early skipped up to 236 checks on a slow runner, and they vanished from the comparison
+         instead of failing. The CI job's timeout-minutes guards against a hang. */
+    }
     T.check(`${W}:no-page-errors`, !errs.length, errs.join(' | ')); /* nothing above threw in the page */
     await close(); }
   /* hard chromatograms from the biochemist, if present: each alone, run figure must have no overlaps, no stacked labels */
-  const CH = path.join(DATA, 'chrom'); if (fs.existsSync(CH) && Date.now() - t0 < 400000) { const files = fs.readdirSync(CH).filter(f => /\.(csv|zip|txt|xls|xlsx|res|asc)$/i.test(f)).slice(0, 8);
+  const CH = path.join(DATA, 'chrom'); if (fs.existsSync(CH)) { const files = fs.readdirSync(CH).filter(f => /\.(csv|zip|txt|xls|xlsx|res|asc)$/i.test(f)).slice(0, 8);
     const {p, close} = await open({width: 1400}), h = H(p); await h.newProject('Hard');
-    for (const f of files) { if (Date.now() - t0 > 460000) break; await T.t(`chrom:${f}`, async () => { await h.addRun(path.join(CH, f)); await h.wait(500); const ov = await h.overlaps();
+    for (const f of files) { await T.t(`chrom:${f}`, async () => { await h.addRun(path.join(CH, f)); await h.wait(500); const ov = await h.overlaps();
       const shot = path.join(SHOTS, `1400_chrom_${f.replace(/\W+/g, '_')}.png`); try { await p.locator('#paper svg').first().screenshot({path: shot}); } catch (e) {}
       T.check(`chrom:${f}:no-overlap`, !ov.length, ov.slice(0, 6).join(' | ') + ' ' + shot); /* hard cases (overlapping, tiny, 96-well, 2 plates) keep labels apart */
       T.check(`chrom:${f}:no-hscroll`, !(await h.hScroll()), shot); /* a wide plate never makes the page scroll sideways */ }); }
