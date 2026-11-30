@@ -182,5 +182,43 @@ const {open, H, suite, src, fs, path, DATA} = require('../lib/harness');
     }
   });
 
+  await T.t('legacy-project-without-runs', async () => {
+    const {p, errs, close} = await open(), h = H(p);
+    try {
+      const knownSeq = 'MKTAYIAKQRQISFVKSHFSRQLEERLGLIEVQAPILSRVGDGTQDNLSGAEK';
+      await h.newProject('Legacy Project Test');
+      await p.fill('#protSeq', knownSeq);
+      await p.dispatchEvent('#protSeq', 'change');
+      await h.wait(200);
+
+      const [download] = await Promise.all([p.waitForEvent('download', {timeout: 10000}), p.click('#projSave')]);
+      const savePath = await download.path();
+      const projData = JSON.parse(fs.readFileSync(savePath, 'utf8'));
+      T.check('exported project without chromatograms has empty runs array', Array.isArray(projData.runs) && projData.runs.length === 0, `runs: ${JSON.stringify(projData.runs)}`);
+
+      delete projData.runs;
+      const noRunsPath = path.join(path.dirname(savePath), 'legacy_no_runs_project.json');
+      fs.writeFileSync(noRunsPath, JSON.stringify(projData), 'utf8');
+
+      await p.click('#homeBtn').catch(() => {});
+      await h.wait(400);
+      await p.click('#homeQuick');
+      await h.wait(1000);
+      await p.fill('#protSeq', '');
+      await p.dispatchEvent('#protSeq', 'change');
+
+      await p.setInputFiles('#projFile', noRunsPath);
+      await h.wait(2500);
+
+      const projBarVisible = await p.isVisible('#projBar');
+      const protSeqVal = await p.$eval('#protSeq', el => el.value);
+      T.check('legacy project without runs opens with projBar visible', projBarVisible, `projBar visible: ${projBarVisible}`);
+      T.check('legacy project without runs preserves entered protein sequence', protSeqVal === knownSeq, `protSeq: "${protSeqVal}"`);
+      T.check('no page errors during legacy project load', !errs.length, errs.join(' | '));
+    } finally {
+      await close();
+    }
+  });
+
   T.done();
 })();

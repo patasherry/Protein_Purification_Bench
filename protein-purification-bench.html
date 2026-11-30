@@ -12677,7 +12677,7 @@ function hydrateProjectOpt(dopt, inPrepSwitch){
   }
 }
 async function openProject(rawData, name, noUndo){
-  if (!rawData || !isApp(rawData.app) || !Array.isArray(rawData.runs)) { toast(`${name || 'That file'} is not a project saved by this tool`); return; }
+  if (!rawData || !isApp(rawData.app) || (rawData.runs !== undefined && !Array.isArray(rawData.runs))) { toast(`${name || 'That file'} is not a project saved by this tool`); return; }
   const data = migrateProject(rawData), skipped = data._skipped || 0;
   projUndo = !noUndo && (runs.length || gels.length || traces.some(t => !t.ex) || assays.length) ? projectData() : null;
   uid = 1; ndUid = 1;
@@ -12723,7 +12723,7 @@ $('#projFile').addEventListener('change', async e => { const f = e.target.files[
   await importAsProject(data, f.name); });
 /* from the home screen or a project, a project file opens as a project of its own and never replaces the open one */
 async function importAsProject(rawData, fname){
-  if (!rawData || !isApp(rawData.app) || !Array.isArray(rawData.runs)) { toast(`${fname} is not a project saved by this tool`); return; }
+  if (!rawData || !isApp(rawData.app) || (rawData.runs !== undefined && !Array.isArray(rawData.runs))) { toast(`${fname} is not a project saved by this tool`); return; }
   const data = migrateProject(rawData);
   const targetHomeFolder = MODE === 'home' && !homeShowArchive && homeCurFolder && homeCurFolder !== 'root' ? homeCurFolder : 'root';
   await leaveWorkspace(); resetWorkspace(); try { await openProject(rawData, fname, true); } catch (e) { console.warn('import failed', e); toast(`Could not open ${fname}: the file is damaged`); showHome(); return; } stripBlobIds(); stripDirBlobIds(data.directory); traces = traces.filter(t => !t.ex);
