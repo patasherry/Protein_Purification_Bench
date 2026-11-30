@@ -73,6 +73,10 @@ jobs:
           if [ -z "$n" ]; then echo "No job to take."; exit 0; fi
           first=$(gh api repos/$REPO/issues/$n --jq '[.labels[].name] | index("for-claude-first") != null')
           gh api repos/$REPO/issues/$n/labels -X POST -f 'labels[]=claude-cloud-running' >/dev/null
+          # labels are not locks (#1835): read the issue again, and back off if another worker claimed it in the same moment
+          sleep 3
+          other=$(gh api repos/$REPO/issues/$n --jq '[.labels[].name] | map(select((endswith("-running") and . != "claude-cloud-running") or . == "hand-running")) | join(", ")')
+          if [ -n "$other" ]; then gh api -X DELETE repos/$REPO/issues/$n/labels/claude-cloud-running >/dev/null 2>&1 || true; echo "#$n: $other appeared while claiming it, so this run backs off."; exit 0; fi
           for l in for-claude-cloud for-claude-code for-claude-first queued jules-queue; do gh api -X DELETE repos/$REPO/issues/$n/labels/$l >/dev/null 2>&1 || true; done
           gh api repos/$REPO/issues/$n/comments -f body="Taken by the Claude API worker on GitHub Actions (run ${{ github.run_id }}). Claude API worker claim $today." >/dev/null
           echo "issue=$n" >> "$GITHUB_OUTPUT"; echo "first=$first" >> "$GITHUB_OUTPUT"

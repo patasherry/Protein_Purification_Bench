@@ -1783,7 +1783,9 @@ def claude_jobs(s):
         log(f'#{n}: Claude Code job started (can take up to an hour)')
         if DRY:
             continue
-        label(n, add=['claude-code-running'], remove=['for-claude-code', FIRST])
+        if not claim(n, 'claude-code-running', [FIRST if first else 'for-claude-code', 'for-claude-code', FIRST]):
+            s['count']['claude_jobs'] -= 1
+            continue
         try:
             git('fetch', '-q', 'origin')
             fresh_worktree(wt, branch)
@@ -2526,6 +2528,9 @@ def bg_worker(s, key):
         return
     i, src = waiting[0]
     n, wt = i['number'], WORK / f'{key}-{i["number"]}'
+    if not claim(n, f'{key}-running', [src]):  # claim first, then start: the label used to be added only after the process began
+        s['count'][W['cap']] -= 1
+        return
     try:
         git('fetch', '-q', 'origin')
         fresh_worktree(wt, f'{key}/issue-{n}')
@@ -2537,6 +2542,7 @@ def bg_worker(s, key):
         proc = subprocess.Popen([exe] + W['args'](wt, src, retry), cwd=wt, stdout=logf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
     except Exception as e:
         s['count'][W['cap']] -= 1
+        label(n, add=[src], remove=[f'{key}-running'])  # it never started, so the claim is given back
         return log(f'#{n}: {W["name"]} could not start: {e}')
     jobs[n] = {'proc': proc, 'wt': wt, 't': time.time(), 'src': src, 'title': i['title'], 'log': logf}
     if key == 'codex':
@@ -2544,7 +2550,6 @@ def bg_worker(s, key):
     if key == 'agy':
         log(f'#{n}: the Antigravity CLI uses {agy_model_for(retry) or "the model its sign-in defaults to"}' + (' (second attempt)' if retry else ''))  # a name this build rejects shows up here, not as a mystery failure
         s['agy_seen'] = time.time()  # it started, so a later PATH lookup that misses must not report it as uninstalled
-    label(n, add=[f'{key}-running'], remove=[src])
     post(n, f'Handed to **{W["name"]}** on Patrick\'s PC ({W["desc"]}). Its PR goes through the same tests and review gate.' + SIGN.format(rv.MODEL))
     log(f'#{n}: handed to {W["name"]}')
 
@@ -4379,6 +4384,25 @@ def self_update(s):
 
 
 PC_ONLY = {'review', 'claude jobs', 'codex jobs', 'agy jobs', 'openclaw', 'ux', 'board', 'creative board', 'update'}  # need the local model, local CLIs or this PC's checkout
+
+
+def claim(n, run_lab, src_labs, wait=2):
+    """Labels are not locks (#1835): two workers could read an issue as free and both start it (#1038 got two PRs). Add our running
+    label, wait a moment, read the issue again, and back off if another worker's running label or `hand-running` is there too.
+    Two workers that collide both back off, and the next pass hands the job to one of them: a lost pass, never two PRs."""
+    label(n, add=[run_lab], remove=[x for x in src_labs if x])
+    if wait:
+        time.sleep(wait)
+    try:
+        now = {l['name'] for l in gh(f'repos/{REPO}/issues/{n}')['labels']}
+    except Exception:
+        return True
+    others = sorted(x for x in now if (x.endswith('-running') and x != run_lab) or x == 'hand-running')
+    if others:
+        label(n, add=[x for x in src_labs if x][:1], remove=[run_lab])
+        log(f'#{n}: {", ".join(others)} appeared while claiming it, so this worker backs off')
+        return False
+    return True
 
 
 def reclaim_pc_jobs(s, pc_age):
