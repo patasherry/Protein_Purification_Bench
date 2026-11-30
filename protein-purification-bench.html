@@ -7370,7 +7370,7 @@ function methodsText(){
     if (!sec) t += ft ? `. The protein was collected in the flow-through${grad ? `, and bound material was eluted with ${grad}` : c.mBufB ? ', and bound material was eluted with buffer B' : ''}` : grad ? ` and eluted with ${grad}` : c.mBufB ? ' and eluted with buffer B' : ` and eluted ${need('elution')}`;
     const T = c.mTemp && !tempAll ? deg(c.mTemp) : '';
     t += (T ? ` at ${T}` : '') + condCheck(r, 'mTemp');
-    if (c.mFrac) { const f = unitIf(c.mFrac, runVolUnit(r)); t += `, collecting ${/ to /.test(f) ? `fractions of ${f}` : `${f} fractions`}`; } t += '.';
+    if (c.mFrac) { const f = unitIf(c.mFrac, 'mL'); t += `, collecting ${/ to /.test(f) ? `fractions of ${f}` : `${f} fractions`}`; } t += '.';
     if (c.mBufB && !sec) { const bm = bufMismatch(r, c); t += ` Buffer B was ${lc(c.mBufB)}${bm ? ` [differs from buffer A in ${bm}, check]` : ''}.`; }
     if (hasTxt(r.mOther)) t += ` ${v(r.mOther).replace(/^./, x => x.toUpperCase()).replace(/\.?$/, '.')}`;
     if (sec && opt.secStds) { const cal = secCalFor(r), fit = secFit(cal); if (fit && fit.mw) { const u = (cal && cal.unit) || xUnit(r), fv = z => String(+(+z).toFixed(2)), kitName = cal && cal.set && cal.set !== 'custom' && SEC_STD_SETS[cal.set] ? SEC_STD_SETS[cal.set].name : 'molecular weight standards', usedStds = fit.pts.map(s => `${v(s.name) ? `${v(s.name)}, ` : ''}${+s.kda} kDa`).join('; ');

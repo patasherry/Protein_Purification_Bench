@@ -247,6 +247,40 @@ const F = {gb: src('gb'), imac: src('his'), q: src('q'), sec: path.join(DATA, 's
     T.check('methods-dom-ml-contains-50-ml', mMl.includes('50 mL'), `Methods text: ${mMl}`);
   });
 
+  /* #1883: Keep manually entered fraction sizes in millilitres */
+  await T.t('manual_fraction_ml_unit', async () => {
+    const proj = {
+      app: 'HPLC Figure Bench', version: 1,
+      opt: {preset: 'column', fs: 9, w: 7, h: 5, wfH: 0.9, tidy13: true, tidy14: true},
+      runs: [{id: 'r1', name: 'Micro-SEC', inWf: true, xu: 'µL', uvi: 0, uvs: [{name: 'UV', yu: 'mAU', xs: [0, 100], ys: [0, 100]}], fracs: [], phases: [], integ: []}],
+      traces: [], gels: [],
+      prep: {on: false}
+    };
+    await p.click('#homeBtn').catch(() => {}); await h.wait(400);
+    await p.click('#homeQuick'); await h.wait(400);
+    await p.setInputFiles('#projFile', {name: 'test_frac_ul.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(proj))});
+    await h.wait(500);
+    await h.step('run:r1');
+    const rcLoc = p.locator('.trace.run.sel details.runcond').first();
+    if (await rcLoc.count() > 0 && !(await rcLoc.evaluate(d => d.open))) {
+      await rcLoc.locator(':scope > summary').click();
+      await h.wait(100);
+    }
+    const moreLoc = p.locator('.trace.run.sel details.runcond-more').first();
+    if (await moreLoc.count() > 0 && !(await moreLoc.evaluate(d => d.open))) {
+      await moreLoc.locator(':scope > summary').click();
+      await h.wait(100);
+    }
+    await moreLoc.evaluate(d => { d.open = true; });
+    const fracInput = p.locator('.trace.run.sel [data-k="mFrac"]').first();
+    await fracInput.fill('0.05');
+    await fracInput.dispatchEvent('change');
+    await h.wait(250);
+    const m = await methods();
+    const mText = await p.locator('#methodsText').inputValue();
+    T.check('methods_mfrac_ml_unit', mText.includes('collecting 0.05 mL fractions') && !mText.includes('0.05 µL fractions'), `Methods text: ${mText}`);
+  });
+
   T.check('no page errors', !errs.length, errs.join(' | '));
   await close();
   T.done();
