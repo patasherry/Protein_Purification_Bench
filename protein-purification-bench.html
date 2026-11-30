@@ -2178,7 +2178,9 @@ function decode(buf){
   let z = 0; const m = Math.min(b.length, 4000);
   for (let i=1;i<m;i+=2) if (b[i]===0) z++;
   if (m > 40 && z > m/4) return new TextDecoder('utf-16le').decode(b);
-  return new TextDecoder('utf-8').decode(b);
+  /* #1848: instruments on Windows often save ANSI (Windows-1252) text, where "µl" is the single byte 0xB5. Read as UTF-8 that byte became U+FFFD,
+     the unit test failed and a µL axis was taken as mL. Bytes that are not valid UTF-8 are therefore read as Windows-1252 (ASCII is the same in both). */
+  try { return new TextDecoder('utf-8', {fatal: true}).decode(b); } catch (e) { return new TextDecoder('windows-1252').decode(b); }
 }
 const clean = f => f.trim().replace(/^"(.*)"$/,'$1').trim();
 function splitLine(L, d){ return d === 'ws' ? L.trim().split(/\s+/) : L.split(d); }
