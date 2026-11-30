@@ -11878,7 +11878,7 @@ const ndNum = (v, d) => { let s = String(v ?? '').replace(/\s/g, ''); if (d === 
 const ndDecComma = cells => { const v = cells.map(c => String(c ?? '').replace(/\s/g, ''));
   if (v.some(x => /^[+-]?\d*\.\d+$/.test(x) || /^[+-]?\d{1,3}(?:,\d{3})+\.\d+$/.test(x) || /^[+-]?\d{1,3}(?:,\d{3}){2,}$/.test(x))) return false;
   return v.some(x => { const m = x.match(/^[+-]?(\d+),(\d+)$/); return !!m && (m[2].length !== 3 || /^0+$/.test(m[1])); }); };
-const CRUDE_RE = /lys|load|flow|\bft\b|supernat|pellet|crude|input|clarif/i;
+const CRUDE_RE = /\blys(?:is|ate)?\b|load|flow|\bft\b|supernat|pellet|crude|input|clarif/i;
 function ndNew(o){ const id = o && o.id != null && String(o.id).trim() !== '' ? o.id : nextUid('nd'); return Object.assign({}, ENTITY_CODECS.NanoDrop.def, {id}, o, {id}); }
 /* NanoDrop One per-sample file: name, date, a "Wavelength (nm) / 10mm Absorbance" header, calibration comments, A260/A280 and A280 lines, then the spectrum */
 function parseNDSingle(lines){

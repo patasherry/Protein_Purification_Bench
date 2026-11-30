@@ -691,6 +691,24 @@ async function fresh(id, fn){
     T.check('nd/trpless-withholds-a280-keeps-a205', vals['Pool A1-A3'] === '' && vals['Pool A1-A3 A205'] === '0.48 mg/mL', JSON.stringify(vals));
   });
 
+  // #1888: only standalone lys, lysis, and lysate are crude samples; Dialysis must retain its converted concentration.
+  await fresh('dialysis-and-lysate-classification', async (p, h) => {
+    await h.newProject('Dialysis and lysate classification');
+    await h.addRun(path.join(DATA, 'chrom/valid_unicorn.zip'));
+    await h.step('final');
+    const tsv = 'Sample Name\tA280\tA260/A280\nDialysis final\t1.50\t0.57\nCell lysate\t2.00\t0.57';
+    await p.setInputFiles(SEL.nd, {name: 'dialysis-and-lysate.tsv', mimeType: 'text/tab-separated-values', buffer: Buffer.from(tsv)});
+    await p.locator(SEL.row).nth(1).waitFor();
+    const rowFor = name => p.locator(SEL.row).filter({has: p.locator(`input[data-ndk="name"][value="${name}"]`)});
+    const dialysis = rowFor('Dialysis final'), lysate = rowFor('Cell lysate');
+    const dialysisValue = (await dialysis.locator(SEL.concentration).textContent()).trim();
+    const dialysisTitle = (await dialysis.locator(SEL.concentration).getAttribute('title')) || '';
+    const lysateValue = (await lysate.locator(SEL.concentration).textContent()).trim();
+    const lysateTitle = (await lysate.locator(SEL.concentration).getAttribute('title')) || '';
+    T.check('nd/dialysis-and-lysate/dialysis-converted', dialysisValue === '1.50 mg/mL' && dialysisTitle !== 'crude sample, not converted', `value="${dialysisValue}" title="${dialysisTitle}"`);
+    T.check('nd/dialysis-and-lysate/lysate-stays-crude', lysateValue === 'A₂₈₀ 2.00' && lysateTitle === 'crude sample, not converted', `value="${lysateValue}" title="${lysateTitle}"`);
+  });
+
   // #1803: a tab table with decimal commas. "0,532" shows the file uses decimal commas, so "1,234" is 1.234, not 1234.
   await fresh('decimal-comma-table', async (p, h) => {
     await h.newProject('Decimal comma table');
