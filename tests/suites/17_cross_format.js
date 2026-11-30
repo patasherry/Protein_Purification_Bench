@@ -78,8 +78,26 @@ async function testFormat(filename, desc) {
   }
 }
 
+/* #1848: a Windows-1252 ("ANSI") text file whose header says "µl" (the single byte 0xB5) keeps its micro sign. Read as UTF-8 it became U+FFFD,
+   so the axis said "Volume (\ufffdl)" and the unit test that tells µL from mL failed. Checked on the saved SVG. */
+async function ansiMicro() {
+  const {p, errs, close} = await open(), h = H(p);
+  try {
+    const rows = Array.from({length: 201}, (_, i) => `${i * 5}\t${(100 * Math.exp(-0.5 * ((i * 5 - 500) / 20) ** 2)).toFixed(4)}`);
+    const text = 'Volume (\u00b5l)\tUV (mAU)\n' + rows.join('\n') + '\n', bytes = Buffer.from([...text].map(c => c === '\u00b5' ? 0xB5 : c.charCodeAt(0)));
+    await h.newProject('cross_format ansi');
+    await h.addRun({name: 'ansi_microlitre.txt', mimeType: 'text/plain', buffer: bytes}); await h.wait(500);
+    await h.step('hplc');
+    const {texts} = await h.svgBoxes(await h.exportSvg());
+    const axis = texts.map(t => t.t.trim()).filter(t => /^Volume/.test(t));
+    T.check('ansi/micro-sign-kept-in-axis', axis.length > 0 && axis.every(t => t.includes('\u00b5') && !t.includes('\ufffd')), JSON.stringify(axis));
+    T.check('ansi/no-errors', !errs.length, errs.join(' | '));
+  } finally { await close(); }
+}
+
 (async () => {
   let synth, dot, comma;
+  await T.t('cross_format_ansi_micro', ansiMicro);
   await T.t('cross_format_synthetic', async () => { synth = await testFormat('synthetic.csv', 'synthetic'); });
   await T.t('cross_format_dot', async () => { dot = await testFormat('cross_format_dot.csv', 'dot'); });
   await T.t('cross_format_comma', async () => { comma = await testFormat('cross_format_comma.csv', 'comma'); });
