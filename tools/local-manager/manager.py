@@ -713,24 +713,19 @@ TRIAGE = """You triage issues for Protein Purification Bench, an app a biochemis
 Return {"kind": "safe" or "scientific", "summary": "one plain sentence for the owner saying what would change"}."""
 SCI_WORDS = re.compile(r'needs owner ok|yield|extinction|ε|concentrat|mg/ml|\bmg\b|purity|cleav|\bkda\b|molecular weight|\bkav\b|calibrat|integrat|baseline|absorb|a280|a260|nanodrop|unit', re.I)
 
-QUEUE = 'queued'           # the unassigned work queue. Called 'jules-queue' until 2026-11-12, when Jules was removed.
-QUEUE_OLD = 'jules-queue'  # still read for a transition so nothing in flight is stranded; never written. Drop once no open issue carries it.
+QUEUE = 'queued'  # the unassigned work queue. Called 'jules-queue' until 2026-11-12, when Jules was removed; the old name stopped being read on 2026-11-30 (#1852).
 
 
 def issues_q():
-    """The work queue under either name, without duplicates."""
-    out = {}
-    for name in (QUEUE, QUEUE_OLD):
-        for i in issues(name):
-            out.setdefault(i['number'], i)
-    return list(out.values())
+    """The work queue."""
+    return issues(QUEUE)
 
 
 # 'jules-running' and 'jules-done' stay in these two sets on purpose: they are only ever removed or tested for, so
 # keeping them strips the stale label off any issue left over from before Jules was removed on 2026-11-12.
 ALL_RUNNING = {'jules-running', 'antigravity-running', 'agy-running', 'codex-running', 'openclaw-running', 'copilot-running', 'claude-code-running', 'claude-cloud-running'}
 ALL_DONE = {'jules-done', 'antigravity-done', 'agy-done', 'codex-done', 'openclaw-done', 'copilot-done', 'claude-code-done', 'claude-cloud-done'}
-ALL_QUEUES = {QUEUE, QUEUE_OLD, 'for-antigravity', 'for-claude-first', 'for-claude-code', 'for-claude-cloud', 'for-codex', 'for-openclaw', 'for-copilot', 'relay-pending', 'needs-relay', 'relay-from-board'}
+ALL_QUEUES = {QUEUE, 'for-antigravity', 'for-claude-first', 'for-claude-code', 'for-claude-cloud', 'for-codex', 'for-openclaw', 'for-copilot', 'relay-pending', 'needs-relay', 'relay-from-board'}
 
 
 def plan(s):
@@ -858,7 +853,7 @@ def owner_replies(s):
             post(i['number'], 'Approved by Patrick. ' + ('Queued for work. ' if QUEUE in add else 'It starts when the part before it closes. ' if waiting else '') + 'The lead will merge the fix once its tests pass.' + SIGN.format(rv.MODEL))
             log(f'#{i["number"]} approved by Patrick')
         else:
-            label(i['number'], add=['owner-declined'], remove=['needs-owner', QUEUE, QUEUE_OLD])
+            label(i['number'], add=['owner-declined'], remove=['needs-owner', QUEUE])
             post(i['number'], 'Declined by Patrick. Taken out of the queue. The lead will close it or change it as his reply says.' + SIGN.format(rv.MODEL))
             log(f'#{i["number"]} declined by Patrick')
         s['owner'][str(reply['id'])] = 1
@@ -1211,7 +1206,7 @@ def relay_collect(n, issue, s=None):
         # move it was, and the orphan sweep parked it 12 minutes later. A board issue goes on to the queue (or waits for the
         # patch it became); one Patrick sent waits for him.
         have = {l['name'] for l in gh(f'repos/{REPO}/issues/{n}').get('labels', [])} if not DRY else set()
-        states = {QUEUE, QUEUE_OLD, 'needs-owner', 'awaiting-parts', 'parked', 'needs-plan', RELAY_LABEL, RELAY_BOARD} | ALL_QUEUES | ALL_RUNNING
+        states = {QUEUE, 'needs-owner', 'awaiting-parts', 'parked', 'needs-plan', RELAY_LABEL, RELAY_BOARD} | ALL_QUEUES | ALL_RUNNING
         add = [] if have & states and outcome is None else [outcome or (QUEUE if board else 'needs-owner')]
         label(n, add=[a for a in add if a not in have], remove=[RELAY_PENDING])
 
@@ -1269,7 +1264,7 @@ def owner_merge_replies(s):
             m = re.search(r'(?:closes|fixes|resolves)\s+#(\d+)', pr.get('body') or '', re.I)
             if m:
                 inum = int(m.group(1))
-                label(inum, add=['owner-declined'], remove=[QUEUE, QUEUE_OLD, 'parked', 'for-antigravity'])
+                label(inum, add=['owner-declined'], remove=[QUEUE, 'parked', 'for-antigravity'])
                 gh(f'repos/{REPO}/issues/{inum}', 'PATCH', {'state': 'closed', 'state_reason': 'not_planned'})
             bl.record_ledger(pr.get('title', ''), 'owner_declined', why=reply['body'].splitlines()[0][:180], key=f'PR #{n}')
             post(n, 'Closed: Patrick said No.' + SIGN.format(rv.MODEL)); log(f'PR #{n} closed by Patrick')
@@ -1427,7 +1422,7 @@ def gate(s):
                         post(iss, f'PR #{n} for this issue changed no files, so it was closed without merging and the issue is queued again (attempt {sb_prev + 1}/{MAX_SENDBACKS}). The fix still has to be made in the app, with a check that fails on main and passes on the branch.' + SIGN.format(rv.MODEL))
                         log(f'PR #{n}: empty, closed and #{iss} requeued')
                     else:
-                        label(iss, add=['for-coordinator'], remove=list(ALL_RUNNING | ALL_DONE | {QUEUE, QUEUE_OLD}))
+                        label(iss, add=['for-coordinator'], remove=list(ALL_RUNNING | ALL_DONE | {QUEUE}))
                         post(iss, f'**For the lead:** PR #{n} for this issue changed no files, and the issue has produced empty PRs {sb_prev + 1} times. Flagged for lead review.' + SIGN.format(rv.MODEL))
                         log(f'PR #{n}: empty, closed and #{iss} flagged for lead')
                 else:
@@ -1507,7 +1502,7 @@ def gate(s):
                 post(n, ('**Handed to the retry workers** (Codex, then Claude Code): this retry did not pass either.' if cop else f'**Handed to {"the retry workers (Codex, then Claude Code)" if COPILOT_MODE == "off" else "Copilot, then Claude Code if needed"}**: the job was sent back {MAX_SENDBACKS} times.') + f' Problems:\n\n{notes}' + SIGN.format(rv.MODEL))
                 gh(f'repos/{REPO}/pulls/{n}', 'PATCH', {'state': 'closed'})
             nxt = 'for-claude-code' if cop or COPILOT_MODE == 'off' else 'for-copilot'
-            label(issue, add=[nxt], remove=list(ALL_RUNNING | ALL_DONE | {QUEUE, QUEUE_OLD, 'needs-coordinator'}))
+            label(issue, add=[nxt], remove=list(ALL_RUNNING | ALL_DONE | {QUEUE, 'needs-coordinator'}))
             log(f'PR #{n}: #{issue} handed to {"Claude Code" if nxt == "for-claude-code" else "Copilot"}')
         elif probs:
             label(n, add=['for-coordinator'])
@@ -1794,7 +1789,7 @@ def claude_jobs(s):
             if body_f.exists():
                 body_f.unlink()
             if already_fixed_on_main(wt, n, desc):
-                label(n, remove=['claude-code-running', 'for-claude-code', FIRST, 'for-antigravity', QUEUE, QUEUE_OLD])
+                label(n, remove=['claude-code-running', 'for-claude-code', FIRST, 'for-antigravity', QUEUE])
                 log(f'#{n}: already fixed on main, closed without a PR')
                 continue
             stage_worktree(wt)
@@ -1811,7 +1806,7 @@ def claude_jobs(s):
                 label(n, add=['for-antigravity'], remove=['claude-code-running'])
                 post(n, f'Claude Code tried this first and did not finish ({str(e)[:300]}). Routed to Antigravity.' + SIGN.format(rv.MODEL))
             else:
-                label(n, add=['for-coordinator'], remove=['claude-code-running', 'for-antigravity', QUEUE, QUEUE_OLD])
+                label(n, add=['for-coordinator'], remove=['claude-code-running', 'for-antigravity', QUEUE])
                 post(n, f'**For the lead:** the Claude Code job on the owner\'s PC did not finish: {str(e)[:400]}' + SIGN.format(rv.MODEL))
             log(f'#{n}: Claude Code job failed: {e}')
         finally:
@@ -1837,7 +1832,7 @@ def copilot_cli_job(s, i, retry):
     log(f'#{n}: Copilot CLI job started (can take up to an hour)')
     if DRY:
         return
-    label(n, add=['copilot-running'], remove=[QUEUE, QUEUE_OLD, 'for-copilot'])
+    label(n, add=['copilot-running'], remove=[QUEUE, 'for-copilot'])
     try:
         git('fetch', '-q', 'origin')
         fresh_worktree(wt, branch)
@@ -1866,7 +1861,7 @@ def copilot_cli_job(s, i, retry):
             log(f'#{n}: Copilot CLI is not signed in ({str(e)[:120]}). Paused for 6 hours: run `copilot` and /login on this PC')
             return
         if rt.changes_existing_check(e):
-            label(n, add=['for-coordinator'], remove=['copilot-running', 'for-copilot', QUEUE, QUEUE_OLD])
+            label(n, add=['for-coordinator'], remove=['copilot-running', 'for-copilot', QUEUE])
             post(n, f'**For the lead:** the Copilot CLI job needed to change or remove an existing check, which workers are not allowed to do ({str(e)[:300]}). Routed to `for-coordinator`.' + SIGN.format(rv.MODEL))
             log(f'#{n}: Copilot CLI job hit existing-check gate, routed to the lead')
             return
@@ -2005,7 +2000,7 @@ def antigravity(s):
             log(f'#{n}: Antigravity opened PR #{pr}')
         except Exception as e:
             if rt.changes_existing_check(e):
-                label(int(n), add=['for-coordinator'], remove=['antigravity-running', 'for-antigravity', QUEUE, QUEUE_OLD])
+                label(int(n), add=['for-coordinator'], remove=['antigravity-running', 'for-antigravity', QUEUE])
                 post(int(n), f'**For the lead:** the Antigravity job needed to change or remove an existing check, which workers are not allowed to do ({str(e)[:300]}). Routed to `for-coordinator` instead of retrying.' + SIGN.format(rv.MODEL))
                 log(f'#{n}: Antigravity job hit existing-check gate, routed to the lead')
                 continue
@@ -2437,12 +2432,12 @@ def bg_worker(s, key):
             desc = body_f.read_text(encoding='utf-8', errors='replace') if body_f.exists() else f'({W["name"]} wrote no description.)'
             body_f.unlink(missing_ok=True)
             if already_fixed_on_main(wt, n, desc):
-                label(n, remove=[f'{key}-running', 'for-antigravity', QUEUE, QUEUE_OLD])
+                label(n, remove=[f'{key}-running', 'for-antigravity', QUEUE])
                 log(f'#{n}: {W["name"]} verified already fixed on main, closed without a PR')
                 handled.add(n)
                 continue
             if gh(f'repos/{REPO}/issues/{n}').get('state') == 'closed':
-                label(n, remove=[f'{key}-running', 'for-antigravity', QUEUE, QUEUE_OLD])
+                label(n, remove=[f'{key}-running', 'for-antigravity', QUEUE])
                 log(f'#{n}: issue was closed while {W["name"]} ran, skipping PR')
                 handled.add(n)
                 continue
@@ -2453,7 +2448,7 @@ def bg_worker(s, key):
             handled.add(n)
         except Exception as e:
             if rt.changes_existing_check(e):
-                label(n, add=['for-coordinator'], remove=[f'{key}-running', 'for-antigravity', QUEUE, QUEUE_OLD, j['src']])
+                label(n, add=['for-coordinator'], remove=[f'{key}-running', 'for-antigravity', QUEUE, j['src']])
                 post(n, f'**For the lead:** the {W["name"].removeprefix("the ")} job needed to change or remove an existing check, which workers are not allowed to do ({str(e)[:300]}). Routed to `for-coordinator` instead of retrying.' + SIGN.format(rv.MODEL))
                 log(f'#{n}: {W["name"]} job hit existing-check gate, routed to the lead')
                 handled.add(n)
@@ -3218,7 +3213,7 @@ def board_context(include_notes=True, lean=False, focus_suites=(), mem=None):
         *([f'\ndocs/LOCAL_AI_BRIEF.md and review lessons (project rules and gate constraints):\n{notes_txt}'] if notes_txt else []),
         *layout,
         '\nRunning now:', *([row(i) for i in pick(*ALL_RUNNING)] or ['- nothing']),
-        f'\nQueued: {len(pick(QUEUE, QUEUE_OLD, "for-antigravity"))} jobs ({len(pick("for-antigravity"))} for Antigravity, {len(pick(QUEUE, QUEUE_OLD))} unassigned). Waiting for Patrick: {len(pick("needs-owner"))}. Waiting for the lead: {len(pick("for-coordinator", "needs-coordinator"))}.',
+        f'\nQueued: {len(pick(QUEUE, "for-antigravity"))} jobs ({len(pick("for-antigravity"))} for Antigravity, {len(pick(QUEUE))} unassigned). Waiting for Patrick: {len(pick("needs-owner"))}. Waiting for the lead: {len(pick("for-coordinator", "needs-coordinator"))}.',
         '\nOpen pull requests:', *([row(i) for i in prs] or ['- none']),
         '\nRecently sent back by the review gate:', *([f'- {c["html_url"].split("/")[-1].split("#")[0]}: {c["body"][:240 if lean else 300]}' for c in back] or ['- none']),
         '\nMerged recently:', *[f'- {p["title"]}' for p in merged],
@@ -3722,7 +3717,7 @@ def board(s):
                 if 0 <= idx < len(b.get('last') or []) and not DRY:
                     bl.record_ledger(b['last'][idx].get('title', ''), 'owner_declined', why=c['body'].splitlines()[0][:180], key=f'#{n}' if n else f'polish:{round_label}')
                 if n and not DRY:
-                    label(n, add=['owner-declined'], remove=[QUEUE, QUEUE_OLD, 'parked', 'for-antigravity'])
+                    label(n, add=['owner-declined'], remove=[QUEUE, 'parked', 'for-antigravity'])
                     gh(f'repos/{REPO}/issues/{n}', 'PATCH', {'state': 'closed', 'state_reason': 'not_planned'}); post(n, f'Dropped by Patrick on the Polishing board (round {round_label}).' + SIGN.format(rv.MODEL)); gone.append(f'#{n}')
             post(BOARD, (f'Dropped {", ".join(gone)} from round {round_label}.' if gone else f'Recorded in the ledger; no open issue in round {round_label} matched those numbers.') + SIGN.format(rv.MODEL))
             b['picked'][str(c['id'])] = 1
@@ -4232,7 +4227,7 @@ def copilot(s):
         _copilot['off_until'] = time.time() + 6 * 3600  # don't retry for 6 hours
         return log(f'Copilot not available: {str(e)[:200]}')
     c[str(n)] = time.time(); c[f'{n}_retry'] = bool(retry)
-    label(n, add=['copilot-running'], remove=[QUEUE, QUEUE_OLD, 'for-copilot'])
+    label(n, add=['copilot-running'], remove=[QUEUE, 'for-copilot'])
     post(n, f'Handed to the **GitHub Copilot coding agent** ({len(queue)} jobs are waiting in the queue). Its PR goes through the same tests and review gate.' + SIGN.format(rv.MODEL))
     log(f'#{n}: handed to Copilot')
 

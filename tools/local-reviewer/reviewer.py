@@ -9,7 +9,7 @@ Its GitHub token should only be able to read the repo and write comments (see RE
 
 Needs only Python 3.9+ (standard library) and Ollama running on this PC.
 Settings live in a file OUTSIDE the repo: %USERPROFILE%\\.ppb-reviewer.json (or legacy ~/.hfb-reviewer.json):
-  {"token": "github_pat_...", "repo": "patasherry/protein-purification-bench", "model": "qwen3-coder:30b"}
+  {"token": "github_pat_...", "repo": "patasherry/Protein_Purification_Bench", "model": "qwen3-coder:30b"}
 
 Run:  python reviewer.py          (keeps running, checks every 5 minutes)
       python reviewer.py --once   (one pass, then exit)
