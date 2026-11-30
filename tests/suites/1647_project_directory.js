@@ -587,7 +587,9 @@ const {open, H, suite, fs, path, src} = require('../lib/harness');
       await p2.click('#quickSave');
       await h2.wait(500);
       const qsCrumbs = await p2.$eval('#projDirCrumbs', el => el.innerText);
-      T.check('quicksave-initializes-directory', qsCrumbs.includes('Root') && qsCrumbs.includes('🧪'), `QuickSave crumbs: "${qsCrumbs}"`);
+      // #1826: the top folder is called "Top level" (as on Home) and the crumbs carry SVG icons, not emoji
+      const qsCrumbIco = await p2.$eval('#projDirCrumbs', el => !!el.querySelector('.dir-bar-crumb svg'));
+      T.check('quicksave-initializes-directory', qsCrumbs.includes('Top level') && qsCrumbIco, `QuickSave crumbs: "${qsCrumbs}"`);
 
       T.check('no-page-errors-persistence-matrix', !errs2.length, errs2.join(' | '));
     } finally {
@@ -716,11 +718,12 @@ const {open, H, suite, fs, path, src} = require('../lib/harness');
       await p5.click('#projExplorerClose');
       await h5.wait(250);
 
-      // Verify 🧪 remains in #projDirCrumbs and switch from Prep 002 -> Prep 001 in 1 interaction
+      // Verify the preparation crumb (flask icon, #1826: an SVG, no longer the 🧪 emoji) remains in #projDirCrumbs and switch from Prep 002 -> Prep 001 in 1 interaction
       const multiCrumbs = await p5.$eval('#projDirCrumbs', el => el.innerText);
+      const prepCrumbIco = await p5.$eval('#projDirCrumbs', el => !!el.querySelector('.active-prep svg'));
       T.check(
         'explorer-svg-icons-without-emojis-and-crumbs-keep-tube',
-        !archIcons.hasEmoji && archIcons.toggleSvg && !normIcons.hasEmoji && normIcons.toggleSvg && normIcons.treeSvg && normIcons.rowSvg && multiCrumbs.includes('🧪'),
+        !archIcons.hasEmoji && archIcons.toggleSvg && !normIcons.hasEmoji && normIcons.toggleSvg && normIcons.treeSvg && normIcons.rowSvg && prepCrumbIco,
         JSON.stringify({archIcons, normIcons, multiCrumbs})
       );
       const switcher = p5.locator('#projDirCrumbs .crumb-prep-sel');
@@ -733,7 +736,7 @@ const {open, H, suite, fs, path, src} = require('../lib/harness');
       const runsAfterSwitch = await p5.locator('#tl [data-step^="run:"]').count();
       T.check(
         'breadcrumb-1click-prep-switcher',
-        multiCrumbs.includes('🧪') && hasSwitcher && modalStayedClosed && runsAfterSwitch === 1,
+        prepCrumbIco && hasSwitcher && modalStayedClosed && runsAfterSwitch === 1,
         `crumbs="${multiCrumbs}" hasSwitcher=${hasSwitcher} modalClosed=${modalStayedClosed} runs=${runsAfterSwitch}`
       );
 

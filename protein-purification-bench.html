@@ -13824,7 +13824,7 @@ function leaveWorkspace(){
   if (MODE === 'quick' && (runs.length || gels.length || struct || assays.length || (prep.growth && prep.growth.length) || traces.some(t => !t.ex))) { QUICK = {runs, traces, gels, struct, ndSamples, assays, prep, cur, customTagSeq, o: {}}; QKEYS.forEach(k => { QUICK.o[k] = opt[k]; }); }
   const p = PROJ ? flushSave() : saveChain; PROJ = null; MODE = 'home'; return p;
 }
-function showHome(){ leaveWorkspace().then(() => { if (MODE === 'home') renderHome(); }); setSaveState(''); document.body.classList.remove('proj'); $('#home').hidden = false; document.querySelector('.app').hidden = true; window.scrollTo(0, 0); applyProjUI(); renderHome(); }
+function showHome(){ document.title = 'Protein Purification Bench'; leaveWorkspace().then(() => { if (MODE === 'home') renderHome(); }); setSaveState(''); document.body.classList.remove('proj'); $('#home').hidden = false; document.querySelector('.app').hidden = true; window.scrollTo(0, 0); applyProjUI(); renderHome(); }
 function enterApp(){ $('#home').hidden = true; document.querySelector('.app').hidden = false; window.scrollTo(0, 0); }
 function resetWorkspace(){ rawFiles = []; runs = []; traces = []; gels = []; struct = null; ndSamples = []; assays = []; srcDiag = {}; uid = 1; ndUid = 1; prep = JSON.parse(JSON.stringify(PREP_DEF)); prep.on = true;
   QKEYS.forEach(k => { opt[k] = DEF[k]; }); customTagSeq = ''; cur = 'overlay'; marking = null; tagMode = ''; nextHidden.clear(); projUndo = null; undoStack.length = 0; clAll = false; clDoneOpen = false; tlHtml = ''; }
@@ -14420,23 +14420,28 @@ function renderProjDirBar(){
       cf = PROJ.directory.folders.find(x => x.id === cf.parentId);
     }
   }
+  const fIco = `<svg width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:3px"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h4.1c.4 0 .78.16 1.06.44L10.2 5H16.5A1.5 1.5 0 0 1 18 6.5v8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 2 14.5v-10Z" fill="currentColor" fill-opacity=".15"/></svg>`;
+  const pIco = `<svg width="13" height="13" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="vertical-align:-2px;margin-right:3px"><path d="M6 2h4M6.5 2v4.2L3.2 12.2A1.4 1.4 0 0 0 4.4 14h7.2a1.4 1.4 0 0 0 1.2-1.8L9.5 6.2V2"/><path d="M4.8 10.5h6.4"/></svg>`;
   const fCrumbs = fPath.length
-    ? fPath.map((f, idx) => `<span class="dir-bar-crumb" data-dir-jump="${esc(f.id)}">${idx === 0 ? '📁 ' : ''}${esc(f.name)}</span>`).join(' <span class="crumb-sep">/</span> ')
-    : `<span class="dir-bar-crumb" data-dir-jump="root">📁 Root</span>`;
-  let prepCrumb = `<span class="dir-bar-crumb active-prep">🧪 ${esc(pName)}</span>`;
+    ? fPath.map((f, idx) => `<span class="dir-bar-crumb" data-dir-jump="${esc(f.id)}">${idx === 0 ? fIco : ''}${esc(f.name)}</span>`).join(' <span class="crumb-sep">/</span> ')
+    : `<span class="dir-bar-crumb" data-dir-jump="root">${fIco}Top level</span>`;
+  /* #1826: one word for the top folder everywhere ("Top level", as on Home), no emoji (they render differently on every system and
+     screen readers read "test tube"), and no preparation crumb while the project has only one, so a new project shows no name the user never typed */
+  let prepCrumb = livePreps.length > 1 ? `<span class="dir-bar-crumb active-prep">${pIco}${esc(pName)}</span>` : '';
   if (livePreps.length > 1) {
     const counts = {}; livePreps.forEach(p => { counts[p.name] = (counts[p.name] || 0) + 1; });
     const opts = livePreps.map(p => {
       let lab = p.name;
       if (counts[p.name] > 1) {
         const f = p.folderId && p.folderId !== 'root' ? PROJ.directory.folders.find(x => x.id === p.folderId) : null;
-        lab = `${p.name} (${f ? f.name : 'Root'})`;
+        lab = `${p.name} (${f ? f.name : 'Top level'})`;
       }
       return `<option value="${esc(p.id)}"${curP && p.id === curP.id ? ' selected' : ''}>${esc(lab)}</option>`;
     }).join('');
-    prepCrumb = `<span class="dir-bar-crumb active-prep">🧪 <select class="crumb-prep-sel" aria-label="Active preparation">${opts}</select></span>`;
+    prepCrumb = `<span class="dir-bar-crumb active-prep">${pIco}<select class="crumb-prep-sel" aria-label="Active preparation">${opts}</select></span>`;
   }
-  el.innerHTML = `${fCrumbs} <span class="crumb-sep">/</span> ${prepCrumb}`;
+  el.innerHTML = prepCrumb ? `${fCrumbs} <span class="crumb-sep">/</span> ${prepCrumb}` : fCrumbs;
+  document.title = `${(PROJ && PROJ.name) || 'Project'} - Protein Purification Bench`;
 }
 
 function summarizePrepWorkspace(nGels){
