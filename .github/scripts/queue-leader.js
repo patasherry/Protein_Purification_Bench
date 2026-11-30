@@ -314,3 +314,6 @@ module.exports = async ({github, context, core}) => {
   core.setOutput('active', more > 0 ? 'true' : 'false');
   await core.summary.addHeading('Queue leader').addList(log.length ? log : ['nothing to do']).write();
 };
+
+/* the pure merge rules, for tests/tools (#1841) */
+Object.assign(module.exports, {SAFE_FILE, trustedBy});
