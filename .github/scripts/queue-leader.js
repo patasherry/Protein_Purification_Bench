@@ -26,6 +26,8 @@ const BIG_CHARS = 2500, STUCK_DAYS = 3, DONE_DAYS = 14, SCORE_DAYS = 7;
 /* a job Patrick started by hand (AGENTS.md, "A job started by hand ends with a pull request") that has no pull request after this many hours is reported */
 const HAND = 'hand-running', HAND_HOURS = 3;
 const PARK_LOW = 3, PARK_WAIT_DAYS = 2, PARK_PER_DAY = 2, KEEP = 'keep-parked';
+/* #1838: the system made work for itself faster than it drained. At most this many follow-up issues are filed from merged PRs per 7 days. */
+const MACHINE_PER_WEEK = 10;
 /* a label that says whose move it is. An open issue with none of these, and no open PR, is invisible to every worker. */
 const isState = l => /^(for-|needs-|awaiting-|relay|paste-)/.test(l) || /-running$/.test(l) || ['queued', 'jules-queue', 'parked', 'ux-report', 'ready-for-lead', 'status-page', 'board-tracker', 'pitches-ready'].includes(l);
 const QUEUE_OLD = 'jules-queue';
@@ -142,6 +144,9 @@ module.exports = async ({github, context, core}) => {
       const it = await github.rest.issues.get({owner, repo, issue_number: n}).then(r => r.data, () => null);
       if (it && !it.pull_request && it.state === 'open') { await github.rest.issues.update({owner, repo, issue_number: n, state: 'closed', state_reason: 'completed'}); say(`#${n}: closed, fixed by PR #${p.number}`); } }
     /* ---------- 3. follow-ups from what was merged ---------- */
+    const since = new Date(Date.now() - 7 * 864e5).toISOString().slice(0, 10);
+    let machineLeft = MACHINE_PER_WEEK - ((await github.rest.search.issuesAndPullRequests({q: `repo:${owner}/${repo} is:issue author:app/github-actions created:>=${since} -label:"${L.status}"`}).catch(() => ({data: {total_count: 0}}))).data.total_count || 0);
+    const canFile = what => { if (machineLeft > 0) { machineLeft--; return true; } say(`not filed (${MACHINE_PER_WEEK} follow-up issues a week already): ${what}`); return false; };
     if (rep) { const sec = rep.body.split('#### New checks failing')[1]; if (sec) {
         const filedPrefixes = new Set();
         for (const line of sec.split('\n').filter(l => /^- \S/.test(l)).slice(0, 10)) {
@@ -150,7 +155,7 @@ module.exports = async ({github, context, core}) => {
           const prefix = parts.length > 2 ? `${parts[0]}/${parts[1]}` : id;
           if (filedPrefixes.has(prefix)) continue; // group related failures for the same test/fixture
           const exists = (await github.rest.search.issuesAndPullRequests({q: `repo:${owner}/${repo} is:issue is:open in:title "${prefix}"`})).data.total_count;
-          if (!exists) {
+          if (!exists && canFile(id)) {
             filedPrefixes.add(prefix);
             const suite = parts[0];
             const hint = `Target test suite: tests/suites/${suite}.js\nReproduce command: node tests/suites/${suite}.js\nGoal: Investigate and resolve this check failure. If the test check timed out or has an incorrect expectation, fix tests/suites/${suite}.js. If it revealed a bug in the application, fix protein-purification-bench.html. Ensure 'node tests/suites/${suite}.js' passes without regressions.`;
@@ -159,7 +164,7 @@ module.exports = async ({github, context, core}) => {
       const md = Buffer.from(raw.data.content, 'base64').toString('utf8'), part = md.split(/^##\s+Ready-to-file issues\s*$/m)[1]; if (!part) continue;
       for (const block of part.split(/^###\s+/m).slice(1, 21)) { const title = block.split('\n')[0].trim(), body = block.split('\n').slice(1).join('\n').trim(); if (!title) continue;
         const exists = (await github.rest.search.issuesAndPullRequests({q: `repo:${owner}/${repo} is:issue in:title "${title.replace(/"/g, '')}"`})).data.total_count;
-        if (!exists) { await github.rest.issues.create({owner, repo, title, labels: [L.parked], body: `${body}\n\n_From ${f} (#${p.number})._`}); say(`follow-up issue: ${title}`); routedAg = true; } } } }
+        if (!exists && canFile(title)) { await github.rest.issues.create({owner, repo, title, labels: [L.parked], body: `${body}\n\n_From ${f} (#${p.number})._`}); say(`follow-up issue: ${title}`); routedAg = true; } } } }
 
   /* ---------- 4. Patrick's requests: intake, no orphans, the status page ---------- */
   /* Wrapped whole: a fault here must never stop the routing and merging above. */
@@ -229,7 +234,10 @@ module.exports = async ({github, context, core}) => {
     const queuedN = open.filter(i => live(i) && labels(i).includes(L.queue)).length;
     const ready = open.filter(i => live(i) && labels(i).includes(L.parked) && !labels(i).includes(KEEP) && !labels(i).includes('owner-declined') && (Date.now() - Date.parse(i.updated_at)) / 864e5 >= PARK_WAIT_DAYS)
       .sort((a, b) => (/^Bug found by /.test(b.title) ? 1 : 0) - (/^Bug found by /.test(a.title) ? 1 : 0) || a.number - b.number);
-    if (queuedN < PARK_LOW && out.n < PARK_PER_DAY && ready.length) { const i = ready[0], ls = labels(i);
+    /* #1838: Patrick's own requests come first, so nothing comes off the shelf while one of them is still waiting for a worker */
+    const mineWaiting = open.some(i => live(i) && labels(i).includes(L.mine) && !labels(i).includes(L.parked));
+    if (mineWaiting && queuedN < PARK_LOW && ready.length) say('parked issues stay parked while one of your requests is waiting');
+    if (!mineWaiting && queuedN < PARK_LOW && out.n < PARK_PER_DAY && ready.length) { const i = ready[0], ls = labels(i);
       /* the job-card hold (section 5) stops a queued issue that names no check, so give it the standing one here */
       if (!hasCheck(i.body || '')) await github.rest.issues.update({owner, repo, issue_number: i.number, body: `${i.body || ''}\n\n## Check\n\nAdd a check in \`tests/suites/\` that fails on main and passes on your branch, and name it in the pull request. Change only what this issue describes. If it cannot be tested, or it would change a number the app reports, say so on the issue and stop.`});
       await setLabels(i.number, [L.queue], [L.parked]);
