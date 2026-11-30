@@ -6851,7 +6851,7 @@ function stepGlyphSVG(kind, info){
   const d = info || {}, x = numOr(d.x, 0), y = numOr(d.y, 0), w = numOr(d.w, 180), h = numOr(d.h, 116);
   const wrap = (body, extra) => {
     if (opt.palette === 'gray') body = body.replace(/<text([^>]*?)fill="#[0-9a-fA-F]{6}"/g, '<text$1fill="#333333"').replace(/fill="(#[0-9a-fA-F]{6})"(\s+fill-opacity="0\.[123]\d*")?/g, (m, c) => `fill="${GLYPH_GRAY_FILL[c.toLowerCase()] || '#d4d4d4'}"`).replace(/stroke="(#[0-9a-fA-F]{6})"/g, (m, c) => `stroke="${GLYPH_GRAY_STROKE[c.toLowerCase()] || '#444444'}"`);
-    return `<svg x="${r2(x)}" y="${r2(y)}" width="${r2(w)}" height="${r2(h)}" viewBox="0 0 180 116" font-family="Instrument Sans, Helvetica, Arial, sans-serif" data-glyph="${esc(kind)}"${extra || ''}>${body}</svg>`;
+    return `<svg x="${r2(x)}" y="${r2(y)}" width="${r2(w)}" height="${r2(h)}" viewBox="0 0 180 116" data-glyph="${esc(kind)}"${extra || ''}>${body}</svg>`;
   };
   if (kind === 'transform') {
     const m = String(d.trMethod != null ? d.trMethod : prep.trMethod || '').trim(), elec = /electropor|puls/i.test(m), glyc = /glycerol/i.test(m);
