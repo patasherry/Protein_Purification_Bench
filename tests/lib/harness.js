@@ -52,6 +52,12 @@ async function open(opts = {}){ await ready; const cloud = !!opts.cloud;
   return {b, ctx, p, errs, close: async () => { await b.close(); }};
 }
 /* ---------- UI helpers. Selectors live here only, so a renamed id is fixed in one place ---------- */
+/* #1833: wait for something the page shows instead of a fixed sleep. The cap is the sleep it replaces, so a helper never waits
+   longer than it used to, only shorter when the app is quick. Resolves true when the state appeared, false when the cap ran out. */
+const until = (p, fn, arg, ms) => p.waitForFunction(fn, arg, {timeout: ms, polling: 50}).then(() => true, () => false);
+/* what the page shows after a file load: a new toast, or a new card or step */
+const loadMark = p => p.evaluate(() => [...document.querySelectorAll('.toast, #toast')].map(x => x.textContent).join('|') + '#' + document.querySelectorAll('#tl .tl-i, #list .trace').length);
+const loaded = async (p, before) => { await until(p, b => ([...document.querySelectorAll('.toast, #toast')].map(x => x.textContent).join('|') + '#' + document.querySelectorAll('#tl .tl-i, #list .trace').length) !== b, before, 1900); await p.waitForTimeout(300); };
 const H = p => ({
   wait: ms => p.waitForTimeout(ms),
   /* the new-project form has an Include Cloning switch (#1433), off by default, so every suite written before it keeps
@@ -61,17 +67,17 @@ const H = p => ({
     const sw = await p.$('#npCloning');
     if (sw) { if ((await sw.getAttribute('aria-checked') === 'true') !== (type === 'cloning')) await sw.click(); }
     else { const r = await p.$(type === 'cloning' ? '#npTypeC' : '#npTypeE'); if (r) await r.check(); }
-    await p.click('#newProj button[type=submit]'); await p.waitForTimeout(700); },
+    await p.click('#newProj button[type=submit]'); await until(p, () => document.body.classList.contains('proj') && !!document.querySelector('#tl .tl-i'), null, 550); await p.waitForTimeout(150); },
   /* the Cloning group folds its stages (#1436): a stage not in view is reached through "Show all stages", as a person would */
   allSteps: async () => { const b = await p.$('#tl [data-clall="1"]'); if (b) { await b.click(); await p.waitForTimeout(250); } },
   step: async k => { if (!(await p.$(`#tl [data-step="${k}"]`))) { const b = await p.$('#tl [data-clall="1"]'); if (b) { await b.click(); await p.waitForTimeout(250); } }
-    await p.click(`#tl [data-step="${k}"]`); await p.waitForTimeout(450); },
+    await p.click(`#tl [data-step="${k}"]`); await until(p, k => !!document.querySelector(`#tl li.cur [data-step="${k}"]`), k, 350); await p.waitForTimeout(100); },
   timeline: () => p.$$eval('#tl .tl-i', els => els.map(e => ({k: e.dataset.step, t: (e.querySelector('.tt') || {}).textContent, s: (e.querySelector('.ts') || {}).textContent, warn: !!e.closest('li.warn'), done: !!e.closest('li.done')}))),
-  addRun: async files => { await p.click('#tl [data-addmenu]'); await p.click('#tl [data-addstep=run]'); await p.setInputFiles('#file', [].concat(files)); await p.waitForTimeout(2200); },
+  addRun: async files => { await p.click('#tl [data-addmenu]'); await p.click('#tl [data-addstep=run]'); const m = await loadMark(p); await p.setInputFiles('#file', [].concat(files)); await loaded(p, m); },
   /* files go in through the picker; a very long or non-ASCII name goes in as a drag and drop, which the picker in the test browser cannot pass */
-  dropFiles: async files => { const L = [].concat(files); if (L.some(f => path.basename(f).length > 120)) { for (const f of L) { const b64 = fs.readFileSync(f).toString('base64');
+  dropFiles: async files => { const L = [].concat(files), m = await loadMark(p); if (L.some(f => path.basename(f).length > 120)) { for (const f of L) { const b64 = fs.readFileSync(f).toString('base64');
       await p.evaluate(([n, b]) => { const u = Uint8Array.from(atob(b), c => c.charCodeAt(0)), dt = new DataTransfer(); dt.items.add(new File([u], n)); document.dispatchEvent(new DragEvent('drop', {dataTransfer: dt, bubbles: true})); }, [path.basename(f), b64]); } }
-    else await p.setInputFiles('#file', L); await p.waitForTimeout(2200); },
+    else await p.setInputFiles('#file', L); await loaded(p, m); },
   pool: async t => { await p.locator('.trace.run.sel [data-k=shade]').fill(t); await p.waitForTimeout(400); },
   suggest: async () => { await p.click('.trace.run.sel [data-act=suggest]'); await p.waitForTimeout(500); return p.locator('.trace.run.sel [data-k=shade]').inputValue(); },
   addConc: async (ndFile, vol) => { await p.click('#tl [data-addmenu]'); await p.click('#tl [data-addstep=conc]'); await p.waitForTimeout(400);
