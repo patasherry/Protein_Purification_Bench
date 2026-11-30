@@ -55,4 +55,17 @@ const {open, H, suite} = require('../lib/harness');
     }
   });
 
+  await T.t('opening-replacement-project-restores-file-guidance', async () => {
+    await p.click('#nextHide');
+    await h.wait(200);
+    T.check('dismissed file guidance is hidden', !(await p.locator('#nextBar').isVisible()));
+    const replacement = {app: 'Protein Purification Bench', version: 1, quick: true, runs: []};
+    await p.setInputFiles('#projFile', {name: 'empty_replacement_project.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(replacement))});
+    await h.wait(600);
+    const bar = p.locator('#nextBar'), vis = await bar.isVisible();
+    T.check('replacement project restores file guidance', vis);
+    const txt = vis ? await p.locator('#nextText').innerText() : '';
+    T.check('replacement project shows file guidance', /Drop .+ to begin\./.test(txt), txt);
+  });
+
   T.check('no page errors', !errs.length, errs.join(' | ')); await close(); T.done(); })();
