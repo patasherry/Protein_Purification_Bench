@@ -314,6 +314,21 @@ function parseZip(buffer) {
     }
   });
 
+  /* #1850: the saved SVG names the figure in a <title> (shown by Illustrator, Inkscape and screen readers), carries no layout-only class,
+     and the on-screen preview has an accessible name. Parsed by the browser, not by a Node parser. */
+  await T.t('svg-title-and-names', async () => {
+    const rs = (await h.timeline()).find(x => x.k.startsWith('run:')); if (rs) await h.step(rs.k);
+    await p.locator('#intAuto').evaluate(el => el.click()).catch(() => {}); await h.wait(600);
+    const labelled = await p.$$eval('#paper svg g.zoom-inset-avoid', els => els.length);
+    const svg = await h.exportSvg();
+    const info = await p.evaluate(t => { const d = new DOMParser().parseFromString(t, 'image/svg+xml'), r = d.documentElement, first = r.firstElementChild;
+      return {root: r.localName, title: first && first.localName === 'title' ? first.textContent : '', internal: d.querySelectorAll('.zoom-inset-avoid').length}; }, svg);
+    T.check('svg-export.title-names-project-and-figure', info.root === 'svg' && /^Export Test Project: \S/.test(info.title), JSON.stringify(info));
+    T.check('svg-export.no-internal-class', labelled > 0 && info.internal === 0, `preview groups ${labelled}, exported ${JSON.stringify(info)}`);
+    const pv = await p.$eval('#paper svg', e => ({role: e.getAttribute('role'), name: e.getAttribute('aria-label')}));
+    T.check('svg-preview.accessible-name', pv.role === 'img' && pv.name === info.title, JSON.stringify(pv));
+  });
+
   T.check('no page errors', !errs.length, errs.join(' | '));
   await close();
   T.done();
