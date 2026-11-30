@@ -27,7 +27,8 @@ const MAP = [
   [/^(cloning workflow|agarose)/, ['1402_cloning_engine', '29_agarose', '1665_agarose_gel_subcategories']],
   [/^the step timeline/, ['31_wf_full', '44_panel_more', '21_methods', '18_hplc_load', '1402_cloning_engine']],
   [/^export$/, ['01_name', '50_export', '47_export_project', '54_toasts']],
-  [/^(helpers|example data)/, ['20_science', '05_quick']]
+  [/^(helpers|example data)/, ['20_science', '05_quick']],
+  [/^markup and styles$/, ['58_touch_targets']]
 ];
 const all = fs.readdirSync(path.join(__dirname, 'suites')).filter(f => f.endsWith('.js')).map(f => f.replace(/\.js$/, ''));
 const pick = new Set(['00_preflight', '00_smoke']), why = [];
