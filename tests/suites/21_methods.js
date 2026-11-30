@@ -65,6 +65,23 @@ const F = {gb: src('gb'), imac: src('his'), q: src('q'), sec: path.join(DATA, 's
     T.check('p1_no_phantom_steps', !/cleavage|anion|cation|concentrated/i.test(m), 'Mentioned phantom steps');
   });
 
+  await T.t('dimensioned_column_volume', async () => {
+    await p.click('text=All projects').catch(() => {}); await h.wait(600);
+    await h.newProject('Methods Column Volume');
+    await h.addRun(F.imac);
+    await setRun('mCol', 'Superdex 200 10/300 GL');
+    await setRun('mCV', 24);
+    let m = await methods();
+    T.check('dimensioned-column-includes-volume', m.includes('Superdex 200 10/300 GL (24 mL) column'), m);
+
+    const run = (await h.timeline()).find(x => x.k.startsWith('run:'));
+    await h.step(run.k);
+    await setRun('mCol', 'HisTrap HP 5 mL');
+    await setRun('mCV', 5);
+    m = await methods();
+    T.check('explicit-column-volume-not-duplicated', !m.includes('HisTrap HP 5 mL (5 mL) column'), m);
+  });
+
   await T.t('p2_imac_cleave_reverse_sec', async () => {
     await p.click('text=All projects').catch(() => {}); await h.wait(600);
     await h.newProject('Methods P2');
