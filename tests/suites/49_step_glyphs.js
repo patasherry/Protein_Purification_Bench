@@ -61,6 +61,8 @@ const fillAndRender = async (p, h, sel, val) => {
     T.check('tr.renders_180x116_glyph', !!(tr0.xmlOk && gTr0 && gTr0.glyph === 'transform'), JSON.stringify(tr0));
     T.check('tr.blank_no_hardcoded_antibiotic', !!(gTr0 && gTr0.texts.includes('Selection') && !gTr0.texts.some(t => /Kan|Amp|LB/i.test(t))), gTr0 && gTr0.texts.join(' | '));
     T.check('tr.default_has_thermal_cue', !!(gTr0 && gTr0.trCue === 'thermal'), gTr0 && gTr0.trCue);
+    /* #1827: a schematic in the saved figure uses the figure font, not the app's UI font, so Illustrator and Inkscape see one family */
+    T.check('tr.export_has_no_ui_font', !!svgTr0 && !/Instrument Sans/.test(svgTr0), (svgTr0.match(/font-family="[^"]*"/g) || []).slice(0, 4).join(' '));
 
     await fillAndRender(p, h, '#pr-trMethod', 'electroporation');
     await fillAndRender(p, h, '#pr-trSel', '50 µg/mL kanamycin');
