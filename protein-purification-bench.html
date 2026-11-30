@@ -816,6 +816,7 @@ button,input,select,textarea{font-family:inherit}
   #sumTable th:first-child,#sumTable td:first-child{position:static;background:transparent;box-shadow:none}
   #methodsText{border:0;padding:0;background:transparent;color:#000;resize:none;height:auto;min-height:14em;overflow:visible;white-space:pre-wrap}
 }
+.cloud-error{margin:0 0 12px;padding:10px 12px;border:1px solid #c0392b;border-radius:8px;background:#fdecea;color:#7b1d12;font-size:13px}.cloud-error .btn{margin-left:8px}
 </style>
 </head>
 <body>
@@ -12745,13 +12746,29 @@ function idbDo(mode, fn, store = 'projects'){ return new Promise((res, rej) => {
 const newBlobId = () => 'b-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 async function putLocalBlob(id, data){ await idbDo('readwrite', st => st.put({id, data}), 'blobs'); return id; }
 async function getLocalBlob(id){ if (!id) return null; const r = await idbDo('readonly', st => st.get(id), 'blobs'); return r ? r.data : null; }
+function cloudErrorBanner(){
+  if (document.getElementById('cloudError')) return;
+  const b = document.createElement('div'); b.id = 'cloudError'; b.className = 'cloud-error'; b.setAttribute('role', 'alert');
+  b.innerHTML = `<b>Could not reach your saved projects.</b> Nothing will be saved until they can be reached, so use Export project to keep work. <button type="button" class="btn" id="cloudRetry">Retry</button>`;
+  b.querySelector('#cloudRetry').addEventListener('click', () => location.reload());
+  const at = document.querySelector('.home-intro'); if (at && at.parentNode) at.parentNode.insertBefore(b, at); else document.body.prepend(b);
+}
 function storeInit(){
   if (STORE.ready) return STORE.ready;
   STORE.ready = (async () => {
-    try { if (window.claude && typeof window.claude.use === 'function') {
-      const [db, user, assets] = await Promise.all([window.claude.use('db'), window.claude.use('user'), window.claude.use('assets')]);
-      const uid = user ? await user.id() : null;
-      if (db && uid && assets) { Object.assign(STORE, {db, uid, assets, mode: 'cloud'}); return; } } } catch (e) {}
+    /* #1820: when the page is hosted with cloud storage, a failure to reach it is shown, not hidden. Falling back to this browser's
+       storage made saved projects look deleted and kept new work where the user would not find it again. One retry for a blip. */
+    if (window.claude && typeof window.claude.use === 'function') {
+      let err = null;
+      for (let k = 0; k < 2; k++) { try {
+        const [db, user, assets] = await Promise.all([window.claude.use('db'), window.claude.use('user'), window.claude.use('assets')]);
+        const uid = user ? await user.id() : null;
+        if (db && uid && assets) { Object.assign(STORE, {db, uid, assets, mode: 'cloud'}); return; }
+        err = new Error(!uid ? 'not signed in' : 'storage unavailable');
+      } catch (e) { err = e; } if (!k) await new Promise(r => setTimeout(r, 1500)); }
+      STORE.mode = 'none'; STORE.cloudError = (err && err.message) || 'unavailable'; try { console.warn('Cloud storage unavailable:', err); } catch (e) {}
+      cloudErrorBanner(); return;
+    }
     try { STORE.idb = await idbOpen(); STORE.mode = 'local'; } catch (e) { STORE.mode = 'none'; }
   })();
   return STORE.ready;
