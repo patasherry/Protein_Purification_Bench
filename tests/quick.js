@@ -11,14 +11,14 @@ const git = (...a) => { const r = spawnSync('git', ['-C', repo, ...a], {encoding
    Coarse on purpose: a wrong guess costs a few minutes here, and the full run on the PR catches what this misses. */
 const MAP = [
   [/^markup and styles$/, ['01_name', '40_visual', '44_panel_more', '31_wf_full', '1664_gel_and_moreopts_subcategories', '51_readme_labels', '52_csp', '55_version']],
-  [/^(parsing|UNICORN|traces and runs|loading)/, ['10_data_truth', '11_unicorn_zip', '17_cross_format', '18_hplc_load']],
+  [/^(parsing|UNICORN|traces and runs|loading)/, ['10_data_truth', '11_unicorn_zip', '17_cross_format', '18_hplc_load', '61_formats']],
   [/^(runs: windows|peak integration)/, ['14_peaks', '20_science', '45_yield_semantic']],
   [/^(size exclusion|SEC panel)/, ['15_import_sec', '26_sec_calibration', '27_sec_mass_calculation', '28_sec_figure']],
   [/^figure: zoom inset/, ['43_zoom_inset']],
   [/^(figure:|figures$)/, ['42_figures', '19_assays', '50_export']],
   [/^(gels$|auto crop|gel densitometry|band tags)/, ['25_gels', '1664_gel_and_moreopts_subcategories']],
   [/^(composite|editing the workflow figure)/, ['24_workflow_branches', '31_wf_full', '41_workflow_drag_hint', '45_yield_semantic', '49_step_glyphs', '1666_workflow_summary_subcategories']],
-  [/^(upstream steps|construct and expression|protein:)/, ['12_genbank', '22_protein', '32_project_ux', '49_step_glyphs', '1402_cloning_engine', '1661_construct_protein_subcategories', '1662_upstream_steps_subcategories', '38_charge_guard']],
+  [/^(upstream steps|construct and expression|protein:)/, ['12_genbank', '22_protein', '32_project_ux', '49_step_glyphs', '1402_cloning_engine', '1661_construct_protein_subcategories', '1662_upstream_steps_subcategories', '38_charge_guard', '61_formats']],
   [/^(run conditions|quick fill)/, ['21_methods', '32_project_ux', '23_provenance', '1663_run_card_subcategories', '38_charge_guard']],
   [/^NanoDrop/, ['16_nanodrop']],
   [/^activity assays/, ['19_assays', '21_methods']],
