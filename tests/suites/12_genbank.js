@@ -687,6 +687,49 @@ const files = {
     T.check('join_complement.insdc_form_translates', insdc === want, `got ${insdc.slice(0, 20)}... (${insdc.length})`);
   });
 
+  /* Multi-CDS ORF wording (#1880): accurately describe selected ORF from multiple CDS features */
+  await T.t('multi_cds_status_wording', async () => {
+    const P = await open(), hh = H(P.p);
+    P.p.on('dialog', d => d.accept());
+    try {
+      await hh.newProject('Multi-CDS Choice');
+      const rec = [
+        'LOCUS       pTWO_CDS              1000 bp    DNA     circular SYN 01-JAN-2026',
+        'DEFINITION  Synthetic two-CDS plasmid.',
+        'FEATURES             Location/Qualifiers',
+        '     CDS             101..220',
+        '                     /label="ShortProtein"',
+        '                     /translation="MAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA"',
+        '     CDS             301..600',
+        '                     /label="TargetProtein"',
+        '                     /translation="MEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEEE"',
+        'ORIGIN',
+        '        1 atcg',
+        '//'
+      ].join('\n');
+      await P.p.click('#tl [data-step=construct]');
+      await hh.wait(300);
+      if (await P.p.$eval('#gbPasteBox', e => e.hidden)) await P.p.click('#gbPaste');
+      await P.p.fill('#gbText', rec);
+      await P.p.click('#gbPasteGo');
+      await hh.wait(1000);
+
+      const prot = await P.p.$eval('#protSeq', e => e.value.replace(/\s/g, ''));
+      const st = await P.p.$eval('#gbStatus', e => e.textContent.replace(/\u00a0/g, ' ').trim());
+
+      T.check(
+        'multi_cds.status_wording',
+        prot === 'M' + 'E'.repeat(100) &&
+          st.includes('selected from 2 CDS features') &&
+          !st.includes('first of 2 CDS features'),
+        `prot=${prot.length} status: ${st}`
+      );
+      errs.push(...P.errs);
+    } finally {
+      await P.close();
+    }
+  });
+
   T.check('no page errors', !errs.length, errs.join(' | '));
   await close();
   T.done();
