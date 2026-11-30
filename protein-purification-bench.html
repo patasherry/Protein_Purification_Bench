@@ -7754,6 +7754,7 @@ function render(){
   const f = curFig(); if (f) cur = f.id;
   const {svg, geo} = buildFig(f, true); G = geo;
   paper.innerHTML = svg || '<div class="empty"><p>Load a CSV or ASCII export to start.</p><button type="button" class="btn primary" id="paperPick">Choose data files</button></div>';
+  { const ps = svg && paper.querySelector('svg'); if (ps) { ps.setAttribute('role', 'img'); ps.setAttribute('aria-label', figLabel(f)); } }
   const kind = f ? f.kind : 'overlay';
   if (kind === 'cal') $('#panel').dataset.cal = '1'; else delete $('#panel').dataset.cal;
   document.body.classList.toggle('stepfig', kind === 'step'); document.body.classList.toggle('onhplc', !!PROJ && kind === 'overlay');
@@ -17008,6 +17009,11 @@ function anchorSave(name, data){
   catch (e) { toast(/\.svg$/.test(name) ? 'Saving is blocked in this view. Copy SVG still works.' : 'Saving is blocked in this view. Open the tool in its own tab to save files.'); }
 }
 const safe = n => (String(n).replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '') || 'figure');
+/* #1850: the saved or copied SVG carries a <title> naming the figure (Illustrator, Inkscape and screen readers show it), and the
+   layout-only class the zoom inset uses to find labels is left out of the file */
+function figLabel(f){ return ((PROJ && PROJ.name) ? PROJ.name + ': ' : '') + ((f && f.name) || 'Figure'); }
+function svgForFile(svg, f){ if (!svg) return svg; svg = svg.replace(/ class="zoom-inset-avoid"/g, '');
+  return /^<svg\b[^>]*>\s*<title>/.test(svg) ? svg : svg.replace(/<svg\b[^>]*>/, m => m + `<title>${esc(figLabel(f))}</title>`); }
 function baseName(f){
   if (f && f.kind === 'run') return safe(f.run.name);
   if (f && f.kind === 'gel') return 'gel_' + safe(f.gel.name);
@@ -17044,7 +17050,7 @@ function toPng(svg, geo, dpi){
   });
 }
 const XMLH = '<?xml version="1.0" encoding="UTF-8"?>\n';
-$('#saveSvg').addEventListener('click', () => { const f = curFig(), {svg} = buildFig(f); if (!svg) return toast('Nothing to save yet'); saveFile(baseName(f) + '.svg', XMLH + svg); });
+$('#saveSvg').addEventListener('click', () => { const f = curFig(), {svg} = buildFig(f); if (!svg) return toast('Nothing to save yet'); saveFile(baseName(f) + '.svg', XMLH + svgForFile(svg, f)); });
 $('#savePassportSvg').addEventListener('click', () => { const f = {kind: 'passport', id: 'passport', name: 'QC Passport'}, {svg} = buildFig(f); if (!svg) return toast('Nothing to save yet'); saveFile(baseName(f) + '.svg', XMLH + svg); });
 $('#savePng').addEventListener('click', async () => {
   const f = curFig(), {svg, geo} = buildFig(f); if (!svg) return toast('Nothing to save yet');
@@ -17093,7 +17099,7 @@ $('#saveAll').addEventListener('click', async () => {
   saveFile('chromatogram_figures.zip', zip(files));
 });
 $('#copySvg').addEventListener('click', () => {
-  const {svg} = buildFig(curFig()); if (!svg) return toast('Nothing to copy yet');
+  const cf = curFig(), svg = svgForFile(buildFig(cf).svg, cf); if (!svg) return toast('Nothing to copy yet');
   const fallback = () => { const ta = document.createElement('textarea'); ta.value = svg; document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch(e) {} ta.remove(); toast(ok ? 'SVG copied' : 'Copy was blocked by the browser'); };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(svg).then(() => toast('SVG copied'), fallback); else fallback();
 });
