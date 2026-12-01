@@ -141,8 +141,8 @@ const {open, H, suite, src} = require('../lib/harness');
   await T.t('search_savitzky_cards_and_empty', async () => {
     await p.setInputFiles('#file', src('ndSpec'));
     await h.wait(500);
-    await h.step('figure');
-    await h.wait(300);
+    const runStep = (await h.timeline()).find(x => /^run:/.test(x.k));
+    if (runStep) { await h.step(runStep.k); await h.wait(300); }
 
     await p.fill('#panelSearch', 'Savitzky');
     await h.wait(250);
@@ -151,6 +151,8 @@ const {open, H, suite, src} = require('../lib/harness');
     await h.wait(250);
     const fsHiddenOnHint = !(await vis('#o-fs'));
     T.check('search_savitzky_without_hint_bleed', smoothShown && fsHiddenOnHint, `smooth=${smoothShown} fsHidden=${fsHiddenOnHint}`);
+    await h.step('figure');
+    await h.wait(300);
 
     await p.fill('#panelSearch', 'S200');
     await h.wait(250);
@@ -399,6 +401,50 @@ const {open, H, suite, src} = require('../lib/harness');
       const runMoreLink = await pf.locator('#moreWhat [data-more-sec="Peak integration"]').isVisible();
       T.check('final_figure.peaks_visible_on_run_step', intMethodOnRun && extOnRun && runMoreLink,
         `intMethod=${intMethodOnRun} ext=${extOnRun} runMoreLink=${runMoreLink}`);
+      errs.push(...ap.errs);
+    } finally { await ap.close(); }
+  });
+
+  /* #1963: Processing (baseline correction, smoothing) is shown on each run's step, not on the Final figure step */
+  await T.t('final_figure_hides_processing', async () => {
+    const ap = await open(), {p: pf} = ap, hf = H(pf);
+    try {
+      await hf.newProject('Final figure processing');
+      await hf.addRun(src('his'));
+      await hf.step('figure'); await hf.wait(250);
+      if ((await pf.locator('#moreBtn').getAttribute('aria-expanded')) !== 'true') {
+        await pf.click('#moreBtn'); await hf.wait(200);
+      }
+      const procHead = pf.locator('#panel > .grp > h2', {hasText: 'Processing'});
+      const procMore = pf.locator('#panel details.more[data-more="Processing"] > summary');
+      if (await procHead.isVisible()) {
+        if ((await procHead.getAttribute('aria-expanded')) === 'false') {
+          await procHead.click(); await hf.wait(150);
+        }
+        if (await procMore.isVisible()) {
+          await procMore.click(); await hf.wait(150);
+        }
+      }
+      const baselineOnWf = await pf.locator('#o-baseline').isVisible();
+      const smoothOnWf = await pf.locator('#o-smooth').isVisible();
+      T.check('final_figure.processing_hidden_on_workflow', !baselineOnWf && !smoothOnWf,
+        `baseline=${baselineOnWf} smooth=${smoothOnWf}`);
+
+      const runStep = (await hf.timeline()).find(x => /^run:/.test(x.k));
+      await hf.step(runStep.k); await hf.wait(250);
+      if ((await pf.locator('#moreBtn').getAttribute('aria-expanded')) !== 'true') {
+        await pf.click('#moreBtn'); await hf.wait(200);
+      }
+      if ((await procHead.isVisible()) && (await procHead.getAttribute('aria-expanded')) === 'false') {
+        await procHead.click(); await hf.wait(150);
+      }
+      if ((await procMore.isVisible()) && !(await pf.locator('#o-baseline').isVisible())) {
+        await procMore.click(); await hf.wait(150);
+      }
+      const baselineOnRun = await pf.locator('#o-baseline').isVisible();
+      const smoothOnRun = await pf.locator('#o-smooth').isVisible();
+      T.check('final_figure.processing_visible_on_run_step', baselineOnRun && smoothOnRun,
+        `baseline=${baselineOnRun} smooth=${smoothOnRun}`);
       errs.push(...ap.errs);
     } finally { await ap.close(); }
   });
