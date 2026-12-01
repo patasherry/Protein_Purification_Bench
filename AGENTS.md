@@ -36,7 +36,7 @@ Read docs/CODEMAP.md first. Open only the lines you need from the HTML file. Bef
 - All user settings live in the `opt` object. Defaults are in `DEF` near the top of the script.
 - `opt` is saved to `localStorage` under the key `hplc-fig-opt` by `saveOpt()`.
 - To add a setting, add its default to `DEF`. Older saved settings are merged over `DEF`, so new keys get their defaults automatically.
-- To change an existing default for people who already have saved settings, use a one-time migration flag in the style of the existing `tidy13` and `tidy14` flags. Never silently reinterpret an existing key.
+- To change an existing default for people who already have saved settings, use a one-time migration flag in the style of the existing `tidyNN` flags (the latest is in `DEF`; take the next number). Never silently reinterpret an existing key.
 
 ### Projects and storage
 
