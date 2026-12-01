@@ -1996,6 +1996,10 @@ def antigravity(s):
             desc = txt.rsplit('===PR BODY START===', 1)[1].split('===PR BODY END===', 1)[0].strip() if '===PR BODY START===' in txt else '(No description.)'
             if not diff.strip():
                 raise RuntimeError('no diff in its answer')
+            if not ag_still_ours(int(n)):  # #1919: another worker took it meanwhile (#1888 got #1912 and #1913 this way), so drop this result
+                label(int(n), remove=['antigravity-running'])
+                log(f'#{n}: Antigravity finished, but the issue has a PR or another worker now, so its result is dropped')
+                continue
             pr = apply_agent_diff(int(n), job['title'], diff, f'{AG_MARK}\nCloses #{n}. Made by the **Google Antigravity agent** (Gemini API), started by the local manager.\n\nJob kind: {job.get("kind") or rt.kind(job["title"])}\n\n{desc}', branch, 'the Google Antigravity agent')
             label(int(n), add=['antigravity-done'], remove=['antigravity-running'])
             post(int(n), f'Antigravity opened #{pr}. It goes through the Test suite and the automatic review like any PR.' + SIGN.format(rv.MODEL))
@@ -2014,10 +2018,18 @@ def antigravity(s):
             label(int(n), add=[back] + ([] if more else ['ag-returned']), remove=['antigravity-running', 'for-antigravity'])
             post(int(n), f'The Antigravity job did not produce a usable change ({str(e)[:300]}), so the job goes ' + ('back to Antigravity for one more try.' if more else 'to the queue instead.') + SIGN.format(rv.MODEL))
             log(f'#{n}: Antigravity job failed: {e}')
-    for i in issues('antigravity-running'):  # labelled, but the manager has no job for it (its memory was lost): put it back
+    for i in issues('antigravity-running'):  # labelled, but the manager has no job for it (its memory was lost, or the other copy started it): put it back
         if str(i['number']) not in a:
+            if has_pr(i['number']):  # #1919: finished work is never requeued
+                label(i['number'], remove=['antigravity-running'])
+                log(f'#{i["number"]}: Antigravity label with no job here, but a PR is open, so the label is cleared')
+                continue
             label(i['number'], add=[QUEUE, 'ag-returned'], remove=['antigravity-running', 'for-antigravity'])
             log(f'#{i["number"]}: Antigravity job not tracked any more, back to the queue')
+    # #1919 (Patrick, 2026-11-30): the API route starts new jobs only from the cloud copy, which runs only while the PC is off. With the PC on,
+    # Antigravity works through the agy CLI there; running both on one queue set two Antigravity jobs on #1888. Jobs started earlier still finish above.
+    if not CLOUD and not AG_API_ON_PC:
+        return
     # hand out: first jobs that wait for a worker that isn't there (Copilot while it is paused, Claude Code while the PC is off), then the work queue's backlog
     tried = s.get('ag_tried', {})
     ok = lambda i, m=1: str(i['number']) not in a and rt.eligible(i, tried, m)  # other workers' jobs get one try; the work queue gets AG_MAX_TRIES
@@ -2078,6 +2090,18 @@ def antigravity(s):
         why = {'for-copilot': 'Copilot is paused', 'for-claude-code': "Claude Code needs Patrick's PC, which is off", 'for-codex': "Codex needs Patrick's PC, which is off"}.get(src, f'{len(queue)} jobs are waiting in the queue')
         post(n, f'Handed to the **Google Antigravity agent** through the Gemini API ({why}; {kind} job). Its PR goes through the same tests and review gate.' + SIGN.format(rv.MODEL))
         log(f'#{n}: handed to Antigravity ({kind}, attempt {rt.tries(tried.get(str(n))) + 1})')
+
+
+AG_API_ON_PC = cfg.get('antigravity_api_on_pc', False)  # #1919: the API route starts jobs only in the cloud copy (PC off); true brings back API jobs from the PC too
+
+
+def ag_still_ours(n):
+    """True while issue n still carries antigravity-running and no PR closes it. Fails closed: when GitHub cannot be read, the result is not used."""
+    try:
+        labs = {l['name'] for l in gh(f'repos/{REPO}/issues/{n}').get('labels', [])}
+        return 'antigravity-running' in labs and not has_pr(n)
+    except Exception:
+        return False
 
 
 AG_REFUSALS = cfg.get('antigravity_refusals_before_dead', 3)  # consecutive API refusals that mean the key has no quota, not a passing rate limit
