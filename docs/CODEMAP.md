@@ -49,7 +49,7 @@
 | 16507–16665 | `the step timeline` | Step-by-step purification timeline editor and step metadata sheet |
 | 16666–16970 | `quick fill: standard biochemistry procedures, one click per step; every field stays editable` | Preset procedures that fill a step's fields in one click |
 | 16971–17109 | `export` | Exporting figures to High-DPI PNG, SVG, and bundled ZIP archives |
-| 17110–17321 | `example data` | Built-in demo chromatogram curves and gel images for instant testing |
+| 17110–17323 | `example data` | Built-in demo chromatogram curves and gel images for instant testing |
 
 ---
 
