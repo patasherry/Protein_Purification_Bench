@@ -4021,74 +4021,26 @@ function zoomCompose(S, m, win, buildIn, zObj, cfg){
   const xa = g.px(win.a), xb = g.px(win.b);
   const tg = beside ? {x0: ix + ins.geo.L, x1: ix + ins.geo.R, y0: ins.geo.T, y1: ins.geo.B} : above ? {x0: ix + ins.geo.L, x1: ix + ins.geo.R, y0: ins.geo.T, y1: ih + 1.5} : {x0: ix, x1: ix + iw, y0: iy, y1: iy + ih};
   const ln = (x1, y1, x2, y2) => `<line x1="${r2(x1)}" y1="${r2(y1)}" x2="${r2(x2)}" y2="${r2(y2)}"/>`;
-  const sBox = {x0: Math.min(xa, xb), x1: Math.max(xa, xb), y0: oyMain + Math.min(rTop, B), y1: oyMain + Math.max(rTop, B)};
+  /* #1930: the marked window's top edge never cuts through a peak label inside it: it rises above the label (placement above used rTop, so nothing moves) */
+  const lblAll = ((def && def.obs) || mainObstacles(m, win, rTop)).avoid || [], lbl = lblAll.filter(b => !b.leg);
+  let rDraw = rTop;
+  for (let k = 0; k < 6; k++) { const q = lbl.find(b => b.x1 > Math.min(xa, xb) && b.x0 < Math.max(xa, xb) && b.y0 < rDraw - 0.5 && b.y1 > rDraw + 0.5); if (!q || q.y0 - 1.5 < g.T) break; rDraw = q.y0 - 1.5; }
+  const sBox = {x0: Math.min(xa, xb), x1: Math.max(xa, xb), y0: oyMain + Math.min(rDraw, B), y1: oyMain + Math.max(rDraw, B)};
   const iBox = {x0: Math.min(tg.x0, tg.x1), x1: Math.max(tg.x0, tg.x1), y0: Math.min(tg.y0, tg.y1), y1: Math.max(tg.y0, tg.y1)};
   let con = '';
   const abut = cfg.noCon ? true : sBox.x0 <= iBox.x1 + 1 && sBox.x1 >= iBox.x0 - 1 && sBox.y0 <= iBox.y1 + 1 && sBox.y1 >= iBox.y0 - 1;
   if (!abut) {
-    let dx = 0, dirX = 0;
-    if (sBox.x1 < iBox.x0) { dx = iBox.x0 - sBox.x1; dirX = 1; }
-    else if (sBox.x0 > iBox.x1) { dx = sBox.x0 - iBox.x1; dirX = -1; }
-    let dy = 0, dirY = 0;
-    if (sBox.y1 < iBox.y0) { dy = iBox.y0 - sBox.y1; dirY = 1; }
-    else if (sBox.y0 > iBox.y1) { dy = sBox.y0 - iBox.y1; dirY = -1; }
-    const axis = (dy === 0 || (dx > 0 && dx <= dy)) ? 'x' : 'y';
-    if (axis === 'x') {
-      const sx = dirX > 0 ? sBox.x1 : sBox.x0, tx = dirX > 0 ? iBox.x0 : iBox.x1;
-      let peakBlock = Infinity;
-      if (beside) {
-        const bObs = def.obs || mainObstacles(m, win, rTop), loX = Math.min(sx, g.R), hiX = Math.max(sx, Math.min(tx, g.R));
-        const b0 = Math.max(0, Math.floor((loX + 1 - L)/bObs.cwCol)), b1 = Math.min(bObs.NB - 1, Math.floor((hiX - L)/bObs.cwCol));
-        for (let b = b0; b <= b1; b++) if (bObs.colTop[b] < peakBlock) peakBlock = bObs.colTop[b];
-        bObs.avoid.forEach(b => { if (!b.leg && b.x1 > loX + 1 && b.x0 < hiX && b.y0 < peakBlock) peakBlock = b.y0; });
-      }
-      [sBox.y0, sBox.y1].forEach((ys, idx) => {
-        const yt = Math.max(iBox.y0, Math.min(iBox.y1, ys));
-        if (beside && idx === 0 && peakBlock < ys - 2) {
-          const yOver = iBox.y0;
-          if (Math.abs(yOver - ys) > 0.05) con += ln(sx, ys, sx, yOver);
-          con += ln(sx, yOver, tx, yOver);
-        } else {
-          con += ln(sx, ys, tx, ys);
-          if (Math.abs(yt - ys) > 0.05) con += ln(tx, ys, tx, yt);
-        }
-      });
-    } else if (above) {
-      const ym = (iBox.y1 + oyMain + Math.min(rTop, g.T - 2))/2;
-      [[sBox.x0, iBox.x0], [sBox.x1, iBox.x1]].forEach(([xs, xt]) => {
-        if (Math.abs(xs - xt) <= 0.05) con += ln(xs, sBox.y0, xs, iBox.y1);
-        else con += ln(xs, sBox.y0, xs, ym) + ln(xs, ym, xt, ym) + ln(xt, ym, xt, iBox.y1);
-      });
-    } else {
-      const sy = dirY > 0 ? sBox.y1 : sBox.y0;
-      const ty = dirY > 0 ? iBox.y0 : iBox.y1;
-      /* corners under the inset rise straight to it.  A horizontal run over the marked region would read as a second frame on it, so when the region
-         straddles the inset's side its in-span corner is the leader, and when the inset sits wholly to one side a single stepped leader leaves from the nearer corner */
-      const inSpan = xs => xs >= iBox.x0 - 0.05 && xs <= iBox.x1 + 0.05, ins0 = inSpan(sBox.x0), ins1 = inSpan(sBox.x1), legs = [];
-      if (ins0) legs.push([[sBox.x0, sy], [sBox.x0, ty]]);
-      if (ins1) legs.push([[sBox.x1, sy], [sBox.x1, ty]]);
-      /* straddling: the inset's own corner over the region drops straight to it, unless that would sit on the first leader */
-      if (ins0 !== ins1) { const xc = ins0 ? iBox.x1 : iBox.x0, xl = ins0 ? sBox.x0 : sBox.x1; if (Math.abs(xc - xl) > 4) legs.push([[xc, sy], [xc, ty]]); }
-      if (!ins0 && !ins1 && iBox.x0 >= sBox.x0 && iBox.x1 <= sBox.x1) legs.push([[iBox.x0, sy], [iBox.x0, ty]], [[iBox.x1, sy], [iBox.x1, ty]]);
-      else if (!ins0 && !ins1) {
-        const left = iBox.x1 < sBox.x0, xs = left ? sBox.x0 : sBox.x1, xc = left ? iBox.x1 : iBox.x0, ym = (sy + ty)/2;
-        legs.push(Math.abs(sy - ty) > 4 ? [[xs, sy], [xs, ym], [xc, ym], [xc, ty]] : [[xs, sy], [xs, ty], [xc, ty]]);
-      }
-      /* a leader never crosses a label (often the peak label sitting between the region and the inset): it leaves from the region's side just below the label and steps out past the label first, or is left out */
-      const lbl = ((def.obs || mainObstacles(m, win, rTop)).avoid || []).filter(b => !b.leg), segHit = (a, b) => lbl.find(q => Math.min(a[0], b[0]) < q.x1 && Math.max(a[0], b[0]) > q.x0 && Math.min(a[1], b[1]) < q.y1 && Math.max(a[1], b[1]) > q.y0);
-      const legHit = pts => { for (let k = 1; k < pts.length; k++) { const q = segHit(pts[k - 1], pts[k]); if (q) return q; } return null; };
-      legs.forEach(pts => {
-        let q = legHit(pts);
-        if (q && pts.length === 2 && pts[0][0] === pts[1][0]) {
-          const x0 = pts[0][0], out = x0 <= (sBox.x0 + sBox.x1)/2 ? -1 : 1, xo = out < 0 ? q.x0 - 1.5 : q.x1 + 1.5;
-          const ys = dirY > 0 ? Math.min(sy, q.y0 - 1.5) : Math.max(sy, q.y1 + 1.5), alt = [[x0, ys], [xo, ys], [xo, ty]];
-          if (ys < sBox.y0 - 0.05 || ys > sBox.y1 - 2) return;
-          if (inSpan(xo) && (out < 0 ? xo < sBox.x0 : xo > sBox.x1) && !legHit(alt)) { pts = alt; q = null; }
-        }
-        if (q) return;
-        for (let k = 1; k < pts.length; k++) con += ln(pts[k - 1][0], pts[k - 1][1], pts[k][0], pts[k][1]);
-      });
-    }
+    /* #1930 (Patrick's choice, 2026-11-30): a funnel, as in most journal figures. Two straight lines from the window's corners on the side facing the
+       inset to the inset's corners on the side facing the window. Facing corners keep both lines outside both boxes. If either line would lie along an axis
+       or cross a label or the legend, both are left out; the matching outline and tint still pair the two. */
+    const gR = iBox.x0 - sBox.x1, gL = sBox.x0 - iBox.x1, gA = sBox.y0 - iBox.y1, gB = iBox.y0 - sBox.y1, side = [['r', gR], ['l', gL], ['a', gA], ['b', gB]].sort((p, q) => q[1] - p[1])[0][0];
+    const S0 = {tl: [sBox.x0, sBox.y0], tr: [sBox.x1, sBox.y0], bl: [sBox.x0, sBox.y1], br: [sBox.x1, sBox.y1]}, I0 = {tl: [iBox.x0, iBox.y0], tr: [iBox.x1, iBox.y0], bl: [iBox.x0, iBox.y1], br: [iBox.x1, iBox.y1]};
+    const pairs = {r: [['tr', 'tl'], ['br', 'bl']], l: [['tl', 'tr'], ['bl', 'br']], a: [['tl', 'bl'], ['tr', 'br']], b: [['bl', 'tl'], ['br', 'tr']]}[side];
+    const yAx = oyMain + B, xAx = L, onAxis = (a, b) => (Math.abs(a[1] - yAx) < 1 && Math.abs(b[1] - yAx) < 1) || (Math.abs(a[0] - xAx) < 1 && Math.abs(b[0] - xAx) < 1);
+    const crossesLabel = (a, b) => lblAll.some(q => { for (let t = 0.04; t < 0.97; t += 0.04) { const x = a[0] + (b[0] - a[0])*t, y = a[1] - oyMain + (b[1] - a[1])*t; if (x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1) return true; } return false; });
+    /* both lines or neither: one lone diagonal reads as a stray line, not a funnel */
+    const fun = pairs.map(([sk, ik]) => [S0[sk], I0[ik]]), okL = ([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1]) >= 2 && !onAxis(a, b) && !crossesLabel(a, b);
+    if (fun.every(okL)) fun.forEach(([a, b]) => { con += ln(a[0], a[1], b[0], b[1]); });
   }
   const inner = (beside || above) ? m.svg : m.svg.slice(S.head.length, m.svg.length - 6);
   const regId = !idp || idp === 'p0-' ? 'zoom-region' : idp + 'zoom-region';
@@ -4097,7 +4049,9 @@ function zoomCompose(S, m, win, buildIn, zObj, cfg){
   const out = [S.head];
   if ((beside || above) && o.bg && !cfg.nest) out.push(`<rect width="${r2(S.W)}" height="${r2(S.H)}" fill="#ffffff"/>`);
   out.push(`<g data-plot="main"${oyMain ? ` transform="translate(0 ${r2(oyMain)})"` : ''}>${inner}</g>`);
-  out.push(`<g id="${regId}" class="zoom-inset-region" stroke="#777777" stroke-width="${r2(Math.max(0.3, S.aw*0.6))}" fill="none"><rect x="${r2(xa)}" y="${r2(oyMain + rTop)}" width="${r2(xb - xa)}" height="${r2(B - rTop)}" fill="#000000" fill-opacity="0.05"/>${con}</g>`);
+  /* #1930: the window and the inset share one outline and one pale tint (the Okabe-Ito blue at 7%, which over white is #EDF5FA), so they read as a pair */
+  const zC = '#555555', zW = r2(Math.max(0.5, S.aw*0.75));
+  out.push(`<g id="${regId}" class="zoom-inset-region" stroke="${zC}" stroke-width="${zW}" fill="none"><rect x="${r2(xa)}" y="${r2(oyMain + rDraw)}" width="${r2(xb - xa)}" height="${r2(B - rDraw)}" fill="#0072B2" fill-opacity="0.07"/>${con}</g>`);
   let handles = '';
   if (FIG_SCREEN && !beside && !above) {
     const hw = 5.5, mw = 6, mh2 = 4, hit = 13;
@@ -4113,7 +4067,7 @@ function zoomCompose(S, m, win, buildIn, zObj, cfg){
       + `<rect data-handle="nw" x="0" y="0" width="${hit}" height="${hit}" fill="transparent" style="cursor:nw-resize;pointer-events:all;"/>`
       + `</g>`;
   }
-  out.push(`<g id="${conId}" class="zoom-inset" data-plot="inset" transform="translate(${r2(ix)} ${r2(iy)})"><g id="${insId}" class="zoom-inset-inner">${(beside || above) ? '' : `<rect class="zoom-inset-bg" width="${r2(iw)}" height="${r2(ih)}" fill="#ffffff" stroke="#999999" stroke-width="0.4"/>`}${ins.svg}</g>${handles}</g></svg>`);
+  out.push(`<g id="${conId}" class="zoom-inset" data-plot="inset" transform="translate(${r2(ix)} ${r2(iy)})"><g id="${insId}" class="zoom-inset-inner">${(beside || above) ? `<rect class="zoom-inset-tint" x="${r2(ins.geo.L)}" y="${r2(ins.geo.T)}" width="${r2(ins.geo.R - ins.geo.L)}" height="${r2(ins.geo.B - ins.geo.T)}" fill="#EDF5FA" stroke="${zC}" stroke-width="${zW}"/>` : `<rect class="zoom-inset-bg" width="${r2(iw)}" height="${r2(ih)}" fill="#EDF5FA" stroke="${zC}" stroke-width="${zW}"/>`}${ins.svg}</g>${handles}</g></svg>`);
   return {svg: out.join(''), geo: Object.assign({}, g, {oyMain, zoomInset: (beside || above) ? null : {x: ix, y: iy, w: iw, h: ih, figW: S.W, figH: S.H, zObj}})};
 }
 
