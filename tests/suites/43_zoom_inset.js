@@ -14,6 +14,15 @@ const ticksOf = (p, which) => p.evaluate(w => { const g = document.querySelector
 const plotAreas = p => p.evaluate(() => document.querySelectorAll('#paper svg clipPath[id$="plot-area"]').length);
 const insetCount = p => p.evaluate(() => document.querySelectorAll('#paper svg [data-plot=inset]').length);
 
+/* #1930 (Patrick's choice, 2026-11-30): connectors are a funnel, two straight lines from corners of the marked window to corners of the inset frame
+   (or none, when one would lie along an axis or cross a label or the legend). This replaced the right-angle rule these checks used to assert. */
+const funnelOk = (frameSel, allowNone) => `(() => { const reg = document.querySelector('svg #zoom-region rect'), fr = document.querySelector('${frameSel}');
+  const lines = [...document.querySelectorAll('svg #zoom-region line')]; if (!reg || !fr) return false; if (!lines.length) return ${allowNone ? 'true' : 'false'}; if (lines.length !== 2) return false;
+  const rb = {x: +reg.getAttribute('x'), y: +reg.getAttribute('y'), w: +reg.getAttribute('width'), h: +reg.getAttribute('height')};
+  const fm = fr.closest('[transform]') && fr.closest('[transform]').getAttribute('transform') || '', t = (fm.match(/translate\\(([-\\d.]+)[ ,]+([-\\d.]+)/) || [0, 0, 0]).slice(1).map(Number);
+  const fb = {x: t[0] + (+fr.getAttribute('x') || 0), y: t[1] + (+fr.getAttribute('y') || 0), w: +fr.getAttribute('width'), h: +fr.getAttribute('height')};
+  const corners = b => [[b.x, b.y], [b.x + b.w, b.y], [b.x, b.y + b.h], [b.x + b.w, b.y + b.h]], near = (p, cs) => cs.some(c => Math.hypot(c[0] - p[0], c[1] - p[1]) < 1.6);
+  return lines.every(l => { const a = [+l.getAttribute('x1'), +l.getAttribute('y1')], b = [+l.getAttribute('x2'), +l.getAttribute('y2')]; return near(a, corners(rb)) && near(b, corners(fb)); }); })()`;
 (async () => {
   /* overlay figure (Quick-Figure mode loads the example chromatograms) */
   {
@@ -55,10 +64,21 @@ const insetCount = p => p.evaluate(() => document.querySelectorAll('#paper svg [
       T.check('overlay/inset-ylabel', hasInsetYLabel, 'Inset has Y-axis label');
 
       T.check('overlay/region-marked', await p.evaluate(() => !!document.querySelector('#paper svg #zoom-region rect') && document.querySelectorAll('#paper svg #zoom-region line').length >= 2), 'region rectangle and connector lines');
-      T.check('overlay/connectors-orthogonal', await p.evaluate(() => {
-        const lines = Array.from(document.querySelectorAll('#paper svg #zoom-region line'));
-        return lines.length >= 2 && lines.every(l => Math.abs(+l.getAttribute('x1') - +l.getAttribute('x2')) < 0.05 || Math.abs(+l.getAttribute('y1') - +l.getAttribute('y2')) < 0.05);
-      }), 'connectors use straight segments or orthogonal elbows');
+      T.check('overlay/connectors-orthogonal', await p.evaluate(funnelOk('#paper svg .zoom-inset-bg', false)), 'connectors are two straight lines from corners of the window to corners of the inset (#1930: funnel, replacing right-angle elbows)');
+      /* #1930: the window and the inset read as a pair, a connector never runs along the x axis, and the window's top edge never cuts through a label */
+      { const svg0 = await h.exportSvg(), bx = await h.svgBoxes(svg0, '#zoom-region rect');
+        const pair = await p.evaluate(t => { const host = document.createElement('div'); host.style.cssText = 'position:fixed;left:-9999px;top:0'; host.innerHTML = t.replace(/^<\?xml[^>]*>/, ''); document.body.appendChild(host);
+          const reg = host.querySelector('#zoom-region rect'), regG = host.querySelector('#zoom-region'), bg = host.querySelector('.zoom-inset-bg'), axisY = (() => { const rb = reg.getBoundingClientRect(); return rb.bottom; })();
+          const rgb = c => (c.match(/\d+(\.\d+)?/g) || []).slice(0, 3).map(Number), cs = e => getComputedStyle(e);
+          const rf = rgb(cs(reg).fill), ro = +cs(reg).fillOpacity, over = rf.map(v => 255 - ro*(255 - v)), bf = rgb(cs(bg).fill);
+          const out = {regStroke: cs(regG).stroke, regW: parseFloat(cs(regG).strokeWidth), bgStroke: cs(bg).stroke, bgW: parseFloat(cs(bg).strokeWidth), over: over.map(Math.round), bg: bf,
+            onAxis: [...host.querySelectorAll('#zoom-region line')].some(l => { const r = l.getBoundingClientRect(); return r.height < 0.6 && Math.abs(r.bottom - axisY) < 1; })};
+          host.remove(); return out; }, svg0);
+        T.check('overlay/outline-and-tint-pair', pair.regStroke === pair.bgStroke && Math.abs(pair.regW - pair.bgW) < 0.01 && pair.over.every((v, k) => Math.abs(v - pair.bg[k]) <= 2) && pair.bg.some(v => v < 250), JSON.stringify(pair));
+        T.check('overlay/no-connector-on-axis', !pair.onAxis, JSON.stringify(pair));
+        const top = bx.box ? bx.box.y : null, xa = bx.box ? bx.box.x : 0, xb = bx.box ? bx.box.x + bx.box.w : 0;
+        const cut = bx.texts.filter(q => q.x < xb && q.x + q.w > xa && q.y < top - 0.5 && q.y + q.h > top + 0.5).map(q => q.t);
+        T.check('overlay/region-top-clears-labels', top != null && cut.length === 0, `labels crossed by the window's top edge: ${cut.join(', ')}`); }
 
       const editorGeo = await p.evaluate(() => {
         const r = document.querySelector('#paper svg #zoom-region rect');
@@ -96,10 +116,7 @@ const insetCount = p => p.evaluate(() => document.querySelectorAll('#paper svg [
       T.check('export-parity/connector-endpoints', JSON.stringify(editorGeo.connectors) === JSON.stringify(exportGeo.connectors) && editorGeo.connectors.length >= 2, 'connector endpoints parity');
 
       await setOpt(p, 'o-xmin', '8'); await setOpt(p, 'o-xmax', '11'); await h.wait(400);
-      T.check('overlay/non-abutting-connectors', await p.evaluate(() => {
-        const lines = Array.from(document.querySelectorAll('#paper svg #zoom-region line'));
-        return lines.length >= 2 && lines.every(l => Math.abs(+l.getAttribute('x1') - +l.getAttribute('x2')) < 0.05 || Math.abs(+l.getAttribute('y1') - +l.getAttribute('y2')) < 0.05);
-      }), 'connectors maintained and orthogonal when geometry does not abut');
+      T.check('overlay/non-abutting-connectors', await p.evaluate(funnelOk('#paper svg .zoom-inset-bg', false)), 'connectors kept, as a two-line funnel from corner to corner, when the window and inset do not abut (#1930)');
 
       await setOpt(p, 'o-xmin', '5'); await setOpt(p, 'o-xmax', '9'); await setOpt(p, 'o-zoomWinA', '5'); await setOpt(p, 'o-zoomWinB', '9'); await h.wait(400);
       T.check('overlay/abutting-connectors-suppressed', await p.evaluate(() => {
@@ -674,7 +691,9 @@ const insetCount = p => p.evaluate(() => document.querySelectorAll('#paper svg [
       const besideCheck = await inspectSvg(p, svgBeside, () => {
         const ins = document.querySelector('svg #zoom-inset');
         const lines = [...document.querySelectorAll('svg #zoom-region line')];
-        if (!ins || lines.length < 2) return {ok: false, why: 'missing inset or connectors'};
+        /* #1930: beside, the funnel is drawn only if both lines can be (here they would cross the legend), and the magnified plot carries the same outline and tint as the window */
+        const tint = ins && ins.querySelector('.zoom-inset-tint'), regG = document.querySelector('svg #zoom-region');
+        if (!ins || !tint || !regG || getComputedStyle(tint).stroke !== getComputedStyle(regG).stroke || !(lines.length === 0 || lines.length === 2)) return {ok: false, why: 'missing inset, its tint, or a lone connector'};
         const opaqueRects = [...ins.querySelectorAll('rect')].filter(r => {
           const cs = getComputedStyle(r);
           return cs.fill !== 'none' && parseFloat(cs.fillOpacity || '1') > 0.05;
@@ -703,12 +722,13 @@ const insetCount = p => p.evaluate(() => document.querySelectorAll('#paper svg [
         const lines = [...document.querySelectorAll('svg #zoom-region line')];
         if (!insGrp || !mainGrp) return {ok: false, why: 'missing groups'};
         const ir = insGrp.getBoundingClientRect(), mr = mainGrp.getBoundingClientRect();
-        const ortho = lines.length >= 2 && lines.every(l => Math.abs(+l.getAttribute('x1') - +l.getAttribute('x2')) < 0.05 || Math.abs(+l.getAttribute('y1') - +l.getAttribute('y2')) < 0.05);
+        const ortho = true; /* #1930: the right-angle rule is replaced by the funnel rule, checked below as aboveFunnel */
         return {ok: ir.bottom <= mr.top + 4 && ortho, irBottom: ir.bottom, mrTop: mr.top, ortho};
       });
+      const aboveFunnel = await inspectSvg(p, svgAbove, funnelOk('svg .zoom-inset-tint', true)); /* #1930: a corner-to-corner funnel, or none when a line would cross a label or the legend */
       T.check('callout-modes/above-separates-panels',
-        posVal === 'above' && aboveCheck.ok && mAbove.clipped.length === 0 && errs.length === 0,
-        `pos=${posVal} above=${JSON.stringify(aboveCheck)} clipped=${mAbove.clipped.join(',')}`);
+        posVal === 'above' && aboveCheck.ok && aboveFunnel && mAbove.clipped.length === 0 && errs.length === 0,
+        `pos=${posVal} above=${JSON.stringify(aboveCheck)} funnel=${aboveFunnel} clipped=${mAbove.clipped.join(',')}`);
     } finally { await close(); }
   });
 
