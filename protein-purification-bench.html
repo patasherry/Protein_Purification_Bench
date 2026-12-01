@@ -12692,6 +12692,7 @@ function hydrateProjectOpt(dopt, inPrepSwitch){
 async function openProject(rawData, name, noUndo){
   if (!rawData || !isApp(rawData.app) || (rawData.runs !== undefined && !Array.isArray(rawData.runs))) { toast(`${name || 'That file'} is not a project saved by this tool`); return; }
   const data = migrateProject(rawData), skipped = data._skipped || 0;
+  nextHidden.clear();
   projUndo = !noUndo && (runs.length || gels.length || traces.some(t => !t.ex) || assays.length) ? projectData() : null;
   uid = 1; ndUid = 1;
   const ng = []; failedGels = [];
