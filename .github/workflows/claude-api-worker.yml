@@ -40,12 +40,17 @@ jobs:
         env:
           GH_TOKEN: ${{ secrets.PPB_TOKEN || secrets.HFB_TOKEN }}
           KEY: ${{ secrets.ANTHROPIC_API_KEY || secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
           WANT: ${{ github.event.inputs.issue || '' }}
         run: |
           if [ -z "$KEY" ]; then echo "Neither ANTHROPIC_API_KEY nor CLAUDE_CODE_OAUTH_TOKEN is set, so the worker does nothing."; exit 0; fi
           if [ -z "$GH_TOKEN" ]; then echo "Neither PPB_TOKEN nor HFB_TOKEN is set, so the worker does nothing."; exit 0; fi
+          if [ -z "$API_KEY" ]; then echo "::warning::ANTHROPIC_API_KEY is not set, so this run bills CLAUDE_CODE_OAUTH_TOKEN (Patrick's Claude plan, then usage credits)."; fi
           today=$(date -u +%F)
-          used=$(gh api -X GET search/issues -f q="repo:$REPO is:issue \"Claude API worker claim $today\" in:comments" --jq .total_count)
+          # Count today's claims from the comments themselves, written by this token's own account (#1837). The search index
+          # lagged behind new comments, so two runs close together could both start, and anyone could post the phrase to use up the cap.
+          me=$(gh api user --jq .login)
+          used=$(gh api --paginate "repos/$REPO/issues/comments?since=${today}T00:00:00Z&per_page=100" --jq "[.[] | select(.user.login == \"$me\" and (.body | contains(\"Claude API worker claim $today\")))] | length" | awk '{s += $1} END {print s + 0}')
           echo "jobs started today: $used of $MAX_PER_DAY"
           if [ "$used" -ge "$MAX_PER_DAY" ]; then echo "Daily cap reached."; exit 0; fi
           busy='claude-cloud-running claude-code-running codex-running antigravity-running agy-running openclaw-running copilot-running'
