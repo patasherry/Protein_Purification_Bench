@@ -1125,5 +1125,30 @@ await T.t('project-file-markup-is-inert', async () => { const {p, errs, close} =
   await close();
 });
 
+/* the same, when the markup comes in a value of the wrong type: an id or colour held in a list, or text in a number field */
+await T.t('project-file-wrong-types-are-inert', async () => { const {p, errs, close} = await open(), h = H(p);
+  try {  /* close the browser even when main throws partway, or the suite never exits on the baseline run */
+  const d = JSON.parse(require('fs').readFileSync(path.join(__dirname, '..', 'data', 'legacy_project.json'), 'utf8'));
+  const bad = tag => `"/><img data-pwn="${tag}" src="x" onerror="window.__pwn=(window.__pwn||[]).concat('${tag}')">`;
+  const runId = ['r1' + bad('runid')];
+  d.runs[0].id = runId; d.runs[0].color = ['#123456' + bad('runcolor')]; d.gels[0].id = ['g1' + bad('gelid')];
+  d.nanodrop = [{id: 'nd1', name: 'Pool', a280: 1.2, conc: 1.2, dil: '2' + bad('ndil'), runId}];
+  await p.locator('#homeQuick').evaluate(e => e.click());
+  await p.setInputFiles('#projFile', {name: 'crafted.json', mimeType: 'application/json', buffer: Buffer.from(JSON.stringify(d))});
+  await p.waitForTimeout(3000);
+  const tl = await h.timeline(), r = tl.find(x => x.k.startsWith('run:'));
+  if (r) { await h.step(r.k); await p.waitForTimeout(800); }
+  const fired = await p.evaluate(() => ({pwn: window.__pwn || [], els: document.querySelectorAll('[data-pwn]').length}));
+  T.check('project-file-types.no-script-ran', !fired.pwn.length, JSON.stringify(fired.pwn));
+  T.check('project-file-types.no-element-injected', fired.els === 0, `${fired.els} injected elements`);
+  T.check('project-file-types.run-still-opens', !!r, JSON.stringify(tl.map(x => x.k)));
+  const [dl] = await Promise.all([p.waitForEvent('download'), p.click('#projSave')]);
+  const ex = JSON.parse(require('fs').readFileSync(await dl.path(), 'utf8')), run = (ex.runs || [])[0] || {}, nd = (ex.nanodrop || [])[0] || {};
+  T.check('project-file-types.saved-clean', typeof run.id === 'string' && !/[<>"]/.test(run.id) && !/[<>"]/.test(String(run.color)) && !/[<>"]/.test(String(nd.dil)), JSON.stringify([run.id, run.color, nd.dil]));
+  T.check('project-file-types.reference-follows-renamed-id', !!run.id && nd.runId === run.id, JSON.stringify({run: run.id, ndRun: nd.runId}));
+  T.check('project-file-types.no-page-errors', !errs.length, errs.join(' | '));
+  } finally { await close(); }
+});
+
 T.done(); })();
 
