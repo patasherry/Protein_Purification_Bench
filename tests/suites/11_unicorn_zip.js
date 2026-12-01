@@ -136,6 +136,16 @@ async function peaks(p, h){ const t = await h.peakTable(); if (!t.length) return
     T.check('nested raw Float32 UV peak', !!pk && Math.abs(pk.ve - 12) < 0.2, `expected ~12.0, got ${pk ? pk.ve : 'none'}`);
   });
 
+  await T.t('malformed nested manifest', async () => {
+    await p.reload();
+    await h.wait(900);
+    await h.newProject('Malformed UNICORN manifest');
+    await h.addRun({name: 'malformed_unicorn.zip', mimeType: 'application/zip', buffer: storedZip([{name: 'Folder/Chrom.1.Xml', data: '<Chromatogram><Curves></Chromatogram>'}])});
+    const tl = await h.timeline(), toasts = await h.toasts();
+    T.check('malformed manifest adds no run', !tl.some(x => /malformed unicorn/i.test(x.t)), JSON.stringify(tl));
+    T.check('malformed manifest names XML', toasts.some(t => /Chrom\.1\.Xml/.test(t) && /malformed XML/i.test(t)), toasts.join(' | '));
+  });
+
   await T.t('legacy res guidance', async () => {
     await p.reload();
     await h.wait(900);

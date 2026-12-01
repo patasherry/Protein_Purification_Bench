@@ -2628,7 +2628,9 @@ function netFloats(u8, dt){ if (!u8) return []; if (u8.length >= 27 && u8[0] ===
 async function isUnicornZip(f){ if (!/\.zip$/i.test(f.name)) return false; try { const m = zipList(new Uint8Array(await f.arrayBuffer())); return [...m.keys()].some(k => /(?:^|\/)[^/]*Chrom\.\d+\.Xml$/i.test(k)); } catch (e) { return false; } }
 async function parseUnicornZip(buf, fname){
   const m = zipList(new Uint8Array(buf)), cx = [...m.keys()].filter(k => /(?:^|\/)[^/]*Chrom\.\d+\.Xml$/i.test(k)).sort()[0]; if (!cx) return null;
-  const doc = new DOMParser().parseFromString(new TextDecoder().decode(await zipGet(m, cx)), 'text/xml'), kid = (el, t) => { const c = [...el.children].find(x => x.tagName === t); return c ? c.textContent : ''; };
+  const doc = new DOMParser().parseFromString(new TextDecoder().decode(await zipGet(m, cx)), 'text/xml');
+  if (doc.querySelector('parsererror') || doc.getElementsByTagName('parsererror').length > 0) return {bad: `${cx.split('/').pop()} is malformed XML`};
+  const kid = (el, t) => { const c = [...el.children].find(x => x.tagName === t); return c ? c.textContent : ''; };
   const curves = [], lost = []; let path = null, uvInfo = null, normNote = '';
   for (const c of doc.querySelectorAll('Curves > Curve')) { const nm = kid(c, 'Name'), yu = kid(c, 'AmplitudeUnit'), kind = curveKind(nm, yu); if (!['uv', 'uvpath', 'cond', 'grad', 'flow', 'temp'].includes(kind)) continue;
     const pts = [...c.querySelectorAll('CurvePoints > CurvePoint')], cp = pts.find(p => kid(p, 'IsFullResolution') === 'true') || pts[0], fn = cp ? kid(cp, 'BinaryCurvePointsFileName') : '';
