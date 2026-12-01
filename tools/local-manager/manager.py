@@ -4405,6 +4405,44 @@ def reclaim_pc_jobs(s, pc_age):
                 log(f'#{i["number"]}: moved from PC-only {q_lab} to {target} while PC is off')
 
 
+def reclaim_cloud_claude(now=None):
+    """`claude-cloud-running` is removed only by the Claude API worker's Ship step, so a runner that dies or a job GitHub drops left it
+    on the issue for good, and the worker never took the issue again (#1836). The job's limit is 100 minutes: after 2 hours with no
+    worker run in progress, a still-labelled issue goes back to `for-claude-code`, or is just cleared if it already has a PR."""
+    import calendar
+    now = now or time.time()
+    try:
+        held = issues('claude-cloud-running')
+    except Exception as e:
+        return log(f'reclaim_cloud_claude: {e}')
+    if not held:
+        return
+    try:
+        runs = gh(f'repos/{REPO}/actions/workflows/claude-api-worker.yml/runs?per_page=5').get('workflow_runs', [])
+        if any(r.get('status') in ('queued', 'in_progress', 'waiting') for r in runs):
+            return
+    except Exception:
+        return
+    for i in held:
+        n, lab = i['number'], {l['name'] for l in i['labels']}
+        try:
+            ev = [e for e in gh(f'repos/{REPO}/issues/{n}/events?per_page=100') if e.get('event') == 'labeled' and (e.get('label') or {}).get('name') == 'claude-cloud-running']
+        except Exception:
+            continue
+        if not ev:
+            continue
+        t = calendar.timegm(time.strptime(ev[-1]['created_at'], '%Y-%m-%dT%H:%M:%SZ'))
+        if now - t < 2 * 3600:
+            continue
+        if 'claude-cloud-done' in lab or has_pr(n):
+            label(n, remove=['claude-cloud-running'])
+            log(f'#{n}: claude-cloud-running already has a PR or is done, cleared stale label')
+            continue
+        label(n, add=['for-claude-code'], remove=['claude-cloud-running'])
+        post(n, f'The Claude API worker took this job {int((now - t) / 3600)} hours ago and no worker run is active now, so it has been put back in `for-claude-code`.' + SIGN.format(rv.MODEL))
+        log(f'#{n}: reclaimed stranded claude-cloud-running -> for-claude-code')
+
+
 def wake_leader():
     """Cloud: if the work queue has waiting jobs and queue-leader.yml is not already queued or running, dispatch it now."""
     if not CLOUD or DRY or not issues_q():
@@ -4503,6 +4541,7 @@ def one_pass():
         s.pop('oc_tried', None); s['oc_reset1'] = 1
     if not s.get('ag_reset1'):  # one-time: two good Antigravity jobs failed only at the push (fixed), so let them be tried again
         s.pop('ag_tried', None); s['ag_reset1'] = 1
+    reclaim_cloud_claude()  # the cloud worker's label goes stale whether or not the PC is on (#1836)
     if CLOUD:
         age = heartbeat(s)
         if age is not None and age < CLOUD_STANDBY:
