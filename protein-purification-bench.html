@@ -17231,6 +17231,7 @@ ORIGIN
      4261 gaagaatcag aggcaagatc tacgtggcag tctcgtgttg a
 //
 `;
+const EX_REV_FT = 150; /* mAU: the reverse IMAC flow-through plateau, set so the step recovers about 75% of the cleaved protein */
 function exRuns(){
   let seed = 20261130; const rnd = () => (seed = (seed*16807) % 2147483647)/2147483647, gn = () => { let s = 0; for (let k = 0; k < 6; k++) s += rnd(); return s - 3; };
   const g = (x, c, s) => Math.exp(-0.5*((x - c)/s)**2), sig = (x, c, w) => 1/(1 + Math.exp(-(x - c)/w));
@@ -17250,13 +17251,13 @@ function exRuns(){
   /* 2. reverse IMAC after SUMO protease: the cleaved protein flows through (B2 to B6), the His-SUMO tag and the protease bind and elute */
   const revB = v => v < 30 ? 4 : v < 40 ? 4 + 96*(v - 30)/10 : 100;
   const rev = csv({end: 50, dx: 0.05, inj: 0.5, pB: revB, cond: (v, b) => 30 + b*0.04,
-    uv: v => 10 + revB(v)*0.1 + 620*sig(v, 4, 0.5)*(1 - sig(v, 24, 0.8)) + 260*g(v, 35.5, 1.2) + 40*g(v, 37.5, 0.9),
+    uv: v => 10 + revB(v)*0.1 + EX_REV_FT*sig(v, 4, 0.5)*(1 - sig(v, 24, 0.8)) + 260*g(v, 35.5, 1.2) + 40*g(v, 37.5, 0.9),
     fr: [...tubes('B', 2, 26, 4), [26, 'Waste'], ...tubes('B', 30, 42, 2, 7), [42, 'Waste']],
     log: [[0, 'Method Run 11/25/2026 9:02:11 AM -08:00 Method: HisTrap_5mL_reverse Result: /DefaultHome/Example/Reverse_IMAC_001'], [0, '"Base CV, 4.83 {ml}, HisTrap FF crude, 5 ml"'], [0, 'Phase Equilibration'],
       [0.5, 'Phase Sample Application'], [26, 'Phase Wash'], [30, 'Phase Elution'], [40, 'Phase Hold'], [50, 'End of method']]});
   /* 3. SEC, Superdex 200 Increase 10/300 GL, isocratic: a small aggregate at the void, the protein at 13.3 mL, a little free tag at 17.4 mL */
   const sec = csv({end: 26, dx: 0.01, inj: 0, pB: () => 0, cond: () => 15.2,
-    uv: v => 1.5 + 9*g(v, 8.6, 0.25) + 410*g(v, 13.3, 0.42) + 14*g(v, 17.4, 0.4),
+    uv: v => 1.5 + 9*g(v, 8.6, 0.25) + 2550*g(v, 13.3, 0.42) + 14*g(v, 17.4, 0.4),
     fr: [...tubes('C', 8, 14, 0.5), ...tubes('D', 14, 20, 0.5), [20, 'Waste']],
     log: [[0, 'Method Run 11/26/2026 2:30:40 PM -08:00 Method: S200_Increase_10_300 Result: /DefaultHome/Example/SEC_S200_001'], [0, '"Base CV, 24.0 {ml}, Superdex 200 Increase 10/300 GL"'], [0, 'Phase Sample Application'], [0, 'Inject sample (loop), 0.5 ml'], [0.5, 'Phase Elution'], [26, 'End of method']]});
   return [['Example_IMAC_HisTrap_5mL_gradient_001.csv', imac], ['Example_Reverse_IMAC_HisTrap_5mL_001.csv', rev], ['Example_SEC_Superdex200_Increase_10_300_001.csv', sec]];
@@ -17271,7 +17272,6 @@ function exGelBlob(){
   const band = (i, mw, a, hgt) => { const X = x0 + i*(lw + gap), Y = ymw(mw), h = (hgt || 5) + 7*a, gr = x.createLinearGradient(0, Y - h, 0, Y + h);
     const col = al => `rgba(24,32,92,${(al*Math.min(1, a)).toFixed(3)})`; gr.addColorStop(0, col(0)); gr.addColorStop(0.5, col(0.92)); gr.addColorStop(1, col(0));
     x.fillStyle = gr; x.beginPath(); x.ellipse(X + lw/2, Y, lw/2 - 4, h, 0, 0, 2*Math.PI); x.fill(); };
-  EX_LANES.forEach((_, i) => { x.fillStyle = 'rgba(40,48,90,.35)'; x.fillRect(x0 + i*(lw + gap) + 3, top - 30, lw - 6, 10); });
   [[250, .5], [150, .55], [100, .6], [75, .85], [50, .65], [37, .7], [25, .6], [20, .55], [15, .5], [10, .45]].forEach(([m, a]) => band(0, m, a, 3));
   const crude = [[150, .3], [110, .28], [85, .42], [70, .45], [63.6, .4], [55, .32], [45, .5], [40, .4], [33, .45], [28, .32], [24, .36], [19, .3], [15, .26]];
   crude.forEach(([m, a]) => band(1, m, a, 4)); crude.forEach(([m, a]) => band(2, m, m === 63.6 ? 0.06 : a*0.95, 4));
@@ -17295,7 +17295,7 @@ async function openExampleProject(){
   const before = runs.length;
   await loadFiles(exRuns().map(([n, t]) => new File([t], n, {type: 'text/csv'})));
   const R = runs.slice(before);
-  const imA = '50 mM Tris-HCl pH 8.0, 300 mM NaCl, 20 mM imidazole', imB = '50 mM Tris-HCl pH 8.0, 300 mM NaCl, 500 mM imidazole', run = {mInst: 'ÄKTA pure 25', path: '0.2', mTemp: '4 °C'};
+  const imA = '50 mM Tris-HCl pH 8.0, 300 mM NaCl, 20 mM imidazole', imB = '50 mM Tris-HCl pH 8.0, 300 mM NaCl, 500 mM imidazole', run = {mInst: 'ÄKTA pure 25', path: '2', mTemp: '4 °C'};
   const set = [Object.assign({stepName: 'IMAC', shade: 'A8-A10', mBufA: imA, mBufB: imB, bufB: '500 mM imidazole', mFlow: '5', mFrac: '2', note: 'SUMO protease, 4 °C overnight'}, run),
     Object.assign({stepName: 'Reverse IMAC', shade: 'B2-B6', poolCap: 'Flow-through', mBufA: imA, mBufB: imB, bufB: '500 mM imidazole', mFlow: '5', mFrac: '4'}, run),
     Object.assign({stepName: 'Size exclusion', shade: 'C11-D1', mBufA: '20 mM HEPES pH 7.5, 150 mM NaCl, 1 mM TCEP', mFlow: '0.5', mFrac: '0.5'}, run)];
@@ -17305,9 +17305,11 @@ async function openExampleProject(){
   await addGelFiles([new File([await exGelBlob()], 'Example_SDS-PAGE.png', {type: 'image/png'})]);
   const G = gels[gels.length - 1];
   if (G && R.length === 3) { G.nLanes = EX_LANES.length; G.labels = EX_LANES.join(', '); G.name = 'SDS-PAGE, all steps';
-    G.assign = ['marker', 'lysis', R[0].id, R[0].id, R[0].id, R[0].id, 'cleave', R[1].id, R[1].id, R[2].id, R[2].id, R[2].id]; G.stain = 'coomassie_g250'; processGel(G); }
-  addNanoDrop(parseNanoDrop('Sample Name\tA280\tA260/A280\nIMAC pool A8-A10\t4.10\t0.58\nReverse IMAC flow-through\t1.20\t0.57\nSEC pool C11-D1\t2.35\t0.56\n'), 'Example_NanoDrop.tsv');
+    G.assign = ['marker', R[0].id, R[0].id, R[0].id, R[0].id, R[0].id, 'cleave', R[1].id, R[1].id, R[2].id, R[2].id, R[2].id]; G.stain = 'coomassie_g250'; processGel(G); }
+  addNanoDrop(parseNanoDrop('Sample Name\tA280\tA260/A280\nIMAC pool A8-A10\t4.10\t0.58\nReverse IMAC pool B2-B6\t0.67\t0.57\nSEC pool C11-D1\t6.80\t0.56\n'), 'Example_NanoDrop.tsv');
   renderList(); syncControls(); render(); selectStep('figure'); await flushSave(true);
+  { const tb = $('#toast'); if (tb) tb.replaceChildren(); }
+  if (innerWidth < 700) { const pp = $('#paper'); if (pp) pp.scrollIntoView({block: 'start'}); }
   toast('Example project opened. Every value in it is invented, so look round, change anything, or delete it from All projects.');
 }
 
