@@ -1436,7 +1436,7 @@ button,input,select,textarea{font-family:inherit}
       <p class="hint">Drag across the chromatogram to integrate a region, or click Detect peaks under the figure. Gaussian fit splits overlapping peaks over one shared baseline. Standard ÄKTA U9-M/U9-L and start UV cells are 2 mm (0.2 cm).</p>
     </section>
 
-    <section class="grp optsec" id="secPanel" data-for="run workflow overlay cal">
+    <section class="grp optsec" id="secPanel" data-for="run overlay cal">
       <h2>Size exclusion (SEC)</h2>
       <div class="row">
         <label class="f">Column<select id="sec-col" data-sec="col"></select></label>
@@ -12113,13 +12113,13 @@ function buildNDSVG(only, info){
 }
 
 /* ---------- SEC panel ---------- */
-/* the calibration the panel edits: the current SEC run's, the overlay's, the calibration figure's, or the first SEC run's */
+/* the calibration the panel edits: the current SEC run's, the overlay's, or the calibration figure's */
 function activeCal(){
   const f = curFig(), L = secCals();
   if (f && f.kind === 'run' && isSec(f.run)) return secCalFor(f.run);
   if (f && f.kind === 'cal') return f.cal;
   if (f && f.kind === 'overlay') { let c = L.find(x => x.id === opt.ovSecCal); if (!c || c.unit !== 'min') { c = L.find(x => x.unit === 'min') || null; if (!c) { c = newSecCal('custom', 'min'); c.name = 'Analytical SEC'; L.push(c); } opt.ovSecCal = c.id; saveOpt(); } return c; }
-  const r = runs.find(isSec); return r ? secCalFor(r) : (L[0] || null);
+  return null;
 }
 let lastSecRunId = '';
 function scrollPanelTo(el){
@@ -12136,7 +12136,7 @@ function openSecSettings(runId){
 function renderSec(){
   const panel = $('#secPanel'); if (!panel) return; const f = curFig(), kind = f ? f.kind : 'overlay';
   if (kind === 'run' && f.run && isSec(f.run)) lastSecRunId = f.run.id;
-  const show = kind === 'cal' || (kind === 'overlay' && traces.some(t => !t.ex)) || (kind === 'run' && isSec(f.run)) || (kind === 'workflow' && runs.some(isSec));
+  const show = kind === 'cal' || (kind === 'overlay' && traces.some(t => !t.ex)) || (kind === 'run' && isSec(f.run));
   panel.hidden = !show; if (!show) return;
   const c = activeCal(); if (!c) return; const L = secCals();
   $('#sec-cal').innerHTML = L.map(x => `<option value="${x.id}" ${x.id === c.id ? 'selected' : ''}>${esc(x.name)} (${esc(x.unit)})</option>`).join('');
