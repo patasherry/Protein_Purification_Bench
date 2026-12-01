@@ -80,7 +80,7 @@ try:
         if method == 'GET' and path.endswith('/pulls?state=open&per_page=50'):
             return [{'number': 1649, 'head': {'sha': 'bd475ec524'}, 'title': 'Dir system', 'body': 'Closes #1647', 'labels': [{'name': 'ready-for-lead'}]}]
         if method == 'GET' and '/issues/1649/comments' in path:
-            return [{'body': '<!-- test-suite-report -->\n### ✅ No regressions\n'}]
+            return [{'user': {'login': 'github-actions[bot]'}, 'author_association': 'CONTRIBUTOR', 'body': '<!-- test-suite-report -->\n### ✅ No regressions\n'}]  # the real report's author, now that untrusted comments are filtered
         if method == 'GET' and path.endswith('/issues/1647'):
             return {'number': 1647, 'title': 'Dir', 'body': 'Spec', 'labels': [{'name': 'owner-approved'}, {'name': 'from-patrick'}]}
         if method == 'POST' and path.endswith('/issues/1649/comments'):
