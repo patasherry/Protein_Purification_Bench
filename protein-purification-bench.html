@@ -6384,7 +6384,7 @@ function buildWorkflow(){
   if (!pre.length) return yieldLine(fit(list, cfg, PAGE));
   /* side by side, the upstream steps stay in the same row when it still fits the width */
   if (opt.wfLayout === 'row') { const one = composeRuns(pre.concat(list), cfg); if (one.geo && (one.geo.W0 || one.geo.W) <= cfg.W*1.08) return yieldLine(one); }
-  /* otherwise construct, expression and lysis form a band across the top, with an elbow arrow down into the first column */
+  /* otherwise construct, expression and lysis form a band across the top, with an arrow down into the first column (straight when it can be, #1921) */
   const fs = fontSize(), bandH = fs*5;
   const top = composeRuns(pre, Object.assign({}, cfg, {layout: 'row', raw: true, bandH}));
   if (!list.length) return composeRuns(pre, Object.assign({}, cfg, {layout: 'row', bandH}));
@@ -6397,7 +6397,10 @@ function buildWorkflow(){
   out.push(top.body, `<g transform="translate(0 ${r2(oy)})">${bot.body}</g>`);
   if (cfg.arrows) { const lp = top.geo.pos[top.geo.pos.length - 1], fp = bot.geo.pos[0], xa = lp.x + lp.w/2, xb = fp.x + fs*0.4, y1 = top.geo.H - fs*0.1, y2 = oy + fp.y + fs*0.1, ym = y1 + vgap*0.42;
     const note = String(pre[pre.length - 1].note || '').trim();
-    out.push(`<g fill="#000000" stroke="#000000"><path d="M${r2(xa)} ${r2(y1)}V${r2(ym)}H${r2(xb)}V${r2(y2 - 5)}" fill="none" stroke-width="1"/><path d="M${r2(xb)} ${r2(y2)}L${r2(xb - 2.6)} ${r2(y2 - 5)}L${r2(xb + 2.6)} ${r2(y2 - 5)}Z" stroke="none"/>${note ? `<text x="${r2(xb + fs*0.6)}" y="${r2(ym - 3)}" text-anchor="start" stroke="none" fill="#444444" font-size="${r2(fs*0.8)}">${esc(note)}</text>` : ''}</g>`); }
+    /* #1921: straight down when the band's last panel spans the point the arrow lands on (a full-width Construct band); a stepped route only
+       when no straight drop can connect them, because the first panel was dragged out from under the band or the last band panel sits to one side */
+    const straight = xb >= lp.x && xb <= lp.x + lp.w;
+    out.push(`<g fill="#000000" stroke="#000000"><path d="M${r2(straight ? xb : xa)} ${r2(y1)}${straight ? '' : `V${r2(ym)}H${r2(xb)}`}V${r2(y2 - 5)}" fill="none" stroke-width="1"/><path d="M${r2(xb)} ${r2(y2)}L${r2(xb - 2.6)} ${r2(y2 - 5)}L${r2(xb + 2.6)} ${r2(y2 - 5)}Z" stroke="none"/>${note ? `<text x="${r2(xb + fs*0.6)}" y="${r2(ym - 3)}" text-anchor="start" stroke="none" fill="#444444" font-size="${r2(fs*0.8)}">${esc(note)}</text>` : ''}</g>`); }
   out.push('</svg>');
   const geo = {W, H, comp: true, chart: null, gelBoxes: top.geo.gelBoxes.concat(bot.geo.gelBoxes.map(b => Object.assign({}, b, {y: b.y + oy}))), zoomInsets: (top.geo.zoomInsets || []).concat((bot.geo.zoomInsets || []).map(z => Object.assign({}, z, {oy: (z.oy || 0) + oy}))), widened: bot.geo.widened || top.geo.widened, taller: bot.geo.taller, fitted: bot.geo.fitted, band: true, pos: top.geo.pos.concat(bot.geo.pos.map(q => Object.assign({}, q, {y: q.y + oy})))};
   return yieldLine({svg: out.join(''), geo});
