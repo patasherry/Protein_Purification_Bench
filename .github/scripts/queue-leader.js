@@ -16,8 +16,7 @@
 //   5. Job cards: a queued issue that names no check is held as `needs-plan` before any worker starts it.
 // State lives on the issue labels. The per-issue JSON state comment went with the sessions.
 const AG_TAKES_APP = process.env.AG_TAKES_APP !== '0';
-// `queued` was called `jules-queue` until 2026-11-12. Both are read so nothing in flight is stranded; only the
-// new name is ever written. Drop QUEUE_OLD once no open issue carries it.
+// `queued` was called `jules-queue` until 2026-11-12. The old name was read during the transition and dropped on 2026-11-30, once no open issue carried it (#1852).
 const L = {queue: 'queued', fail: 'needs-coordinator', triage: 'needs-triage', parked: 'parked', plan: 'needs-plan', mine: 'from-patrick', status: 'status-page'};
 const TRACKERS = new Set([17, 222, 782]);  // the improvement plan, the Direction board and the Claude Science inbox are standing issues, not work
 const BIG_CHARS = 2500, STUCK_DAYS = 3, DONE_DAYS = 14, SCORE_DAYS = 7;
@@ -29,8 +28,7 @@ const PARK_LOW = 3, PARK_WAIT_DAYS = 2, PARK_PER_DAY = 2, KEEP = 'keep-parked';
 /* #1838: the system made work for itself faster than it drained. At most this many follow-up issues are filed from merged PRs per 7 days. */
 const MACHINE_PER_WEEK = 10;
 /* a label that says whose move it is. An open issue with none of these, and no open PR, is invisible to every worker. */
-const isState = l => /^(for-|needs-|awaiting-|relay|paste-)/.test(l) || /-running$/.test(l) || ['queued', 'jules-queue', 'parked', 'ux-report', 'ready-for-lead', 'status-page', 'board-tracker', 'pitches-ready'].includes(l);
-const QUEUE_OLD = 'jules-queue';
+const isState = l => /^(for-|needs-|awaiting-|relay|paste-)/.test(l) || /-running$/.test(l) || ['queued', 'parked', 'ux-report', 'ready-for-lead', 'status-page', 'board-tracker', 'pitches-ready'].includes(l);
 /* Issue templates, AGENTS.md and workflows are never auto-merged (security fix, 2026-11-27): templates grant labels, and
    AGENTS.md is the rulebook every agent obeys. Changes to them go to the coordinator. */
 const SAFE = f => /^(tests\/|docs\/)/.test(f) || f === 'README.md' || f === 'tests/README.md';
@@ -60,10 +58,7 @@ module.exports = async ({github, context, core}) => {
     await github.rest.actions.createWorkflowDispatch({owner, repo, workflow_id: 'cloud-manager.yml', ref: 'main'}); woke = true; say('started the cloud manager');
   } catch (e) { say(`could not start the cloud manager: ${e.message}`); } };
   const issues = async label => (await github.paginate(github.rest.issues.listForRepo, {owner, repo, state: 'open', labels: label, per_page: 100})).filter(i => !i.pull_request);
-  /* the queue under either name, newest name first, without duplicates */
-  const queued = async () => { const seen = new Map();
-    for (const name of [L.queue, QUEUE_OLD]) for (const i of await issues(name)) if (!seen.has(i.number)) seen.set(i.number, i);
-    return [...seen.values()]; };
+  const queued = async () => issues(L.queue);
   const ensureLabels = async () => { const have = new Set((await github.paginate(github.rest.issues.listLabelsForRepo, {owner, repo, per_page: 100})).map(l => l.name));
     const want = {[OUTSIDE]: 'B60205', [VETTED]: '0E8A16', [L.queue]: '0E8A16', [L.fail]: 'D93F0B', [L.triage]: 'C5DEF5', [L.parked]: 'EEEEEE', [KEEP]: 'EEEEEE', [HAND]: 'BFD4F2', [L.plan]: 'FBCA04', [L.status]: '1D76DB', 'board-tracker': '5319E7', 'pitches-ready': 'FBCA04'};
     for (const [name, color] of Object.entries(want)) if (!have.has(name)) await github.rest.issues.createLabel({owner, repo, name, color}); };
@@ -96,7 +91,7 @@ module.exports = async ({github, context, core}) => {
   const hasCheck = b => /(\*\*|#+\s*)check\b/i.test(b) || /fails? on main/i.test(b) || /node tests\/suites\//i.test(b) || /reproduce command/i.test(b) || /check id/i.test(b);
   for (const i of await queued()) { const ls = labels(i);
     if (ls.includes(L.mine) || hasCheck(i.body || '')) continue;
-    await setLabels(i.number, [L.plan], [L.queue, QUEUE_OLD]);
+    await setLabels(i.number, [L.plan], [L.queue]);
     await github.rest.issues.createComment({owner, repo, issue_number: i.number, body: 'Held before any worker starts it: this issue does not say which check proves the job is done. It needs a **Check** line in the job-card form (`.github/ISSUE_TEMPLATE/job.md`): the one UI-level check that fails on main and passes after the change. Once the issue text has it, add the `queued` label again.'});
     say(`#${i.number}: no check named, held for a plan`); }
   /* an issue a worker handed back (ag-returned), one held in needs-plan/parked/needs-owner, or one already routed, is not the leader's to act on */
@@ -105,7 +100,7 @@ module.exports = async ({github, context, core}) => {
   if (agAvailable) {
     for (const i of await queued()) {
       if (!routable(i)) continue;
-      await setLabels(i.number, ['for-antigravity'], [L.queue, QUEUE_OLD]);
+      await setLabels(i.number, ['for-antigravity'], [L.queue]);
       await github.rest.issues.createComment({owner, repo, issue_number: i.number,
         body: 'Routed to the Google Antigravity agent, which takes the coding work. If it cannot take this one, the local manager hands it back to the queue, where the Antigravity CLI and Codex pick jobs up on the owner\'s PC.'});
       say(`#${i.number}: routed to Antigravity`);
@@ -178,14 +173,14 @@ module.exports = async ({github, context, core}) => {
          touch it no further until the owner adds owner-vetted */
       if (!allowed(i)) {
         if (!ls.includes(OUTSIDE)) {
-          const drop = ls.filter(l => l === L.mine || l === 'owner-approved' || l === 'board-approved' || l === L.queue || l === QUEUE_OLD || /^for-/.test(l));
+          const drop = ls.filter(l => l === L.mine || l === 'owner-approved' || l === 'board-approved' || l === L.queue || /^for-/.test(l));
           await setLabels(i.number, [OUTSIDE, L.parked, KEEP], drop);
           await github.rest.issues.createComment({owner, repo, issue_number: i.number, body: 'Thanks for the report. Issues from outside the project are not picked up by the automation. The owner will read it and decide.'});
           say(`#${i.number}: from an outside author, parked for the owner`); }
         i.labels = ls.filter(l => l !== L.mine && l !== 'owner-approved' && l !== L.queue).concat([OUTSIDE, L.parked, KEEP]); continue; }
       const others = ls.filter(l => isState(l) && l !== L.parked && l !== L.triage);
       if (ls.includes('owner-declined')) {
-        const drop = ls.filter(l => l === L.parked || l === L.queue || l === QUEUE_OLD);
+        const drop = ls.filter(l => l === L.parked || l === L.queue);
         if (drop.length) await setLabels(i.number, [], drop);
         await github.rest.issues.update({owner, repo, issue_number: i.number, state: 'closed', state_reason: 'not_planned'});
         i.state = 'closed'; say(`#${i.number}: owner-declined, closed as not_planned`); continue;
@@ -256,7 +251,7 @@ module.exports = async ({github, context, core}) => {
       if (ls.includes('for-antigravity')) return ['work', 'With Antigravity'];
       if (ls.some(l => ['for-codex', 'for-claude-code', 'for-claude-first', 'for-claude-cloud', 'for-copilot'].includes(l))) return ['work', 'With the retry workers'];
       if (ls.includes(L.queue) && ls.includes('ag-returned')) return ['work', 'Queued for the PC: Antigravity handed it back'];
-      if (ls.includes(L.queue) || ls.includes('jules-queue')) return ['work', 'Queued'];
+      if (ls.includes(L.queue)) return ['work', 'Queued'];
       if (ls.includes('awaiting-parts')) return ['work', 'Split into jobs, being worked on in order'];
       if (ls.includes('needs-previous')) return ['work', 'Waits for the part before it'];
       if (ls.includes(L.parked)) return ['parked', 'Parked'];
