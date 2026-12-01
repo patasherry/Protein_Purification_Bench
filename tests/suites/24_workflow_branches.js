@@ -403,4 +403,33 @@ const {open, H, suite, src, DATA, path, fs} = require('../lib/harness');
     } finally { await close(); }
   });
 
+  /* #1921: with a construct, the steps above the runs form a band, and its arrow into the first column is a straight drop
+     when the band spans the point it lands on. It used to turn twice (down, across, down) in a figure nobody had touched.
+     Read from the saved SVG: the downward arrowhead, then the shaft that ends at it. */
+  await T.t('band-arrow-straight', async () => { const {p, errs, close} = await open(), h = H(p);
+    try {
+      await h.newProject('Band arrow'); await h.gb(src('gb')); for (const k of ['his', 'ortho', 'q']) await h.addRun(src(k));
+      await openWf(p); await layout(p, 'row');
+      const shaftOf = svg => p.evaluate(t => { const d = new DOMParser().parseFromString(t, 'image/svg+xml'), num = s => s.match(/-?\d+(?:\.\d+)?/g).map(Number);
+        const heads = [...d.querySelectorAll('path')].map(e => e.getAttribute('d') || '').filter(x => /^M[\d.\s-]+L[\d.\s-]+L[\d.\s-]+Z$/.test(x)).map(num)
+          .filter(v => Math.abs(v[3] - (v[1] - 5)) < 0.05 && Math.abs(v[5] - (v[1] - 5)) < 0.05 && Math.abs(v[2] - (v[0] - 2.6)) < 0.05); // pointing down
+        const out = heads.map(([x, y]) => { const sh = [...d.querySelectorAll('path')].map(e => e.getAttribute('d') || '').find(x2 => { const m = x2.match(/V(-?[\d.]+)$/); return m && Math.abs(+m[1] - (y - 5)) < 0.05; });
+          return {x, y, d: sh || ''}; });
+        return out; }, svg);
+      const a = (await shaftOf(await h.exportSvg())).filter(q => q.d);
+      T.check('band-arrow: found in the saved figure', a.length === 1, JSON.stringify(a));
+      T.check('band-arrow: straight drop by default', a.length === 1 && !/H/.test(a[0].d) && (a[0].d.match(/V/g) || []).length === 1, JSON.stringify(a));
+      /* moved: the Construct panel dragged right no longer covers the point the arrow lands on, so the arrow turns; Reset position straightens it again */
+      const P = (await boxes(p))[0]; await p.mouse.click(P.l + 30, P.t + 20); await h.wait(250);
+      await p.mouse.move(P.l + 30, P.t + 20); await p.mouse.down(); await p.mouse.move(P.l + 40, P.t + 20, {steps: 3}); await p.mouse.move(P.l + 110, P.t + 20, {steps: 6}); await p.mouse.up(); await h.wait(400);
+      const b = (await shaftOf(await h.exportSvg())).filter(q => q.d);
+      T.check('band-arrow: turns once the band panel is moved off it', b.length === 1 && /H/.test(b[0].d), JSON.stringify({before: a, after: b}));
+      const rs = p.locator('#wfTool [data-wf=reset]'); if (!(await rs.isVisible().catch(() => false))) { await p.mouse.click(P.l + 110, P.t + 20); await h.wait(250); }
+      await rs.click(); await h.wait(400);
+      const c = (await shaftOf(await h.exportSvg())).filter(q => q.d);
+      T.check('band-arrow: straight again after Reset position', c.length === 1 && !/H/.test(c[0].d), JSON.stringify(c));
+      T.check('band-arrow: no page errors', !errs.length, errs.join(' | '));
+    } finally { await close(); }
+  });
+
   T.done(); })();
