@@ -2460,7 +2460,7 @@ function parseRunTime(s){
 function parseAkta(text, fname){
   const lines = text.split(/\r\n|\n|\r/); let u = -1, d = ',';
   for (let i=0;i<Math.min(50, lines.length);i++) for (const dd of [',', '\t', ';']) {
-    const h = csvSplit(lines[i], dd).map(clean), x = h.findIndex(s => /^(ml|min)$/i.test(s)), ch = h.findIndex(s => /^channel$/i.test(s)), val = h.findIndex(s => /^value$/i.test(s));
+    const h = csvSplit(lines[i], dd).map(clean), x = h.findIndex(s => /^(ml|min|µl|ul)$/i.test(s)), ch = h.findIndex(s => /^channel$/i.test(s)), val = h.findIndex(s => /^value$/i.test(s));
     if (x < 0 || ch < 0 || val < 0) continue;
     const byName = new Map();
     for (let j=i+1;j<lines.length;j++) { const f = csvSplit(lines[j], dd), name = clean(f[ch] || ''), xi = toNumInfo(f[x] || '', dd !== ',');

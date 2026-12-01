@@ -324,5 +324,66 @@ async function ansiMicro() {
     }
   });
 
+  /* #1915: Recognize microlitre volume units in long-format ÄKTA CSV exports */
+  await T.t('long_format_microlitre_units', async () => {
+    const {p, errs, close} = await open(), h = H(p);
+    try {
+      p.setDefaultTimeout(15000);
+      await h.newProject('long-format microlitres');
+
+      const utf8Csv = [
+        'µl,Channel,Value',
+        '100,UV 1_280,5.0',
+        '200,Fraction,F1',
+        '200,UV 1_280,8.0',
+        '300,UV 1_280,12.0'
+      ].join('\n');
+      await p.setInputFiles('#file', {
+        name: 'long_format_micro_utf8.csv',
+        mimeType: 'text/csv',
+        buffer: Buffer.from(utf8Csv, 'utf8')
+      });
+      await p.waitForTimeout(800);
+
+      const tl = await h.timeline();
+      const hasRun = tl.some(s => /^run:/.test(s.k));
+      T.check('long_format_micro/utf8-timeline-run', hasRun,
+        `Expected timeline to include run step, got: ${tl.map(s => s.k).join(',')}`);
+
+      const texts = await h.svgTexts();
+      const hasF1 = texts.some(t => t.t.includes('F1'));
+      T.check('long_format_micro/utf8-fraction-visible', hasF1,
+        `Expected fraction label F1 in SVG texts, got: ${texts.map(t => t.t).join(', ')}`);
+
+      const asciiCsv = [
+        'ul,Channel,Value',
+        '100,UV 1_280,5.0',
+        '200,Fraction,F2',
+        '200,UV 1_280,8.0',
+        '300,UV 1_280,12.0'
+      ].join('\n');
+      await p.setInputFiles('#file', {
+        name: 'long_format_micro_ascii.csv',
+        mimeType: 'text/csv',
+        buffer: Buffer.from(asciiCsv, 'utf8')
+      });
+      await p.waitForTimeout(800);
+
+      const tlAscii = await h.timeline();
+      const runCount = tlAscii.filter(s => /^run:/.test(s.k)).length;
+      T.check('long_format_micro/ascii-timeline-run', runCount >= 2,
+        `Expected at least 2 runs in timeline, got: ${tlAscii.map(s => s.k).join(',')}`);
+
+      const textsAscii = await h.svgTexts();
+      const hasF2 = textsAscii.some(t => t.t.includes('F2'));
+      T.check('long_format_micro/ascii-fraction-visible', hasF2,
+        `Expected fraction label F2 in SVG texts, got: ${textsAscii.map(t => t.t).join(', ')}`);
+
+      T.check('long_format_micro/no-errors', errs.length === 0, errs.join(' | '));
+    } finally {
+      await close();
+    }
+  });
+
   T.done();
 })();
