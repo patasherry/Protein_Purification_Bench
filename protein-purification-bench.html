@@ -318,7 +318,12 @@ header.top h1{font-size:17px;font-weight:600;margin:0;letter-spacing:-.015em;dis
 header.top h1 svg{flex:none;color:var(--accent)}
 header.top p{margin:0;color:var(--muted);font-size:13px}
 /* frame: the settings column scrolls on its own so the figure never leaves the screen */
-.app{max-width:1480px;margin:0 auto;display:grid;grid-template-columns:minmax(300px,368px) minmax(0,1fr);gap:22px;align-items:start}
+.app{max-width:1480px;margin:0 auto;display:grid;grid-template-columns:minmax(260px,var(--panel-w,368px)) 22px minmax(0,1fr);gap:0;align-items:start}
+.app.panel-collapsed{grid-template-columns:40px minmax(0,1fr);gap:22px}
+.app.panel-collapsed #panelResize{display:none}
+.panel-resizer{position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);align-self:stretch;max-height:calc(100dvh - 84px);width:12px;margin-left:-4px;cursor:col-resize;touch-action:none;user-select:none;display:grid;place-items:center;border-radius:6px;z-index:2}
+.panel-resizer::before{content:"";width:3px;height:36px;border-radius:2px;background:transparent;transition:background-color .12s}
+.panel-resizer:hover::before,.panel-resizer:focus-visible::before,.panel-resizer.dragging::before{background:var(--accent)}
 .panel{display:grid;background:linear-gradient(var(--panel) 40%,transparent) top/100% 28px no-repeat local,linear-gradient(transparent,var(--panel) 60%) bottom/100% 28px no-repeat local,radial-gradient(farthest-side at 50% 0,var(--edge),transparent) top/100% 10px no-repeat scroll,radial-gradient(farthest-side at 50% 100%,var(--edge),transparent) bottom/100% 10px no-repeat scroll,var(--panel);border:1px solid var(--line);border-radius:12px;position:sticky;top:calc(env(safe-area-inset-top,0px) + 12px);max-height:calc(100dvh - 84px);overflow:auto;overscroll-behavior:contain;scrollbar-width:thin;scrollbar-color:var(--sb) transparent}
 .stackf{display:grid;gap:10px}
 .grp{padding:14px 16px 16px;display:grid;gap:11px;border-top:1px solid var(--line)}
@@ -374,7 +379,9 @@ body:not(.secstds) .secstd{display:none!important}
 body.proj:not(.moreopen) #panel > .optsec{display:none!important}
 body.proj #panel[data-cal="1"] > #secPanel{display:grid!important}
 body.proj.searching #panel > .optsec:not([hidden]):not(.srchmiss),body.proj.searching #list .trace:not(.srchmiss){display:grid!important}
-.psearch{padding:4px 10px 0;order:-2}.psearch input{width:100%;box-sizing:border-box}.psearch #searchEmpty{padding:8px 2px 2px}
+.psearch{padding:4px 10px 0;order:-2}.psearch-row{display:flex;align-items:center;gap:6px}.psearch input{flex:1;min-width:0;width:100%;box-sizing:border-box}.psearch #searchEmpty{padding:8px 2px 2px}
+.panel-tog{width:32px;height:32px;flex:none;border-color:var(--line2);background:var(--field);color:var(--muted);border-radius:var(--r-s)}
+@media (min-width:881px){#panel.is-collapsed{overflow:hidden;padding:0}#panel.is-collapsed > :not(.psearch),#panel.is-collapsed #panelSearch,#panel.is-collapsed #searchEmpty{display:none!important}#panel.is-collapsed .psearch{padding:4px}#panel.is-collapsed .psearch-row{justify-content:center}#panel.is-collapsed .panel-tog .pt-arr{transform:scaleX(-1);transform-origin:9.5px 8px}}
 .srchmiss{display:none!important}
 details.more{border-top:1px dashed var(--line);padding-top:8px}
 details.more > summary{cursor:pointer;font-size:12px;color:var(--muted)}
@@ -700,7 +707,8 @@ dialog.cl-archive-dlg::backdrop{display:none}
 .toast .pill::after{content:"\00d7";margin-left:10px;font-size:16px;line-height:1;opacity:.75}
 .toast .pill:focus-visible{outline:2px solid var(--bg);outline-offset:2px}
 @media (max-width:880px){
-  .app{grid-template-columns:minmax(0,1fr);gap:16px}
+  .app,.app.panel-collapsed{grid-template-columns:minmax(0,1fr);gap:16px}
+  #panelToggle,#panelResize{display:none!important}
   .panel{position:static;max-height:none;overflow:visible;background:var(--panel)}
   .stage{display:contents}
   .stage > *{order:-1;min-width:0}
@@ -809,7 +817,7 @@ button,input,select,textarea{font-family:inherit}
   :root,:root[data-theme="dark"]{--bg:#fff;--panel:#fff;--ink:#000;--muted:#333;--line:#ccc;--line2:#999;--paper:#fff;color-scheme:light}
   body{background:#fff;color:#000;padding:0;margin:0}
   header.top{position:static;border-bottom:1px solid #ccc;padding:4px 0 8px;background:#fff}
-  header.top .top-act,#projSettings,#rawPanel,#openDirBtn,aside#panel,#figtabs,#nextBar,#markPrompt,#wfTool,#wfSelBox,#dragBox,#readout,.canvas-foot .export,#toast,#sumMore,#sumCsv,#methodsCopy,#methodsGaps,#bandCsv,#intAuto,#intClear,#intMore,#intCsv,.intp-head .btns,.itab .xbtn,.zoom-inset-handles{display:none!important}
+  header.top .top-act,#projSettings,#rawPanel,#openDirBtn,aside#panel,#panelResize,#figtabs,#nextBar,#markPrompt,#wfTool,#wfSelBox,#dragBox,#readout,.canvas-foot .export,#toast,#sumMore,#sumCsv,#methodsCopy,#methodsGaps,#bandCsv,#intAuto,#intClear,#intMore,#intCsv,.intp-head .btns,.itab .xbtn,.zoom-inset-handles{display:none!important}
   .app:not([hidden]){display:block;max-width:none;padding:0;margin:0}
   main.stage{display:block}
   .canvas,.paper,.intp{border:0;box-shadow:none;background:#fff;padding:6px 0;overflow:visible}
@@ -953,7 +961,7 @@ button,input,select,textarea{font-family:inherit}
 
 <div class="app">
   <aside class="panel" id="panel">
-    <div class="psearch"><input type="search" id="panelSearch" placeholder="Search settings/data/files" aria-label="Search settings" autocomplete="off"><p class="hint" id="searchEmpty" hidden>No matching settings, traces or readings.</p></div>
+    <div class="psearch"><div class="psearch-row"><input type="search" id="panelSearch" placeholder="Search settings/data/files" aria-label="Search settings" autocomplete="off"><button type="button" class="icon panel-tog" id="panelToggle" aria-controls="panel" aria-expanded="true" aria-label="Collapse side menu" title="Collapse side menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M6 2.5v11"/><path class="pt-arr" d="M10.5 6 8.5 8l2 2"/></svg></button></div><p class="hint" id="searchEmpty" hidden>No matching settings, traces or readings.</p></div>
     <section class="grp steps" id="stepsPanel" hidden>
       <h2>Steps<span class="steps-prog" id="stepsProg"></span></h2>
       <ol class="tl" id="tl"></ol>
@@ -1405,7 +1413,7 @@ button,input,select,textarea{font-family:inherit}
       </details>
     </section>
 
-    <section class="grp optsec" data-for="run workflow">
+    <section class="grp optsec" data-for="run">
       <h2>Peak integration</h2>
       <label class="f">Peak areas from
         <select id="o-intMethod" data-opt="intMethod">
@@ -1850,7 +1858,7 @@ button,input,select,textarea{font-family:inherit}
       <p class="hint">Settings are remembered in this browser. Restoring the defaults keeps your data, gels, SEC calibrations and known-protein list.</p>
     </section>
   </aside>
-
+  <div class="panel-resizer" id="panelResize" role="separator" aria-orientation="vertical" aria-controls="panel" aria-label="Resize side menu" aria-valuemin="260" aria-valuemax="520" aria-valuenow="368" tabindex="0" title="Drag or use Left and Right arrow keys to resize side menu"></div>
   <main class="stage">
     <section class="canvas" aria-label="Figure">
     <div class="figtabs" id="figtabs" role="tablist" aria-label="Figures" hidden></div>
@@ -2003,7 +2011,7 @@ const DEF = {pdbCode:'', protSeq:'', protSrc:'', tagSeq:'', tagPos:'N', mode:'ov
   intMethod:'gauss', poolStyle:'band', poolColor:'#E69F00', poolAlpha:0.3, intBase:'line', intLabel:'num', intProm:5, intFill:true, eps:'', extinction:'', epsMode:'auto', cysOx:false, path:2,
   wfLayout:'row', wfYield:false, runCond:'short', wfTitle:'step', wfFit:true, noGelSlot:false, wfW:7.2, wfH:2.2, wfPad:'', wfGelH:1.3, wfLetters:true, wfGels:true, wfGelFull:false, wfFull:false, wfArrows:true, gelFrame:true, ladder:'biorad',
   zoomMode:false, zoomInset:false, zoomInsetPos:'tr', zoomInsetSize:0.4, zoomInsetW:0, zoomInsetH:0, zoomInsetX:null, zoomInsetY:null, zoomWinA:'', zoomWinB:'',
-  preset:'single', w:3.5, h:2.6, fs:8, lw:0.75, font:'Arial', palette:'okabe', bg:true, dpi:600, uiTheme:'auto', qcPassport:false, tidy16:false};
+  preset:'single', w:3.5, h:2.6, fs:8, lw:0.75, font:'Arial', palette:'okabe', bg:true, dpi:600, uiTheme:'auto', panelW:368, panelHidden:false, qcPassport:false, tidy16:false};
 const RANGE = ['xmin','xmax','ymin','ymax','zoomWinA','zoomWinB'];
 /* Native E. coli proteins commonly co-purified by IMAC (Bolanos-Garcia & Davies 2006, Table 1), DnaK, and common purification additives.
    Sizes are calculated masses in kDa; "app" is an apparent SDS-PAGE size where a protein is known to run off its mass. */
@@ -8143,8 +8151,44 @@ list.addEventListener('click', e => {
   renderList(); syncControls(); render();
 });
 
+function clampPanelW(w){ return Math.max(260, Math.min(520, Math.round(numOr(w, 368)))); }
+function applyPanelLayout(){
+  const app = document.querySelector('.app'), pn = $('#panel'), tog = $('#panelToggle'), rz = $('#panelResize');
+  if (!app || !pn) return;
+  const w = clampPanelW(opt.panelW), hid = !!opt.panelHidden;
+  opt.panelW = w; opt.panelHidden = hid;
+  app.style.setProperty('--panel-w', w + 'px');
+  app.classList.toggle('panel-collapsed', hid);
+  pn.classList.toggle('is-collapsed', hid);
+  if (tog) { tog.setAttribute('aria-expanded', String(!hid)); const lbl = hid ? 'Expand side menu' : 'Collapse side menu'; tog.setAttribute('aria-label', lbl); tog.title = lbl; }
+  if (rz) rz.setAttribute('aria-valuenow', String(w));
+}
+{ const tog = $('#panelToggle'), rz = $('#panelResize'); let pDrag = null;
+  if (tog) tog.addEventListener('click', () => { opt.panelHidden = !opt.panelHidden; applyPanelLayout(); saveOpt(); if (wfSel) renderWfTool(); });
+  if (rz) {
+    rz.addEventListener('pointerdown', e => {
+      if (e.button !== 0 || opt.panelHidden) return;
+      e.preventDefault();
+      const pn = $('#panel'), w0 = pn ? Math.round(pn.getBoundingClientRect().width) : clampPanelW(opt.panelW);
+      pDrag = {id: e.pointerId, x0: e.clientX, w0: clampPanelW(w0)};
+      rz.classList.add('dragging');
+      if (rz.setPointerCapture) try { rz.setPointerCapture(e.pointerId); } catch (_) {}
+    });
+    const endDrag = e => { if (!pDrag || e.pointerId !== pDrag.id) return; rz.classList.remove('dragging'); pDrag = null; saveOpt(); if (wfSel) renderWfTool(); };
+    addEventListener('pointermove', e => { if (!pDrag || e.pointerId !== pDrag.id) return; opt.panelW = clampPanelW(pDrag.w0 + e.clientX - pDrag.x0); applyPanelLayout(); saveOpt(); if (wfSel) renderWfTool(); });
+    addEventListener('pointerup', endDrag);
+    addEventListener('pointercancel', endDrag);
+    rz.addEventListener('keydown', e => {
+      const step = e.shiftKey ? 40 : 16;
+      const next = e.key === 'ArrowLeft' ? opt.panelW - step : e.key === 'ArrowRight' ? opt.panelW + step : e.key === 'Home' ? 260 : e.key === 'End' ? 520 : null;
+      if (next === null) return;
+      e.preventDefault(); opt.panelW = clampPanelW(next); applyPanelLayout(); saveOpt(); if (wfSel) renderWfTool();
+    });
+  }
+  applyPanelLayout(); }
 function syncControls(){
   applyUiTheme();
+  applyPanelLayout();
   setTimeout(rangeVals);
   const ro = rangeObj(), g = curGel();
   document.querySelectorAll('[data-opt]').forEach(el => {
@@ -12643,8 +12687,9 @@ let projUndo = null, failedGels = []; const isApp = a => a === 'HPLC Figure Benc
 function cleanProject(d){ const m = migrateProject(d); Object.assign(d, m); return m._skipped || 0; }
 function hydrateProjectOpt(dopt, inPrepSwitch){
   if (dopt) {
-    const myCals = secCals().slice(), myKnown = Array.isArray(opt.known) ? opt.known.slice() : null, myQ = Array.isArray(opt.myQuick) ? opt.myQuick.slice() : [], myQDel = Array.isArray(opt.myQuickDel) ? opt.myQuickDel.slice() : [];
+    const myCals = secCals().slice(), myKnown = Array.isArray(opt.known) ? opt.known.slice() : null, myQ = Array.isArray(opt.myQuick) ? opt.myQuick.slice() : [], myQDel = Array.isArray(opt.myQuickDel) ? opt.myQuickDel.slice() : [], myPW = opt.panelW, myPH = opt.panelHidden;
     Object.assign(opt, JSON.parse(JSON.stringify(DEF)), clonePlain(dopt));
+    opt.panelW = clampPanelW(myPW); opt.panelHidden = !!myPH;
     { const pq = Array.isArray(opt.myQuick) ? opt.myQuick : [], del = new Set([...(myQDel || []), ...(Array.isArray(opt.myQuickDel) ? opt.myQuickDel : [])]); opt.myQuickDel = [...del]; opt.myQuick = myQ.concat(pq.filter(q => !myQ.some(m => m.id === q.id))).filter(q => !del.has(q.id)); }
     const pc = secCals(); opt.secCals = pc.concat(myCals.filter(c => !pc.some(x => x.id === c.id)));
     opt.known = mergeKnown(myKnown, dopt.known); tidyLists(); tidyOpt(dopt, true);
@@ -12981,7 +13026,7 @@ function applyPending(P, meta){ let pd = null; try { pd = JSON.parse(localStorag
   if (Array.isArray(pd.assays)) { assays = pd.assays.filter(a => a && typeof a === 'object' && !Array.isArray(a)); syncUid(); const seenA = new Set(); assays = assays.map(a => { const na = makeAssay(a); if (seenA.has(na.id)) na.id = 'a' + (uid++); seenA.add(na.id); return na; }); }
   P.editSeq = (P.editSeq || 0) + 1; return true; }
 ['input', 'change'].forEach(t => document.addEventListener(t, e => { if (PROJ && e.target && e.target.closest && e.target.closest('.app, #projBar')) PROJ.editSeq = (PROJ.editSeq || 0) + 1; }, true));
-document.addEventListener('click', e => { if (PROJ && e.target && e.target.closest && e.target.closest('.app button, #projBar button') && !e.target.closest('#tl [data-step], #figtabs')) PROJ.editSeq = (PROJ.editSeq || 0) + 1; }, true);
+document.addEventListener('click', e => { if (PROJ && e.target && e.target.closest && e.target.closest('.app button, #projBar button') && !e.target.closest('#tl [data-step], #figtabs, #panelToggle')) PROJ.editSeq = (PROJ.editSeq || 0) + 1; }, true);
 addEventListener('pagehide', () => { writePending(); if (PROJ) flushSave(); });
 addEventListener('beforeunload', e => { if (isDirty(PROJ)) { writePending(); e.preventDefault(); e.returnValue = ''; } });
 function queueSave(){ if (!PROJ || PROJ.blocked) return; clearTimeout(saveT); saveT = setTimeout(() => flushSave(), 2500); }
