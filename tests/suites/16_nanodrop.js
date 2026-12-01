@@ -717,6 +717,30 @@ async function fresh(id, fn){
     T.check('nd/decimal-comma-single-sample/ratio', /0\.57/.test(row.ratio || ''), JSON.stringify(row));
   });
 
+  // #1888: CRUDE_RE must not misclassify 'Dialysis final' or 'Lysozyme' as crude cell lysate, while 'Cell lysate' stays crude.
+  await fresh('crude-regex-dialysis-lysozyme', async (p, h) => {
+    const id = 'nd/crude-regex';
+    await h.newProject('Crude regex dialysis and lysozyme');
+    await h.addRun(path.join(DATA, 'chrom/valid_unicorn.zip'));
+    await h.step('final');
+    const tsv = 'Sample Name\tA280\tA260/A280\nDialysis final\t1.50\t0.57\nLysozyme\t1.20\t0.57\nCell lysate\t2.00\t0.57';
+    await p.setInputFiles(SEL.nd, {name: 'dialysis_lysozyme_lysate.tsv', mimeType: 'text/tab-separated-values', buffer: Buffer.from(tsv)});
+    await p.locator(SEL.row).nth(2).waitFor();
+
+    const rowOf = async name => {
+      const row = p.locator(SEL.row).filter({has: p.locator(`input[data-ndk="name"][value="${name}"]`)});
+      const v = row.locator(SEL.concentration);
+      return {val: (await v.textContent()).trim(), title: ((await v.getAttribute('title')) || '').trim()};
+    };
+
+    const dial = await rowOf('Dialysis final');
+    const lyso = await rowOf('Lysozyme');
+    const lys = await rowOf('Cell lysate');
+    T.check(id + '/dialysis-converted', dial.val === '1.50 mg/mL' && dial.title !== 'crude sample, not converted', JSON.stringify(dial));
+    T.check(id + '/lysozyme-converted', lyso.val === '1.20 mg/mL' && lyso.title !== 'crude sample, not converted', JSON.stringify(lyso));
+    T.check(id + '/cell-lysate-crude', lys.val === 'A₂₈₀ 2.00' && lys.title === 'crude sample, not converted', JSON.stringify(lys));
+  });
+
   T.done();
 })();
 
