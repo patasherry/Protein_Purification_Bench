@@ -65,6 +65,7 @@ After running tests, read the output of `node failures.js`, not the full logs.
 | `48_empty_start.js` | Empty Start | Clean initial home/empty state behavior before any project or trace is loaded. |
 | `50_export.js` | Export | Complete export coverage: SVG, high-DPI PNG, multi-figure ZIP bundles, CSV peak/data exports, and complete project JSON. |
 | `60_perf.js` | Performance | Performance budgets: ensures UI rendering, file loading, and layout calculations complete within defined timing budgets. |
+| `68_panel_title_fit.js` | Panel Title Fit | Delimiter-aware multi-line panel title fitting, row width rebalancing, minimum 6 pt font floor, and cut-off title warnings (`#spec2`, `#nextBar`, `#tl`, `#wfTool`). |
 | `1402_cloning_engine.js` | Cloning Engine | Cloning workflow stages, attempts, lineage graph, folding/joining into purification, and selected clone synchronization. |
 | `1647_project_directory.js` | Project Directory | Project directory, preparations, file explorer, and attachments management. |
 | `1661`–`1666_*_subcategories.js` | Panel Subcategories | Collapsible subcategory organization across construct/protein, upstream steps, run cards, SDS-PAGE/agarose gels, and workflow summary panels. |
