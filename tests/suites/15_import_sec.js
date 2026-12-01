@@ -222,5 +222,19 @@ async function fresh(id, fn){
       T.check(`sec-detect/${n.replace(/\.csv$/, '')}`, !!r && !!r.secAuto === want, r ? `secAuto ${r.secAuto}, expected ${want}` : 'run not loaded'); }
   });
 
+  /* #1940: SEC runs named after their load (S200_IMAC_pool, SEC after HisTrap) must still auto-detect as SEC without a UNICORN column log */
+  await fresh('sec-detect-load-names', async (p, h) => {
+    const names = {'S200_IMAC_pool.csv': true, 'SEC_Q_pool.csv': true, 'sec after histrap.csv': true,
+      'S75 of HisTrap eluate.csv': true, 'SD200 ff.csv': true,
+      'HiLoad_16_10_Q_Sepharose_HP.csv': false, 'HiLoad_26_10_Phenyl_Sepharose_HP.csv': false,
+      'HiTrap_Phenyl_Sepharose_6_Fast_Flow.csv': false, 'HiLoad_16_60_Q_Sepharose.csv': false,
+      'HisTrap_after_SEC.csv': false};
+    await h.newProject('SEC detection by load name');
+    for (const n of Object.keys(names)) await h.addRun(F.uvOnly(n));
+    const runs = (await saved(p)).runs || [];
+    for (const [n, want] of Object.entries(names)) { const stem = n.replace(/\.csv$/, ''), r = runs.find(x => x.file === stem);
+      T.check(`sec-load/${stem}`, !!r && !!r.secAuto === want, r ? `secAuto ${r.secAuto}, expected ${want}` : 'run not loaded'); }
+  });
+
   T.done();
 })();

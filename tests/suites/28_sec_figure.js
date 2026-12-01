@@ -474,6 +474,43 @@ const num = s => { const m = String(s == null ? '' : s).replace(/[≈~,]/g, '').
     } finally { await cn(); }
   });
 
+  await T.t('final_figure_hides_sec_panel', async () => {
+    const {p: pf, errs: ef, close: cf} = await open(), hf = H(pf);
+    try {
+      await hf.newProject('Final Figure SEC');
+      await hf.addRun(src('s200'));
+      await hf.step('figure');
+      await hf.wait(250);
+      if (await pf.isVisible('#moreBtn') && (await pf.locator('#moreBtn').getAttribute('aria-expanded')) !== 'true') {
+        await pf.click('#moreBtn');
+        await hf.wait(250);
+      }
+      const secColOnWf = await pf.locator('#sec-col').isVisible().catch(() => false);
+      T.check('final_figure.sec_col_hidden', !secColOnWf, `secColOnWf=${secColOnWf}`);
+
+      const secStep = (await hf.timeline()).find(x => /^run:/.test(x.k));
+      await hf.step(secStep.k);
+      await hf.wait(250);
+      if (await pf.isVisible('#moreBtn') && (await pf.locator('#moreBtn').getAttribute('aria-expanded')) !== 'true') {
+        await pf.click('#moreBtn');
+        await hf.wait(250);
+      }
+      const secColOnRun = await pf.locator('#sec-col').isVisible().catch(() => false);
+      T.check('final_figure.sec_col_visible_on_sec_step', secColOnRun, `secColOnRun=${secColOnRun}`);
+
+      const beforeCol = await pf.locator('#sec-col').inputValue();
+      const targetCol = beforeCol === 's75i' ? 's200i' : 's75i';
+      await pf.selectOption('#sec-col', targetCol);
+      await pf.dispatchEvent('#sec-col', 'change');
+      await hf.wait(250);
+      const afterCol = await pf.locator('#sec-col').inputValue();
+      const calName = (await pf.locator('#sec-calname').textContent() || '').trim();
+      const expectedName = targetCol === 's75i' ? 'Superdex 75 Increase' : 'Superdex 200 Increase';
+      T.check('final_figure.sec_col_updates_run_cal', afterCol === targetCol && calName.includes(expectedName), `before=${beforeCol} after=${afterCol} calName=${calName}`);
+      errs.push(...ef);
+    } finally { await cf(); }
+  });
+
   T.check('no page errors', !errs.length, errs.join(' | '));
   await close();
   T.done();
