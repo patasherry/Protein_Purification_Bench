@@ -979,18 +979,44 @@ await T.t('marked-purity-narrow-and-uncalibrated-svg-unclipped', async () => {
   }
 });
 
+/* #1818: the on-demand TIFF libraries are pinned by Subresource Integrity, so a CDN or proxy that serves different bytes cannot run code in the page */
+await T.t('tiff-cdn-integrity', async () => {
+  const a = await start(), {p} = a, h = H(p);
+  try {
+    const evil = {status: 200, contentType: 'application/javascript', headers: {'access-control-allow-origin': '*'}, body: 'window.__cdnTampered=(window.__cdnTampered||0)+1;'};
+    await p.context().route('https://cdnjs.cloudflare.com/**', r => r.fulfill(evil));
+    await p.context().route('https://cdn.jsdelivr.net/**', r => r.fulfill(evil));
+    const nTags = 8, ifdOff = 8, dataOff = ifdOff + 2 + nTags * 12 + 4, buf = Buffer.alloc(dataOff + 16);
+    buf.write('II', 0); buf.writeUInt16LE(42, 2); buf.writeUInt32LE(ifdOff, 4); buf.writeUInt16LE(nTags, ifdOff);
+    [[256, 4, 1, 40], [257, 4, 1, 40], [258, 3, 1, 8], [259, 3, 1, 5], [262, 3, 1, 1], [273, 4, 1, dataOff], [277, 3, 1, 1], [279, 4, 1, 16]].forEach(([tag, tp, cnt, val], i) => {
+      const o = ifdOff + 2 + i * 12; buf.writeUInt16LE(tag, o); buf.writeUInt16LE(tp, o + 2); buf.writeUInt32LE(cnt, o + 4);
+      if (tp === 3) buf.writeUInt16LE(val, o + 8); else buf.writeUInt32LE(val, o + 8);
+    });
+    await p.setInputFiles('#gelFile', {name: 'tampered_cdn_lzw.tif', mimeType: 'image/tiff', buffer: buf});
+    await h.wait(900);
+    const ran = await p.evaluate(() => window.__cdnTampered || 0);
+    const tags = await p.$$eval('script[src*="pako"],script[src*="utif"],script[src*="UTIF"]', els => els.map(e => ({src: e.src, sri: /^sha384-/.test(e.integrity || ''), cors: e.crossOrigin})));
+    T.check('tiff-sri.tampered-cdn-code-does-not-run', ran === 0, `tampered scripts ran ${ran} time(s)`);
+    T.check('tiff-sri.library-tags-pinned', tags.length >= 1 && tags.every(t => t.sri && t.cors === 'anonymous'), JSON.stringify(tags));
+    const toasts = await h.toasts();
+    T.check('tiff-sri.refused-library-explained', toasts.some(t => /LZW-compressed TIFF/i.test(t)), toasts.join(' | '));
+  } finally {
+    await a.close();
+  }
+});
+
 /* #1700: offline pure-JS 8/16-bit uncompressed & Deflate TIFF reader, explicit LZW offline toast, and tiffP retry reset */
 await T.t('offline-tiff16-deflate-and-lzw-retry', async () => {
   const zlib = require('zlib');
   const a = await start(), {p} = a, h = H(p);
   try {
-    let blockCdn = true;
+    let blockCdn = true, cdnHitsOnline = 0;
     await p.context().route('https://cdnjs.cloudflare.com/**', r => blockCdn ? r.abort('internetdisconnected') : r.fulfill({status: 200, contentType: 'application/javascript', body: 'window.pako={};'}));
-    await p.context().route('https://cdn.jsdelivr.net/**', r => blockCdn ? r.abort('internetdisconnected') : r.fulfill({
+    await p.context().route('https://cdn.jsdelivr.net/**', r => blockCdn ? r.abort('internetdisconnected') : (cdnHitsOnline++, r.fulfill({
       status: 200,
       contentType: 'application/javascript',
       body: 'window.UTIF={decode:()=>[{width:40,height:40,t258:[8],t262:[1],t277:[1]}],decodeImage:()=>{},toRGBA8:()=>new Uint8Array(40*40*4).fill(200)};'
-    }));
+    })));
 
     await set(p, '#o-gelAutoCrop', false);
 
@@ -1088,8 +1114,10 @@ await T.t('offline-tiff16-deflate-and-lzw-retry', async () => {
     blockCdn = false;
     await p.setInputFiles('#gelFile', {name: 'online_retry_lzw.tif', mimeType: 'image/tiff', buffer: makeLzwStub()});
     await h.wait(900);
+    // #1818: the libraries are pinned by Subresource Integrity, so this stub can never load (by design). What tiffP resetting controls is
+    // that the retry asks the CDN again rather than reusing the failed load, so that is what is checked: on main the stub loads and opens a tab.
     const tabs3 = await p.$$eval('#figtabs [data-fig^="g"]', els => els.length);
-    T.check('tiff-offline.tiffp-reset-allows-retry', tabs3 >= 3, `tabsAfterRetry=${tabs3}`);
+    T.check('tiff-offline.tiffp-reset-allows-retry', cdnHitsOnline >= 1 || tabs3 >= 3, `cdnRequestsAfterRetry=${cdnHitsOnline} tabsAfterRetry=${tabs3}`);
   } finally {
     await a.close();
   }
