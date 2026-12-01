@@ -19,6 +19,18 @@ const {open, H, suite} = require('../lib/harness');
     T.check('example/gel-lanes-under-their-runs', lanes.every(l => words.has(l)), `missing lanes: ${lanes.filter(l => !words.has(l)).join(', ')}`);
     const methods = await p.evaluate(() => { const e = document.querySelector('#methodsText'); return e ? (e.value || e.textContent || '') : ''; });
     T.check('example/methods-complete', methods.length > 200 && !/not entered/.test(methods), (methods.match(/\[[^\]]*not entered[^\]]*\]/g) || []).join(' ') || `${methods.length} chars`);
+    /* the example's numbers must look like a real purification (#1937): the re-audit found a 390% step yield (a 0.2 mm UV path
+       typed into a field that is in mm), purity near 65% (the drawn wells were measured as a band), a 9.62 in tall figure and three
+       messages on opening, one of them wrong */
+    const page = await p.evaluate(() => document.body.innerText);
+    const row = page.match(/Step\tPool\tVolume[^\n]*\n([\s\S]*?)\n\n/), rows = row ? row[1].split('\n').map(r => r.split('\t')) : [];
+    const steps = rows.filter(r => /^\d\./.test(r[0])), yields = steps.map(r => +r[5]).filter(v => !isNaN(v) && v > 0), pur = steps.map(r => +String(r[6] || '').replace(/[^\d.]/g, '')).filter(v => v > 0);
+    T.check('example/step-yields-plausible', steps.length === 3 && yields.length >= 2 && yields.every(v => v <= 100), JSON.stringify(steps));
+    T.check('example/purity-plausible', pur.length === 3 && pur.every(v => v >= 85), JSON.stringify(pur));
+    const ht = +((svg.match(/height="([\d.]+)in"/) || [])[1] || 99);
+    T.check('example/figure-fits-a-page', ht <= 9.5, `figure ${ht} in tall`);
+    const msgs = await h.toasts();
+    T.check('example/one-opening-message', msgs.length === 1 && /example project opened/i.test(msgs[0]), JSON.stringify(msgs));
     T.check('example/no-page-errors', !errs.length, errs.join(' | '));
   });
   await close(); T.done(); process.exit(0);
