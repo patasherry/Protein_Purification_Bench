@@ -374,6 +374,35 @@ const {open, H, suite, src} = require('../lib/harness');
     } finally { await at.close(); }
   });
 
+  /* #1962: Peak integration is shown on each run's step, not on the Final figure step */
+  await T.t('final_figure_hides_peak_integration', async () => {
+    const ap = await open(), {p: pf} = ap, hf = H(pf);
+    try {
+      await hf.newProject('Final figure peaks');
+      await hf.addRun(src('his'));
+      await hf.step('figure'); await hf.wait(250);
+      const wfMoreWhat = (await pf.locator('#moreWhat').innerText()).trim();
+      const wfMoreLink = await pf.locator('#moreWhat [data-more-sec="Peak integration"]').count();
+      if ((await pf.locator('#moreBtn').getAttribute('aria-expanded')) !== 'true') {
+        await pf.click('#moreBtn'); await hf.wait(200);
+      }
+      const intMethodOnWf = await pf.locator('#o-intMethod').isVisible();
+      const extOnWf = await pf.locator('#o-extinction').isVisible();
+      T.check('final_figure.peaks_hidden_on_workflow', !intMethodOnWf && !extOnWf && wfMoreLink === 0 && !/\bpeaks\b/i.test(wfMoreWhat),
+        `intMethod=${intMethodOnWf} ext=${extOnWf} moreLink=${wfMoreLink} moreWhat="${wfMoreWhat}"`);
+
+      const runStep = (await hf.timeline()).find(x => /^run:/.test(x.k));
+      await hf.step(runStep.k); await hf.wait(250);
+      const intMethodOnRun = await pf.locator('#o-intMethod').isVisible();
+      const extOnRun = await pf.locator('#o-extinction').isVisible();
+      await pf.click('#moreBtn'); await hf.wait(200);
+      const runMoreLink = await pf.locator('#moreWhat [data-more-sec="Peak integration"]').isVisible();
+      T.check('final_figure.peaks_visible_on_run_step', intMethodOnRun && extOnRun && runMoreLink,
+        `intMethod=${intMethodOnRun} ext=${extOnRun} runMoreLink=${runMoreLink}`);
+      errs.push(...ap.errs);
+    } finally { await ap.close(); }
+  });
+
   T.check('no_errors', !errs.length, errs.join('|'));
   await close();
   if (T.done) T.done();
