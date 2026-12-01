@@ -741,6 +741,26 @@ async function fresh(id, fn){
     T.check(id + '/cell-lysate-crude', lys.val === 'A₂₈₀ 2.00' && lys.title === 'crude sample, not converted', JSON.stringify(lys));
   });
 
+  // #1889: Baseline Abs. preceding Baseline (nm) must still resolve baseline wavelength to 340 and show .nd-turbid, while preserving standard Baseline Correction (nm) before Baseline Absorbance.
+  await fresh('baseline-wavelength-disambiguation', async (p, h) => {
+    const id = 'nd/baseline-disambiguation';
+    await h.newProject('Baseline wavelength disambiguation');
+    await h.addRun(path.join(DATA, 'chrom/valid_unicorn.zip'));
+    await h.step('final');
+
+    const reorderedTsv = 'Sample Name\tA280\tBaseline Abs.\tBaseline (nm)\nTurbid Sample\t1.00\t0.25\t340';
+    await p.setInputFiles(SEL.nd, {name: 'turbid_reordered.tsv', mimeType: 'text/tab-separated-values', buffer: Buffer.from(reorderedTsv)});
+    const row = p.locator(SEL.row).filter({has: p.locator('input[data-ndk="name"][value="Turbid Sample"]')});
+    await row.waitFor();
+    T.check(id + '/reordered-turbid-visible', await row.locator('.nd-turbid').isVisible(), 'Expected .nd-turbid warning when Baseline Abs. precedes Baseline (nm) at 340 nm');
+
+    const standardTsv = 'Sample Name\tA280\tBaseline Correction (nm)\tBaseline Absorbance\nStandard Sample\t1.00\t340\t0.25';
+    await p.setInputFiles(SEL.nd, {name: 'turbid_standard.tsv', mimeType: 'text/tab-separated-values', buffer: Buffer.from(standardTsv)});
+    const stdRow = p.locator(SEL.row).filter({has: p.locator('input[data-ndk="name"][value="Standard Sample"]')});
+    await stdRow.waitFor();
+    T.check(id + '/standard-turbid-visible', await stdRow.locator('.nd-turbid').isVisible(), 'Expected .nd-turbid warning when Baseline Correction (nm) precedes Baseline Absorbance at 340 nm');
+  });
+
   T.done();
 })();
 
