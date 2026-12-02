@@ -2712,10 +2712,11 @@ function sgSmooth(y, w){
   for (let i=m;i<n-m;i++){ let s=0; for (let k=-m;k<=m;k++) s += c[k+m]*y[i+k]; out[i]=s; }
   return out;
 }
-function processXY(xs, ys, lo, hi, norm, sc){
+function processXY(xs, ys, lo, hi, norm, sc, normDen){
   const i0 = lowerBound(xs, lo); let i1 = xs.length; while (i1 > i0 && xs[i1-1] > hi) i1--;
   xs = xs.slice(i0, i1); ys = ys.slice(i0, i1); const n = ys.length;
   if (+opt.smooth > 2) ys = sgSmooth(ys, +opt.smooth);
+  let den = null;
   if (n) {
     if (opt.baseline === 'min') { const m = arrMin(ys); ys = ys.map(v=>v-m); }
     else if (opt.baseline === 'linear' && n > 10) {
@@ -2724,16 +2725,17 @@ function processXY(xs, ys, lo, hi, norm, sc){
       xa/=k; ya/=k; xb/=k; yb/=k; const s = (yb-ya)/((xb-xa)||1);
       ys = ys.map((v,i)=>v-(ya+s*(xs[i]-xa)));
     }
-    if (norm) { const m = arrMax(ys); if (m > 0) ys = ys.map(v=>v/m); }
+    if (norm) { const m = arguments.length >= 7 ? normDen : arrMax(ys); if (typeof m === 'number' && isFinite(m) && m > 0) { den = m; ys = ys.map(v=>v/m); } }
   }
   if (sc !== 1) ys = ys.map(v=>v*sc);
-  return {xs, ys};
+  return {xs, ys, normDen: den};
 }
-function processTrace(t, full){
+function processTrace(t, full, normDen){
   const sh = +t.xshift || 0, rawX = [], rawY = [];
   for (const r of t.rows) { const x = r[t.xc], y = r[t.yc]; if (x != null && y != null && isFinite(x) && isFinite(y)) { rawX.push(x + sh); rawY.push(y); } }
   const {xs, ys} = cleanXY(rawX, rawY);
-  return processXY(xs, ys, full ? -Infinity : numOr(opt.xmin, -Infinity), full ? Infinity : numOr(opt.xmax, Infinity), opt.normalize, numOr(t.scale, 1));
+  const lo = full ? -Infinity : numOr(opt.xmin, -Infinity), hi = full ? Infinity : numOr(opt.xmax, Infinity), sc = numOr(t.scale, 1);
+  return arguments.length >= 3 ? processXY(xs, ys, lo, hi, opt.normalize, sc, normDen) : processXY(xs, ys, lo, hi, opt.normalize, sc);
 }
 function parsePeaks(val){
   if (Array.isArray(val)) {
@@ -4111,7 +4113,8 @@ function buildOverlaySVG(ov){
   ov = ov || {};
   const o = opt, S = style(ov), {W, H, fs, lw, aw, cw, tl, tOut} = S, idp = ov.idp || '', isInset = /zi-$/.test(idp), compactIn = isInset && !ov.split;
   const vis = traces.filter(t => t.visible); const order = o.flip ? vis.slice().reverse() : vis;
-  const P = order.map(t => Object.assign({t, idx: traces.indexOf(t)}, processTrace(t))).filter(p => p.xs.length > 1);
+  const hasNormDens = ov.normDens instanceof Map;
+  const P = order.map(t => Object.assign({t, idx: traces.indexOf(t)}, hasNormDens ? processTrace(t, false, ov.normDens.get(t)) : processTrace(t))).filter(p => p.xs.length > 1);
   if (!P.length) return {svg: null, geo: null};
   if (o.mode === 'stack') {
     let maxR = 0; P.forEach(p => { p.mn = arrMin(p.ys); maxR = Math.max(maxR, arrMax(p.ys) - p.mn); });
@@ -4253,7 +4256,8 @@ function buildOverlaySVG(ov){
     s.push(`<text x="${r2(bx+4)}" y="${r2((yb+ytp)/2 + fs*0.35)}" fill="#000000">${esc(sbLab)}</text>`);
   }
   s.push('</svg>');
-  return {svg: s.join(''), geo: {L,R,T,B,xlo,xhi,y0,y1,P,px,py,W,H,lblLeft,extraAvoid}};
+  const normDens = new Map(P.map(p => [p.t, p.normDen]));
+  return {svg: s.join(''), geo: {L,R,T,B,xlo,xhi,y0,y1,P,px,py,W,H,lblLeft,extraAvoid,normDens}};
 }
 
 function buildSVG(ov){
@@ -4266,7 +4270,7 @@ function buildSVG(ov){
   if (!m.svg) return m;
   const win = zoomDefaultWin(null, m.geo.xlo, m.geo.xhi, opt.zoomWinA, opt.zoomWinB, wa, wb);
   const canY = numOr(opt.ymax, null) === null;
-  const z = win && zoomCompose(S, m, win, (w, h, mg) => withOpt({xmin: win.a, xmax: win.b, bg: false, legend: 'none', scalebar: false, xlabel: beside ? opt.xlabel : '', showY: true, ylabel: zoomYTitle(yLabelText(), fontSize()*0.8, h), ymin: '', ymax: '', fs: fontSize()*0.8, w: numOr(opt.w, 3.5)*w/S.W, h: numOr(opt.h, 2.6)*h/S.H}, () => buildOverlaySVG(Object.assign({noZoom: true, nest: true, wPt: w, hPt: h, idp: 'zi-', split: beside || above}, beside ? {fixT: mg.T, fixB: mg.B} : above ? {fixL: mg.L, fixR: mg.R} : {}))), opt, {aboveH, aboveGap, rebuildMain: canY ? mkMain : null});
+  const z = win && zoomCompose(S, m, win, (w, h, mg) => withOpt({xmin: win.a, xmax: win.b, bg: false, legend: 'none', scalebar: false, xlabel: beside ? opt.xlabel : '', showY: true, ylabel: zoomYTitle(yLabelText(), fontSize()*0.8, h), ymin: '', ymax: '', fs: fontSize()*0.8, w: numOr(opt.w, 3.5)*w/S.W, h: numOr(opt.h, 2.6)*h/S.H}, () => buildOverlaySVG(Object.assign({noZoom: true, nest: true, wPt: w, hPt: h, idp: 'zi-', split: beside || above, normDens: mg.normDens}, beside ? {fixT: mg.T, fixB: mg.B} : above ? {fixL: mg.L, fixR: mg.R} : {}))), opt, {aboveH, aboveGap, rebuildMain: canY ? mkMain : null});
   return z || buildOverlaySVG({noZoom: true});
 }
 
