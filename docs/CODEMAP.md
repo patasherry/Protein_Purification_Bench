@@ -48,8 +48,8 @@
 | 15006–16563 | `cloning workflow: stages, attempts and lineage` | The cloning engine: stage kinds and templates as data (`CL_KIND`, `CL_TPL`), attempts, flags, lineage and the `#clonePanel` |
 | 16564–16722 | `the step timeline` | Step-by-step purification timeline editor and step metadata sheet |
 | 16723–17027 | `quick fill: standard biochemistry procedures, one click per step; every field stays editable` | Preset procedures that fill a step's fields in one click |
-| 17028–17166 | `export` | Exporting figures to High-DPI PNG, SVG, and bundled ZIP archives |
-| 17167–17380 | `example data` | Built-in demo chromatogram curves and gel images for instant testing |
+| 17028–17173 | `export` | Exporting figures to High-DPI PNG, SVG, and bundled ZIP archives |
+| 17174–17387 | `example data` | Built-in demo chromatogram curves and gel images for instant testing |
 
 ---
 
