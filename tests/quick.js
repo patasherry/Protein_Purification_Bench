@@ -19,7 +19,7 @@ const MAP = [
   [/^figure: zoom inset/, ['43_zoom_inset']],
   [/^(figure:|figures$)/, ['42_figures', '19_assays', '50_export']],
   [/^(gels$|auto crop|gel densitometry|band tags)/, ['25_gels', '1664_gel_and_moreopts_subcategories']],
-  [/^(composite|editing the workflow figure)/, ['24_workflow_branches', '31_wf_full', '41_workflow_drag_hint', '45_yield_semantic', '49_step_glyphs', '1666_workflow_summary_subcategories']],
+  [/^(composite|editing the workflow figure)/, ['24_workflow_branches', '31_wf_full', '41_workflow_drag_hint', '45_yield_semantic', '49_step_glyphs', '68_panel_title_fit', '1666_workflow_summary_subcategories']],
   [/^(upstream steps|construct and expression|protein:)/, ['12_genbank', '22_protein', '32_project_ux', '49_step_glyphs', '1402_cloning_engine', '1661_construct_protein_subcategories', '1662_upstream_steps_subcategories', '38_charge_guard', '61_formats']],
   [/^(run conditions|quick fill)/, ['21_methods', '32_project_ux', '23_provenance', '1663_run_card_subcategories', '38_charge_guard']],
   [/^NanoDrop/, ['16_nanodrop']],
