@@ -555,6 +555,8 @@ label.f.condmissing>input{border-color:var(--warn)}
 .wftool .wfl{color:var(--muted);font-size:12px;white-space:nowrap}
 .wftool .wfg{display:inline-flex;align-items:center;gap:2px}
 .wftool .wfhint{flex-basis:100%;font-size:11.5px;color:var(--muted)}
+.wftool .wfwarn{flex-basis:100%;font-size:11.5px;font-weight:600;color:var(--warn)}
+.wftool input.condmissing{border-color:var(--warn)}
 .wftool button{font:inherit}
 .dragbox{position:absolute;pointer-events:none;background:rgba(0,114,178,.14);border-left:1px solid #0072B2;border-right:1px solid #0072B2}
 .lanes{display:grid;gap:4px;max-height:340px;overflow:auto;padding-right:2px}
@@ -3450,6 +3452,45 @@ function textW(str, fs){
   }
   return u * f * fam;
 }
+function fitPanelTitle(nm, maxW, fs, maxLines, bold){
+  const raw = String(nm == null ? '' : nm).trim(); if (!raw) return {lines: [''], tfs: fs, truncated: false};
+  const kW = bold ? 1.1 : 1.04, tw = (s, f) => textW(s, f)*kW, capL = maxLines || 3, minF = Math.max(6, Math.min(fs, r2(fs*0.88)));
+  const pack = (f, lim) => {
+    if (tw(raw, f) <= maxW) return {lines: [raw], ok: true};
+    const pcs = [], pushSeg = (s, sp0) => {
+      if (tw(s, f) <= maxW) { pcs.push({s, sp: sp0}); return; }
+      const cam = s.split(/(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=[A-Za-z])(?=\d)|(?<=\d)(?=[A-Za-z])/).filter(Boolean);
+      const sub = cam.length > 1 ? cam : [s];
+      sub.forEach((u, ui) => {
+        const sp1 = ui === 0 ? sp0 : '';
+        if (tw(u, f) <= maxW) { pcs.push({s: u, sp: sp1}); return; }
+        let rest = u, first = true;
+        while (rest) {
+          if (tw(rest, f) <= maxW) { pcs.push({s: rest, sp: first ? sp1 : ''}); break; }
+          let k = 1; while (k < rest.length && tw(rest.slice(0, k + 1), f) <= maxW) k++;
+          pcs.push({s: rest.slice(0, k), sp: first ? sp1 : ''}); rest = rest.slice(k); first = false;
+        }
+      });
+    };
+    raw.split(/\s+/).filter(Boolean).forEach((w, wi) => {
+      if (tw(w, f) <= maxW) pcs.push({s: w, sp: wi ? ' ' : ''});
+      else (w.match(/[^_\-/]+[_\-/]*/g) || [w]).forEach((p, pi) => pushSeg(p, wi && !pi ? ' ' : ''));
+    });
+    const out = []; let cur = '';
+    pcs.forEach(p => {
+      const cand = cur ? cur + p.sp + p.s : p.s;
+      if (cur && tw(cand, f) > maxW && out.length < lim - 1) { out.push(cur); cur = p.s; }
+      else cur = cand;
+    });
+    if (cur) out.push(cur);
+    return {lines: out, ok: out.every(l => tw(l, f) <= maxW)};
+  };
+  let r = pack(fs, Math.min(2, capL)); if (r.ok) return {lines: r.lines, tfs: fs, truncated: false};
+  if (minF < fs) { r = pack(minF, Math.min(2, capL)); if (r.ok) return {lines: r.lines, tfs: minF, truncated: false}; }
+  r = pack(minF, capL); if (r.ok) return {lines: r.lines, tfs: minF, truncated: false};
+  const clip = s => { if (tw(s, minF) <= maxW) return s; let q = s; while (q.length > 2 && tw(q + '…', minF) > maxW) q = q.slice(0, -1).trim(); return q + '…'; };
+  return {lines: r.lines.map(clip), tfs: minF, truncated: true};
+}
 const DASH_PATS = [null, [4.5, 2.2], [1.4, 2.0], [5.2, 2.0, 1.3, 2.0], [2.6, 1.8]];
 function traceDashAttr(idx, lw){
   const pat = opt.dashTraces ? DASH_PATS[idx % DASH_PATS.length] : idx >= 8 ? DASH_PATS[1 + ((idx - 8) % (DASH_PATS.length - 1))] : null;
@@ -4370,7 +4411,8 @@ function buildRunPlainSVG(run, ov){
   const band = showFr ? fTick + (effFracFmt === 'none' ? 1 : 2 + labH + 3) : 0;
 
   const ylo = has260 ? Math.min(arrMin(uv.ys), arrMin(uv260.ys)) : arrMin(uv.ys), yhi = has260 ? Math.max(arrMax(uv.ys), arrMax(uv260.ys)) : arrMax(uv.ys), yr = (yhi - ylo) || 1;
-  const titleH = (o.runTitle && !ov.nest) ? fs*1.5 : 0, stdH = showStd ? fs*1.9 : 0;
+  const rTitle = (o.runTitle && !ov.nest) ? fitPanelTitle(run.name, Math.max(fs*4, W - fs*0.9), fs, 2, true) : null;
+  const titleH = rTitle ? (rTitle.lines.length > 1 ? fs*2.65 : fs*1.5) : 0, stdH = showStd ? fs*1.9 : 0;
   /* NanoDrop result for this step, printed just above the pooled fractions */
   const ndR = o.ndFig && o.ndFig !== 'none' && shadeSet(run).size && !(prep.on && prep.btw && prep.btw[run.id]) ? ndForRun(run) : null, ndTxt = ndR && ndR.mgml != null ? [`${fmt(ndR.mgml, ndR.mgml < 10 ? 2 : 1)} mg/mL`, (o.ndFig === 'mg' || o.ndFig === 'full') && ndR.mg != null ? `${fmt(ndR.mg, ndR.mg < 10 ? 1 : 0)} mg` : '', o.ndFig === 'full' && ndR.r280 != null ? `A₂₆₀/A₂₈₀ ${fmt(ndR.r280, 2)}` : ''].filter(Boolean).join(', ') : '', ndH = ndTxt ? fs*1.15 : 0;
   const calNote = opt.secStds && secRun && !(sfit && sfit.mw) && ov && ov.nest && !isInset;
@@ -4582,7 +4624,9 @@ function buildRunPlainSVG(run, ov){
       s.push(`<text transform="translate(${r2(rx)} ${r2((T+secB)/2)}) rotate(-90)" text-anchor="middle"${hasActOverlay ? ` font-size="${r2(rtf)}"` : ''} fill="${secCol}">${esc(secTitle)}</text>`);
     }
   }
-  if (titleH) s.push(`<text x="${r2(L)}" y="${r2(fs*1.05)}" font-weight="bold">${esc(run.name)}</text>`);
+  if (rTitle) { const mw = Math.max(...rTitle.lines.map(l => textW(l, rTitle.tfs)*1.1)), tx = Math.max(fs*0.4, Math.min(L, W - fs*0.45 - mw)), tfa = rTitle.tfs < fs ? ` font-size="${r2(rTitle.tfs)}"` : '';
+    rTitle.lines.forEach((l, li) => s.push(`<text x="${r2(tx)}" y="${r2(fs*1.05 + li*rTitle.tfs*1.15)}" font-weight="bold"${tfa}>${esc(l)}</text>`));
+    if (FIG_SCREEN && rTitle.truncated) { const ll = rTitle.lines[rTitle.lines.length - 1], uy = fs*1.05 + (rTitle.lines.length - 1)*rTitle.tfs*1.15 + 1.8; s.push(`<line class="wf-trunc-mark" x1="${r2(tx)}" y1="${r2(uy)}" x2="${r2(tx + textW(ll, rTitle.tfs)*1.06)}" y2="${r2(uy)}" stroke="#d97706" stroke-width="0.9" stroke-dasharray="2 1.5"/>`); } }
   s.push('</g>');
   const tickBoxes = [], hitBox = (a, b) => a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
   xt.v.forEach(v => { const t = tkf(v, xt.dec), x = px(v), hw = textW(t, fs)/2; tickBoxes.push({x1: x - hw, x2: x + hw, y1: xly - fs*0.8, y2: xly + fs*0.2}); if (!o.ticksOut) tickBoxes.push({x1: x - aw, x2: x + aw, y1: B - tl, y2: B}); });
@@ -4673,7 +4717,7 @@ function buildRunPlainSVG(run, ov){
   }
   s.push('</svg>');
   const fracC = nonW.map(sg => ({label: sg.label, x: px((Math.max(sg.a, xlo) + Math.min(sg.b, xhi))/2)}));
-  return {svg: s.join(''), geo: {L,R,T,B,plotB,xlo,xhi,y0,y1,P:[],uv,px,py,W,H,run:true,band,extraAvoid,secCurve: hasSec ? {xs: sec.xs, ys: sec.ys, py2} : null, fracC, nFr: nonW.length, frA: nonW[0] && nonW[0].label, frB: nonW.length && nonW[nonW.length-1].label}};
+  return {svg: s.join(''), geo: {L,R,T,B,plotB,xlo,xhi,y0,y1,P:[],uv,px,py,W,H,run:true,band,extraAvoid,secCurve: hasSec ? {xs: sec.xs, ys: sec.ys, py2} : null, fracC, nFr: nonW.length, frA: nonW[0] && nonW[0].label, frB: nonW.length && nonW[nonW.length-1].label, truncTitles: rTitle && rTitle.truncated ? [{id: run.id, letter: '', full: String(run.name || ''), shown: rTitle.lines.join(' '), runOnly: true}] : []}};
 }
 
 /* SEC calibration figure: standards and the fitted line on log(MW) against Kav (or Ve), with sample peaks sized on it */
@@ -6098,25 +6142,41 @@ function composeRuns(list, cfg){
   const pw = wts.map(w => row ? (Wt - (n-1)*gap)*w/wsum : grid ? (Wt - gap)/2 : Wt);
   /* a panel too narrow for its two axes gets the room it needs, so the trace never shrinks to a sliver */
   /* and a trace too short for its axis titles gets taller, so the rotated titles never run into the panel title */
-  let widened = 0, taller = 0; const ovL = [], ovR = [];
+  let widened = 0, taller = 0; const ovL = [], ovR = [], minPw = pw.map(() => 0);
   const yTitle = Math.max(textW(opt.rylabel || '', fs), textW(opt.y2grad || '', fs), 12*fs*0.56) + fs;
   const sideK = r => opt.gelPos === 'right' && cfg.showGels && gelsFor(r).length ? Math.min(0.9, Math.max(0.3, numOr(opt.gelSide, 60)/100)) : 1;
-  list.forEach((r, i) => { const k = sideK(r), c = buildRunSVG(r, {wPt: pw[i]*k, hPt: chromH, idp: 'dry-', nest: true}); const nGl = cfg.showGels && gelsFor(r).length ? Math.max(0, ...gelsFor(r).map(g => lanesFor(g, 'marker').length + lanesFor(g, r.id).length)) : 0, minGlW = !side && nGl > 6 ? gelPad + nGl*(5/0.75)*1.32 + fs*1.2 : 0; if (!c.geo) { ovL[i] = fs*4; ovR[i] = fs; const nd0 = Math.max(minGlW, purL && cfg.showGels && gelsFor(r).length ? gelPad + fs*4.5 : 0); if (pw[i] < nd0) { pw[i] = nd0; widened = 1; } return; } ovL[i] = c.geo.L; ovR[i] = pw[i]*k - c.geo.R;
-    { const zp = zPanel(r), minIn = zp ? fs*16 : r.wfZoom && insetVisible(r, true) ? fs*14.5 : fs*9.5; let need = c.geo.prep ? fs*(c.geo.prep === 'construct' ? 14 : c.geo.prep === 'assay' ? 15 : 10.5) : zp ? pw[i] + Math.max(0, minIn - (c.geo.R - c.geo.L))/(0.5*k) : (pw[i]*k - (c.geo.R - c.geo.L) + minIn)/k; if (purL && cfg.showGels && gelsFor(r).length) need = Math.max(need, side ? Math.max(purL, need*k + fs*2.8) + fs*5 : gelPad + fs*4.5); if (minGlW) need = Math.max(need, minGlW); if (pw[i] < need) { pw[i] = need; widened = 1; } }
+  list.forEach((r, i) => { const k = sideK(r), c = buildRunSVG(r, {wPt: pw[i]*k, hPt: chromH, idp: 'dry-', nest: true}); const nGl = cfg.showGels && gelsFor(r).length ? Math.max(0, ...gelsFor(r).map(g => lanesFor(g, 'marker').length + lanesFor(g, r.id).length)) : 0, minGlW = !side && nGl > 6 ? gelPad + nGl*(5/0.75)*1.32 + fs*1.2 : 0; if (!c.geo) { ovL[i] = fs*4; ovR[i] = fs; const nd0 = Math.max(minGlW, purL && cfg.showGels && gelsFor(r).length ? gelPad + fs*4.5 : 0); minPw[i] = nd0; if (pw[i] < nd0) { pw[i] = nd0; widened = 1; } return; } ovL[i] = c.geo.L; ovR[i] = pw[i]*k - c.geo.R;
+    { const zp = zPanel(r), minIn = zp ? fs*16 : r.wfZoom && insetVisible(r, true) ? fs*14.5 : fs*9.5; let need = c.geo.prep ? fs*(c.geo.prep === 'construct' ? 14 : c.geo.prep === 'assay' ? 15 : 10.5) : zp ? pw[i] + Math.max(0, minIn - (c.geo.R - c.geo.L))/(0.5*k) : (pw[i]*k - (c.geo.R - c.geo.L) + minIn)/k; if (purL && cfg.showGels && gelsFor(r).length) need = Math.max(need, side ? Math.max(purL, need*k + fs*2.8) + fs*5 : gelPad + fs*4.5); if (minGlW) need = Math.max(need, minGlW); minPw[i] = need; if (pw[i] < need) { pw[i] = need; widened = 1; } }
     const bPlot = c.geo.plotB != null ? c.geo.plotB : c.geo.B, needH = chromH - (bPlot - c.geo.T) + Math.max(fs*9, yTitle); if (chromH < needH) { chromH = needH; taller = 1; } });
   if (widened) Wt = row ? pw.reduce((a, b) => a + b, 0) + (n-1)*gap : grid ? 2*Math.max(...pw) + gap : Math.max(...pw);
   if (widened && !row) pw.fill(grid ? (Wt - gap)/2 : Wt);
   /* the upstream band is as tall as its tallest panel's text at the width that panel really gets */
   if (cfg.bandH) cfg = Object.assign({}, cfg, {bandH: Math.max(cfg.bandH, ...list.map((r, i) => { const c = buildRunSVG(r, {wPt: pw[i], hPt: chromH, nest: true}); return c.geo && c.geo.used ? c.geo.used + textPad(fs) : 0; }))});
-  /* panel titles wrap onto a second line instead of being cut off */
-  /* if any title has to drop its shared prefix, all of them do, so the panels read alike */
-  const tInd = cfg.letters ? fs*1.45 : 0, roomWOf = i => Math.max(fs*2.5, pw[i] - tInd - fs*0.2), anyShort = list.some((r, i) => stepTitle(r) === r.name && textW(r.name, fs) > roomWOf(i) && shortRunName(r) !== r.name);
-  const fitLine = (s, maxW) => { if (textW(s, fs) <= maxW) return s; let q = s; while (q.length > 3 && textW(q + '…', fs) > maxW) q = q.slice(0, -1).trim(); return q + '…'; };
-  const tLines = list.map((r, i) => { const maxW = roomWOf(i); let nm = stepTitle(r); if (anyShort && nm === r.name) nm = shortRunName(r);
-    if (textW(nm, fs) <= maxW) return [nm]; const w = nm.split(/\s+/), a = []; let ln = '';
-    w.forEach(t => { if (a.length < 1 && ln && textW(ln + ' ' + t, fs) > maxW) { a.push(fitLine(ln, maxW)); ln = t; } else ln = ln ? ln + ' ' + t : t; });
-    a.push(fitLine(ln, maxW)); return a; });
-  const titleH = cfg.titles ? (tLines.some(t => t.length > 1) ? fs*2.95 : fs*1.8) : 0;
+  /* panel titles borrow room from short neighbours before stepping down or wrapping. */
+  const tInd = cfg.letters ? fs*1.45 : 0, tPad = fs*0.65, roomWOf = i => Math.max(fs*2.5, pw[i] - tInd - tPad);
+  if (cfg.titles) {
+    const anySh0 = list.some((r, i) => stepTitle(r) === r.name && textW(r.name, fs)*1.04 > roomWOf(i) && shortRunName(r) !== r.name);
+    const nm0 = i => { const r = list[i]; let nm = stepTitle(r); if (anySh0 && nm === r.name) nm = shortRunName(r); return String(nm || ''); };
+    const needRoom = (s, lines, fullFs) => {
+      const ok = rw => { const f = fitPanelTitle(s, rw, fs, lines); return !f.truncated && (!fullFs || f.tfs === fs); };
+      let lo = fs*2.5, hi = Math.max(lo, textW(s, fs)*1.06 + 2); if (!ok(hi)) return hi;
+      for (let k = 0; k < 8; k++) { const mid = (lo + hi)/2; if (ok(mid)) hi = mid; else lo = mid; }
+      return hi;
+    };
+    if (row && n > 1) {
+      const want = list.map((_, i) => { const s = nm0(i), f0 = fitPanelTitle(s, roomWOf(i), fs, 2); if (!f0.truncated && f0.tfs === fs) return pw[i]; return Math.min(fs*14.5, Math.max(pw[i], tInd + tPad + needRoom(s, 2, true) + 0.5)); });
+      const floor = list.map((_, i) => Math.max(minPw[i], pw[i]*0.78, tInd + tPad + Math.min(textW(nm0(i), fs)*1.04, fs*10)));
+      const def = want.map((w, i) => Math.max(0, w - pw[i])), slk = floor.map((fl, i) => Math.max(0, pw[i] - Math.max(fl, want[i]))), tDef = def.reduce((a, b) => a + b, 0), tSlk = slk.reduce((a, b) => a + b, 0);
+      if (tDef > 0.5 && tSlk > 0.5) { const move = Math.min(tDef, tSlk); for (let i = 0; i < n; i++) pw[i] += (def[i] ? move*(def[i]/tDef) : 0) - (slk[i] ? move*(slk[i]/tSlk) : 0); }
+    }
+    let twid = 0;
+    list.forEach((_, i) => { const s = nm0(i); if (!fitPanelTitle(s, roomWOf(i), fs, 3).truncated) return; const wNeed = Math.min(fs*13.5, tInd + tPad + needRoom(s, 3, false) + 0.5); if (wNeed > pw[i] + 0.5) { pw[i] = wNeed; twid = 1; } });
+    if (twid) { widened = 1; Wt = row ? pw.reduce((a, b) => a + b, 0) + (n-1)*gap : grid ? 2*Math.max(...pw) + gap : Math.max(...pw); if (!row) pw.fill(grid ? (Wt - gap)/2 : Wt); }
+  }
+  const anyShort = list.some((r, i) => stepTitle(r) === r.name && textW(r.name, fs)*1.04 > roomWOf(i) && shortRunName(r) !== r.name);
+  const tFits = list.map((r, i) => { let nm = stepTitle(r); if (anyShort && nm === r.name) nm = shortRunName(r); return Object.assign({nm}, fitPanelTitle(nm, roomWOf(i), fs, 3)); });
+  const maxTL = Math.max(1, ...tFits.map(t => t.lines.length)), titleH = cfg.titles ? (maxTL === 1 ? fs*1.8 : maxTL === 2 ? fs*2.95 : fs*2.95 + (maxTL - 2)*fs*1.12) : 0;
+  const truncTitles = cfg.titles ? tFits.map((t, i) => t.truncated ? {id: list[i].id, letter: cfg.letters ? String.fromCharCode(65 + i + (cfg.letterOff || 0)) : '', full: t.nm, shown: t.lines.join(' ')} : null).filter(Boolean) : [];
   const scale = Math.max(0.2, numOr(opt.gelScale, 100)/100), extraGap = Math.max(0, numOr(opt.gelGap, 0));
   const gH = chromH*Math.max(1, scale), shared = new Map();
   /* gels span the trace's plot area, so their lanes line up under the fractions they came from */
@@ -6217,10 +6277,12 @@ function composeRuns(list, cfg){
   panels.forEach((p, i) => {
     const {x, y} = pos[i];
     if (cfg.titles) {
-      const tl = tLines[i], ind = cfg.letters ? fs*1.45 : 0;
-      const l1 = cfg.letters ? `<tspan font-weight="bold">${String.fromCharCode(65 + i + (cfg.letterOff || 0))}</tspan>  <tspan x="${r2(x + ind)}">${esc(tl[0])}</tspan>` : esc(tl[0]);
-      body.push(`<text x="${r2(x)}" y="${r2(y + fs*1.1)}" fill="#000000">${l1}</text>`);
-      if (tl[1]) body.push(`<text x="${r2(x + ind)}" y="${r2(y + fs*2.25)}" fill="#000000">${esc(tl[1])}</text>`);
+      const tf = tFits[i], tl = tf.lines, ind = cfg.letters ? fs*1.45 : 0, tfa = tf.tfs < fs ? ` font-size="${r2(tf.tfs)}"` : '', stepY = tf.tfs < fs ? Math.max(tf.tfs*1.16, fs*1.06) : fs*1.15;
+      const l1 = cfg.letters ? `<tspan font-weight="bold">${String.fromCharCode(65 + i + (cfg.letterOff || 0))}</tspan>  <tspan x="${r2(x + ind)}"${tfa}>${esc(tl[0])}</tspan>` : esc(tl[0]);
+      body.push(`<text x="${r2(x)}" y="${r2(y + fs*1.1)}"${!cfg.letters && tfa ? tfa : ''} fill="#000000">${l1}</text>`);
+      for (let li = 1; li < tl.length; li++) body.push(`<text x="${r2(x + ind)}" y="${r2(y + fs*1.1 + li*stepY)}"${tfa} fill="#000000">${esc(tl[li])}</text>`);
+      if (FIG_SCREEN && tf.truncated) { const lastL = tl[tl.length - 1], uy = y + fs*1.1 + (tl.length - 1)*stepY + 1.8, ux = x + (tl.length > 1 || cfg.letters ? ind : 0);
+        body.push(`<line class="wf-trunc-mark" x1="${r2(ux)}" y1="${r2(uy)}" x2="${r2(Math.min(x + pw[i] - fs*0.3, ux + textW(lastL, tf.tfs)*1.04))}" y2="${r2(uy)}" stroke="#d97706" stroke-width="0.9" stroke-dasharray="2 1.5"/>`); }
     }
     if (p.chart.svg) body.push(`<g data-wfp="${esc(p.r.id)}" transform="translate(${r2(x)} ${r2(y + titleH)})">${p.chart.svg}</g>`);
     if (p.chart.geo && p.chart.geo.zoomInset) zoomInsets.push(Object.assign({}, p.chart.geo.zoomInset, {ox: x, oy: y + titleH, panelId: p.r.id}));
@@ -6306,13 +6368,13 @@ function composeRuns(list, cfg){
       } });
     body.push('</g>');
   }
-  if (cfg.raw) return {body: links.join('') + body.join(''), defs, geo: {W: Wt, H: Ht, W0, H0, comp: true, gelBoxes, zoomInsets, widened: widened ? cfg.W : 0, taller: taller ? cfg.chromH : 0, pos: pos.map((q, i) => ({x: q.x, y: q.y, w: pw[i], h: panels[i].h, id: list[i].id, th: titleH}))}};
+  if (cfg.raw) return {body: links.join('') + body.join(''), defs, geo: {W: Wt, H: Ht, W0, H0, comp: true, gelBoxes, zoomInsets, truncTitles, widened: widened ? cfg.W : 0, taller: taller ? cfg.chromH : 0, pos: pos.map((q, i) => ({x: q.x, y: q.y, w: pw[i], h: panels[i].h, id: list[i].id, th: titleH}))}};
   const s = [svgHead(Wt, Ht)];
   if (defs.size) s.push(`<defs>${[...defs.values()].join('')}</defs>`);
   if (opt.bg) s.push(`<rect width="${r2(Wt)}" height="${r2(Ht)}" fill="#ffffff"/>`);
   s.push(links.join(''), body.join(''), '</svg>');
   const chart = cfg.single && panels[0].chart.geo ? {g: panels[0].chart.geo, ox: pos[0].x, oy: pos[0].y + titleH + (panels[0].chart.geo.oyMain || 0), run: list[0]} : null;
-  return {svg: s.join(''), geo: {W: Wt, H: Ht, W0, H0, comp: true, chart, gelBoxes, zoomInsets, zoomInset: cfg.single && zoomInsets[0] ? zoomInsets[0] : null, widened: widened ? cfg.W : 0, taller: taller ? cfg.chromH : 0, pos: pos.map((q, i) => ({x: q.x, y: q.y, w: pw[i], h: panels[i].h, id: list[i].id, th: titleH}))}};
+  return {svg: s.join(''), geo: {W: Wt, H: Ht, W0, H0, comp: true, chart, gelBoxes, zoomInsets, truncTitles, zoomInset: cfg.single && zoomInsets[0] ? zoomInsets[0] : null, widened: widened ? cfg.W : 0, taller: taller ? cfg.chromH : 0, pos: pos.map((q, i) => ({x: q.x, y: q.y, w: pw[i], h: panels[i].h, id: list[i].id, th: titleH}))}};
 }
 function buildRunFig(run){
   const pAssays = assays.filter(a => a && a.runId === run.id && (!a.display || a.display.visible !== false) && a.display && a.display.placement === 'panel');
@@ -6361,24 +6423,36 @@ function yieldLine(res){
   svg = svg.replace(/<\/svg>$/, allLines.map((l, i) => `<text x="0" y="${r2(H + fs*1.25 + i*lf*1.2)}" font-size="${r2(lf)}" fill="#000000">${esc(l)}</text>`).join('') + '</svg>');
   return {svg, geo: Object.assign({}, res.geo, {H: H2})};
 }
+let wfTruncMemo = {k: '', list: []};
+function wfTruncKey(){
+  const all = prepSteps().concat(wfFigList());
+  return [opt.wfLayout, opt.wfW, opt.wfH, opt.wfTitle, opt.wfLetters, opt.wfGels, opt.wfFull, opt.fs, opt.font, opt.gelPos, opt.gelScale, opt.gelSide].join('|') + '||' + all.map(r => `${r.id}:${stepTitle(r)}:${r.name}:${numOr(r.wfW, 1)}:${numOr(r.gelZ, 1)}`).join('|');
+}
+function wfTruncTitles(){
+  if (!figures().some(f => f.kind === 'workflow')) return [];
+  const k = wfTruncKey(); if (wfTruncMemo.k === k) return wfTruncMemo.list;
+  const res = buildWorkflow();
+  return (res && res.geo && res.geo.truncTitles) || [];
+}
 function buildWorkflow(){
   const pre = prepSteps(), list = wfFigList(), PAGE = 9.5*72;
   const cfg = {layout: opt.wfLayout, W: numOr(opt.wfW,7.2)*72, chromH: numOr(opt.wfH,2.2)*72, titles: true, letters: opt.wfLetters, showGels: opt.wfGels, fullGels: opt.wfGelFull, connectors: opt.connectors, arrows: opt.wfArrows, gelMaxH: numOr(opt.wfGelH,1.8)*72};
+  const memo = res => { wfTruncMemo = {k: wfTruncKey(), list: (res && res.geo && res.geo.truncTitles) || []}; return res; };
   /* Fit to page: a grid or stacked figure taller than the page gets shorter traces and gels (never below 60%) until it fits */
   const fit = (L, c, maxH) => { let res = composeRuns(L, c);
     if (opt.wfFit !== false && opt.wfLayout !== 'row' && res.geo && (res.geo.H0 || res.geo.H) > maxH) { let k = 1;
       for (let t = 0; t < 4 && (res.geo.H0 || res.geo.H) > maxH && k > 0.6; t++) { k = Math.max(0.6, k*(maxH - 0.1*72)/(res.geo.H0 || res.geo.H)); res = composeRuns(L, Object.assign({}, c, {chromH: c.chromH*k, gelK: k})); }
       if (res.geo) res.geo.fitted = k; }
     return res; };
-  if (!pre.length) return yieldLine(fit(list, cfg, PAGE));
+  if (!pre.length) return memo(yieldLine(fit(list, cfg, PAGE)));
   /* side by side, the upstream steps stay in the same row when it still fits the width */
-  if (opt.wfLayout === 'row') { const one = composeRuns(pre.concat(list), cfg); if (one.geo && (one.geo.W0 || one.geo.W) <= cfg.W*1.08) return yieldLine(one); }
+  if (opt.wfLayout === 'row') { const one = composeRuns(pre.concat(list), cfg); if (one.geo && (one.geo.W0 || one.geo.W) <= cfg.W*1.08) return memo(yieldLine(one)); }
   /* otherwise construct, expression and lysis form a band across the top, with an arrow down into the first column (straight when it can be, #1921) */
   const fs = fontSize(), bandH = fs*5;
   const top = composeRuns(pre, Object.assign({}, cfg, {layout: 'row', raw: true, bandH}));
-  if (!list.length) return composeRuns(pre, Object.assign({}, cfg, {layout: 'row', bandH}));
+  if (!list.length) return memo(composeRuns(pre, Object.assign({}, cfg, {layout: 'row', bandH})));
   const vgap = fs*3.4, bot = fit(list, Object.assign({}, cfg, {raw: true, letterOff: pre.length}), PAGE - top.geo.H - vgap);
-  if (!bot.geo) return composeRuns(pre, Object.assign({}, cfg, {layout: 'row', bandH}));
+  if (!bot.geo) return memo(composeRuns(pre, Object.assign({}, cfg, {layout: 'row', bandH})));
   const W = Math.max(top.geo.W, bot.geo.W), oy = top.geo.H + vgap, H = oy + bot.geo.H;
   const defs = new Map([...top.defs, ...bot.defs]), out = [svgHead(W, H)];
   if (defs.size) out.push(`<defs>${[...defs.values()].join('')}</defs>`);
@@ -6391,8 +6465,8 @@ function buildWorkflow(){
     const straight = xb >= lp.x && xb <= lp.x + lp.w;
     out.push(`<g fill="#000000" stroke="#000000"><path d="M${r2(straight ? xb : xa)} ${r2(y1)}${straight ? '' : `V${r2(ym)}H${r2(xb)}`}V${r2(y2 - 5)}" fill="none" stroke-width="1"/><path d="M${r2(xb)} ${r2(y2)}L${r2(xb - 2.6)} ${r2(y2 - 5)}L${r2(xb + 2.6)} ${r2(y2 - 5)}Z" stroke="none"/>${note ? `<text x="${r2(xb + fs*0.6)}" y="${r2(ym - 3)}" text-anchor="start" stroke="none" fill="#444444" font-size="${r2(fs*0.8)}">${esc(note)}</text>` : ''}</g>`); }
   out.push('</svg>');
-  const geo = {W, H, comp: true, chart: null, gelBoxes: top.geo.gelBoxes.concat(bot.geo.gelBoxes.map(b => Object.assign({}, b, {y: b.y + oy}))), zoomInsets: (top.geo.zoomInsets || []).concat((bot.geo.zoomInsets || []).map(z => Object.assign({}, z, {oy: (z.oy || 0) + oy}))), widened: bot.geo.widened || top.geo.widened, taller: bot.geo.taller, fitted: bot.geo.fitted, band: true, pos: top.geo.pos.concat(bot.geo.pos.map(q => Object.assign({}, q, {y: q.y + oy})))};
-  return yieldLine({svg: out.join(''), geo});
+  const geo = {W, H, comp: true, chart: null, gelBoxes: top.geo.gelBoxes.concat(bot.geo.gelBoxes.map(b => Object.assign({}, b, {y: b.y + oy}))), zoomInsets: (top.geo.zoomInsets || []).concat((bot.geo.zoomInsets || []).map(z => Object.assign({}, z, {oy: (z.oy || 0) + oy}))), truncTitles: (top.geo.truncTitles || []).concat(bot.geo.truncTitles || []), widened: bot.geo.widened || top.geo.widened, taller: bot.geo.taller, fitted: bot.geo.fitted, band: true, pos: top.geo.pos.concat(bot.geo.pos.map(q => Object.assign({}, q, {y: q.y + oy})))};
+  return memo(yieldLine({svg: out.join(''), geo}));
 }
 
 /* ---------- upstream steps: construct, expression and lysis, drawn before the first column ---------- */
@@ -6462,7 +6536,7 @@ function canonGrowth(pr){
 }
 const PREP_DEF = {on: true, construct: true, transform: false, expr: true, lysis: true, finPanel: false, name: '', backbone: '', promoter: 'T7', resist: '', strain: '', medium: '', cultureL: '', od: '', inducer: '', temp: '', time: '', pellet: '', lysMethod: '', lysBuffer: '', clarify: '', lysVol: '', lysLanes: false, indKind: 'IPTG', gb: null,
   cleave: false, cleaveAfter: '', protease: '', ratio: '', clvTemp: '', clvTime: '', dialBuffer: '', mwco: '', dialVol: '', dialChanges: '', store: '',
-  trPlasmid: '', trMethod: '', trSel: '', trCol: '', trStock: '', clones: [], selectedCloneId: null, exStarter: '', exHarvest: '', exStore: '', lysAdd: '', lysSet: '', finConc: '', finVol: '', finRatio: '', finBuffer: '', qcPurity: '', qcMass: '', qcActivity: '', btw: {}, manual: [], skip: {}, stepMeta: {}, wfOff: {}, growth: [],
+  trPlasmid: '', trMethod: '', trSel: '', trCol: '', trStock: '', clones: [], selectedCloneId: null, exStarter: '', exHarvest: '', exStore: '', lysAdd: '', lysSet: '', finConc: '', finVol: '', finRatio: '', finBuffer: '', qcPurity: '', qcMass: '', qcActivity: '', btw: {}, manual: [], skip: {}, stepMeta: {}, wfOff: {}, wfW: {}, growth: [],
   constructs: [], primers: [], parentConstructId: null, derivedConstructIds: [],
   cMethod: 'plasmid', cEnz: '', cOverlap: '', cRecomb: '', cDetails: { digest: {}, overlap: {}, recomb: {} },
   /* the cloning workflow (#1402). includeCloning is deliberately not here: CL() sets it, so a project saved before it existed is migrated from its records */
@@ -6487,15 +6561,16 @@ function prepSteps(){
   return ks.map((k, i) => { const o = prepObj[k] || (prepObj[k] = {id: k, prep: k, gelOff: {}, fracs: [], integ: []}), nx = ks[i + 1] || 'run'; prep.offs = prep.offs || {}; o.gelOff = prep.offs[k] || (prep.offs[k] = {});
     const note = k === 'construct' ? (nx === 'transform' || nx === 'expr' ? 'Transform' : '') : k === 'transform' ? 'Inoculate' : k === 'expr' ? (nx === 'lysis' ? 'Harvest' : 'Harvest and lyse') : 'Lysate';
     const nm = hasTxt((prep.titles || {})[k]) ? prep.titles[k].trim() : k === 'expr' && exprQuant().solLanes ? 'Expression and solubility' : PREP_NAME[k];
-    return Object.assign(o, {name: nm, stepName: nm, inWf: true, shade: '', note, wfW: k === 'construct' ? 1.1 : k === 'expr' ? 1 : 0.85, gelZ: 1}, wfPos(k)); });
+    const defW = k === 'construct' ? 1.1 : k === 'expr' ? 1 : 0.85;
+    return Object.assign(o, {name: nm, stepName: nm, inWf: true, shade: '', note, wfW: numOr((prep.wfW || {})[k], defW), gelZ: 1}, wfPos(k)); });
 }
 /* the dialysis and protease step sits between two columns: after the run it follows (the tagged IMAC by default) */
 function cleaveRunId(){ const wf = runs.filter(r => r.inWf); if (wf.some(r => r.id === prep.cleaveAfter)) return prep.cleaveAfter;
   const t = wf.find(isImacRun); return (t || wf[0] || {}).id || ''; }
 function cleaveStep(){
   if (!prep.cleave) return null; const o = prepObj.cleave || (prepObj.cleave = {id: 'cleave', prep: 'cleave', gelOff: {}, fracs: [], integ: []}); prep.offs = prep.offs || {}; o.gelOff = prep.offs.cleave || (prep.offs.cleave = {});
-  const pr = cleaveProtease(), nm = pr ? `${pr} cleavage` : 'Protease cleavage';
-  return Object.assign(o, {name: nm, stepName: nm, inWf: true, shade: '', note: 'Dialysate', wfW: 1.2, gelZ: 1}, wfPos('cleave'));
+  const pr = cleaveProtease(), defNm = pr ? `${pr} cleavage` : 'Protease cleavage', nm = hasTxt((prep.titles || {}).cleave) ? prep.titles.cleave.trim() : defNm;
+  return Object.assign(o, {name: nm, stepName: nm, inWf: true, shade: '', note: 'Dialysate', wfW: numOr((prep.wfW || {}).cleave, 1.2), gelZ: 1}, wfPos('cleave'));
 }
 function cleaveProtease(){ const t = String(prep.protease || '').trim(); if (t) return t; const m = (prep.gb || cleanSeq(opt.protSeq)) ? constructModel() : null, k = m && m.cut ? m.cut.k : (/sumo/i.test(opt.tagPreset || '') ? 'sumo' : '');
   return ({sumo: 'Ulp1', tev: 'TEV', '3c': '3C', thrombin: 'thrombin', ek: 'enterokinase', xa: 'factor Xa'})[k] || ''; }
@@ -6511,7 +6586,7 @@ function wfList(){ let list = runs.filter(r => r.inWf); const c = cleaveStep();
 const finHasPlot = () => ndSamples.some(s => s.stage === 'final' && s.spec && !s.hide) || assays.some(a => a && a.stepId === 'final' && (!a.display || a.display.visible !== false) && a.display && a.display.placement === 'panel');
 function finObj(){ const o = prepObj.final || (prepObj.final = {id: 'final', prep: 'final', gelOff: {}, fracs: [], integ: []});
   const nm = hasTxt((prep.titles || {}).final) ? prep.titles.final.trim() : PREP_NAME.final;
-  return Object.assign(o, {name: nm, stepName: nm, inWf: true, shade: '', note: '', wfW: 0.9, gelZ: 1}, wfPos('final')); }
+  return Object.assign(o, {name: nm, stepName: nm, inWf: true, shade: '', note: '', wfW: numOr((prep.wfW || {}).final, 0.9), gelZ: 1}, wfPos('final')); }
 /* the workflow figure's panels: the steps, plus a Concentrated and NanoDrop panel after each column that has one */
 function wfFigListRaw(){ const L = wfList(), out = [];
   L.forEach(x => { out.push(x); if (prep.on && prep.btw && !x.prep && prep.btw[x.id]) out.push(ncObj(x)); });
@@ -6542,7 +6617,7 @@ function wfFigList(){ const L = wfFigListRaw(); if (!L.some(r => wfFromOf(r))) r
   L.forEach(x => { if (!out.includes(x)) out.push(x); }); return out; }
 function assayPanelObj(a){ const id = 'assay:' + a.id, o = prepObj[id] || (prepObj[id] = {id, prep: 'assay', gelOff: {}, fracs: [], integ: []});
   const nm = String(a.name || '').trim() || 'Activity assay';
-  return Object.assign(o, {name: nm, stepName: nm, inWf: true, shade: '', note: '', wfW: 1, gelZ: 1, assay: a, wfDx: 0, wfDy: 0}); }
+  return Object.assign(o, {name: nm, stepName: nm, inWf: true, shade: '', note: '', wfW: numOr(a.wfW, 1), gelZ: 1, assay: a, wfDx: numOr(a.wfDx, 0), wfDy: numOr(a.wfDy, 0)}); }
 function ncObj(r){ const id = 'nc:' + r.id, o = prepObj[id] || (prepObj[id] = {id, prep: 'ndconc', gelOff: {}, fracs: [], integ: []}), b = prep.btw[r.id] || {};
   const nm = hasTxt(b.title) ? b.title.trim() : ({dil: 'Diluted', exch: 'Buffer exchanged', filt: 'Filtered', hold: 'Held overnight'})[b.how] || 'Concentrated';
   return Object.assign(o, {name: nm, stepName: nm, inWf: true, shade: '', note: String(b.arrow || '').trim(), wfW: numOr(b.wfW, 0.85), gelZ: 1, run: r, wfDx: numOr(b.wfDx, 0), wfDy: numOr(b.wfDy, 0)}); }
@@ -7522,7 +7597,7 @@ function buildQcPassportSVG(){
   body.push(`<text x="${r2(pad)}" y="${r2(pad + fs*0.9)}" font-size="${r2(fs*1.08)}" font-weight="bold" fill="#000000">Purification QC Passport</text>`);
   body.push(`<text x="${r2(W - pad)}" y="${r2(pad + fs*0.9)}" font-size="${r2(fs*0.82)}" fill="#475569" text-anchor="end">${data.rows.length} workflow step${data.rows.length === 1 ? '' : 's'}</text>`);
   let curY = pad + fs*1.75;
-  const capParts = [];
+  const capParts = [], passportTrunc = [];
   data.rows.forEach((row, idx) => {
     const ry = curY; curY += cardH + rowGap;
     const stepLbl = (idx + 1) + '. ' + (row.stepTitle || row.runName || row.runId);
@@ -7530,9 +7605,10 @@ function buildQcPassportSVG(){
     const detStr = `${detWl} · Path ${fmtAuto(det.effPathMm || 2)} mm (${det.pathAssumed ? 'assumed' : 'measured'})`;
     body.push(`<g class="passport-row" data-run="${esc(row.runId)}">`);
     body.push(`<rect class="passport-row-card" x="${r2(pad)}" y="${r2(ry)}" width="${r2(cardW)}" height="${r2(cardH)}" rx="4" fill="${isGray ? '#fafafa' : '#f8fafc'}" stroke="#cbd5e1" stroke-width="${r2(Math.max(0.6, aw))}"/>`);
-    const hy = ry + fs*1.32;
-    body.push(`<text x="${r2(pad + innerPad)}" y="${r2(hy)}" font-size="${r2(fs*0.94)}" font-weight="bold" fill="#000000">${esc(fitTxt(stepLbl, cardW*0.5, fs*0.94))}</text>`);
-    body.push(`<text x="${r2(pad + cardW - innerPad)}" y="${r2(hy)}" font-size="${r2(fs*0.76)}" fill="#334155" text-anchor="end">${esc(fitTxt(detStr, cardW*0.46, fs*0.76))}</text>`);
+    const hy = ry + fs*1.32, detTxt = fitTxt(detStr, cardW*0.46, fs*0.76), stepMaxW = Math.max(cardW*0.5, cardW - innerPad*2 - tw(detTxt, fs*0.76) - fs*0.9), stepTxt = fitTxt(stepLbl, stepMaxW, fs*0.94);
+    if (stepTxt !== stepLbl) passportTrunc.push({id: row.runId, letter: String(idx + 1), full: row.stepTitle || row.runName || row.runId, shown: stepTxt});
+    body.push(`<text x="${r2(pad + innerPad)}" y="${r2(hy)}" font-size="${r2(fs*0.94)}" font-weight="bold" fill="#000000">${esc(stepTxt)}</text>`);
+    body.push(`<text x="${r2(pad + cardW - innerPad)}" y="${r2(hy)}" font-size="${r2(fs*0.76)}" fill="#334155" text-anchor="end">${esc(detTxt)}</text>`);
     const secTop = ry + fs*2.0, secH = cardH - fs*2.6, usableW = cardW - innerPad*2 - connW*2;
     const w1 = Math.round(usableW*0.35), w2 = Math.round(usableW*0.35), w3 = usableW - w1 - w2;
     const x1 = pad + innerPad, x2 = x1 + w1 + connW, x3 = x2 + w2 + connW, midY = secTop + secH*0.54;
@@ -7651,7 +7727,7 @@ function buildQcPassportSVG(){
   if (defs) out.push(defs);
   if (opt.bg) out.push(`<rect width="${r2(W)}" height="${r2(H)}" fill="#ffffff"/>`);
   out.push(body.join(''), '</svg>');
-  return {svg: out.join(''), geo: {W, H, passport: true}};
+  return {svg: out.join(''), geo: {W, H, passport: true, truncTitles: passportTrunc}};
 }
 function figures(){
   const f = [];
@@ -7800,11 +7876,15 @@ function render(){
   else if (kind === 'conc') s2 = 'NanoDrop readings of the concentrated pool, 10 mm path';
   else if (kind === 'struct' && struct) s2 = [struct.method && struct.method.toLowerCase().replace(/^./, c => c.toUpperCase()), struct.res && `${struct.res} Å`, struct.title].filter(Boolean).join(', ').slice(0, 140);
   else if (kind === 'overlay' && traces.length) s2 = 'Click a peak to label it'; else s2 = '';
-  const lblOff = kind === 'overlay' && geo && geo.lblLeft || [];
+  const lblOff = kind === 'overlay' && geo && geo.lblLeft || [], truncOff = geo && geo.truncTitles || [];
   if (lblOff.length) s2 = `${lblOff.length} peak label${lblOff.length === 1 ? '' : 's'} left off for lack of room (${lblOff.slice(0, 4).join(', ')}${lblOff.length > 4 ? ', …' : ''}). Try a lower Max per trace, fewer decimals, a wider figure or a higher Y to`;
+  if (truncOff.length) { const tNames = truncOff.slice(0, 3).map(t => (t.letter ? `panel ${t.letter} ` : '') + `"${t.shown}"`).join(', ') + (truncOff.length > 3 ? `, +${truncOff.length - 3} more` : '');
+    const tMsg = `${truncOff.length} panel title${truncOff.length === 1 ? '' : 's'} cut off (${tNames}) — ${PROJ && kind === 'workflow' ? 'click the panel to shorten its title or widen the figure' : 'shorten the title or widen the figure'}`;
+    s2 = s2 ? `${s2}. ${tMsg}` : tMsg; }
   if (kind === 'workflow' && PROJ) s2 += '. Click a panel to edit it; drag the selected panel to move it';
   if (kind === 'workflow' && opt.runCond === 'full' && opt.wfLayout === 'row') s2 += '. Full run conditions read better in the Grid layout';
-  $('#spec2').textContent = s2; $('#spec2').classList.toggle('warn', !!lblOff.length); $('#spec2').title = lblOff.length ? s2 : '';
+  const hasWarn = !!(lblOff.length || truncOff.length);
+  $('#spec2').textContent = s2; $('#spec2').classList.toggle('warn', hasWarn); $('#spec2').title = hasWarn ? s2 : '';
   $('#exNote').hidden = !(traces.length && traces.every(t => t.ex));
   const figs = figures(), tabs = $('#figtabs');
   tabs.hidden = figs.length < 2;
@@ -8493,15 +8573,18 @@ paper.addEventListener('mousemove', e => {
 /* ---------- editing the workflow figure in place: click a panel for its title, arrow note, width and gel size ---------- */
 function wfItem(id){ if (!id) return null; const r = runs.find(x => x.id === id); if (r) return {kind: 'run', r, step: 'run:' + id, title: r.stepName || '', auto: guessStep(r) || r.name, arrow: r.note || '', w: numOr(r.wfW, 1), gz: numOr(r.gelZ, 1), gel: gelsFor(r).length > 0, obj: r, ox: numOr(r.wfDx, 0), oy: numOr(r.wfDy, 0), zoom: !!r.wfZoom, zs: r.wfZoomStyle === 'panel' ? 'panel' : 'inset'};
   if (String(id).startsWith('nc:')) { const rid = id.slice(3), b = (prep.btw || {})[rid]; if (!b) return null; return {kind: 'nc', b, step: 'btw:' + rid, title: b.title || '', auto: 'Concentrated', arrow: b.arrow || '', w: numOr(b.wfW, 0.85), gel: false, ox: numOr(b.wfDx, 0), oy: numOr(b.wfDy, 0)}; }
+  if (String(id).startsWith('assay:')) { const aid = id.slice(6), a = assays.find(x => x && String(x.id) === aid); if (!a) return null; return {kind: 'assay', a, step: id, title: a.name || '', auto: 'Activity assay', w: numOr(a.wfW, 1), gel: false, noArrow: true, ox: numOr(a.wfDx, 0), oy: numOr(a.wfDy, 0)}; }
   const m = manSteps().find(x => x.id === id); if (m) { const o = manObj(m); return {kind: 'man', m, step: 'man:' + id, title: m.name || '', auto: MAN_NAME[m.kind] || 'Other step', arrow: m.arrow || '', w: numOr(m.wfW, 1), gz: numOr(m.gelZ, 1), gel: gelsFor(o).length > 0, obj: o, ox: numOr(m.wfDx, 0), oy: numOr(m.wfDy, 0)}; }
-  if (['construct', 'transform', 'expr', 'lysis', 'cleave', 'final'].includes(id)) return {kind: 'prep', k: id, step: id, title: (prep.titles || {})[id] || '', auto: PREP_NAME[id] || id, gel: false, noArrow: true, noW: true, ox: wfPos(id).wfDx, oy: wfPos(id).wfDy};
+  if (['construct', 'transform', 'expr', 'lysis', 'cleave', 'final'].includes(id)) { const defW = id === 'cleave' ? 1.2 : id === 'construct' ? 1.1 : id === 'expr' ? 1 : id === 'final' ? 0.9 : 0.85, defT = id === 'cleave' ? ((p => p ? `${p} cleavage` : 'Protease cleavage')(cleaveProtease())) : (PREP_NAME[id] || id);
+    return {kind: 'prep', k: id, step: id, title: (prep.titles || {})[id] || '', auto: defT, w: numOr((prep.wfW || {})[id], defW), gel: false, noArrow: true, ox: wfPos(id).wfDx, oy: wfPos(id).wfDy}; }
   return null; }
-function wfSet(it, f, v){ if (f === 'off') { const dx = Math.round(v.dx*100)/100, dy = Math.round(v.dy*100)/100, o = it.kind === 'nc' ? it.b : it.kind === 'man' ? it.m : it.kind === 'run' ? it.r : null;
+function wfSet(it, f, v){ if (f === 'off') { const dx = Math.round(v.dx*100)/100, dy = Math.round(v.dy*100)/100, o = it.kind === 'nc' ? it.b : it.kind === 'man' ? it.m : it.kind === 'run' ? it.r : it.kind === 'assay' ? it.a : null;
     if (!o) { prep.wfOff = Object.assign({}, prep.wfOff); if (dx || dy) prep.wfOff[it.k] = {dx, dy}; else delete prep.wfOff[it.k]; } else if (dx || dy) { o.wfDx = dx; o.wfDy = dy; } else { delete o.wfDx; delete o.wfDy; } }
   else if (it.kind === 'run') { const r = it.r; if (f === 'title') r.stepName = v; else if (f === 'arrow') r.note = v; else if (f === 'w') r.wfW = v; else if (f === 'gz') r.gelZ = v; else if (f === 'zoom') r.wfZoom = v; else if (f === 'zs') { if (v === 'panel') r.wfZoomStyle = 'panel'; else delete r.wfZoomStyle; } }
   else if (it.kind === 'nc') { const b = it.b; if (f === 'title') b.title = v; else if (f === 'arrow') b.arrow = v; else if (f === 'w') b.wfW = v; }
   else if (it.kind === 'man') { const m = it.m; if (f === 'title') m.name = v; else if (f === 'arrow') m.arrow = v; else if (f === 'w') m.wfW = v; else if (f === 'gz') m.gelZ = v; }
-  else if (it.kind === 'prep' && f === 'title') { prep.titles = Object.assign({}, prep.titles, {[it.k]: v}); }
+  else if (it.kind === 'assay') { if (f === 'title') it.a.name = v; else if (f === 'w') it.a.wfW = v; }
+  else if (it.kind === 'prep') { if (f === 'title') prep.titles = Object.assign({}, prep.titles, {[it.k]: v}); else if (f === 'w') prep.wfW = Object.assign({}, prep.wfW, {[it.k]: v}); }
   gels.forEach(g => { g._prepA = null; }); render(); if (it.kind === 'run') { const sn = document.getElementById('sn' + it.r.id); if (sn && f === 'title' && sn !== document.activeElement) sn.value = v; } }
 function renderWfTool(){
   const tool = $('#wfTool'), box = $('#wfSelBox'), f = curFig(), svg = paper.querySelector('svg'), q = G && G.pos && wfSel ? G.pos.find(x => x.id === wfSel) : null, it = q ? wfItem(wfSel) : null;
@@ -8510,15 +8593,18 @@ function renderWfTool(){
   const a = new DOMPoint(q.x, q.y).matrixTransform(m), b = new DOMPoint(q.x + q.w, q.y + q.h).matrixTransform(m);
   Object.assign(box.style, {left: (a.x - wr.left - 4) + 'px', top: (a.y - wr.top - 4) + 'px', width: (b.x - a.x + 8) + 'px', height: (b.y - a.y + 8) + 'px'}); box.hidden = false;
   /* the toolbar is built once per panel so typing in it keeps focus; it only moves on later renders */
-  const L = wfFigList(), last = L[L.length - 1] && L[L.length - 1].id === wfSel, row = opt.wfLayout === 'row';
+  const L = wfFigList(), last = L[L.length - 1] && L[L.length - 1].id === wfSel, row = opt.wfLayout === 'row' || !!(G && G.band && ['construct', 'transform', 'expr', 'lysis'].includes(wfSel));
   if (wfSelKey !== wfSel) { wfSelKey = wfSel;
     tool.innerHTML = `<label class="wfl" for="wfT">Title</label><input type="text" id="wfT" value="${esc(it.title)}" placeholder="${esc(it.auto)}">`
       + (!it.noArrow && !last ? `<label class="wfl" for="wfA">Arrow note</label><input type="text" id="wfA" value="${esc(it.arrow)}" placeholder="e.g. SUMO protease, 4 °C overnight">` : '')
       + (!it.noW && row ? `<span class="wfg"><span class="wfl">Width</span><button type="button" class="mini" data-wf="w:-1" aria-label="Narrower">−</button><button type="button" class="mini" data-wf="w:1" aria-label="Wider">+</button></span>` : '')
       + (it.gel ? `<span class="wfg"><span class="wfl">Gel</span><button type="button" class="mini" data-wf="gz:-1" aria-label="Smaller gel">−</button><button type="button" class="mini" data-wf="gz:1" aria-label="Larger gel">+</button></span>` : '')
       + (it.kind === 'run' ? `<label class="check" style="margin-right:12px; margin-left:6px;"><input type="checkbox" data-wfz="1" ${it.zoom ? 'checked' : ''}> Show Inset View</label><span class="wfg" id="wfZsG"${it.zoom ? '' : ' style="display:none"'}><label class="wfl" for="wfZs">As</label><select id="wfZs" data-wfzs="1" ${it.zoom ? '' : 'disabled'} title="Inset: a small magnified view inside the chromatogram. Large panel: the magnified section as its own full-height panel beside the chromatogram."><option value="inset"${it.zs === 'panel' ? '' : ' selected'}>Inset</option><option value="panel"${it.zs === 'panel' ? ' selected' : ''}>Large panel</option></select></span>` : '')
-      + `<button type="button" class="mini" data-wf="reset">Reset position</button><button type="button" class="mini" data-wf="edit">Edit step</button><button type="button" class="mini" data-wf="close" aria-label="Close">Done</button><span class="wfhint">Drag to move, Reset position to undo</span>`; }
+      + `<span class="wfwarn" id="wfTWarn" hidden></span><button type="button" class="mini" data-wf="reset">Reset position</button><button type="button" class="mini" data-wf="edit">Edit step</button><button type="button" class="mini" data-wf="close" aria-label="Close">Done</button><span class="wfhint">Drag to move, Reset position to undo</span>`; }
   const rb = tool.querySelector('[data-wf=reset]'); if (rb) rb.disabled = !(it.ox || it.oy);
+  const trHit = G && G.truncTitles && G.truncTitles.find(x => x.id === wfSel), wfTi = tool.querySelector('#wfT'), wfTw = tool.querySelector('#wfTWarn');
+  if (wfTi) wfTi.classList.toggle('condmissing', !!trHit);
+  if (wfTw) { wfTw.hidden = !trHit; wfTw.textContent = trHit ? `Title is cut off in the figure ("${trHit.shown}") — shorten it${!it.noW && row ? ' or click Width +' : ' or widen the figure'}` : ''; }
   tool.hidden = false; const th = tool.offsetHeight, tw = tool.offsetWidth, ww = wrap.clientWidth, wh = wrap.clientHeight;
   let top = a.y - wr.top - th - 8; if (top < 4) top = b.y - wr.top + 8; if (top + th > wh - 4) top = Math.max(4, wh - th - 4);
   let left = Math.min(Math.max(4, a.x - wr.left - 4), Math.max(4, ww - tw - 4));
@@ -12399,6 +12485,21 @@ function nextStep(){
   const real = traces.filter(t => !t.ex);
   if (projUndo) { const _n = {k: 'undoOpen', t: 'Project opened over your previous work.', go: 'Undo', act: () => { const u = projUndo; projUndo = null; openProject(u, 'previous work', true); }}; if (!nextHidden.has(_n.k) && nextHere(_n.k)) return _n; }
   if (!runs.length && !real.length && !gels.length) { const _n = {k: 'start', t: 'Drop ÄKTA or HPLC exports, or a gel image, to begin.', go: 'Choose data files', act: () => $('#file').click()}; if (!nextHidden.has(_n.k) && nextHere(_n.k)) return _n; }
+  const truncL = G && G.truncTitles || [], trunc = truncL.find(x => !nextHidden.has('trunc:' + x.id + ':' + x.shown));
+  if (trunc) {
+    const fk0 = (curFig() || {}).kind, who = trunc.letter ? `Panel ${trunc.letter}` : 'Panel';
+    const _n = {k: 'trunc:' + trunc.id + ':' + trunc.shown, t: `${who} title ("${trunc.shown}") is cut off because the full name is too long to fit.`, go: 'Edit title', act: () => {
+      if (PROJ && fk0 === 'workflow' && wfItem(trunc.id)) { wfSel = trunc.id; wfSelKey = ''; renderWfTool(); const ti = $('#wfT'); if (ti) { ti.scrollIntoView({behavior: smooth(), block: 'nearest'}); ti.focus(); ti.select(); } return; }
+      if (PROJ && isManId(trunc.id)) { const mi = $('#man-name'); if (mi) { mi.scrollIntoView({behavior: smooth(), block: 'center'}); mi.focus(); mi.select(); } return; }
+      if (PROJ && !runs.some(r => r.id === trunc.id) && wfItem(trunc.id)) { selectStep('figure'); wfSel = trunc.id; wfSelKey = ''; renderWfTool(); const ti = $('#wfT'); if (ti) { ti.focus(); ti.select(); } return; }
+      if (PROJ && fk0 === 'passport' && runs.some(r => r.id === trunc.id)) selectStep('run:' + trunc.id);
+      const card = document.querySelector(`.trace.run[data-id="${trunc.id}"]`);
+      if (card && !trunc.runOnly) { const d = card.querySelector('details[data-fold="figtext"]'); if (d) d.open = true; }
+      const inp = document.getElementById((trunc.runOnly ? 'n' : 'sn') + trunc.id) || document.getElementById('n' + trunc.id);
+      if (inp) { inp.scrollIntoView({behavior: smooth(), block: 'center'}); setTimeout(() => { inp.focus(); if (inp.select) inp.select(); }, 150); }
+    }};
+    if (!nextHidden.has(_n.k) && nextHere(_n.k)) return _n;
+  }
   const steps = runs.filter(r => r.inWf && !isSec(r) && !r.isStd);
   /* a step for the figure on screen comes first, so the button never edits something out of view */
   const noPools = steps.filter(r => !String(r.shade || '').trim()), noPool = noPools.find(r => r.id === cur && !nextHidden.has('pool:' + r.id)) || (curGel() ? null : noPools.find(r => !nextHidden.has('pool:' + r.id)));
@@ -12536,7 +12637,7 @@ const ENTITY_CODECS = {
     fromJSON(pr){
       const isO = o => !!o && typeof o === 'object' && !Array.isArray(o);
       const out = Object.assign(JSON.parse(JSON.stringify(PREP_DEF)), isO(pr) ? JSON.parse(JSON.stringify(pr)) : {});
-      ['btw', 'skip', 'stepMeta', 'offs', 'titles', 'wfOff'].forEach(k => { if (!isO(out[k])) out[k] = {}; });
+      ['btw', 'skip', 'stepMeta', 'offs', 'titles', 'wfOff', 'wfW'].forEach(k => { if (!isO(out[k])) out[k] = {}; });
       ['btw', 'stepMeta', 'wfOff'].forEach(k => Object.keys(out[k]).forEach(sub => { if (!isO(out[k][sub])) delete out[k][sub]; }));
       out.manual = Array.isArray(out.manual) ? out.manual.filter(isO) : [];
       out.constructs = Array.isArray(out.constructs) ? out.constructs.filter(isO).map(c => Object.assign({}, CONSTRUCT_SCHEMA, {derivedConstructIds: [], primers: [], clones: []}, c)) : [];
@@ -16652,9 +16753,10 @@ function stepList(){
     assays.forEach(a => { if (!a || (a.display && a.display.visible === false)) return; const pl = (a.display && a.display.placement) || '';
       if (pl === 'panel' || a.mode === 'kinetics' || a.mode === 'profile' || !a.runId) L.push({k: 'assay:' + a.id, g: anaG(), t: a.name || 'Activity assay', done: !!(a.entries && a.entries.length), s: `${(a.mode || 'steps')[0].toUpperCase() + (a.mode || 'steps').slice(1)} plot`}); }); }
   L.push({k: 'final', g: 'Results', t: 'Final sample', done: fin, warn: fw, s: fw ? fw : fin && y ? `${y.mg !== null ? sig2(y.mg) + ' mg' : 'unknown yield'}${y.perL != null ? `, ${sig2(y.perL)} mg per L` : ''}${y.meas ? '' : ', from the last pool'}` : ys.length > 1 ? `Latest pools: ${ys.map(q => `${q.poolMg != null ? sig2(q.poolMg) + ' mg' : 'unknown yield'} (${stepTitle(q.fin.r)})`).join(', ')}` : y ? `Latest pool: ${y.poolMg != null ? sig2(y.poolMg) + ' mg' : 'unknown yield'} after ${stepTitle(y.fin.r)}` : 'Concentration, storage, quality checks'});
-  const hasWf = figures().some(f => f.kind === 'workflow'), gaps = hasWf ? methodGaps() : 0, gn = gaps ? methodGapNames(gapMemo.k) : [];
+  const hasWf = figures().some(f => f.kind === 'workflow'), gaps = hasWf ? methodGaps() : 0, gn = gaps ? methodGapNames(gapMemo.k) : [], trc = hasWf ? wfTruncTitles() : [];
+  const trWarn = trc.length ? `${trc.length} panel title${trc.length === 1 ? '' : 's'} cut off` : '';
   /* name what is missing, at most four on the row so it stays short; the full list is in the tooltip */
-  L.push({k: 'figure', t: 'Figure and methods', done: hasWf && !gaps, gn: gn.length ? `Missing: ${gn.length > 4 ? `${gn.slice(0, 3).join(', ')} and ${gn.length - 3} more` : gn.join(', ')}` : '', gt: gn.length ? `Still to fill in: ${gn.join(', ')}` : '', s: gaps ?`${gaps} detail${gaps === 1 ? '' : 's'} still needed for Methods text` : hasWf ? 'Workflow figure, summary, methods text' : 'Builds after you add a purification step.'});
+  L.push({k: 'figure', t: 'Figure and methods', done: hasWf && !gaps && !trWarn, warn: trWarn, gn: gn.length ? `Missing: ${gn.length > 4 ? `${gn.slice(0, 3).join(', ')} and ${gn.length - 3} more` : gn.join(', ')}` : '', gt: [trWarn, gn.length ? `Still to fill in: ${gn.join(', ')}` : ''].filter(Boolean).join(' · '), s: gaps ? `${gaps} detail${gaps === 1 ? '' : 's'} still needed for Methods text${trWarn ? ` (${trWarn})` : ''}` : trWarn || (hasWf ? 'Workflow figure, summary, methods text' : 'Builds after you add a purification step.')});
   L.forEach(x => { if (['transform', 'expr', 'lysis'].includes(x.k) && skipped(x.k)) Object.assign(x, {done: false, warn: '', skip: true, s: 'Skipped, left out of the figure and methods'}); });
   return L;
 }
