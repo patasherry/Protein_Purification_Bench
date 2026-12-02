@@ -142,6 +142,10 @@ body{background:var(--bg);color:var(--ink);font:14px/1.45 "Instrument Sans",syst
 .projlist.home-grid .fn-col,.projlist.home-grid .pn-col{width:100%}
 .projlist.home-grid .fn,.projlist.home-grid .pn{white-space:normal;word-break:break-word}
 .projlist.home-grid .facts,.projlist.home-grid .pacts{margin-top:auto;padding-top:4px;width:100%;justify-content:flex-end}
+.pstruct-thumb{display:inline-flex;align-items:center;justify-content:center;flex:none;background:var(--paper,#fff);border:1px solid var(--line);border-radius:5px;padding:1px 2px;overflow:hidden;line-height:0}
+.projlist.home-grid .pcard .pn-col{align-items:center;gap:9px}
+.projlist.home-grid .pstruct-thumb{width:54px;height:38px;border-radius:6px;padding:2px 3px}
+.pdb-badge{display:inline-block;font-size:10.5px;font-weight:600;letter-spacing:.03em;padding:1px 5px;border-radius:4px;background:var(--soft);color:var(--ink);border:1px solid var(--line2);vertical-align:1px;margin-left:5px}
 .pdot{width:8px;height:8px;border-radius:50%;background:var(--line2)}
 .pdot.done{background:var(--accent)}
 .pdot.warn{background:var(--warn)}
@@ -451,6 +455,16 @@ body.proj #panel > .optsec{order:6}
 body:not(.searching) #protPanel.notag .tagf,#protPanel .tablewrap:has(> :empty),body.searching #protUse + .subhead:not(:has(+ .row > label:not(.srchmiss))),body.searching #protPanel > #epsWarn + .subhead:not(:has(~ label:not(.srchmiss):not([hidden]))),body.searching [data-sub="pcon"] .subhead:not(:has(~ .row:not([style*="none"]) label:not(.srchmiss))){display:none}
 body:not(.proj) #panel[data-kind="struct"] > #protPanel,body:not(.proj) #panel[data-kind="nd"] > #ndPanel{order:-1}
 #panel > .grp:first-child{order:-2}
+#panel > .proj-title-card{order:-3;display:grid;gap:8px;padding:10px 12px;margin:10px 10px 0;background:var(--card);border:0;border-radius:12px}
+.tc-top{display:grid;grid-template-columns:auto minmax(0,1fr);gap:10px;align-items:center}
+.tc-thumb{width:60px;height:44px;padding:2px 3px;border:1px solid var(--line2);border-radius:var(--r-s);background:var(--paper,#fff);cursor:pointer;display:grid;place-items:center;flex:none;transition:border-color var(--ease)}
+.tc-thumb:hover{border-color:var(--accent)}
+.tc-body{min-width:0;display:grid;gap:2px}
+.tc-title-row{display:flex;align-items:center;gap:6px;min-width:0;flex-wrap:wrap}
+.tc-name{font-weight:600;font-size:13.5px;color:var(--ink);overflow:hidden;text-overflow:ellipsis;white-space:nowrap;max-width:100%}
+.tc-meta{font-size:12px;color:var(--muted);line-height:1.35;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.tc-foot{display:flex;align-items:center;justify-content:space-between;gap:8px;padding-top:6px;border-top:.5px solid var(--sep,var(--line))}
+.tc-foot .check{min-height:26px;font-size:12.5px}
 #stepSheet{padding-bottom:6px;gap:8px} #stepFoot{padding-block:10px 12px;gap:8px}
 .trace.run:hover,.trace.gelc:hover{border-color:var(--line2)}
 .trace.sel{border-color:var(--accent);box-shadow:inset 3px 0 0 var(--accent)}
@@ -961,6 +975,7 @@ button,input,select,textarea{font-family:inherit}
 
 <div class="app">
   <aside class="panel" id="panel">
+    <div class="proj-title-card" id="projTitleCard" role="region" aria-label="Target protein structure" hidden></div>
     <div class="psearch"><div class="psearch-row"><input type="search" id="panelSearch" placeholder="Search settings/data/files" aria-label="Search settings" autocomplete="off"><button type="button" class="icon panel-tog" id="panelToggle" aria-controls="panel" aria-expanded="true" aria-label="Collapse side menu" title="Collapse side menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M6 2.5v11"/><path class="pt-arr" d="M10.5 6 8.5 8l2 2"/></svg></button></div><p class="hint" id="searchEmpty" hidden>No matching settings, traces or readings.</p></div>
     <section class="grp steps" id="stepsPanel" hidden>
       <h2>Steps<span class="steps-prog" id="stepsProg"></span></h2>
@@ -1034,6 +1049,8 @@ button,input,select,textarea{font-family:inherit}
       <input type="file" id="pdbFile" accept=".cif,.mmcif,.pdb,.ent" hidden>
       <p class="hint" id="pdbStatus"></p>
       <div class="tagseg" id="protView" style="grid-template-columns:1fr 1fr" role="group" aria-label="Figure view" hidden><button type="button" class="tagbtn" data-pview="construct" aria-pressed="false">Construct diagram</button><button type="button" class="tagbtn" data-pview="struct" aria-pressed="true">3D structure</button></div>
+      <label class="check" id="structWfWrap" title="3D structure (optional): include the 3D protein structure as its own panel in the purification workflow figure" hidden><input type="checkbox" id="pr-structPanel" data-prep="structPanel">Show 3D structure in workflow figure</label>
+      <label class="f" id="structPosWrap" title="3D structure (optional): where the 3D protein structure panel sits in the purification workflow figure" hidden>Structure panel position<select id="pr-structPos" data-prep="structPos"><option value="end">End of workflow (purified target)</option><option value="start">Start of workflow (with construct)</option></select></label>
       <label class="f" id="protEntWrap" hidden>Chain to use for the sequence<select id="protEnt"></select></label>
       <p class="hint" id="auInfo"></p>
       <p class="hint">Mass is the average mass of the chain. pI uses the Bjellqvist pK values, the same as ExPASy ProtParam. A280 of a 1 mg/mL solution assumes all cysteines reduced (5500 per Trp, 1490 per Tyr). The asymmetric unit mass adds every entity in the deposited model except water.</p>
@@ -1059,6 +1076,7 @@ button,input,select,textarea{font-family:inherit}
         <label class="check" title="Show each step's assigned gel lanes over their full top-to-bottom height under the chromatogram instead of focusing on the main band. Single-run figures keep their Gel view setting"><input type="checkbox" id="o-wfGelFull" data-opt="wfGelFull">Full uncropped gel in the workflow</label>
         <label class="check" title="Draw each chromatogram over its whole run instead of the cropped window. The crop of the run itself is kept for the single-run figure"><input type="checkbox" id="o-wfFull" data-opt="wfFull">Full chromatogram in the workflow</label>
         <button class="btn quiet" id="wfFullView" type="button" title="Open a scalable SVG view with every workflow chromatogram shown over its whole run">View full chromatograms</button>
+        <label class="check" id="wfStructWrap" title="Include the loaded 3D protein structure as a panel in the workflow figure" hidden><input type="checkbox" id="wf-structPanel" data-prep="structPanel">3D structure panel in workflow</label>
         <label class="check" title="Switch to the optional QC Passport figure mode beside the workflow figure"><input type="checkbox" id="o-qcPassport" data-opt="qcPassport">QC Passport figure mode</label>
         <label class="check" title="One line under the figure with the final pool's mg, mg per L of culture and purity, from the summary table"><input type="checkbox" id="o-wfYield" data-opt="wfYield">Final yield under the figure</label>
       </div>
@@ -6106,10 +6124,11 @@ function composeRuns(list, cfg){
   const grid = cfg.layout === 'grid' && n > 2, row = (cfg.layout === 'row' || (cfg.layout === 'grid' && n === 2)) && n > 1, side = opt.gelPos === 'right', vgap = fs*2.8;
   let gap = fs*1.4;
   /* branches: par[i] is the panel panel i comes from; a panel that does not follow its predecessor skips ahead */
+  const isAux = r => !!(r && (r.prep === 'assay' || r.prep === 'struct'));
   const par = wfParents(list), fromN = i => wfFromNoteOf(list[i]), edgeNote = i => fromN(i + 1) || arrowNote(list[i]);
-  const skips = []; for (let i = 1; i < n; i++) if (par[i] >= 0 && par[i] !== i - 1 && list[i].prep !== 'assay' && cfg.arrows) skips.push(i);
+  const skips = []; for (let i = 1; i < n; i++) if (par[i] >= 0 && par[i] !== i - 1 && !isAux(list[i]) && cfg.arrows) skips.push(i);
   /* a grid row holds two panels; a branch starts a new row */
-  const gcell = []; if (grid) { let rw = 0, cl = 0; list.forEach((r, i) => { if (i > 0 && (cl === 2 || (par[i] >= 0 && par[i] !== i - 1 && r.prep !== 'assay'))) { rw++; cl = 0; } gcell.push({row: rw, col: cl}); cl++; }); }
+  const gcell = []; if (grid) { let rw = 0, cl = 0; list.forEach((r, i) => { if (i > 0 && (cl === 2 || (par[i] >= 0 && par[i] !== i - 1 && !isAux(r)))) { rw++; cl = 0; } gcell.push({row: rw, col: cl}); cl++; }); }
   if (n > 1 && cfg.arrows) {
     if (row || grid) { const words = list.slice(0, -1).flatMap(r => poolLabel(r).split(' ')), nw = list.slice(0, -1).flatMap((r, i) => edgeNote(i).split(/\s+/)).reduce((m, w) => Math.max(m, textW(w, fs*0.8)), 0);
       gap = Math.max(fs*3.4, words.reduce((m,w) => Math.max(m, textW(w, fs*0.9)), 0) + 10, nw ? Math.min(fs*7.5, Math.max(nw + 8, fs*5.5)) : 0); }
@@ -6124,7 +6143,7 @@ function composeRuns(list, cfg){
   const yTitle = Math.max(textW(opt.rylabel || '', fs), textW(opt.y2grad || '', fs), 12*fs*0.56) + fs;
   const sideK = r => opt.gelPos === 'right' && cfg.showGels && gelsFor(r).length ? Math.min(0.9, Math.max(0.3, numOr(opt.gelSide, 60)/100)) : 1;
   list.forEach((r, i) => { const k = sideK(r), c = buildRunSVG(r, {wPt: pw[i]*k, hPt: chromH, idp: 'dry-', nest: true}); const nGl = cfg.showGels && gelsFor(r).length ? Math.max(0, ...gelsFor(r).map(g => lanesFor(g, 'marker').length + lanesFor(g, r.id).length)) : 0, minGlW = !side && nGl > 6 ? gelPad + nGl*(5/0.75)*1.32 + fs*1.2 : 0; if (!c.geo) { ovL[i] = fs*4; ovR[i] = fs; const nd0 = Math.max(minGlW, purL && cfg.showGels && gelsFor(r).length ? gelPad + fs*4.5 : 0); if (pw[i] < nd0) { pw[i] = nd0; widened = 1; } return; } ovL[i] = c.geo.L; ovR[i] = pw[i]*k - c.geo.R;
-    { const zp = zPanel(r), minIn = zp ? fs*16 : r.wfZoom && insetVisible(r, true) ? fs*14.5 : fs*9.5; let need = c.geo.prep ? fs*(c.geo.prep === 'construct' ? 14 : c.geo.prep === 'assay' ? 15 : 10.5) : zp ? pw[i] + Math.max(0, minIn - (c.geo.R - c.geo.L))/(0.5*k) : (pw[i]*k - (c.geo.R - c.geo.L) + minIn)/k; if (purL && cfg.showGels && gelsFor(r).length) need = Math.max(need, side ? Math.max(purL, need*k + fs*2.8) + fs*5 : gelPad + fs*4.5); if (minGlW) need = Math.max(need, minGlW); if (pw[i] < need) { pw[i] = need; widened = 1; } }
+    { const zp = zPanel(r), minIn = zp ? fs*16 : r.wfZoom && insetVisible(r, true) ? fs*14.5 : fs*9.5; let need = c.geo.prep ? fs*(c.geo.prep === 'construct' ? 14 : c.geo.prep === 'assay' ? 15 : c.geo.prep === 'struct' ? 12.5 : 10.5) : zp ? pw[i] + Math.max(0, minIn - (c.geo.R - c.geo.L))/(0.5*k) : (pw[i]*k - (c.geo.R - c.geo.L) + minIn)/k; if (purL && cfg.showGels && gelsFor(r).length) need = Math.max(need, side ? Math.max(purL, need*k + fs*2.8) + fs*5 : gelPad + fs*4.5); if (minGlW) need = Math.max(need, minGlW); if (pw[i] < need) { pw[i] = need; widened = 1; } }
     const bPlot = c.geo.plotB != null ? c.geo.plotB : c.geo.B, needH = chromH - (bPlot - c.geo.T) + Math.max(fs*9, yTitle); if (chromH < needH) { chromH = needH; taller = 1; } });
   if (widened) Wt = row ? pw.reduce((a, b) => a + b, 0) + (n-1)*gap : grid ? 2*Math.max(...pw) + gap : Math.max(...pw);
   if (widened && !row) pw.fill(grid ? (Wt - gap)/2 : Wt);
@@ -6224,7 +6243,7 @@ function composeRuns(list, cfg){
   const pos = []; let Ht = 0, yAcc = 0, xAcc = 0;
   const rowH = grid ? [] : null; if (grid) panels.forEach((p, i) => { const k = gcell[i].row; rowH[k] = Math.max(rowH[k] || 0, p.h); });
   panels.forEach((p, i) => { if (row) { pos.push({x: xAcc, y: 0}); xAcc += pw[i] + gap; Ht = Math.max(Ht, p.h); }
-    else if (grid) { const k = gcell[i].row, y = rowH.slice(0, k).reduce((a, b) => a + b + vgap, 0); pos.push({x: i === n - 1 && gcell[i].col === 0 && (par[i] === i - 1 || list[i].prep === 'assay') ? (Wt - pw[i])/2 : gcell[i].col*(pw[0] + gap), y}); Ht = Math.max(Ht, y + rowH[k]); }
+    else if (grid) { const k = gcell[i].row, y = rowH.slice(0, k).reduce((a, b) => a + b + vgap, 0); pos.push({x: i === n - 1 && gcell[i].col === 0 && (par[i] === i - 1 || isAux(list[i])) ? (Wt - pw[i])/2 : gcell[i].col*(pw[0] + gap), y}); Ht = Math.max(Ht, y + rowH[k]); }
     else { pos.push({x: 0, y: yAcc}); yAcc += p.h + (i < n-1 ? gap : 0); Ht = yAcc; } });
   /* panels the user dragged: add the offset (never left of or above the figure) and grow the figure to hold them */
   const W0 = Wt, H0 = Ht + fs*0.4;
@@ -6284,7 +6303,7 @@ function composeRuns(list, cfg){
     };
     body.push(`<g fill="#000000" stroke="#000000">`);
     for (let i=0;i<n-1;i++){
-      if (par[i + 1] !== i || list[i + 1].prep === 'assay' || list[i].prep === 'assay') continue;
+      if (par[i + 1] !== i || isAux(list[i + 1]) || isAux(list[i])) continue;
       const lab = poolLabel(list[i]), note = edgeNote(i), nf = fs*0.8, eid = ` data-wfe="${esc(list[i].id)}>${esc(list[i + 1].id)}"`;
       /* the note wraps to the gap's width and sits under the arrow */
       const wrapN = (t, w) => { const room = Math.max(6, Math.floor(w/(nf*0.52))), out = []; let ln = ''; t.replace(/(\d) (°C|°|mM|µM|M|h|min|mL|µL|kDa|%)(?=\s|,|$)/g, '$1\u00a0$2').split(/ +/).forEach(x => { if (ln && (ln + ' ' + x).length > room) { out.push(ln); ln = x; } else ln = ln ? ln + ' ' + x : x; }); if (ln) out.push(ln); return out; };
@@ -6406,7 +6425,7 @@ function buildWorkflow(){
   if (defs.size) out.push(`<defs>${[...defs.values()].join('')}</defs>`);
   if (opt.bg) out.push(`<rect width="${r2(W)}" height="${r2(H)}" fill="#ffffff"/>`);
   out.push(top.body, `<g transform="translate(0 ${r2(oy)})">${bot.body}</g>`);
-  if (cfg.arrows) { const lp = top.geo.pos[top.geo.pos.length - 1], fp = bot.geo.pos[0], xa = lp.x + lp.w/2, xb = fp.x + fs*0.4, y1 = top.geo.H - fs*0.1, y2 = oy + fp.y + fs*0.1, ym = y1 + vgap*0.42;
+  if (cfg.arrows && pre[pre.length - 1].prep !== 'struct') { const lp = top.geo.pos[top.geo.pos.length - 1], fp = bot.geo.pos[0], xa = lp.x + lp.w/2, xb = fp.x + fs*0.4, y1 = top.geo.H - fs*0.1, y2 = oy + fp.y + fs*0.1, ym = y1 + vgap*0.42;
     const note = String(pre[pre.length - 1].note || '').trim();
     /* #1921: straight down when the band's last panel spans the point the arrow lands on (a full-width Construct band); a stepped route only
        when no straight drop can connect them, because the first panel was dragged out from under the band or the last band panel sits to one side */
@@ -6482,7 +6501,7 @@ function canonGrowth(pr){
   pr.growth = raw.filter(x => x && typeof x === 'object' && !Array.isArray(x)).map((x, i) => { const r = normalizeGrowthRow(x, i); if (seen.has(r.id)) r.id = r.id + '_' + (i + 1); seen.add(r.id); return r; });
   return pr;
 }
-const PREP_DEF = {on: true, construct: true, transform: false, expr: true, lysis: true, finPanel: false, name: '', backbone: '', promoter: 'T7', resist: '', strain: '', medium: '', cultureL: '', od: '', inducer: '', temp: '', time: '', pellet: '', lysMethod: '', lysBuffer: '', clarify: '', lysVol: '', lysLanes: false, indKind: 'IPTG', gb: null,
+const PREP_DEF = {on: true, construct: true, transform: false, expr: true, lysis: true, finPanel: false, structPanel: false, structPos: 'end', structWfW: 1, name: '', backbone: '', promoter: 'T7', resist: '', strain: '', medium: '', cultureL: '', od: '', inducer: '', temp: '', time: '', pellet: '', lysMethod: '', lysBuffer: '', clarify: '', lysVol: '', lysLanes: false, indKind: 'IPTG', gb: null,
   cleave: false, cleaveAfter: '', protease: '', ratio: '', clvTemp: '', clvTime: '', dialBuffer: '', mwco: '', dialVol: '', dialChanges: '', store: '',
   trPlasmid: '', trMethod: '', trSel: '', trCol: '', trStock: '', clones: [], selectedCloneId: null, exStarter: '', exHarvest: '', exStore: '', lysAdd: '', lysSet: '', finConc: '', finVol: '', finRatio: '', finBuffer: '', qcPurity: '', qcMass: '', qcActivity: '', btw: {}, manual: [], skip: {}, stepMeta: {}, wfOff: {}, growth: [],
   constructs: [], primers: [], parentConstructId: null, derivedConstructIds: [],
@@ -6490,15 +6509,20 @@ const PREP_DEF = {on: true, construct: true, transform: false, expr: true, lysis
   /* the cloning workflow (#1402). includeCloning is deliberately not here: CL() sets it, so a project saved before it existed is migrated from its records */
   cloning: {type: '', tpl: '', stages: [], ext: {src: '', ver: '', note: ''}}};
 let prep = JSON.parse(JSON.stringify(PREP_DEF));
-const PREP_LANE = ['expr', 'lysis', 'cleave'], PREP_NAME = {construct: 'Construct', transform: 'Transformation', expr: 'Expression', lysis: 'Lysis', cleave: 'Dialysis and cleavage', final: 'Final sample'}, prepObj = {};
+const PREP_LANE = ['expr', 'lysis', 'cleave'], PREP_NAME = {construct: 'Construct', transform: 'Transformation', expr: 'Expression', lysis: 'Lysis', cleave: 'Dialysis and cleavage', final: 'Final sample', struct: 'Protein structure'}, prepObj = {};
 const hasTxt = v => String(v == null ? '' : v).trim() !== '';
 const TR_KEYS = ['trPlasmid', 'trMethod', 'trSel', 'trCol', 'trStock'], EXPR_KEYS = ['strain', 'medium', 'cultureL', 'od', 'inducer', 'temp', 'time', 'pellet', 'exStarter', 'exHarvest', 'exStore'], LYS_KEYS = ['lysMethod', 'lysBuffer', 'clarify', 'lysVol', 'lysAdd', 'lysSet'], FIN_KEYS = ['finConc', 'finVol', 'finRatio', 'finBuffer', 'store', 'qcPurity', 'qcMass', 'qcActivity'];
 /* the steps before the first column, as stand-ins for runs so the workflow lays them out the same way */
 const skipped = k => !!(prep.skip && prep.skip[k]);
 /* a dragged upstream panel's offset (SVG units), kept in prep.wfOff[k] */
 const wfPos = k => { const o = (prep.wfOff || {})[k] || {}; return {wfDx: numOr(o.dx, 0), wfDy: numOr(o.dy, 0)}; };
+const hasWfStruct = () => !!(struct && Array.isArray(struct.chains) && struct.chains.length && prep.structPanel);
+function structPanelObj(){ const o = prepObj.wfstruct || (prepObj.wfstruct = {id: 'wfstruct', prep: 'struct', gelOff: {}, fracs: [], integ: []});
+  const nm = hasTxt((prep.titles || {}).struct) ? prep.titles.struct.trim() : PREP_NAME.struct;
+  return Object.assign(o, {name: nm, stepName: nm, inWf: true, shade: '', note: '', wfW: numOr(prep.structWfW, 1), gelZ: 1}, wfPos('struct')); }
 function prepSteps(){
-  if (!prep.on) return [];
+  const stStart = hasWfStruct() && prep.structPos === 'start' ? [structPanelObj()] : [];
+  if (!prep.on) return stStart;
   const lanes = id => gels.some(g => lanesFor(g, id).length), ks = [];
   /* with only a protein sequence, nothing is added until the user enters a plasmid, conditions, or expression lanes */
   const engaged = !!prep.gb || hasTxt(prep.name) || hasTxt(prep.backbone) || TR_KEYS.concat(EXPR_KEYS, LYS_KEYS).some(k => hasTxt(prep[k])) || lanes('expr') || lanes('lysis');
@@ -6506,10 +6530,10 @@ function prepSteps(){
   if (prep.transform && !skipped('transform') && (TR_KEYS.some(k => hasTxt(prep[k])) || hasTxt(prep.strain) || !!(prep.stepMeta && prep.stepMeta.transform && prep.stepMeta.transform.date))) ks.push('transform');
   if (prep.expr && !skipped('expr') && (EXPR_KEYS.some(k => hasTxt(prep[k])) || lanes('expr'))) ks.push('expr');
   if (prep.lysis && !skipped('lysis') && (LYS_KEYS.some(k => hasTxt(prep[k])) || lanes('lysis'))) ks.push('lysis');
-  return ks.map((k, i) => { const o = prepObj[k] || (prepObj[k] = {id: k, prep: k, gelOff: {}, fracs: [], integ: []}), nx = ks[i + 1] || 'run'; prep.offs = prep.offs || {}; o.gelOff = prep.offs[k] || (prep.offs[k] = {});
+  return stStart.concat(ks.map((k, i) => { const o = prepObj[k] || (prepObj[k] = {id: k, prep: k, gelOff: {}, fracs: [], integ: []}), nx = ks[i + 1] || 'run'; prep.offs = prep.offs || {}; o.gelOff = prep.offs[k] || (prep.offs[k] = {});
     const note = k === 'construct' ? (nx === 'transform' || nx === 'expr' ? 'Transform' : '') : k === 'transform' ? 'Inoculate' : k === 'expr' ? (nx === 'lysis' ? 'Harvest' : 'Harvest and lyse') : 'Lysate';
     const nm = hasTxt((prep.titles || {})[k]) ? prep.titles[k].trim() : k === 'expr' && exprQuant().solLanes ? 'Expression and solubility' : PREP_NAME[k];
-    return Object.assign(o, {name: nm, stepName: nm, inWf: true, shade: '', note, wfW: k === 'construct' ? 1.1 : k === 'expr' ? 1 : 0.85, gelZ: 1}, wfPos(k)); });
+    return Object.assign(o, {name: nm, stepName: nm, inWf: true, shade: '', note, wfW: k === 'construct' ? 1.1 : k === 'expr' ? 1 : 0.85, gelZ: 1}, wfPos(k)); }));
 }
 /* the dialysis and protease step sits between two columns: after the run it follows (the tagged IMAC by default) */
 function cleaveRunId(){ const wf = runs.filter(r => r.inWf); if (wf.some(r => r.id === prep.cleaveAfter)) return prep.cleaveAfter;
@@ -6539,12 +6563,13 @@ function wfFigListRaw(){ const L = wfList(), out = [];
   L.forEach(x => { out.push(x); if (prep.on && prep.btw && !x.prep && prep.btw[x.id]) out.push(ncObj(x)); });
   if (prep.on && prep.finPanel && FIN_KEYS.some(k => hasTxt(prep[k])) && !finHasPlot()) out.push(finObj());
   if (out.length) assays.forEach(a => { if (a && (!a.display || a.display.visible !== false) && a.display && a.display.placement === 'panel') out.push(assayPanelObj(a)); });
+  if (hasWfStruct() && prep.structPos !== 'start') out.push(structPanelObj());
   return out; }
 /* branches: a step may come from an earlier step (wfFrom, with a note wfFromNote); with none set, each step follows the one before, as always */
 const wfFromOf = r => !r ? '' : r.prep === 'manual' ? String((r.man || {}).wfFrom || '') : r.prep === 'ndconc' ? String(((prep.btw || {})[r.run && r.run.id] || {}).wfFrom || '') : r.prep ? '' : String(r.wfFrom || '');
 const wfFromNoteOf = r => !r ? '' : String((r.prep === 'manual' ? (r.man || {}).wfFromNote : r.prep === 'ndconc' ? ((prep.btw || {})[r.run && r.run.id] || {}).wfFromNote : r.prep ? '' : r.wfFromNote) || '').trim();
 /* the index each step comes from: its wfFrom when that step is earlier in the list, otherwise the step before (skipping side-branched manual steps) */
-function wfParents(L){ return L.map((r, i) => { if (r && r.prep === 'assay') return -1; const f = wfFromOf(r); let j = f ? L.findIndex(x => String(x.id) === String(f)) : -1; if (j < 0 && /^nc:/.test(f)) j = L.findIndex(x => String(x.id) === f.slice(3)); if (j >= 0 && j < i) return j; let p = i - 1; while (p > 0 && ((L[p].prep === 'manual' && wfFromOf(L[p])) || L[p].prep === 'assay')) p--; return p; }); }
+function wfParents(L){ const aux = x => !!(x && (x.prep === 'assay' || x.prep === 'struct')); return L.map((r, i) => { if (aux(r)) return -1; const f = wfFromOf(r); let j = f ? L.findIndex(x => String(x.id) === String(f)) : -1; if (j < 0 && /^nc:/.test(f)) j = L.findIndex(x => String(x.id) === f.slice(3)); if (j >= 0 && j < i) return j; let p = i - 1; while (p >= 0 && ((L[p].prep === 'manual' && wfFromOf(L[p])) || aux(L[p]))) p--; return p; }); }
 /* paths from the starting material to each branch end */
 function wfBranches(L0){
   const L = L0 || wfList(); if (!L.length) return []; if (!L.some(r => wfFromOf(r))) return [L];
@@ -6863,7 +6888,7 @@ let PREP_USED = 0;
 function buildPrepSVG(r, ov){
   const S = style(ov), {W, H, fs, aw} = S, s = [S.head], L = fs*0.2, R = W - fs*0.2;
   const geo = {L, R, T: 0, B: H, xlo: 0, xhi: 1, y0: 0, y1: 1, P: [], px: x => L + x*(R - L), py: y => H - y*H, W, H, run: true, prep: r.prep, fracC: [], nFr: 0};
-  PREP_USED = 0; if (r.prep === 'construct') s.push(constructSVG(W, H, fs, aw)); else if (r.prep === 'ndconc') s.push(ncSVG(W, H, fs, aw, r.run)); else s.push(condSVG(r.prep, W, H, fs, aw, r));
+  PREP_USED = 0; if (r.prep === 'construct') s.push(constructSVG(W, H, fs, aw)); else if (r.prep === 'struct') s.push(structPanelSVG(W, H, fs, aw)); else if (r.prep === 'ndconc') s.push(ncSVG(W, H, fs, aw, r.run)); else s.push(condSVG(r.prep, W, H, fs, aw, r));
   geo.used = Math.min(H, PREP_USED || H); s.push('</svg>'); return {svg: s.join(''), geo};
 }
 /* publication-grade step schematics on a unified 180x116 viewBox (Okabe-Ito palette, >=0.85 strokes, collision-free) */
@@ -7211,6 +7236,41 @@ function constructSVG(W, H, fs, aw){
   /* when the plasmid's ORF and the Protein section disagree, the figure says which one the gel sizes come from */
   if (FIG_SCREEN && m.src === 'gb' && m.match && !m.match.ok) out.push({t: 'Gel sizes use the Protein section, not this ORF (not in exports)', col: '#9a3b3b'});
   out.forEach(o => { if (o.gap) { y += nf*0.35; return; } if (y > H - fs*0.1) return; s.push(`<text x="${r2(L)}" y="${r2(y)}" font-size="${r2(nf)}"${o.b ? ' font-weight="bold"' : ''} fill="${o.col || o.c || '#000000'}">${richLine(o.t, nf)}</text>`); PREP_USED = Math.max(PREP_USED, y + nf*0.35); y += nf*1.25; });
+  return s.join('');
+}
+function structPanelSVG(W, H, fs, aw){
+  if (!struct || !struct.chains || !struct.chains.length) return `<text x="${r2(fs*0.3)}" y="${r2(fs*1.2)}" font-size="${r2(fs*0.85)}" fill="#888888">Load a PDB or mmCIF structure</text>`;
+  const pr = projectStruct(struct); if (!pr) return '';
+  const L = fs*0.3, R = Math.max(L + 20, W - fs*0.3), nf = fs*0.85, sf = fs*0.78, lh = nf*1.25, maxW = R - L;
+  const isGray = opt.palette === 'gray', cols = isGray ? PAL.gray : STRUCT_COLS;
+  const fitS = (t, f) => { let q = String(t || '').trim(); if (textW(q, f) <= maxW) return q; while (q.length > 3 && textW(q + '…', f) > maxW) q = q.slice(0, -1).trim(); return q + '…'; };
+  const room = Math.max(8, Math.floor(maxW/(nf*0.56))), m = auMass(struct);
+  const head = [struct.code, `${struct.chains.length} chain${struct.chains.length === 1 ? '' : 's'}`, m.all > 0 ? `${fmt(m.all/1000, 1)} kDa` : ''].filter(Boolean).join(', ');
+  const det = [struct.method && struct.method.toLowerCase().replace(/^./, c => c.toUpperCase()), struct.res && `${struct.res} Å`].filter(Boolean).join(', ');
+  const cap = [];
+  wrapWords(nbsp(head), room).slice(0, 2).forEach((t, i) => cap.push({t: fitS(t, nf), f: nf, b: i === 0, c: '#000000'}));
+  if (det) wrapWords(nbsp(det), Math.max(8, Math.floor(maxW/(sf*0.56)))).slice(0, 1).forEach(t => cap.push({t: fitS(t, sf), f: sf, c: '#444444'}));
+  const capH = cap.reduce((t, o) => t + (o.f === sf ? sf*1.25 : lh), 0) + fs*0.35;
+  const inBand = prep.structPos === 'start' && opt.wfLayout !== 'row', barRes = H >= fs*7.5 ? fs*1.65 : fs*0.3;
+  const availW = Math.max(20, maxW - fs*0.4), maxPlotH = inBand ? Math.min(H - capH - barRes - fs*0.3, fs*7.6) : Math.min(H - capH - barRes - fs*0.3, W*0.78);
+  const availH = Math.max(fs*3.2, maxPlotH), dx = Math.max(1, pr.x1 - pr.x0), dy = Math.max(1, pr.y1 - pr.y0), kk = Math.min(availW/dx, availH/dy);
+  const plotW = dx*kk, plotH = dy*kk, ox = L + (maxW - plotW)/2;
+  const extraY = opt.wfLayout === 'row' ? Math.max(0, H - (plotH + barRes + capH + fs*0.4))*0.35 : 0, oy = fs*0.25 + extraY;
+  const X = q => ox + (q[0] - pr.x0)*kk, Y = q => oy + (pr.y1 - q[1])*kk, dz = (pr.z1 - pr.z0) || 1;
+  const lw = Math.max(0.55, Math.min(1.45, kk*1.05)), col = ci => cols[ci % cols.length];
+  const s = [`<g data-wf-struct="${esc(struct.code || 'model')}" stroke-linecap="round" fill="none">`];
+  pr.segs.forEach(g => { const t = (pr.z1 - g.z)/dz; s.push(`<line x1="${r2(X(g.a))}" y1="${r2(Y(g.a))}" x2="${r2(X(g.b))}" y2="${r2(Y(g.b))}" stroke="${lerpHex(col(g.ci), '#ffffff', 0.52*t)}" stroke-width="${r2(lw*(1.15 - 0.45*t))}"/>`); });
+  s.push('</g>');
+  const bl = 10*kk, showBar = H >= fs*7.5 && bl >= fs*1.0 && bl <= maxW*0.48;
+  let y = oy + plotH;
+  if (showBar) {
+    const halfTw = Math.max(bl/2, textW('10 Å', sf)/2 + 1), bx2 = Math.min(R, Math.max(L + bl, R - (halfTw - bl/2))), bx1 = bx2 - bl, by = oy + plotH + fs*0.42;
+    s.push(`<line x1="${r2(bx1)}" y1="${r2(by)}" x2="${r2(bx2)}" y2="${r2(by)}" stroke="#000000" stroke-width="${r2(Math.max(0.6, aw*1.25))}"/><text x="${r2((bx1 + bx2)/2)}" y="${r2(by + sf*1.05)}" text-anchor="middle" font-size="${r2(sf)}" fill="#000000">10 Å</text>`);
+    y = by + sf*1.35;
+  }
+  y += nf*1.0;
+  cap.forEach(o => { if (y > H - fs*0.12) return; s.push(`<text x="${r2(L)}" y="${r2(y)}" font-size="${r2(o.f)}"${o.b ? ' font-weight="bold"' : ''} fill="${o.c}">${esc(o.t)}</text>`); PREP_USED = Math.max(PREP_USED, y + o.f*0.35); y += o.f === sf ? sf*1.25 : lh; });
+  PREP_USED = Math.max(PREP_USED, oy + plotH + fs*0.2);
   return s.join('');
 }
 
@@ -7678,7 +7738,7 @@ function buildQcPassportSVG(){
 function figures(){
   const f = [];
   if (traces.length) f.push({kind:'overlay', id:'overlay', name: traces.every(t=>t.ex) ? 'HPLC example' : 'HPLC overlay'});
-  { const nwf = runs.filter(r => r.inWf).length, fp = prep.on && prep.finPanel && FIN_KEYS.some(k => hasTxt(prep[k])) && !finHasPlot() ? 1 : 0; if (nwf >= 2 || (nwf === 1 && (prepSteps().length || prep.cleave || fp)) || (PROJ && nwf + prepSteps().length + manSteps().length + fp >= 1)) f.push({kind:'workflow', id:'workflow', name:'Purification workflow'}); }
+  { const nwf = runs.filter(r => r.inWf).length, fp = prep.on && prep.finPanel && FIN_KEYS.some(k => hasTxt(prep[k])) && !finHasPlot() ? 1 : 0, sp = hasWfStruct() ? 1 : 0; if (nwf >= 2 || (nwf === 1 && (prepSteps().length || prep.cleave || fp || sp)) || (PROJ && nwf + prepSteps().length + manSteps().length + fp + sp >= 1)) f.push({kind:'workflow', id:'workflow', name:'Purification workflow'}); }
   if (runs.some(r => r && r.inWf && !r.isStd) && (opt.qcPassport || cur === 'passport')) f.push({kind:'passport', id:'passport', name:'QC Passport'});
   /* in a project each upstream step has its own figure */
   if (PROJ && CL().type === 'cloning') clSteps().forEach(s => f.push({kind: 'step', id: 'step:' + s.k, name: s.t, step: s.k}));
@@ -8516,6 +8576,7 @@ paper.addEventListener('mousemove', e => {
 function wfItem(id){ if (!id) return null; const r = runs.find(x => x.id === id); if (r) return {kind: 'run', r, step: 'run:' + id, title: r.stepName || '', auto: guessStep(r) || r.name, arrow: r.note || '', w: numOr(r.wfW, 1), gz: numOr(r.gelZ, 1), gel: gelsFor(r).length > 0, obj: r, ox: numOr(r.wfDx, 0), oy: numOr(r.wfDy, 0), zoom: !!r.wfZoom, zs: r.wfZoomStyle === 'panel' ? 'panel' : 'inset'};
   if (String(id).startsWith('nc:')) { const rid = id.slice(3), b = (prep.btw || {})[rid]; if (!b) return null; return {kind: 'nc', b, step: 'btw:' + rid, title: b.title || '', auto: 'Concentrated', arrow: b.arrow || '', w: numOr(b.wfW, 0.85), gel: false, ox: numOr(b.wfDx, 0), oy: numOr(b.wfDy, 0)}; }
   const m = manSteps().find(x => x.id === id); if (m) { const o = manObj(m); return {kind: 'man', m, step: 'man:' + id, title: m.name || '', auto: MAN_NAME[m.kind] || 'Other step', arrow: m.arrow || '', w: numOr(m.wfW, 1), gz: numOr(m.gelZ, 1), gel: gelsFor(o).length > 0, obj: o, ox: numOr(m.wfDx, 0), oy: numOr(m.wfDy, 0)}; }
+  if (id === 'wfstruct') return {kind: 'prep', k: 'struct', step: 'construct', title: (prep.titles || {}).struct || '', auto: PREP_NAME.struct, gel: false, noArrow: true, noW: false, w: numOr(prep.structWfW, 1), ox: wfPos('struct').wfDx, oy: wfPos('struct').wfDy};
   if (['construct', 'transform', 'expr', 'lysis', 'cleave', 'final'].includes(id)) return {kind: 'prep', k: id, step: id, title: (prep.titles || {})[id] || '', auto: PREP_NAME[id] || id, gel: false, noArrow: true, noW: true, ox: wfPos(id).wfDx, oy: wfPos(id).wfDy};
   return null; }
 function wfSet(it, f, v){ if (f === 'off') { const dx = Math.round(v.dx*100)/100, dy = Math.round(v.dy*100)/100, o = it.kind === 'nc' ? it.b : it.kind === 'man' ? it.m : it.kind === 'run' ? it.r : null;
@@ -8524,6 +8585,7 @@ function wfSet(it, f, v){ if (f === 'off') { const dx = Math.round(v.dx*100)/100
   else if (it.kind === 'nc') { const b = it.b; if (f === 'title') b.title = v; else if (f === 'arrow') b.arrow = v; else if (f === 'w') b.wfW = v; }
   else if (it.kind === 'man') { const m = it.m; if (f === 'title') m.name = v; else if (f === 'arrow') m.arrow = v; else if (f === 'w') m.wfW = v; else if (f === 'gz') m.gelZ = v; }
   else if (it.kind === 'prep' && f === 'title') { prep.titles = Object.assign({}, prep.titles, {[it.k]: v}); }
+  else if (it.kind === 'prep' && f === 'w' && it.k === 'struct') { prep.structWfW = v; }
   gels.forEach(g => { g._prepA = null; }); render(); if (it.kind === 'run') { const sn = document.getElementById('sn' + it.r.id); if (sn && f === 'title' && sn !== document.activeElement) sn.value = v; } }
 function renderWfTool(){
   const tool = $('#wfTool'), box = $('#wfSelBox'), f = curFig(), svg = paper.querySelector('svg'), q = G && G.pos && wfSel ? G.pos.find(x => x.id === wfSel) : null, it = q ? wfItem(wfSel) : null;
@@ -9892,6 +9954,7 @@ function setStruct(st, quiet){
   struct = st; opt.pdbCode = st.code; const pe = st.ents.filter(isProtEnt);
   const main = pe.slice().sort((a, b) => b.n*b.seq.length - a.n*a.seq.length)[0]; st.ent = main ? main.id : '';
   if (main && !quiet && (!cleanSeq(opt.protSeq) || opt.protSrc)) { opt.protSeq = main.seq; opt.protSrc = st.code; }
+  if (PROJ && !quiet) PROJ.editSeq = (PROJ.editSeq || 0) + 1;
   saveOpt(); cur = 'struct'; syncControls(); render();
   if (!quiet) { const m = auMass(st); toast(`Loaded ${st.code}: ${st.chains.length} chain${st.chains.length === 1 ? '' : 's'}, asymmetric unit ${fmt(m.all/1000, 1)} kDa`); }
 }
@@ -9969,6 +10032,12 @@ function renderProt(){
     const parts = big.slice(0, 4).map(e => `${e.n > 1 ? e.n + ' × ' : ''}${fmt(e.fw/1000, 1)} kDa${e.desc ? ' ' + cut(e.desc) : ''}`).join(' + ') + (big.length > 4 ? ' + …' : '');
     $('#auInfo').textContent = `${struct.code} asymmetric unit: ${np} chain${np === 1 ? '' : 's'}, ${fmt(m.all/1000, 1)} kDa${parts ? ` (${parts})` : ''}${Math.abs(m.all - m.poly) > 50 ? ` (polymer ${fmt(m.poly/1000, 1)} kDa)` : ''}${struct.fmt === 'pdb' ? ', polymer chains only' : ''}${struct.ents.some(e => e.partial) ? ', from modeled residues only' : ''}.`; }
   else $('#auInfo').textContent = '';
+  const hasSt = !!(struct && Array.isArray(struct.chains) && struct.chains.length);
+  { const sw = $('#structWfWrap'), sp = $('#structPosWrap'), ww = $('#wfStructWrap');
+    if (sw) sw.hidden = !hasSt;
+    if (sp) sp.hidden = !(hasSt && prep.structPanel);
+    if (ww) ww.hidden = !hasSt; }
+  renderTitleCard();
   const pv = $('#protView'); if (pv) { pv.hidden = !(PROJ && curStep === 'construct' && struct); if (!pv.hidden) pv.querySelectorAll('[data-pview]').forEach(b => b.setAttribute('aria-pressed', String((b.dataset.pview === 'struct') === (cur === 'struct')))); }
   /* say plainly when the table is not the loaded entry, or the gel and SEC still use an older size */
   const note = $('#protNote'), main = struct && struct.ents.find(e => e.id === struct.ent), mine = cleanSeq(opt.protSeq), man = manEps(), fNote = opt.epsMode === 'tagged' && F[1] ? F[1] : F[0], isDna = mine.length >= 24 && mine.replace(/[ACGTU]/g, '').length / mine.length <= 0.10, msg = [];
@@ -9980,6 +10049,33 @@ function renderProt(){
   if (F.length && +opt.protKda > 0 && Math.abs(opt.protKda - F[0].mass/1000) > 0.15) msg.push(`Gel and SEC still use ${fmt(+opt.protKda, 1)} kDa. <button type="button" class="linkbtn" id="protApply">Update to ${fmt(F[0].mass/1000, 1)}</button>`);
   const h = msg.join(' '); if (note._h !== h) { note._h = h; note.innerHTML = h; } note.hidden = !h;
 }
+let tcPrevFig = '';
+function renderTitleCard(){
+  const tc = $('#projTitleCard'); if (!tc) return;
+  const hasSt = !!(struct && Array.isArray(struct.chains) && struct.chains.length);
+  if (!hasSt) { tc.hidden = true; tc._k = ''; tc.innerHTML = ''; return; }
+  tc.hidden = false;
+  const m = auMass(struct), np = struct.chains.length, onSt = cur === 'struct';
+  const nm = projProtein() || (PROJ && PROJ.name) || struct.title || struct.code || 'Target protein';
+  const showBadge = !!(struct.code && nm.toUpperCase() !== struct.code.toUpperCase());
+  const meta = [`${np} chain${np === 1 ? '' : 's'}`, m.all > 0 ? `${fmt(m.all/1000, 1)} kDa` : '', struct.res ? `${struct.res} Å` : ''].filter(Boolean).join(' · ');
+  const k = [struct.code, nm, meta, opt.palette, onSt ? 1 : 0].join('\u0001');
+  if (tc._k !== k) {
+    tc._k = k;
+    tc.innerHTML = `<div class="tc-top"><button type="button" class="tc-thumb" id="tcStructView" title="${onSt ? 'Return to previous figure' : 'View 3D protein structure'}" aria-label="${esc(onSt ? 'Return to previous figure' : 'View 3D structure ' + (struct.code || ''))}">${buildStructThumb(struct, 54, 38)}</button>`
+      + `<div class="tc-body"><div class="tc-title-row"><span class="tc-name" title="${esc(nm)}">${esc(nm)}</span>${showBadge ? `<span class="pdb-badge">${esc(struct.code)}</span>` : ''}</div><div class="tc-meta" title="${esc(meta)}">${esc(meta)}</div></div></div>`
+      + `<div class="tc-foot"><label class="check" title="Include the 3D protein structure as a panel in the purification workflow figure"><input type="checkbox" id="tc-structPanel" data-prep="structPanel"${prep.structPanel ? ' checked' : ''}>In workflow figure</label><button type="button" class="btn mini" data-tc-view="1">${onSt ? 'Back to figure' : 'View 3D'}</button></div>`;
+  }
+  const cb = tc.querySelector('#tc-structPanel'); if (cb && cb !== document.activeElement) cb.checked = !!prep.structPanel;
+}
+$('#projTitleCard').addEventListener('click', e => {
+  const b = e.target.closest('#tcStructView, [data-tc-view]'); if (!b || !struct) return;
+  if (cur === 'struct') {
+    const fs = figures(), back = (tcPrevFig && tcPrevFig !== 'struct' && fs.some(x => x.id === tcPrevFig)) ? tcPrevFig : fs.some(x => x.id === 'workflow') ? 'workflow' : PROJ ? 'step:construct' : (fs.find(x => x.id !== 'struct') || {id: 'overlay'}).id;
+    cur = back;
+  } else { tcPrevFig = cur || ''; cur = 'struct'; }
+  syncControls(); render();
+});
 $('#protView').addEventListener('click', e => { const b = e.target.closest('[data-pview]'); if (!b) return; cur = b.dataset.pview === 'struct' && struct ? 'struct' : 'step:construct'; syncControls(); render(); });
 $('#protNote').addEventListener('click', e => { if (e.target.id === 'protTake' && struct) { const en = struct.ents.find(x => x.id === struct.ent); if (en) { opt.protSeq = en.seq; opt.protSrc = struct.code; saveOpt(); syncControls(); render(); } } else if (e.target.id === 'protApply') applyProt(); else if (e.target.id === 'protTransDna') { const s = cleanSeq(opt.protSeq); let tx = translateNt(s, 1, 11, false).replace(/\*.*$/, ''); if (tx.length < 8) { const m = s.match(/A[TU]G(?:[A-Z]{3})+/); if (m) tx = translateNt(m[0], 1, 11, false).replace(/\*.*$/, '') || tx; } if (tx) { opt.protSeq = tx; opt.protSrc = ''; $('#protSeq').value = tx; saveOpt(); syncControls(); render(); } } });
 $('#protSeq').addEventListener('input', () => { opt.protSrc = ''; syncAllChargeWarnings(); });
@@ -10044,7 +10140,7 @@ function loadGenBankText(text, fname){
 function renderPrep(){
   const pn = $('#prepPanel'); if (!pn) return;
   syncPrepChargeWarnings();
-  pn.querySelectorAll('[data-prep]').forEach(el => { if (el === document.activeElement) return; const k = el.dataset.prep; let v = prep[k]; if (el.type === 'checkbox') el.checked = !!v; else { if (Array.isArray(v)) v = v.join(', '); const s = v == null ? '' : String(v); if (el.value !== s) el.value = s; } });
+  document.querySelectorAll('#panel [data-prep]').forEach(el => { if (el === document.activeElement) return; const k = el.dataset.prep; let v = prep[k]; if (el.type === 'checkbox') el.checked = !!v; else { if (Array.isArray(v)) v = v.join(', '); const s = v == null ? '' : String(v); if (el.value !== s) el.value = s; } });
   pn.querySelectorAll('details.sub').forEach(el => el.classList.toggle('off', el.dataset.sub === 'pclv' ? !prep.cleave : !prep.on));
   { const sel = $('#pr-cMethod'); if (sel) {
       if (sel !== document.activeElement) sel.value = prep.cMethod || 'plasmid';
@@ -10101,8 +10197,8 @@ function onPrepInput(e){ const el = e.target, k = el.dataset.prep; if (!k) retur
   /* typing in a text field redraws once the typing pauses */
   if (['lysBuffer', 'dialBuffer', 'finBuffer'].includes(k)) syncPrepChargeWarnings();
   if (el.type === 'text') { clearTimeout(prepT); prepT = setTimeout(render, 260); return; } if (['on', 'lysLanes', 'lysis', 'cleave'].includes(k)) gels.forEach(g => { g._prepA = null; }); render(); }
-$('#prepPanel').addEventListener('input', onPrepInput);
-$('#prepPanel').addEventListener('change', onPrepInput);
+$('#panel').addEventListener('input', onPrepInput);
+$('#panel').addEventListener('change', onPrepInput);
 /* clones: selecting one is explicit, a failed clone cannot be selected, and only a selection fills the glycerol stock field */
 function onCloneInput(e){ const el = e.target.closest('[data-cl]'); if (!el || !el.closest('#prClones')) return; const k = el.dataset.cl, row = el.closest('[data-clone]'), c = row && (prep.clones || []).find(x => x.id === row.dataset.clone);
   if (k === 'none') { if (e.type === 'change' && el.checked) { prep.selectedCloneId = null; render(); } return; }
@@ -10444,14 +10540,45 @@ function eig3(A){ const a = A.map(r => r.slice()), V = [[1,0,0],[0,1,0],[0,0,1]]
     for (let k = 0; k < 3; k++) { const x = V[k][p], y = V[k][q]; V[k][p] = c*x - s*y; V[k][q] = s*x + c*y; } }
   return [0, 1, 2].map(i => ({val: a[i][i], vec: [V[0][i], V[1][i], V[2][i]]})).sort((u, v) => v.val - u.val); }
 const STRUCT_COLS = ['#0072B2', '#D55E00', '#009E73', '#CC79A7', '#E69F00', '#56B4E9', '#8C564B', '#1a1a1a'];
-function buildStructSVG(st){
-  if (!st || !st.chains.length) return {svg: null, geo: null};
-  const S = style({}), {W, fs} = S, all = st.chains.flatMap(c => c.ca);
+function projectStruct(st){
+  if (!st || !Array.isArray(st.chains) || !st.chains.length) return null;
+  if (st._proj) return st._proj;
+  const all = st.chains.flatMap(c => c.ca); if (!all.length) return null;
   const mu = [0, 1, 2].map(k => all.reduce((t, p) => t + p[k], 0)/all.length), C = [[0,0,0],[0,0,0],[0,0,0]];
   all.forEach(p => { for (let i = 0; i < 3; i++) for (let j = 0; j < 3; j++) C[i][j] += (p[i] - mu[i])*(p[j] - mu[j]); });
   const E = eig3(C), pr = p => E.map(e => (p[0] - mu[0])*e.vec[0] + (p[1] - mu[1])*e.vec[1] + (p[2] - mu[2])*e.vec[2]);
-  const P = st.chains.map(c => c.ca.map(pr)), xs = P.flat().map(q => q[0]), ys = P.flat().map(q => q[1]), zs = P.flat().map(q => q[2]);
-  const x0 = Math.min(...xs), x1 = Math.max(...xs), y0 = Math.min(...ys), y1 = Math.max(...ys), z0 = Math.min(...zs), z1 = Math.max(...zs);
+  const P = st.chains.map(c => c.ca.map(pr));
+  let x0 = Infinity, x1 = -Infinity, y0 = Infinity, y1 = -Infinity, z0 = Infinity, z1 = -Infinity;
+  P.forEach(ch => ch.forEach(q => { if (q[0] < x0) x0 = q[0]; if (q[0] > x1) x1 = q[0]; if (q[1] < y0) y0 = q[1]; if (q[1] > y1) y1 = q[1]; if (q[2] < z0) z0 = q[2]; if (q[2] > z1) z1 = q[2]; }));
+  /* back to front, far segments paler and thinner */
+  const segs = []; st.chains.forEach((c, ci) => { const q = P[ci]; for (let i = 1; i < q.length; i++) { const d = Math.hypot(...[0, 1, 2].map(j => c.ca[i][j] - c.ca[i-1][j])); if (d > 4.6) continue; segs.push({a: q[i-1], b: q[i], z: (q[i-1][2] + q[i][2])/2, c, ci}); } });
+  segs.sort((u, v) => u.z - v.z);
+  const out = {P, x0, x1, y0, y1, z0, z1, segs, totalPts: all.length};
+  Object.defineProperty(st, '_proj', {value: out, configurable: true});
+  return out;
+}
+function structThumbMeta(st){
+  const pr = projectStruct(st); if (!pr || !pr.segs.length) return null;
+  const W = 64, H = 44, pad = 3.5, dx = Math.max(1, pr.x1 - pr.x0), dy = Math.max(1, pr.y1 - pr.y0);
+  const kk = Math.min((W - 2*pad)/dx, (H - 2*pad)/dy), ox = (W - dx*kk)/2, oy = (H - dy*kk)/2, dz = (pr.z1 - pr.z0) || 1;
+  const stride = Math.max(1, Math.ceil(pr.totalPts / 120)), maxD = 4.6*stride + (stride > 1 ? 2.2 : 0), raw = [];
+  st.chains.forEach((c, ci) => { const q = pr.P[ci]; for (let i = stride; i < q.length; i += stride) {
+    const p0 = i - stride, d = Math.hypot(...[0, 1, 2].map(j => c.ca[i][j] - c.ca[p0][j])); if (d > maxD) continue;
+    raw.push({a: q[p0], b: q[i], z: (q[p0][2] + q[i][2])/2, ci}); } });
+  raw.sort((u, v) => u.z - v.z);
+  const segs = raw.map(g => [+(ox + (g.a[0] - pr.x0)*kk).toFixed(1), +(oy + (pr.y1 - g.a[1])*kk).toFixed(1), +(ox + (g.b[0] - pr.x0)*kk).toFixed(1), +(oy + (pr.y1 - g.b[1])*kk).toFixed(1), g.ci, +((pr.z1 - g.z)/dz).toFixed(2)]);
+  return {code: st.code || '', kda: +(auMass(st).all/1000).toFixed(1), chains: st.chains.length, res: st.res || '', segs};
+}
+function buildStructThumb(src, w, h){
+  const tm = src && Array.isArray(src.chains) ? structThumbMeta(src) : src;
+  if (!tm || !Array.isArray(tm.segs) || !tm.segs.length) return '';
+  const cols = opt.palette === 'gray' ? PAL.gray : STRUCT_COLS;
+  return `<svg class="struct-thumb-svg" width="${w || 48}" height="${h || 34}" viewBox="0 0 64 44" aria-hidden="true"><g stroke-linecap="round" fill="none">${tm.segs.map(g => { const c = cols[(g[4] || 0) % cols.length], t = g[5] || 0; return `<line x1="${g[0]}" y1="${g[1]}" x2="${g[2]}" y2="${g[3]}" stroke="${lerpHex(c, '#ffffff', 0.48*t)}" stroke-width="${r2(1.45 - 0.5*t)}"/>`; }).join('')}</g></svg>`;
+}
+function buildStructSVG(st){
+  const pr = projectStruct(st); if (!pr) return {svg: null, geo: null};
+  const S = style({}), {W, fs} = S, {x0, x1, y0, y1, z0, z1, segs} = pr;
+  const cols = opt.palette === 'gray' ? PAL.gray : STRUCT_COLS;
   const ents = st.ents.filter(e => st.chains.some(c => c.ent === e.id)), pad = fs*0.8, titleH = fs*1.9, lf = fs*0.9, lh = lf*1.3, sw = fs*0.8;
   /* legend: one entry per entity, swatches for its chains, then its name and mass wrapped to the figure width */
   const maxCh = Math.max(8, Math.floor((W - 2*pad)/(lf*0.52))), leg = ents.map(e => { const cs = st.chains.filter(c => c.ent === e.id);
@@ -10461,10 +10588,7 @@ function buildStructSVG(st){
   const barH = fs*1.9, legH = leg.reduce((t, g) => t + g.lines.length*lh + lf*0.35, 0);
   const k = (W - 2*pad)/((x1 - x0) || 1), plotH = Math.min((y1 - y0)*k, W*1.1), kk = Math.min(k, plotH/((y1 - y0) || 1)), H = titleH + plotH + barH + legH + pad;
   const ox = (W - (x1 - x0)*kk)/2, X = q => ox + (q[0] - x0)*kk, Y = q => titleH + (y1 - q[1])*kk;
-  const lw = Math.max(0.6, Math.min(1.6, kk*1.1)), col = c => STRUCT_COLS[st.chains.indexOf(c) % STRUCT_COLS.length];
-  /* back to front, far segments paler and thinner */
-  const segs = []; st.chains.forEach((c, ci) => { const q = P[ci]; for (let i = 1; i < q.length; i++) { const d = Math.hypot(...[0, 1, 2].map(j => c.ca[i][j] - c.ca[i-1][j])); if (d > 4.6) continue; segs.push({a: q[i-1], b: q[i], z: (q[i-1][2] + q[i][2])/2, c}); } });
-  segs.sort((u, v) => u.z - v.z);
+  const lw = Math.max(0.6, Math.min(1.6, kk*1.1)), col = c => cols[st.chains.indexOf(c) % cols.length];
   const s = [svgHead(W, H)]; if (opt.bg) s.push(`<rect width="${r2(W)}" height="${r2(H)}" fill="#ffffff"/>`);
   const m = auMass(st);
   s.push(`<text x="${r2(pad)}" y="${r2(fs*1.2)}"><tspan font-weight="bold">${esc(st.code)}</tspan> asymmetric unit, ${st.chains.length} chain${st.chains.length === 1 ? '' : 's'}, ${fmt(m.all/1000, 1)} kDa</text>`);
@@ -12386,7 +12510,7 @@ function moreSync(){
     if (!saved) saved = [...pn.querySelectorAll(':scope > .grp'), ...pn.querySelectorAll('details.sub, details.more')].map(el => [el, el.matches('.grp') ? el.classList.contains('collapsed') : el.open]);
     document.body.classList.add('searching');
     pn.querySelectorAll('.srchmiss').forEach(x => x.classList.remove('srchmiss'));
-    const labs = [...pn.querySelectorAll('label')].filter(l => !l.closest('#stepsPanel, #stepSheet, .psearch, #list .trace, #ndList .ndr'));
+    const labs = [...pn.querySelectorAll('label')].filter(l => !l.closest('#stepsPanel, #stepSheet, #projTitleCard, .psearch, #list .trace, #ndList .ndr'));
     labs.forEach(l => { if (!matchEl(l, q, false)) l.classList.add('srchmiss'); });
     const cards = [...pn.querySelectorAll('#list .trace, #ndList .ndr')];
     cards.forEach(c => { if (!matchEl(c, q, true)) c.classList.add('srchmiss'); else { c.querySelectorAll('details').forEach(d => { if (matchEl(d, q, true)) d.open = true; });
@@ -12395,7 +12519,7 @@ function moreSync(){
     const hits = [...labs.filter(l => !l.classList.contains('srchmiss') && !l.closest('[hidden]')), ...cards.filter(c => !c.classList.contains('srchmiss') && !c.closest('[hidden]'))];
     hits.forEach(l => { for (let a = l.parentElement; a && a !== pn; a = a.parentElement) { if (a.matches('details')) a.open = true; if (a.matches('.grp')) { a.classList.remove('collapsed'); const h = a.querySelector(':scope > h2'); if (h) h.setAttribute('aria-expanded', 'true'); } } });
     pn.querySelectorAll('details.more, details.sub').forEach(d => { if (!d.closest('#list .trace, #ndList .ndr') && !hits.some(x => d.contains(x))) d.classList.add('srchmiss'); });
-    pn.querySelectorAll(':scope > .grp').forEach(g => { if (!g.closest('#stepsPanel, #stepSheet') && !hits.some(x => g.contains(x))) g.classList.add('srchmiss'); });
+    pn.querySelectorAll(':scope > .grp').forEach(g => { if (!g.closest('#stepsPanel, #stepSheet, #projTitleCard') && !hits.some(x => g.contains(x))) g.classList.add('srchmiss'); });
     if (emp) emp.hidden = hits.length > 0; };
   inp.addEventListener('input', run); }
 function grpStatus(){
@@ -12868,7 +12992,7 @@ const projCol = () => STORE.db.collection('data/users/' + STORE.uid);
 async function storeList(){
   await storeInit();
   if (STORE.mode === 'cloud') { const q = await projCol().orderBy('updated', 'desc').limit(200).get(); return q.docs.map(d => Object.assign({id: d.id}, d.data())).filter(p => p.kind === 'project'); }
-  if (STORE.mode === 'local') { const all = await idbDo('readonly', st => st.getAll()); return (all || []).map(p => ({id: p.id, name: p.name, protein: p.protein, updated: p.updated, created: p.created, dots: p.dots})).sort((a, b) => b.updated - a.updated); }
+  if (STORE.mode === 'local') { const all = await idbDo('readonly', st => st.getAll()); return (all || []).map(p => ({id: p.id, name: p.name, protein: p.protein, updated: p.updated, created: p.created, dots: p.dots, structThumb: p.structThumb || null})).sort((a, b) => b.updated - a.updated); }
   return [];
 }
 const RUN_HEAVY = ['uvs', 'grad', 'cond', 'fracs', 'phases'];
@@ -12898,7 +13022,7 @@ const lostCount = P => P.lost.runs.length + P.lost.traces.length + P.lost.gels.l
 function snapshot(){
   prep.nextUid = uid;
   saveActivePrepState();
-  const S = {meta: {kind: 'project', name: PROJ.name, protein: projProtein(), created: PROJ.created, dots: stepDots()}, step: curStep, cur};
+  const S = {meta: {kind: 'project', name: PROJ.name, protein: projProtein(), created: PROJ.created, dots: stepDots(), structThumb: struct && Array.isArray(struct.chains) && struct.chains.length ? structThumbMeta(struct) : null}, step: curStep, cur};
   if (STORE.mode === 'cloud' || STORE.mode === 'local') Object.assign(S, {opt: plain(opt), prep: JSON.parse(JSON.stringify(prep)), srcDiag: Object.assign({}, srcDiag), runs: runs.map(r => ({obj: r, o: plain(r)})), traces: traces.filter(t => !t.ex).map(t => ({obj: t, o: plain(t)})),
     gels: gels.map(g => ({obj: g, o: plain(g)})), struct, nd: ndSamples.map(n => ({obj: n, o: Object.assign({}, n)})),
     assays: assays.map(assayClone),
@@ -13504,7 +13628,12 @@ function paintHome(){
       statusText = 'Planned'; statusCls = 'st-planned';
     }
 
-    return `<div class="pcard p-card has-del${sel ? ' is-selected' : ''}" role="button" tabindex="0" draggable="${!homeShowArchive}" data-pid="${esc(p.id)}"><label class="home-cb-wrap" data-hsel-stop><input type="checkbox" class="home-cb" data-hsel="project:${esc(p.id)}"${sel ? ' checked' : ''} aria-label="Select project ${esc(p.name || 'Untitled project')}"></label><span class="pn-col"><svg class="picon-svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2.5h7l3 3V13.5A1 1 0 0 1 12 14.5H3A1 1 0 0 1 2 13.5V3.5A1 1 0 0 1 3 2.5Z"/><path d="M10 2.5V5.5H13"/></svg><span class="pn p-name">${esc(p.name || 'Untitled project')}</span></span><span class="col-type"><span class="home-kind-badge is-proj">Project</span></span><span class="col-prot">${esc(p.protein || '—')}</span><span class="col-stage pm">${esc(metaParts.join(', '))}<span class="pd" aria-hidden="true">${d.map(x => `<i class="pdot${x === 2 ? ' warn' : x ? ' done' : ''}"></i>`).join('')}</span></span><span class="col-status"><span class="status-badge ${statusCls}">${statusText}</span></span><span class="col-mod">${esc(fmtWhen(p.updated || p.created))}</span><span class="pacts">${!homeShowArchive ? `<button type="button" class="btn" tabindex="-1" aria-hidden="true">Open</button><button type="button" class="btn danger pdel" data-pdel="${esc(p.id)}">${delArm === p.id ? 'Delete? Click again' : 'Delete'}</button>` : `<button type="button" class="btn" data-hrestore="project:${esc(p.id)}">Restore</button><button type="button" class="btn danger pdel" data-pdel="${esc(p.id)}">${delArm === p.id ? 'Delete? Click again' : 'Delete'}</button>`}</span></div>`;
+    const hasThumb = !!(p.structThumb && Array.isArray(p.structThumb.segs) && p.structThumb.segs.length);
+    const stTitle = hasThumb ? ([p.structThumb.code && 'PDB ' + p.structThumb.code, p.structThumb.chains && `${p.structThumb.chains} chain${p.structThumb.chains === 1 ? '' : 's'}`, p.structThumb.kda && p.structThumb.kda + ' kDa'].filter(Boolean).join(' · ') || '3D structure') : '';
+    const pIcon = hasThumb ? `<span class="pstruct-thumb" title="${esc(stTitle)}">${buildStructThumb(p.structThumb, HOME_ORG.view === 'grid' ? 48 : 34, HOME_ORG.view === 'grid' ? 34 : 24)}</span>`
+      : `<svg class="picon-svg" width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 2.5h7l3 3V13.5A1 1 0 0 1 12 14.5H3A1 1 0 0 1 2 13.5V3.5A1 1 0 0 1 3 2.5Z"/><path d="M10 2.5V5.5H13"/></svg>`;
+    const protCol = `${p.protein ? esc(p.protein) : hasThumb && p.structThumb.code ? '' : '—'}${hasThumb && p.structThumb.code ? `<span class="pdb-badge">${esc(p.structThumb.code)}</span>` : ''}`;
+    return `<div class="pcard p-card has-del${sel ? ' is-selected' : ''}" role="button" tabindex="0" draggable="${!homeShowArchive}" data-pid="${esc(p.id)}"><label class="home-cb-wrap" data-hsel-stop><input type="checkbox" class="home-cb" data-hsel="project:${esc(p.id)}"${sel ? ' checked' : ''} aria-label="Select project ${esc(p.name || 'Untitled project')}"></label><span class="pn-col">${pIcon}<span class="pn p-name">${esc(p.name || 'Untitled project')}</span></span><span class="col-type"><span class="home-kind-badge is-proj">Project</span></span><span class="col-prot">${protCol}</span><span class="col-stage pm">${esc(metaParts.join(', '))}<span class="pd" aria-hidden="true">${d.map(x => `<i class="pdot${x === 2 ? ' warn' : x ? ' done' : ''}"></i>`).join('')}</span></span><span class="col-status"><span class="status-badge ${statusCls}">${statusText}</span></span><span class="col-mod">${esc(fmtWhen(p.updated || p.created))}</span><span class="pacts">${!homeShowArchive ? `<button type="button" class="btn" tabindex="-1" aria-hidden="true">Open</button><button type="button" class="btn danger pdel" data-pdel="${esc(p.id)}">${delArm === p.id ? 'Delete? Click again' : 'Delete'}</button>` : `<button type="button" class="btn" data-hrestore="project:${esc(p.id)}">Restore</button><button type="button" class="btn danger pdel" data-pdel="${esc(p.id)}">${delArm === p.id ? 'Delete? Click again' : 'Delete'}</button>`}</span></div>`;
   }).join('');
   el.innerHTML = headerHtml + fHtml + pHtml;
 }
