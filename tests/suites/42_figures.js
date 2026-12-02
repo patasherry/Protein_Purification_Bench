@@ -558,10 +558,12 @@ const {open, H, suite, src, fs, path} = require('../lib/harness');
 
       for (const w of [800, 1200]) {
         await pf.setViewportSize({width: w, height: 400}); await hf.wait(150);
+        /* the heading is scrolled to the bottom edge, where a toast sits (#1929); the toast must step out of its way once the page has scrolled */
+        await pf.evaluate(() => { const hd = document.querySelector('#intPanel .intp-head'); if (hd) window.scrollTo(0, hd.getBoundingClientRect().top + window.scrollY - window.innerHeight + hd.offsetHeight); });
+        await hf.wait(150);
         const ov = await pf.evaluate(() => {
           const hd = document.querySelector('#intPanel .intp-head'), ts = document.querySelector('#toast');
           if (!hd || !ts) return false;
-          window.scrollTo(0, hd.getBoundingClientRect().top + window.scrollY - window.innerHeight + hd.offsetHeight);
           const hB = hd.getBoundingClientRect(), tB = ts.getBoundingClientRect();
           return !(tB.bottom <= hB.top || tB.top >= hB.bottom || tB.right <= hB.left || tB.left >= hB.right);
         });
