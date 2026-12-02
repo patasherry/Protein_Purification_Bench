@@ -556,7 +556,7 @@ label.f.condmissing>input{border-color:var(--warn)}
 .figtab{font:inherit;font-size:13px;border:0;border-bottom:2px solid transparent;background:none;color:var(--muted);padding:7px 12px 8px;margin-bottom:-1px;cursor:pointer;max-width:24ch;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;flex:none;border-radius:6px 6px 0 0}
 .figtab:hover{color:var(--ink);background:var(--hover)}
 .figtab[aria-selected="true"]{color:var(--ink);font-weight:500;border-bottom-color:var(--accent)}
-.paper{background:var(--paper);border:1px solid var(--paper-edge);border-radius:6px;box-shadow:inset 0 1px 0 rgba(255,255,255,.92),0 1px 2px rgba(21,26,40,.06),var(--shadow);padding:clamp(10px,3vw,36px);display:flex;justify-content:center;align-items:center;min-height:260px}
+.paper{background:var(--paper);border:1px solid var(--paper-edge);border-radius:6px;box-shadow:inset 0 1px 0 rgba(255,255,255,.92),0 1px 2px rgba(21,26,40,.06),var(--shadow);padding:clamp(10px,2vw,24px);display:flex;justify-content:center;align-items:center;min-height:260px}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .paper{box-shadow:0 0 0 1px rgba(255,255,255,.08),var(--shadow)}}
 :root[data-theme="dark"] .paper{box-shadow:0 0 0 1px rgba(255,255,255,.08),var(--shadow)}
 .paperwrap{position:relative}
@@ -690,10 +690,10 @@ details.koff #knownList,details.koff #knownList + .btns{opacity:.5}
 #prepPanel details.sub.off{opacity:.55}
 .colorrow{display:flex;gap:8px;align-items:center}
 .colorrow input[type=color]{width:32px;height:32px;padding:2px;border:1px solid var(--line2);border-radius:var(--r-s);background:var(--field);flex:none;cursor:pointer}
-.paper > svg{display:block;width:100%;height:auto;max-height:max(320px,calc(100vh - 370px));cursor:crosshair}
+.paper > svg{display:block;width:100%;max-width:var(--pv-mw,100%);height:auto;max-height:var(--pv-mh,max(220px,min(52vh,calc(100vh - 380px))));cursor:crosshair}
 .zoom-inset-handles{opacity:.26;transition:opacity .15s}
 .zoom-inset:hover .zoom-inset-handles{opacity:1}
-body.stepfig .paper > svg{max-width:min(100%,680px);margin-inline:auto}
+body.stepfig .paper > svg{max-width:min(100%,680px,var(--pv-mw,100vw));margin-inline:auto}
 .paper .empty{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:12px;color:#5a6177;font-size:14px;text-align:center;max-width:36ch;line-height:1.5;margin:auto}
 .figmodal{width:min(1200px,calc(100vw - 32px));height:min(90vh,calc(100vh - 32px));max-width:none;max-height:none}
 .figmodal-head{display:flex;align-items:center;gap:12px;padding:12px 14px;border-bottom:1px solid var(--line)}
@@ -7873,10 +7873,24 @@ function render(){
   const ip = $('#intPanel'); ip.hidden = kind !== 'run' && !ovPeaks; if (kind === 'run' && f) renderIntTable(f.run); else if (ovPeaks) renderOverlayPeakTable();
   $('#bandPanel').hidden = kind !== 'gel'; if (kind === 'gel' && f) renderBandTable(f.gel);
   updatePrompt();
+  fitPreview(); if (wfSel) renderWfTool();
   clearTimeout(render._s); render._s = setTimeout(saveOpt, 300);
   { const mt = $('#methodsText'); if (mt) { const t = methodsText(); if (mt.value !== t) mt.value = t; } }
   if (PROJ) { renderSteps(); queueSave(); }
 }
+function fitPreview(){
+  if (!paper) return; const ps = paper.querySelector(':scope > svg');
+  if (!ps || innerWidth <= 880) { paper.style.removeProperty('--pv-mw'); paper.style.removeProperty('--pv-mh'); return; }
+  const vb = (ps.getAttribute('viewBox') || '').trim().split(/\s+/).map(Number);
+  if (vb.length !== 4 || !(vb[2] > 0 && vb[3] > 0)) { paper.style.removeProperty('--pv-mw'); paper.style.removeProperty('--pv-mh'); return; }
+  const cs = getComputedStyle(paper), padY = (parseFloat(cs.paddingTop) || 0) + (parseFloat(cs.paddingBottom) || 0) + (parseFloat(cs.borderTopWidth) || 0) + (parseFloat(cs.borderBottomWidth) || 0);
+  const foot = document.querySelector('.canvas-foot'), footH = foot ? foot.offsetHeight : 54;
+  const topDoc = Math.max(0, paper.getBoundingClientRect().top + scrollY);
+  const maxH = Math.max(220, Math.min(innerHeight * 0.52, innerHeight - topDoc - padY - footH - 20));
+  paper.style.setProperty('--pv-mh', Math.round(maxH) + 'px');
+  paper.style.setProperty('--pv-mw', (Math.round(maxH * (vb[2] / vb[3]) * 10) / 10) + 'px');
+}
+addEventListener('resize', () => { fitPreview(); if (wfSel) renderWfTool(); });
 function selectFig(id){ if (marking && marking.gelId !== id) marking = null; if (!gels.some(g => g.id === id)) tagMode = ''; cur = id; if (PROJ && id === 'overlay' && traces.some(t => !t.ex)) curStep = 'hplc'; if (PROJ && (id.startsWith('cal:') || id.startsWith('assay:'))) curStep = id; if (PROJ && id.startsWith('step:')) { const sk = id.slice(5); if (sk.startsWith('clone:')) curStep = sk; } syncControls(); render(); }
 $('#figtabs').addEventListener('click', e => { const b = e.target.closest('[data-fig]'); if (b) selectFig(b.dataset.fig); });
 $('#figtabs').addEventListener('keydown', e => { const k = {ArrowRight: 1, ArrowLeft: -1, Home: -1e9, End: 1e9}[e.key]; if (!k) return; e.preventDefault();
@@ -12518,7 +12532,7 @@ function renderNext(){ const n = nextStep(), bar = $('#nextBar'); if (!n || next
   let more = 0; { const saved = new Set(nextHidden); nextHidden.add(n.k); for (let q = 0; q < 12; q++) { const m = nextStep(); if (!m) break; more++; nextHidden.add(m.k); } nextHidden.clear(); saved.forEach(x => nextHidden.add(x)); }
   $('#nextText').textContent = n.t + (more ? ` (${more} more: hide this to see the next)` : '');
   const go = $('#nextGo'); go.hidden = !n.go; go.textContent = n.go || ''; go.onclick = n.act || null; bar.dataset.k = n.k; }
-$('#nextHide').addEventListener('click', () => { const k = $('#nextBar').dataset.k; if (k === 'undoOpen') projUndo = null; else nextHidden.add(k); renderNext(); });
+$('#nextHide').addEventListener('click', () => { const k = $('#nextBar').dataset.k; if (k === 'undoOpen') projUndo = null; else nextHidden.add(k); renderNext(); fitPreview(); if (wfSel) renderWfTool(); });
 /* ---------- projects: everything in one JSON file ---------- */
 const SCHEMA_VERSION = 1;
 /* the build a figure or project came from (#1844): shown on Home and written into every saved and exported project as appVersion,
