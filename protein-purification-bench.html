@@ -586,6 +586,9 @@ input[list]::-webkit-calendar-picker-indicator{display:none!important}
 .delta-badge.amber,.delta-badge.warn{border-color:var(--warn);color:#6e4400;background:rgba(138,90,0,.12);font-weight:600}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .delta-badge.amber,:root:not([data-theme="light"]) .delta-badge.warn{color:var(--warn);background:rgba(226,180,92,.12)}}
 :root[data-theme="dark"] .delta-badge.amber,:root[data-theme="dark"] .delta-badge.warn{color:var(--warn);background:rgba(226,180,92,.12)}
+.sec-bp{display:inline-block;font-size:11px;border:1px solid var(--line2);border-radius:999px;padding:1px 6px;color:var(--ink);background:var(--soft);margin-left:5px;vertical-align:middle;white-space:nowrap;font-weight:500}
+.sec-bp.bp-precursor{border-color:#7F3C8D;color:var(--t-tag);background:rgba(127,60,141,.1)}
+.sec-bp.bp-tag{border-color:#C05600;color:var(--t-known);background:rgba(192,86,0,.1)}
 .linkbtn{font:inherit;border:0;background:none;padding:0;color:var(--accent);text-decoration:underline;cursor:pointer}
 #pdbStatus a{color:var(--accent)}
 #protTable td:first-child{white-space:normal}
@@ -1473,6 +1476,7 @@ button,input,select,textarea{font-family:inherit}
       </div>
       <p class="hint" id="sec-fit"></p>
       <label class="f">Monomer mass (kDa)<input type="number" step="0.1" min="0" id="o-secMono" data-opt="secMono" placeholder="for oligomer state"></label>
+      <label class="eye"><input type="checkbox" id="o-secAutoMono" data-opt="secAutoMono">Construct-aware monomer mass &amp; cleavage byproducts</label>
       </div>
       <div class="row">
         <label class="f">Peak labels on SEC runs
@@ -2007,7 +2011,7 @@ const DEF = {pdbCode:'', protSeq:'', protSrc:'', tagSeq:'', tagPos:'N', mode:'ov
   /* ndA340Warn: 0.1 AU turbidity threshold (Thermo Scientific NanoDrop User Guide / Technical Bulletin T042; A340 > 0.1 indicates scattering from aggregates/particles) */
   secStds:false, targetName:'', taggedName:'', targetArrow:false, tagCounts:true, gelPos:'below', gelAlign:'center', gelScale:100, laneMark:'fill', gelView:'focus', ndNorm:'raw', ndFrom:240, ndCorr:true, ndFig:'conc', ndA340Warn:0.1, gelSpan:2.5, gelFocusKda:'', gelGap:0, gelSide:60, runGel:true, connectors:true, linkFrom:'axis', laneColors:true, laneAlpha:0.55,
   rxlabel:'Volume (mL)', rylabel:'Absorbance (mAU)', y2grad:'Buffer B (%)', y2cond:'Conductivity (mS/cm)',
-  secCals: null, secMono:'', secLabel:'mw', secMarks:'void', ovPeakText:'x', ovSecCal:'',
+  secCals: null, secMono:'', secAutoMono:true, secLabel:'mw', secMarks:'void', ovPeakText:'x', ovSecCal:'',
   intMethod:'gauss', poolStyle:'band', poolColor:'#E69F00', poolAlpha:0.3, intBase:'line', intLabel:'num', intProm:5, intFill:true, eps:'', extinction:'', epsMode:'auto', cysOx:false, path:2,
   wfLayout:'row', wfYield:false, runCond:'short', wfTitle:'step', wfFit:true, noGelSlot:false, wfW:7.2, wfH:2.2, wfPad:'', wfGelH:1.3, wfLetters:true, wfGels:true, wfGelFull:false, wfFull:false, wfArrows:true, gelFrame:true, ladder:'biorad',
   zoomMode:false, zoomInset:false, zoomInsetPos:'tr', zoomInsetSize:0.4, zoomInsetW:0, zoomInsetH:0, zoomInsetX:null, zoomInsetY:null, zoomWinA:'', zoomWinB:'',
@@ -3093,26 +3097,74 @@ function secGeomWarn(fit){
 /* how far the fitted line misses the standards it was built from, as the worst % error in mass */
 function secWorst(fit){ if (!fit || !fit.mw || !fit.pts) return null; let w = null; fit.pts.forEach(q => { const e = 100*(fit.mw(q.ve)/q.kda - 1); if (w == null || Math.abs(e) > Math.abs(w.e)) w = {e, name: q.name}; }); return w; }
 const secMono = () => { const m = numOr(opt.secMono, NaN); return m > 0 ? m : numOr(opt.protKda, NaN); };
+function isSecPostCleave(run){
+  if (!run) return false;
+  const L = wfList(), ri = L.indexOf(run);
+  if (ri >= 0) {
+    const ci = prep.cleave ? L.findIndex(x => x.prep === 'cleave') : -1;
+    if (ci >= 0) {
+      const par = wfParents(L);
+      let cur = ri; const seen = new Set();
+      while (cur >= 0 && !seen.has(cur)) { seen.add(cur); if (cur === ci) return true; cur = par[cur]; }
+      return false;
+    }
+    const cid = cleaveRunId();
+    if (cid && isCleavedStep(run)) return true;
+  }
+  return false;
+}
 function secMonoFor(run){
   const m = numOr(opt.secMono, NaN); if (m > 0) return m;
+  if (opt.secAutoMono === false) return numOr(opt.protKda, NaN);
   const cm = (prep.gb || cleanSeq(opt.protSeq)) ? constructModel() : null;
   if (cm && cm.mTag > 0) {
     if (!run || !cm.mProt) return cm.mProt || cm.mTag;
-    const L = wfList(), ri = L.indexOf(run);
-    if (ri >= 0) {
-      const ci = prep.cleave ? L.findIndex(x => x.prep === 'cleave') : -1;
-      if (ci >= 0) {
-        const par = wfParents(L);
-        let cur = ri; const seen = new Set();
-        while (cur >= 0 && !seen.has(cur)) { seen.add(cur); if (cur === ci) return cm.mProt; cur = par[cur]; }
-        return cm.mTag;
-      }
-      const cid = cleaveRunId();
-      if (cid && isCleavedStep(run)) return cm.mProt;
-    }
-    return cm.mTag;
+    return isSecPostCleave(run) ? cm.mProt : cm.mTag;
   }
   return numOr(opt.protKda, NaN);
+}
+/* expected post-cleavage SEC byproducts: cleaved carrier tag (incl. GST homodimer), cleavage protease, and residual uncut precursor */
+const SEC_PROTEASE_KDA = [[/ulp1|sumo\s*protease/i, 27], [/\btev\b/i, 27], [/prescission/i, 46], [/\b3c\b/i, 22], [/thrombin/i, 37], [/enterokinase/i, 26], [/factor\s*xa/i, 43]];
+function secProteaseInfo(){
+  const pr = String(cleaveProtease() || '').trim(); if (!pr) return null;
+  const label = /ulp1/i.test(pr) ? 'Ulp1 protease' : /sumo\s*protease/i.test(pr) ? 'SUMO protease' : /\btev\b/i.test(pr) ? 'TEV protease' : /prescission/i.test(pr) ? 'PreScission protease' : /\b3c\b/i.test(pr) ? '3C protease' : /thrombin/i.test(pr) ? 'Thrombin' : /enterokinase/i.test(pr) ? 'Enterokinase' : /factor\s*xa/i.test(pr) ? 'Factor Xa' : /protease/i.test(pr) ? pr : `${pr} protease`;
+  const known = Array.isArray(opt.known) ? opt.known : [];
+  const km = known.find(k => +k.kda > 0 && k.name && ((/ulp1|sumo\s*protease/i.test(pr) && /ulp1/i.test(k.name)) || (/\btev\b/i.test(pr) && /\btev\b/i.test(k.name)) || k.name.toLowerCase() === pr.toLowerCase()));
+  if (km) return [{kind: 'protease', label, detail: label, kda: +km.kda}];
+  const hits = [];
+  for (const [re, kda] of SEC_PROTEASE_KDA) { if (re.test(pr)) { hits.push({kind: 'protease', label, detail: label, kda}); if (!(/prescission/i.test(pr) && /\b3c\b/i.test(pr))) break; } }
+  return hits.length ? hits : null;
+}
+function secByproductsFor(run){
+  if (opt.secAutoMono === false || !run || run.isStd || !isSec(run) || !isSecPostCleave(run)) return null;
+  const cm = (prep.gb || cleanSeq(opt.protSeq)) ? constructModel() : null, F = protForms(), FT = F[2], tp = TAG_PRESETS[opt.tagPreset] || [];
+  const tagKda = numOr(opt.tagKda, cm && cm.mFree > 0 ? cm.mFree : FT && FT.mass > 0 ? FT.mass/1000 : numOr(tp[1], NaN));
+  const protKda = cm && cm.mProt > 0 ? cm.mProt : F[0] && F[0].mass > 0 ? F[0].mass/1000 : numOr(opt.protKda, NaN);
+  const preKda = cm && cm.mTag > 0 && cm.mProt > 0 ? cm.mTag : F[1] && F[1].mass > 0 ? F[1].mass/1000 : (protKda > 0 && tagKda > 0 ? protKda + tagKda : NaN);
+  const tagName = (cm && cm.tagParts && cm.tagParts.length ? cm.tagParts.join('-') : '') || (tp[0] && tp[0] !== 'tag' ? tp[0] : '') || 'tag';
+  const isGst = /gst/i.test(opt.tagPreset || '') || /gst/i.test(tagName) || /gst/i.test(opt.taggedName || '');
+  const cands = [];
+  if (tagKda > 0) {
+    if (isGst && tagKda < 40) cands.push({kind: 'tag', label: 'Cleaved tag', detail: `Cleaved ${tagName} homodimer`, kda: tagKda*2, pri: 1});
+    cands.push({kind: 'tag', label: 'Cleaved tag', detail: `Cleaved ${tagName}`, kda: tagKda, pri: 1});
+  }
+  if (preKda > 0 && (!(protKda > 0) || Math.abs(preKda - protKda)/protKda >= 0.05)) cands.push({kind: 'precursor', label: 'Uncut precursor', detail: 'Uncut precursor', kda: preKda, pri: 2});
+  const prots = secProteaseInfo(); if (prots) prots.forEach(p => cands.push(Object.assign({}, p, {pri: 3})));
+  if (!cands.length) return null;
+  const targetKda = secMonoFor(run);
+  return {cands, targetKda: targetKda > 0 ? targetKda : protKda};
+}
+function matchSecByproduct(mw, bp){
+  if (!(mw > 0) || !bp || !bp.cands.length) return null;
+  const targetErr = bp.targetKda > 0 ? Math.abs(mw - bp.targetKda)/bp.targetKda : Infinity;
+  let best = null;
+  for (const c of bp.cands) {
+    if (!(c.kda > 0)) continue;
+    const err = Math.abs(mw - c.kda)/c.kda;
+    if (err > 0.15 || targetErr <= err) continue;
+    if (!best || err < best.err - 1e-6 || (Math.abs(err - best.err) <= 1e-6 && c.pri < best.pri)) best = {kind: c.kind, label: c.label, detail: c.detail, kda: c.kda, exp: mw, err, pri: c.pri};
+  }
+  return best;
 }
 /* what a peak at volume ve means on this calibration */
 function secInfo(fit, ve, run){
@@ -3144,6 +3196,7 @@ function secLabel(info, kind){
   if (info.void) return info.v0est ? '≈V₀' : 'void';
   if (info.mw == null) return '';
   const mw = `${info.extrap ? '~' : ''}${kdaRound(info.mw)} kDa`;
+  if (info.byproduct) return `${mw} (${info.byproduct.label}, theo. ${kdaText(info.byproduct.kda)} kDa)`;
   if (kind === 'olig' && info.ratio != null) return `${mw} (${fmt(info.ratio, 1)}× monomer)`;
   return mw;
 }
@@ -3301,6 +3354,10 @@ function integRows(run){
     r.plates = r.fwhm != null && r.fwhm > 0 && r.apex > 0 ? Math.round(5.545 * (r.apex / r.fwhm) ** 2) : null;
     r.name = 'P' + (k+1); r.pct = tot > 0 ? 100*r.area/tot : null; const inP = bl.some(b => (r.apex >= b.a && r.apex <= b.b) || Math.min(r.b, b.b) - Math.max(r.a, b.a) > 1e-6), pk = inP ? kk : 1, m = massOf(r.area, run); r.mg = inP && m == null && pr && pr.measured && pr.area > 0 ? pr.mg*r.area/pr.area : m == null ? null : m*pk; r.scaled = pk !== 1 || (m == null && r.mg != null); if (fit) r.sec = secInfo(fit, r.apex, run); r.theoMass = theoPeakMass(r.area, run); const ndPeakMg = inP && pr && pr.measured && pr.area > 0 && pr.mg != null ? pr.mg*r.area/pr.area : null; r.ndMass = r.ndMass != null ? r.ndMass : (ndPeakMg != null ? ndPeakMg*1000 : null);
   });
+  if (fit && fit.mw && rows.length > 1) {
+    const bp = secByproductsFor(run);
+    if (bp) rows.forEach(r => { if (r.sec && !r.sec.void && r.sec.mw != null) { const m = matchSecByproduct(r.sec.mw, bp); if (m) r.sec.byproduct = m; } });
+  }
   rows.forEach((r, k) => { const p = k > 0 ? rows[k - 1] : null; r.rs = p && p.fwhm != null && r.fwhm != null && (p.fwhm + r.fwhm) > 0 && r.apex > p.apex ? 1.177 * (r.apex - p.apex) / (p.fwhm + r.fwhm) : null; });
   return rows;
 }
@@ -4647,8 +4704,16 @@ function buildRunPlainSVG(run, ov){
       if (compactIn && ww > maxRight - (L + 1)) { tt = tt.replace(/\s+(mL|min|CV)$/, ''); ww = textW(tt, fs*0.8); }
       const xOrig = pick.x, ext = () => pick.an === 'middle' ? [-ww/2, ww/2] : pick.an === 'start' ? [0, ww] : [-ww, 0];
       const clampX = () => { const e = ext(), x0 = pick.x, minL = compactIn ? Math.min(L + 1, Math.max(2, maxRight - ww)) : L + 1; if (pick.x + e[0] < minL) pick.x = minL - e[0]; if (pick.x + e[1] > maxRight) pick.x = maxRight - e[1]; return Math.abs(pick.x - x0); };
-      /* a label pushed off its peak by the plot edge drops its note in brackets ("void (aggregate)" becomes "void") */
-      if (clampX() > ww*0.2 && /\s\(.*\)$/.test(tt)) { tt = tt.replace(/\s*\(.*\)$/, ''); ww = textW(tt, fs*0.8); pick.x = xOrig; clampX(); }
+      /* a label pushed off its peak by the plot edge tries inward alignment for byproduct callouts, else drops its note in brackets */
+      if (clampX() > ww*0.2 && /\s\(.*\)$/.test(tt)) {
+        let kept = false;
+        if (!compactIn && rw.sec && rw.sec.byproduct) {
+          const an0 = pick.an, anTry = X > (L + R)/2 ? 'end' : 'start', xTry = X + (anTry === 'end' ? fs*0.3 : -fs*0.3);
+          pick.an = anTry; pick.x = xTry;
+          if (clampX() <= ww*0.2) kept = true; else { pick.an = an0; pick.x = xOrig; }
+        }
+        if (!kept) { tt = tt.replace(/\s*\(.*\)$/, ''); ww = textW(tt, fs*0.8); pick.x = xOrig; clampX(); }
+      }
       const e2 = ext(), lift = Math.max(base, hiIn(xlo + (pick.x + e2[0] - L)*k, xlo + (pick.x + e2[1] - L)*k));
       let Y = Math.max(T + fs*0.8, py(lift) - 3);
       const pBox = (y, x = pick.x) => { const e = ext(); return {x1: x + e[0], x2: x + e[1], y1: y - fs*0.75, y2: y + fs*0.2}; };
@@ -4665,10 +4730,22 @@ function buildRunPlainSVG(run, ov){
           if (cands.length) { cands.sort((a, b) => a.d - b.d); pick.x = cands[0].x; Y = cands[0].y; }
           else { for (let g2 = 1; g2 <= 6; g2++) { const yn = Y + g2*fs*0.45; if (yn > plotB - band - fs*0.3) break; if (freeT(yn)) { Y = yn; break; } } } } }
       const e3 = ext(), cx0 = pick.x + (e3[0] + e3[1])/2;
-      if (placed.some(q => Math.abs(q.x - cx0) < (q.w + ww)/2 + 1 && Math.abs(q.y - Y) < fs*0.85)) return;
+      const hitsPlaced = y => placed.some(q => Math.abs(q.x - cx0) < (q.w + ww)/2 + 1 && Math.abs(q.y - y) < fs*0.85);
+      if (hitsPlaced(Y)) {
+        let moved = false; const yMax = Math.min(py(base) - 2, plotB - band - fs*0.3);
+        for (const dir of [-1, 1]) {
+          for (let g2 = 1; g2 <= 6; g2++) {
+            const yn = Y + dir*g2*fs*0.95;
+            if (yn < T + fs*0.8 || yn > yMax) break;
+            if (freeT(yn) && !hitsPlaced(yn)) { Y = yn; moved = true; break; }
+          }
+          if (moved) break;
+        }
+        if (!moved) return;
+      }
       placed.push({x: cx0, y: Y, w: ww}); s.push(`<text x="${r2(pick.x)}" y="${r2(Y)}"${pick.an !== 'middle' ? ` text-anchor="${pick.an}"` : ''}>${esc(tt)}</text>`);
       /* a label lifted clear of its peak gets a short leader down to the apex */
-      const ay = py(base); if (ay - Y > fs*1.4) s.push(`<line x1="${r2(X)}" y1="${r2(Y + fs*0.25)}" x2="${r2(X)}" y2="${r2(ay - 1.5)}" stroke="#777777" stroke-width="0.4"/>`); });
+      const ay = py(base); if (ay - Y > fs*1.4) { const lx = Math.min(pick.x + e3[1], Math.max(pick.x + e3[0], X)); s.push(`<line x1="${r2(lx)}" y1="${r2(Y + fs*0.25)}" x2="${r2(X)}" y2="${r2(ay - 1.5)}" stroke="#777777" stroke-width="0.4"/>`); } });
     s.push('</g>');
   }
   s.push('</svg>');
@@ -8328,7 +8405,7 @@ $('#panel').addEventListener('input', e => { if (e.target.type === 'range') rang
 $('#gelSizeReset').addEventListener('click', () => { opt.gelScale = 100; saveOpt(); syncControls(); rangeVals(); render(); });
 document.querySelectorAll('details.sub[data-sub]').forEach(d => { try { const v = localStorage.getItem('hfb-sub-' + d.dataset.sub); if (v === '1') d.open = true; else if (v === '0') d.open = false; } catch (e) {}
   d.addEventListener('toggle', () => { if (d.dataset.sub === 'gcrop') { if (!d._usr) return; d._usr = 0; } try { localStorage.setItem('hfb-sub-' + d.dataset.sub, d.open ? '1' : '0'); } catch (e) {} }); });
-$('#panel').addEventListener('change', e => { if (e.target.type === 'radio' || e.target.id === 'o-cysOx' || e.target.id === 'g-stain' || e.target.id === 'g-sigMode') onOpt(e); });
+$('#panel').addEventListener('change', e => { if (e.target.type === 'radio' || e.target.id === 'o-cysOx' || e.target.id === 'o-secAutoMono' || e.target.id === 'g-stain' || e.target.id === 'g-sigMode') onOpt(e); });
 $('#panel').addEventListener('click', e => { const b = e.target.closest('[data-epsconv]'); if (!b) return; const man = manEps(), mw = epsMwDa(); if (!(man > 100) || !(mw > 0)) return; const v = +(man/mw).toFixed(3); if (numOr(opt.eps, 0) > 100) opt.eps = v; if (numOr(opt.extinction, 0) > 100) opt.extinction = v; saveOpt(); syncControls(); renderList(); render(); });
 $('#o-dpi').addEventListener('change', onOpt);
 $('#resetRange').addEventListener('click', () => { const ro = rangeObj(); RANGE.forEach(k => ro[k] = ''); ro.zoomWinA = ''; ro.zoomWinB = ''; syncControls(); render(); });
@@ -9109,7 +9186,9 @@ function renderIntTable(run){
   const head = `<tr><th>Region</th><th>Start (${u})</th><th>End (${u})</th><th>${sec ? (u === 'min' ? 'Elution time' : 'Ve') : gs ? 'Center' : 'Apex'} (${u})</th>${hasKav ? '<th title="(Ve − V0)/(Vt − V0)">Kav</th>' : ''}${hasMw ? '<th>Apparent mass (kDa)</th>' : ''}${hasOl ? '<th title="Apparent MW divided by the monomer mass. SEC sizes are typically good to 10 to 20%, and shape shifts them, so treat this as a guide to the oligomer state">× monomer</th>' : ''}<th>Height (mAU)</th><th>FWHM (${u})</th><th>Area (mAU·${u})</th><th>% of regions</th>${hasMg ? '<th>Protein (mg)</th>' : ''}${hasTheo ? '<th title="Theoretical mass from Beer-Lambert: flow × area × MW / (ε × path)">Theo. mass</th>' : ''}${rat ? '<th title="Ratio of absorbance at 260 and 280 nm at the peak. Around 0.57 for pure protein, higher when nucleic acid or bound nucleotide is present">A₂₆₀/A₂₈₀</th>' : ''}<th title="Cytiva UNICORN peak asymmetry at 10% height (As = b₀.₁₀ / a₀.₁₀)">As</th><th title="USP &lt;621&gt; / Ph. Eur. 2.2.46 tailing factor at 5% height (Tf = (a₀.₀₅ + b₀.₀₅) / 2a₀.₀₅)">Tf</th><th title="Half-height theoretical plates (N = 5.545 × (tR / FWHM)²)">Plates</th><th title="Half-height resolution from previous peak (Rs = 1.177 × ΔtR / (FWHM₁ + FWHM₂))">Rs</th>${gs ? '<th>Fit R²</th>' : ''}<th></th></tr>`;
   const uvF = uvOf(run), flats = [];
   const body = rows.map((r, k) => { const ri = run.integ.indexOf(r.reg), si = r.sec || {}, flat = !!uvF && uvFlatTop(uvF.xs, uvF.ys, r.a, r.b); if (flat) flats.push(r.name);
-    const mwCell = si.void ? 'void' : si.mw == null ? '' : `${si.extrap ? '~' : ''}${kdaRound(si.mw)}`, olCell = si.void || si.ratio == null ? '' : si.olig ? `${fmt(si.ratio, 1)}×` : `${fmt(si.ratio, 1)}× (below monomer)`;
+    const bp = si.byproduct, bpPct = bp ? Math.round((bp.exp - bp.kda)/bp.kda*100) : 0;
+    const bpTag = bp ? ` <span class="badge sec-bp bp-${bp.kind}" title="${esc(`${bp.detail}: apparent ${fmt(bp.exp, 1)} kDa vs theoretical ${fmt(bp.kda, 1)} kDa (${bpPct >= 0 ? '+' : '−'}${Math.abs(bpPct)}%, within ±15%)`)}">${esc(bp.label)} · theo. ${esc(kdaText(bp.kda))} kDa</span>` : '';
+    const mwCell = si.void ? 'void' : si.mw == null ? '' : `${si.extrap ? '~' : ''}${kdaRound(si.mw)}${bpTag}`, olCell = si.void || si.ratio == null ? '' : si.olig ? `${fmt(si.ratio, 1)}×` : `${fmt(si.ratio, 1)}× (below monomer)`;
     const tiny = r.gauss && rows.reduce((t, q) => t + Math.max(0, q.area || 0), 0)*0.01 > (r.area || 0);
     const lowR2 = gs && r.r2 != null && r.r2 < 0.96;
     return `<tr${tiny ? ' class="xrow" title="A fitted component with under 1% of the area"' : si.extrap ? ' title="Outside the range of your standards, so the size is an extrapolation"' : ''}><td><span class="sw" style="background:${esc(run.color)};opacity:.45"></span>${r.name}</td>
@@ -9123,8 +9202,9 @@ function renderIntTable(run){
   const note = sec && !hasMw && opt.secStds ? `<tr><td colspan="${cols}" class="empty-row">Add a column calibration under Size exclusion (SEC) to see apparent molecular weights and oligomer states.</td></tr>` : '';
   const mgWhy = (hasEps || man > 100) && !hasMg ? massWhy(run) : '', mgNote = mgWhy ? `<tr><td colspan="${cols}" class="empty-row">No protein mg: ${esc(mgWhy)}.</td></tr>` : hasEps && !massWhy(run) && pathAssumed(run) ? `<tr><td colspan="${cols}" class="empty-row">Protein mg use an assumed UV path of ${esc(fmtAuto(effPathMm()))} mm. Enter the real path on the run card.</td></tr>` : '';
   const scaleNote = hasMg && rows.some(r => r.scaled && r.mg != null) ? `<tr><td colspan="${cols}" class="empty-row">≈ Peak masses overlapping the pool are rescaled using the pool NanoDrop mass (concentration × measured volume), including any loss during concentration.</td></tr>` : '';
+  const bpNote = hasMw && rows.some(r => r.sec && r.sec.byproduct) ? `<tr><td colspan="${cols}" class="empty-row">Post-cleavage SEC peaks within ±15% of expected cleavage byproducts (cleaved tag, protease, or uncut precursor) are annotated alongside their theoretical mass.</td></tr>` : '';
   const skewNote = gs && rows.some(r => r.r2 != null && r.r2 < 0.96) ? `<tr><td colspan="${cols}" class="empty-row warnc">Gaussian fit R² &lt; 0.96: fitted peak center shifts from the empirical apex on skewed or tailed peaks; switch Peak areas from to trapezoid for empirical apex values.</td></tr>` : '';
-  $('#intTable').innerHTML = head + (body + pr || `<tr><td colspan="${cols}" class="empty-row">No regions yet. Drag across the chromatogram, or click Detect peaks.</td></tr>`) + note + mgNote + scaleNote + skewNote + (flats.length ? `<tr><td colspan="${cols}" class="hint flatnote">${esc(flats.join(', '))}: flat top, so the UV detector was probably saturated. Area and mass are lower bounds (shown with ≥).</td></tr>` : '');
+  $('#intTable').innerHTML = head + (body + pr || `<tr><td colspan="${cols}" class="empty-row">No regions yet. Drag across the chromatogram, or click Detect peaks.</td></tr>`) + note + mgNote + scaleNote + bpNote + skewNote + (flats.length ? `<tr><td colspan="${cols}" class="hint flatnote">${esc(flats.join(', '))}: flat top, so the UV detector was probably saturated. Area and mass are lower bounds (shown with ≥).</td></tr>` : '');
   /* FWHM, suitability metrics and fit quality wait behind More columns; A260/A280 stays visible */
   { const tb = $('#intTable'), hd = [...(tb.rows[0] || {cells: []}).cells].map(c => c.textContent), extra = hd.map(t => /^(FWHM\b|Fit R|Height\b|As$|Tf$|Plates$|Rs$)/.test(t));
     [...tb.rows].forEach(r => { if (r.cells.length !== hd.length) return; [...r.cells].forEach((c, i) => c.classList.toggle('xc', !!extra[i])); });
@@ -9145,21 +9225,25 @@ function buildIntCsvString(){
   const clean = typeof cleanSeq === 'function' ? cleanSeq : s => String(s || '').replace(/^>.*$/gm, '').toUpperCase().replace(/[^A-Z]/g, '');
   const hasSeq = !!(clean(opt.protSeq) || clean(opt.tagSeq)), man = manEps();
   const hasTheoRun = r => !massWhy(r) && hasSeq && !!theoFormFor(r) && (xUnit(r) !== 'min' || uvFlow(r) > 0), anyTheo = runs.some(hasTheoRun);
+  const anyBp = runs.some(r => isSec(r) && integRows(r).some(x => x.sec && x.sec.byproduct));
   const q = csvQuote, cols = ['Run','Region','Start','End','Apex or center','X unit','Height (mAU)','Area (mAU*x unit)','% of regions','Protein (mg)','Baseline','Method','FWHM','Fit R2','SEC calibration','Kav','Apparent MW (kDa)','Oligomer (MW / monomer)','Scale'];
   if (anyTheo) cols.push('theo_mass_ug');
+  if (anyBp) cols.push('SEC annotation');
   cols.push('A260/A280', 'As (10%)', 'Tf (5%)', 'Plates', 'Rs');
   const lines = [cols.join(',')];
   runs.forEach(r => { const u = xUnit(r), cal = isSec(r) ? secCalFor(r) : null, p = poolRows(r), E = ndEpsFor(r.id), hasEps = (man > 0 && man <= 100) || (!(man > 100) && !!(E && E.e > 0)), hasMg = (!massWhy(r) && hasEps) || !!(p && p.measured), hasTheo = hasTheoRun(r), dual = dualUvCurves(r);
-    integRows(r).forEach(x => { const si = x.sec || {}, mg = hasMg ? x.mg : null, tm = hasTheo ? x.theoMass : null;
+    integRows(r).forEach(x => { const si = x.sec || {}, mg = hasMg ? x.mg : null, tm = hasTheo ? x.theoMass : null, bp = si.byproduct;
       const row = [q(r.name), x.name, x.a.toFixed(3), x.b.toFixed(3), x.apex.toFixed(3), u, x.height.toFixed(2), x.area.toFixed(3), x.pct == null ? '' : x.pct.toFixed(2), mg == null ? '' : mg.toFixed(4), opt.intBase === 'zero' ? 'zero' : 'valley to valley', x.gauss ? 'Gaussian fit' : 'trapezoid', x.fwhm == null ? '' : x.fwhm.toFixed(3), x.r2 == null ? '' : x.r2.toFixed(4),
         cal ? q(cal.name) : '', si.kav == null ? '' : si.kav.toFixed(4), si.void ? 'void' : si.mw == null ? '' : (si.extrap ? '~' : '') + si.mw.toFixed(1), si.ratio == null ? '' : si.ratio.toFixed(2), mg == null ? '' : x.scaled ? 'NanoDrop-scaled' : 'Beer-Lambert'];
       if (anyTheo) row.push(tm == null ? '' : fmt(tm, 1));
+      if (anyBp) row.push(bp ? q(`${bp.label} (theo. ${kdaText(bp.kda)} kDa)`) : '');
       row.push(peakRatio260(dual, x), x.as == null ? '' : x.as.toFixed(3), x.tf == null ? '' : x.tf.toFixed(3), x.plates == null ? '' : String(x.plates), x.rs == null ? '' : x.rs.toFixed(3));
       lines.push(row.join(',')); });
     if (p) {
       const pMg = hasMg ? p.mg : null, pTheo = hasTheo ? theoPeakMass(p.area, r) : null;
       const row = [q(r.name), q('Pool ' + p.label), p.a.toFixed(3), p.b.toFixed(3), '', u, '', p.area.toFixed(3), '', pMg == null ? '' : pMg.toFixed(4), opt.intBase === 'zero' ? 'zero' : 'line across pool', 'trapezoid', '', '', '', '', '', '', pMg == null ? '' : p.measured ? 'NanoDrop' : 'Beer-Lambert'];
       if (anyTheo) row.push(pTheo == null ? '' : fmt(pTheo, 1));
+      if (anyBp) row.push('');
       row.push('', '', '', '', '');
       lines.push(row.join(','));
     }
@@ -12268,7 +12352,7 @@ function renderSec(){
   if (flowWarnEl) {
     flowWarnEl.textContent = flowMsg; flowWarnEl.hidden = !flowMsg;
   }
-  const cm = (prep.gb || cleanSeq(opt.protSeq)) ? constructModel() : null, autoM = f && f.kind === 'run' && f.run && cm && cm.mTag > 0 ? secMonoFor(f.run) : NaN;
+  const cm = (prep.gb || cleanSeq(opt.protSeq)) ? constructModel() : null, autoM = opt.secAutoMono !== false && f && f.kind === 'run' && f.run && cm && cm.mTag > 0 ? secMonoFor(f.run) : NaN;
   $('#o-secMono').placeholder = autoM > 0 ? `${fmt(autoM, 1)} (from construct)` : numOr(opt.protKda, 0) > 0 ? `${opt.protKda} (from the gel settings)` : 'for oligomer state';
 }
 function onSec(el){
@@ -13886,7 +13970,7 @@ $('#homeOrg').addEventListener('drop', e => {
 });
 
 /* quick-mode work is kept aside while projects are open, and comes back with Quick figure */
-const QKEYS = ['pdbCode', 'protSeq', 'protSrc', 'tagSeq', 'targetName', 'taggedName', 'protKda', 'tagKda', 'eps', 'epsMode', 'secMono'];
+const QKEYS = ['pdbCode', 'protSeq', 'protSrc', 'tagSeq', 'targetName', 'taggedName', 'protKda', 'tagKda', 'eps', 'epsMode', 'secMono', 'secAutoMono'];
 let QUICK = null;
 function leaveWorkspace(){
   ['#cloneArchiveModal', '#projExplorerModal', '#dirPromptModal', '#dirMoveModal', '#homePromptModal', '#homeMoveModal', '#homeSettingsModal'].forEach(sel => { const m = $(sel); if (m && m.open) m.close(); });
