@@ -198,14 +198,17 @@ def issues(lab):
             and (trusted(i) or VETTED in {l['name'] for l in i.get('labels', [])})]
 
 
-def comments(n):
-    """Every comment on an issue, oldest first. GitHub gives 100 a page, and busy issues like the board (#222) have more."""
+def comments(n, everyone=False):
+    """The comments on an issue written by trusted accounts (owner, collaborators, trusted bots), oldest first. GitHub gives 100 a page,
+    and busy issues like the board (#222) have more. The repository is public, so anyone can comment, and the manager reads its own control
+    markers (first pass, test report, heartbeat, cloud state, relay, board rounds) from comments: an untrusted comment carrying a marker
+    must never steer it, and an untrusted comment's text must never reach a prompt (2026-12-01 re-audit). everyone=True returns them all."""
     out, page = [], 1
     while True:
         got = gh(f'repos/{REPO}/issues/{n}/comments?per_page=100&page={page}')
         out += got
         if len(got) < 100 or page >= 50:
-            return out
+            return out if everyone else [c for c in out if trusted(c)]
         page += 1
 
 
@@ -3210,7 +3213,7 @@ def board_context(include_notes=True, lean=False, focus_suites=(), mem=None):
     lab = lambda i: {l['name'] for l in i['labels']}
     pick = lambda *ls: [i for i in open_i if lab(i) & set(ls)]
     prs = [i for i in open_i if 'pull_request' in i]
-    recent = gh(f'repos/{REPO}/issues/comments?sort=created&direction=desc&per_page=80')
+    recent = [c for c in gh(f'repos/{REPO}/issues/comments?sort=created&direction=desc&per_page=80') if trusted(c)]  # only trusted text reaches the board's context
     back = [c for c in recent if c['body'].startswith('**Sent back to the queue**') or c['body'].startswith('**Handed to Claude Code**')][:5 if lean else 8]
     board_i = [i for i in gh(f'repos/{REPO}/issues?state=all&labels=from-board&per_page=30')][:15 if lean else 30]
     row = lambda i: f'- #{i["number"]} {i["title"]} [{", ".join(sorted(lab(i)))}]'
