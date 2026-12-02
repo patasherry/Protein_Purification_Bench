@@ -66,7 +66,7 @@ function Set-Row($name, $ok, $text) {
 }
 
 function Update-Status {
-  $m = Get-Manager; $l = Get-Loops
+  $m = @(Get-Manager); $l = @(Get-Loops)
   if ($m.Count -eq 1 -and $l.Count -eq 1) { Set-Row 'Manager' $true 'running' }
   elseif ($m.Count -eq 0 -and $l.Count -eq 0) { Set-Row 'Manager' $false 'stopped' }
   elseif ($m.Count -gt 1 -or $l.Count -gt 1) { Set-Row 'Manager' $false "$($m.Count) copies running: press Restart" }
