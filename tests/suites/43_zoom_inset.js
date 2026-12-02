@@ -824,6 +824,50 @@ const funnelOk = (frameSel, allowNone) => `(() => { const reg = document.querySe
     } finally { await close(); }
   });
 
+  /* #1994: normalized HPLC overlay zoom inset keeps amplitudes tied to the full-overlay normalization denominator */
+  await T.t('norm-inset-scale', async () => {
+    const {p, errs, close} = await open(), h = H(p);
+    try {
+      await p.click('#homeQuick'); await h.wait(700);
+      const rows = ['Time (min),UV (mAU)'];
+      for (let i = 0; i <= 200; i++) {
+        const t = i * 0.05;
+        const y = 100 * Math.exp(-0.5 * ((t - 2) / 0.2) ** 2) + 20 * Math.exp(-0.5 * ((t - 8) / 0.2) ** 2);
+        rows.push(`${t.toFixed(2)},${y.toFixed(4)}`);
+      }
+      await p.setInputFiles('#file', [{name: 'Two_peak_norm.csv', mimeType: 'text/csv', buffer: Buffer.from(rows.join('\n'))}]);
+      await h.wait(700);
+      await setOpt(p, 'o-baseline', 'none');
+      await setOpt(p, 'o-smooth', '0');
+      await setOpt(p, 'o-normalize', true);
+      await setOpt(p, 'o-zoomWinA', '7');
+      await setOpt(p, 'o-zoomWinB', '9');
+      await setOpt(p, 'o-zoomInset', true);
+      await h.wait(600);
+
+      const svg = await h.exportSvg();
+      const ys = await inspectSvg(p, svg, () => {
+        const collect = sel => {
+          const g = document.querySelector(sel);
+          if (!g) return [];
+          return [...g.querySelectorAll('text[text-anchor="end"]')]
+            .map(t => t.textContent.trim())
+            .filter(s => /^[-\u2212]?\d+(\.\d+)?$/.test(s))
+            .map(s => +s.replace(/\u2212/g, '-'));
+        };
+        return {
+          main: collect('svg [data-plot="main"]'),
+          inset: collect('svg [data-plot="inset"]')
+        };
+      });
+      const mainHasOne = ys.main.some(v => Math.abs(v - 1) < 1e-6);
+      const insetMax = ys.inset.length ? Math.max(...ys.inset) : NaN;
+      T.check('norm-inset-scale/main-reaches-one', mainHasOne, `main y-ticks: ${JSON.stringify(ys.main)}`);
+      T.check('norm-inset-scale/inset-keeps-full-scale', isFinite(insetMax) && insetMax > 0 && insetMax < 0.5, `inset y-ticks: ${JSON.stringify(ys.inset)} (max=${insetMax})`);
+      T.check('norm-inset-scale/no-errors', errs.length === 0, errs.join(' | '));
+    } finally { await close(); }
+  });
+
   T.done();
 
 })();
