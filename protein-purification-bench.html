@@ -3111,14 +3111,35 @@ function secGeomWarn(fit){
 /* how far the fitted line misses the standards it was built from, as the worst % error in mass */
 function secWorst(fit){ if (!fit || !fit.mw || !fit.pts) return null; let w = null; fit.pts.forEach(q => { const e = 100*(fit.mw(q.ve)/q.kda - 1); if (w == null || Math.abs(e) > Math.abs(w.e)) w = {e, name: q.name}; }); return w; }
 const secMono = () => { const m = numOr(opt.secMono, NaN); return m > 0 ? m : numOr(opt.protKda, NaN); };
+function secMonoFor(run){
+  const m = numOr(opt.secMono, NaN); if (m > 0) return m;
+  const cm = (prep.gb || cleanSeq(opt.protSeq)) ? constructModel() : null;
+  if (cm && cm.mTag > 0) {
+    if (!run || !cm.mProt) return cm.mProt || cm.mTag;
+    const L = wfList(), ri = L.indexOf(run);
+    if (ri >= 0) {
+      const ci = prep.cleave ? L.findIndex(x => x.prep === 'cleave') : -1;
+      if (ci >= 0) {
+        const par = wfParents(L);
+        let cur = ri; const seen = new Set();
+        while (cur >= 0 && !seen.has(cur)) { seen.add(cur); if (cur === ci) return cm.mProt; cur = par[cur]; }
+        return cm.mTag;
+      }
+      const cid = cleaveRunId();
+      if (cid && isCleavedStep(run)) return cm.mProt;
+    }
+    return cm.mTag;
+  }
+  return numOr(opt.protKda, NaN);
+}
 /* what a peak at volume ve means on this calibration */
-function secInfo(fit, ve){
+function secInfo(fit, ve, run){
   if (!fit) return {};
   const out = {ve}; if (fit.useKav) out.kav = (ve - fit.v0)/(fit.vt - fit.v0);
   if (fit.v0 > 0 && fit.vt > fit.v0 && (ve < fit.v0 || ve > fit.vt)) out.rangeWarn = true;
   if (fit.useKav && ve <= fit.v0*1.02) { out.void = true; out.v0est = !!(fit.cal && fit.cal.v0est); return out; }
   if (fit.mw) { out.mw = fit.mw(ve); const x = fit.X(ve), eps = 1e-9*Math.max(1, Math.abs(fit.xhi)); out.extrap = x < fit.xlo - eps || x > fit.xhi + eps; /* any point outside the standards themselves is an extrapolation */
-    const m = secMono(); if (m > 0) { out.ratio = out.mw/m; out.olig = out.ratio < 0.75 ? 0 : Math.round(out.ratio); } }
+    const m = secMonoFor(run); if (m > 0) { out.ratio = out.mw/m; out.olig = out.ratio < 0.75 ? 0 : Math.round(out.ratio); } }
   return out;
 }
 /* the absorbance title names the wavelength of the curve shown (A280, A260 ...), unless the user wrote their own title */
@@ -3296,7 +3317,7 @@ function integRows(run){
     const sh = peakShapeMetrics(cl.xs, cl.ys, shapeBases.get(r.reg) || r.base || (() => 0));
     r.fwhm = sh.fwhm; r.as = sh.as; r.tf = sh.tf; r.empApex = sh.empApex;
     r.plates = r.fwhm != null && r.fwhm > 0 && r.apex > 0 ? Math.round(5.545 * (r.apex / r.fwhm) ** 2) : null;
-    r.name = 'P' + (k+1); r.pct = tot > 0 ? 100*r.area/tot : null; const inP = bl.some(b => (r.apex >= b.a && r.apex <= b.b) || Math.min(r.b, b.b) - Math.max(r.a, b.a) > 1e-6), pk = inP ? kk : 1, m = massOf(r.area, run); r.mg = inP && m == null && pr && pr.measured && pr.area > 0 ? pr.mg*r.area/pr.area : m == null ? null : m*pk; r.scaled = pk !== 1 || (m == null && r.mg != null); if (fit) r.sec = secInfo(fit, r.apex); r.theoMass = theoPeakMass(r.area, run); const ndPeakMg = inP && pr && pr.measured && pr.area > 0 && pr.mg != null ? pr.mg*r.area/pr.area : null; r.ndMass = r.ndMass != null ? r.ndMass : (ndPeakMg != null ? ndPeakMg*1000 : null);
+    r.name = 'P' + (k+1); r.pct = tot > 0 ? 100*r.area/tot : null; const inP = bl.some(b => (r.apex >= b.a && r.apex <= b.b) || Math.min(r.b, b.b) - Math.max(r.a, b.a) > 1e-6), pk = inP ? kk : 1, m = massOf(r.area, run); r.mg = inP && m == null && pr && pr.measured && pr.area > 0 ? pr.mg*r.area/pr.area : m == null ? null : m*pk; r.scaled = pk !== 1 || (m == null && r.mg != null); if (fit) r.sec = secInfo(fit, r.apex, run); r.theoMass = theoPeakMass(r.area, run); const ndPeakMg = inP && pr && pr.measured && pr.area > 0 && pr.mg != null ? pr.mg*r.area/pr.area : null; r.ndMass = r.ndMass != null ? r.ndMass : (ndPeakMg != null ? ndPeakMg*1000 : null);
   });
   rows.forEach((r, k) => { const p = k > 0 ? rows[k - 1] : null; r.rs = p && p.fwhm != null && r.fwhm != null && (p.fwhm + r.fwhm) > 0 && r.apex > p.apex ? 1.177 * (r.apex - p.apex) / (p.fwhm + r.fwhm) : null; });
   return rows;
@@ -7474,8 +7495,8 @@ function methodsText(){
       if (!y.meas && !(y.fin.p && y.fin.p.viaConc && btwMg(y.fin.r))) R.push(`${poolTitle} held ${sig2(y.poolMg)} mg${vol > 0 ? ` in ${vTxt} (${sig2(y.poolMg/vol)} mg/mL)` : ''}${y.poolPerL != null ? `, ${sig2(y.poolPerL)} mg per L of culture` : ''}, by ${y.fin.p && y.fin.p.measured ? `NanoDrop ${ndHow} of the ${y.fin.p.concentrated ? 'concentrated ' : ''}pool${ndEp ? ` (${ndEp})${ndCys}` : ''}${ndRep}` : ['mg', 'mgmol', 'area'].includes(y.poolBasis) ? `the A280 area of the pool (${path} mm path${hasTxt(y.fin.r.path) ? '' : ' [assumed, check]'}${epPhrase(E)})` : `NanoDrop ${ndHow}${ndEp ? ` (${ndEp})${ndCys}` : ''}${ndRep}`}.${y.pur == null && !hasTxt(prep.qcPurity) ? ' Its purity was not measured by gel.' : !hasTxt(prep.qcPurity) && y.pur !== null && !(y.purEst && y.pur < 15) ? (opt.purBase === 'tagged' ? ` Purity was ${y.purEst ? 'about ' : ''}${fmt(y.pur, 0)}% of marked bands by SDS-PAGE densitometry (unmarked lane stain excluded)${purRemTxt}.` : ` Purity was ${y.purEst ? 'about ' : ''}${fmt(y.pur, 0)}% by SDS-PAGE${purRemTxt}.`) : ''}${y.odd ? (o => ` This amount is unverified, because ${o ? `the ${lc(stepTitle(o.r))} step yield is ${fmt(Math.max(o.yld > 100 ? o.yld : 0, o.stepY || 0), 0)}%` : 'one step yield is above 100%'}.`)(y.oddRow) : ''}`);
     });
   }
-  if (opt.secStds) { const mono = secMono(), multiSec = steps.filter(isSec).length > 1;
-    sumRows().forEach(x => { if (!x.secMw || !isSec(x.r) || !isFinite(x.secMw.ve) || !isFinite(x.secMw.mw)) return; const cal = secCalFor(x.r), fit = secFit(cal); if (!fit || !fit.mw) return; const u = (cal && cal.unit) || xUnit(x.r), kav = fit.useKav ? fit.X(x.secMw.ve) : null;
+  if (opt.secStds) { const multiSec = steps.filter(isSec).length > 1;
+    sumRows().forEach(x => { if (!x.secMw || !isSec(x.r) || !isFinite(x.secMw.ve) || !isFinite(x.secMw.mw)) return; const cal = secCalFor(x.r), fit = secFit(cal); if (!fit || !fit.mw) return; const u = (cal && cal.unit) || xUnit(x.r), kav = fit.useKav ? fit.X(x.secMw.ve) : null, mono = secMonoFor(x.r);
       R.push(`On SEC${multiSec ? ` (${stepTitle(x.r)})` : ''}, the pooled peak eluted at Ve = ${fmt(x.secMw.ve, 2)} ${u}${kav != null && isFinite(kav) ? ` (Kav = ${fmt(kav, 2)})` : ''}, corresponding to an apparent mass of ${x.secMw.extrap ? '~' : ''}${kdaRound(x.secMw.mw)} kDa${mono > 0 ? ` (${fmt(x.secMw.mw/mono, 1)}× the ${kdaRound(mono)} kDa monomer)` : ''}${x.secMw.extrap ? ' (extrapolated outside the calibrated standard range)' : ''}.`); }); }
   if (prep.on) { const fc = numOr(prep.finConc, null), fv = numOr(prep.finVol, null), ra = v(prep.finRatio), cL = numOr(prep.cultureL, 0), cG = numOr(prep.pellet, 0);
     if (fc !== null && fc >= 0 && fv !== null && fv >= 0) R.push(`The final sample was ${fmtAuto(fc)} mg/mL in ${fmtAuto(fv)} mL, ${sig2(fc*fv)} mg${cL > 0 ? ` or ${sig2(fc*fv/cL)} mg per L of culture` : ''}${cG > 0 ? (cL > 0 ? ` (${sig2(fc*fv/cG)} mg per g of wet cell pellet)` : ` or ${sig2(fc*fv/cG)} mg per g of wet cell pellet`) : ''}${ra ? `, with an A260/A280 of ${ra}` : ''}.`);
@@ -8994,7 +9015,7 @@ function renderSumTable(){
     else if (x.stepY != null && Math.round(x.stepY/(x.prevSplitF || 1)) < 20) notes.push(`${nm}: only ${fmt(x.stepY, 0)}% of the step before was recovered, so most protein was lost here. Check the unpooled peaks and the flow-through.`);
     if (x.brY != null) { const o = x.brFrom, j = rows.findIndex(y => y.r === o); notes.push(`${nm}: ${fmt(x.brY, 0)}% of ${j >= 0 ? `step ${j + 1} (${stepTitle(o) !== o.name ? stepTitle(o) : shortRunName(o)})` : `the ${o.name} step`}, where its branch splits off (branch yield).`); }
     if (x.nd && x.nd.mg > 0 && x.p.mg > 0 && Math.max(x.nd.mg/x.p.mg, x.p.mg/x.nd.mg) > 2) notes.push(`${nm}: NanoDrop (${fmt(x.nd.mg, 2)} mg) and the A280 area (${fmt(x.p.mg, 2)} mg) disagree more than 2-fold; the yield uses ${['umol', 'nd', 'ndmol'].includes(rows.basis) ? 'NanoDrop' : 'the A280 area'}.${x.nd.r280 > 0.8 ? ` A260/A280 ${fmt(x.nd.r280, 2)} points to nucleic acid in the sample.` : ''}`);
-    if (x.secMw) { const mono = secMono(); (x.secMw.extrap ? notes : assumptions).push(`${nm}: main pooled peak at ${fmt(x.secMw.ve, 2)} ${xUnit(x.r)}, apparent ${x.secMw.extrap ? '~' : ''}${kdaRound(x.secMw.mw)} kDa${mono > 0 ? ` (${fmt(x.secMw.mw/mono, 1)}× the ${kdaRound(mono)} kDa monomer)` : ''}.${x.secMw.extrap ? ' It elutes outside the range of the standards, so this size is extrapolated from the calibration.' : ''} Apparent size from SEC depends on shape; confirm the oligomer state by SEC-MALS or AUC.`); }
+    if (x.secMw) { const mono = secMonoFor(x.r); (x.secMw.extrap ? notes : assumptions).push(`${nm}: main pooled peak at ${fmt(x.secMw.ve, 2)} ${xUnit(x.r)}, apparent ${x.secMw.extrap ? '~' : ''}${kdaRound(x.secMw.mw)} kDa${mono > 0 ? ` (${fmt(x.secMw.mw/mono, 1)}× the ${kdaRound(mono)} kDa monomer)` : ''}.${x.secMw.extrap ? ' It elutes outside the range of the standards, so this size is extrapolated from the calibration.' : ''} Apparent size from SEC depends on shape; confirm the oligomer state by SEC-MALS or AUC.`); }
     /* part of the measured output kept back (#1023): Protein (mg) on the Concentrated row is all of it, the next step's yield counts from the share loaded, and Yield counts the route shown, so the kept share is named here, not read as a loss */
     if (prep.on && btwOf(x.r)) { const bRaw = prep.btw[x.r.id] || {}, sp = btwSplit(btwOf(x.r) || {}), sm = (btwMg(x.r) || {}).mg, ld = loadedAfter(x.r), u = runVolUnit(x.r);
       const kvol = sp.set && sp.vk > 0 ? sp.vk : 0; /* only a volume said to be kept back; a load alone leaves the rest unaccounted, not kept */
@@ -9142,7 +9163,7 @@ function renderIntTable(run){
   const rows = integRows(run), pool = poolRows(run), man = manEps(), E = ndEpsFor(run.id), hasEps = (man > 0 && man <= 100) || (!(man > 100) && !!(E && E.e > 0)), hasMg = (!massWhy(run) && hasEps) || !!(pool && pool.measured), gs = opt.intMethod === 'gauss', u = xUnit(run);
   const clean = typeof cleanSeq === 'function' ? cleanSeq : s => String(s || '').replace(/^>.*$/gm, '').toUpperCase().replace(/[^A-Z]/g, '');
   const hasSeq = !!(clean(opt.protSeq) || clean(opt.tagSeq)), hasTheo = !massWhy(run) && hasSeq && !!theoFormFor(run) && (u !== 'min' || uvFlow(run) > 0);
-  const sec = isSec(run), fit = sec ? secFit(secCalFor(run)) : null, hasKav = !!(fit && fit.useKav), hasMw = !!(fit && fit.mw), hasOl = hasMw && secMono() > 0;
+  const sec = isSec(run), fit = sec ? secFit(secCalFor(run)) : null, hasKav = !!(fit && fit.useKav), hasMw = !!(fit && fit.mw), hasOl = hasMw && secMonoFor(run) > 0;
   /* A260/A280 at each peak when the run recorded both wavelengths */
   const dual = dualUvCurves(run), rat = !!dual;
   const ratAt = r => peakRatio260(dual, r);
@@ -10060,7 +10081,7 @@ $('#protPanel').addEventListener('click', e => {
   }
 });
 function applyProt(quiet){ const F = protForms(); if (!F.length) return; const u = F[0], t = F[2];
-  opt.protKda = +fmt(u.mass/1000, 1); opt.secMono = opt.protKda; if (t) opt.tagKda = +fmt(t.mass/1000, 1);
+  opt.protKda = +fmt(u.mass/1000, 1); if (t) opt.tagKda = +fmt(t.mass/1000, 1);
   saveOpt(); syncControls(); render(); { const b = $('#protUse'); b.textContent = 'Applied'; b.disabled = true; setTimeout(() => { b.textContent = 'Use for gel and SEC'; b.disabled = false; }, 1600); }
   if (quiet !== true) toast(`Protein ${u.unk ? '≈ ' : ''}${opt.protKda} kDa${t ? `, tag ${t.unk ? '≈ ' : ''}${opt.tagKda} kDa` : ''} now used for the gel and SEC estimates${u.unk ? ` (approximate: ${u.unk} unknown residue${u.unk > 1 ? 's' : ''} counted as average)` : ''}`);}
 $('#protUse').addEventListener('click', () => applyProt());
@@ -12371,7 +12392,8 @@ function renderSec(){
   if (flowWarnEl) {
     flowWarnEl.textContent = flowMsg; flowWarnEl.hidden = !flowMsg;
   }
-  $('#o-secMono').placeholder = numOr(opt.protKda, 0) > 0 ? `${opt.protKda} (from the gel settings)` : 'for oligomer state';
+  const cm = (prep.gb || cleanSeq(opt.protSeq)) ? constructModel() : null, autoM = f && f.kind === 'run' && f.run && cm && cm.mTag > 0 ? secMonoFor(f.run) : NaN;
+  $('#o-secMono').placeholder = autoM > 0 ? `${fmt(autoM, 1)} (from construct)` : numOr(opt.protKda, 0) > 0 ? `${opt.protKda} (from the gel settings)` : 'for oligomer state';
 }
 function onSec(el){
   const c = activeCal(); if (!c) return; const k = el.dataset.sec;
