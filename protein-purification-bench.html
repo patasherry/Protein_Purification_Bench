@@ -1061,6 +1061,27 @@ button,input,select,textarea{font-family:inherit}
         <label class="check" title="Switch to the optional QC Passport figure mode beside the workflow figure"><input type="checkbox" id="o-qcPassport" data-opt="qcPassport">QC Passport figure mode</label>
         <label class="check" title="One line under the figure with the final pool's mg, mg per L of culture and purity, from the summary table"><input type="checkbox" id="o-wfYield" data-opt="wfYield">Final yield under the figure</label>
       </div>
+      <p class="subhead">Gels in the workflow</p>
+      <div class="row">
+        <label class="f">Gel placement
+          <select id="o-wfGelPos" data-opt="gelPos">
+            <option value="below">Below</option>
+            <option value="right">Beside</option>
+          </select>
+        </label>
+        <label class="f">Gel alignment (below)
+          <select id="o-wfGelAlign" data-opt="gelAlign">
+            <option value="center">Centered</option>
+            <option value="left">Left edge</option>
+            <option value="right">Right edge</option>
+          </select>
+        </label>
+        <label class="f">Chromatogram share when beside (%)<input type="number" id="o-wfGelSide" data-opt="gelSide" min="30" max="90" step="5"></label>
+        <label class="f">Extra space before gel (pt)<input type="number" id="o-wfGelGap" data-opt="gelGap" min="0" step="2"></label>
+      </div>
+      <div class="checks">
+        <label class="check"><input type="checkbox" id="o-wfConnectors" data-opt="connectors">Lines from fractions to gel lanes</label>
+      </div>
       <details class="cardtext" id="wfLayoutMore"><summary>Panel geometry and labels (optional)</summary>
         <div class="row">
           <label class="f" title="Panel geometry and labels: chromatogram height in the workflow figure">Chromatogram height (in)<input type="number" step="0.1" min="1" id="o-wfH" data-opt="wfH"></label>
@@ -1320,7 +1341,7 @@ button,input,select,textarea{font-family:inherit}
     </section>
 
     <section class="grp moreopts" id="moreOpts" hidden><button type="button" class="btn quiet" id="moreBtn" aria-expanded="false">More options</button><span class="muted" id="moreWhat"><button type="button" class="linkbtn" data-more-sec="Window">Window</button>, <button type="button" class="linkbtn" data-more-sec="Peak integration">peaks</button>, <button type="button" class="linkbtn" data-more-sec="Size exclusion (SEC)">size exclusion</button>, <button type="button" class="linkbtn" data-more-sec="Axes">axes</button> and <button type="button" class="linkbtn" data-more-sec="Figure style">style</button></span></section>
-    <section class="grp optsec" data-for="run workflow">
+    <section class="grp optsec" data-for="run">
       <h2>ÄKTA runs</h2>
       <label class="f" title="From each run card's Run conditions">Run conditions under the trace<select id="o-runCond2" data-opt="runCond"><option value="none">None</option><option value="short">Column, flow and temperature</option><option value="full">Also buffers, gradient and load</option></select></label>
       <details class="sub" data-sub="rwin" open><summary>Window and fractions</summary>
@@ -7760,7 +7781,7 @@ function render(){
     $('#moreBtn').textContent = document.body.classList.contains('moreopen') ? 'Fewer options' : 'More options'; $('#moreBtn').setAttribute('aria-expanded', document.body.classList.contains('moreopen')); }
   { const gh = $('#wfGridHint'); if (gh) gh.hidden = opt.wfLayout !== 'grid'; }
   { const lab = id => { const e = $(id); return e && e.closest('label'); }, side = opt.gelPos === 'right', full = opt.gelView === 'full' || (kind === 'workflow' && opt.wfGelFull);
-    [['#o-gelAlign', side], ['#o-gelSide', !side], ['#o-gelFocusKda', full], ['#o-gelSpan', full]].forEach(([id, hide]) => { const l = lab(id); if (l) l.hidden = hide; }); }
+    [['#o-gelAlign', side], ['#o-wfGelAlign', side], ['#o-gelSide', !side], ['#o-wfGelSide', !side], ['#o-gelFocusKda', full], ['#o-gelSpan', full]].forEach(([id, hide]) => { const l = lab(id); if (l) l.hidden = hide; }); }
   { const fi = $('#gelFocusInfo'), r0 = kind === 'run' && f ? f.run : null, gl = r0 ? gelsFor(r0) : kind === 'workflow' ? gels : [], g0 = gl.find(x => x._focus), fullHere = opt.gelView !== 'focus' || (kind === 'workflow' && opt.wfGelFull);
     fi.textContent = fullHere || !g0 ? '' : g0._focus.mw ? `Centered on ${kdaRound(g0._focus.mw)} kDa, ${g0._focus.why}.` : g0._focus.why === 'none' ? 'Showing the whole gel. Set the protein size or Center on (kDa) to zoom on your band.' : ''; }
   document.querySelectorAll('details.tip').forEach(d => { d.hidden = ![...d.querySelectorAll('p')].some(p => !p.hidden); });
@@ -8274,7 +8295,7 @@ function onOpt(e){
   if (['peakDec', 'path', 'eps', 'extinction', 'protSeq', 'tagSeq', 'tagPreset', 'tagPos'].includes(k)) { renderList(); syncAllChargeWarnings(); }
   if (k === 'uiTheme') { applyUiTheme(); syncControls(); saveOpt(); }
   if (k === 'qcPassport') cur = v && runs.some(r => r && r.inWf && !r.isStd) ? 'passport' : 'workflow';
-  if (k === 'runCond') syncControls();
+  if (['runCond', 'gelPos', 'gelAlign', 'gelSide', 'gelGap', 'connectors'].includes(k)) document.querySelectorAll(`[data-opt="${k}"]`).forEach(x => { if (x !== el) { if (x.type === 'checkbox') x.checked = !!v; else x.value = v; } });
   render();
 }
 $('#panel').addEventListener('input', onOpt);
