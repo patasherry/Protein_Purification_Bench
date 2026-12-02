@@ -28,7 +28,7 @@ const MAP = [
   [/^projects/, ['01_name', '32_project_ux', '47_export_project', '30_robust', '45_yield_semantic', '25_gels', '19_assays', '1647_project_directory', '1673_home_folders', '53_storage_errors', '56_cloud_error', '59_project_naming']],
   [/^(cloning workflow|agarose)/, ['1402_cloning_engine', '29_agarose', '1665_agarose_gel_subcategories']],
   [/^the step timeline/, ['31_wf_full', '44_panel_more', '21_methods', '18_hplc_load', '1402_cloning_engine']],
-  [/^export$/, ['01_name', '50_export', '47_export_project', '54_toasts']],
+  [/^export$/, ['01_name', '50_export', '47_export_project', '54_toasts', '66_toast_place']],
   [/^(helpers|example data)/, ['20_science', '05_quick', '67_example_project']],
   [/^markup and styles$/, ['58_touch_targets']]
 ];

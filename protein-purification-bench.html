@@ -701,7 +701,8 @@ dialog.cl-archive-dlg::backdrop{display:none}
 .spec #spec2{white-space:normal;overflow:visible;text-overflow:clip;max-width:none}
 .spec #spec2.warn{color:var(--warn);white-space:normal}
 .note{font-size:12.5px;color:var(--muted);border:1px solid var(--line);background:var(--well);border-radius:var(--r);padding:8px 11px;line-height:1.45}
-.toast{pointer-events:none;position:fixed;top:var(--tt,56px);bottom:auto;left:50%;transform:translateX(-50%);display:grid;justify-items:center;gap:6px;z-index:10;width:max-content;max-width:min(560px,calc(100% - 32px))}
+.toast{pointer-events:none;position:fixed;top:auto;bottom:16px;left:50%;transform:translateX(-50%);display:grid;justify-items:center;gap:6px;z-index:10;width:max-content;max-width:min(560px,calc(100% - 32px))}
+.toast.overlap{bottom:72px}
 .toast .pill{background:var(--ink);color:var(--bg);padding:8px 14px;border-radius:999px;font-size:13px;box-shadow:var(--shadow);line-height:1.4;text-align:center;pointer-events:auto;cursor:pointer}
 .toast .pill button{margin-left:10px;font:inherit;font-size:12px;font-weight:600;padding:2px 8px;border-radius:999px;border:1px solid currentColor;background:var(--bg);color:var(--ink);cursor:pointer;vertical-align:middle}
 .toast .pill button:hover{filter:brightness(0.9)}
@@ -715,7 +716,6 @@ dialog.cl-archive-dlg::backdrop{display:none}
   .stage > *{order:-1;min-width:0}
   .stage > .intp{order:1}
   .toast .pill{border-radius:12px}
-  .toast.overlap{top:max(72px,var(--tt,72px))}
   /* on a phone the figure keeps its printed size and scrolls sideways, instead of shrinking past legibility */
   .paper{padding:10px;min-height:0;overflow-x:auto;justify-content:flex-start}
   .canvas-body{padding:10px}
@@ -17249,6 +17249,13 @@ $('#copySvg').addEventListener('click', () => {
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(svg).then(() => toast('SVG copied'), fallback); else fallback();
 });
 /* each message is its own pill at the bottom of the window, newest last, gone after a few seconds */
+/* #1929 with #923: toasts sit at the bottom of the window, but step up above the Peak integration heading when it is down there,
+   and below it when there is no room above, so a message never hides that heading */
+function placeToast(){ const box = $('#toast'); if (!box || box.hidden) return; box.style.removeProperty('bottom');
+  const hd = document.querySelector('#intPanel:not([hidden]) .intp-head'); if (!hd) return; const h = hd.getBoundingClientRect(), b = box.getBoundingClientRect();
+  if (!h.height || b.bottom <= h.top || b.top >= h.bottom || b.right <= h.left || b.left >= h.right) return;
+  const up = innerHeight - h.top + 8; box.style.bottom = (h.top - 8 - b.height >= 8 ? up : Math.max(8, innerHeight - h.bottom - 8 - b.height)) + 'px'; }
+addEventListener('scroll', placeToast, {passive: true}); addEventListener('resize', placeToast);
 function toast(msg, act){ const box = $('#toast'); const dup = [...box.children].find(c => (c._msg || c.textContent) === msg); if (dup) { if (act) dup.remove(); else return; }
   const pill = document.createElement('div'); pill.className = 'pill'; pill._msg = msg; pill.tabIndex = 0; pill.title = 'Dismiss';
   if (!act) pill.setAttribute('role', 'button');
@@ -17261,7 +17268,7 @@ function toast(msg, act){ const box = $('#toast'); const dup = [...box.children]
     btn.addEventListener('click', e => { e.stopPropagation(); gone(); act.fn(); });
     pill.appendChild(btn);
   }
-  const hd = document.querySelector('header.top'); box.style.setProperty('--tt', Math.max(16, hd ? Math.round(hd.getBoundingClientRect().bottom) + 8 : 0) + 'px'); box.appendChild(pill); box.hidden = false;
+  const hd = document.querySelector('header.top'); box.style.setProperty('--tt', Math.max(16, hd ? Math.round(hd.getBoundingClientRect().bottom) + 8 : 0) + 'px'); box.appendChild(pill); box.hidden = false; placeToast();
   while (box.children.length > 3) box.firstChild.remove();
   /* #1823 (WCAG 2.2.1): a toast with a button (Undo) or one explaining a failure stays longer, and none closes while the pointer
      or keyboard focus is on it, so the time it shows adjusts to the reader */
