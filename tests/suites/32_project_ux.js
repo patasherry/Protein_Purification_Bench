@@ -89,6 +89,67 @@ const SYN_PDB = [
     T.check('conc_quick.applies_preset', vals.dev === 'Amicon Ultra' && vals.mwco === '10', JSON.stringify(vals));
   });
 
+  await T.t('labq_datalist_suggestions', async () => {
+    const a2 = await open(), p2 = a2.p, h2 = H(p2);
+    try {
+      await h2.newProject('Datalist Check');
+      await h2.addRun(src('his'));
+      await p2.click('#tl [data-addmenu]');
+      await p2.click('#tl [data-addstep="conc"]');
+      await h2.wait(250);
+      await p2.click('#tl [data-addmenu]');
+      await p2.click('#tl [data-addstep="cleave"]');
+      await h2.wait(250);
+      const btwStep = await p2.$eval('#tl [data-step^="btw:"]', e => e.dataset.step);
+      const steps = ['transform', 'expr', 'lysis', 'cleave', btwStep];
+      const mismatches = [];
+      let totalChips = 0;
+
+      for (const stepName of steps) {
+        await h2.step(stepName);
+        await h2.wait(150);
+        const moreBtn = p2.locator('#ssQuick [data-qall="1"]');
+        if (await moreBtn.isVisible().catch(() => false)) {
+          await moreBtn.click();
+          await h2.wait(100);
+        }
+        const chipCount = await p2.$$eval('#ssQuick .qchip:not(.mine)', els => els.length);
+        for (let i = 0; i < chipCount; i++) {
+          totalChips++;
+          await p2.evaluate(() => {
+            const sub = document.querySelector('#prepPanel details.sub:not([hidden])');
+            if (!sub) return;
+            sub.querySelectorAll('input[list]').forEach(el => {
+              el.value = '';
+              el.dispatchEvent(new Event('input', {bubbles: true}));
+            });
+          });
+          const chipLoc = p2.locator('#ssQuick .qchip:not(.mine)').nth(i);
+          const chipLabel = (await chipLoc.textContent()).trim();
+          await chipLoc.click();
+          await h2.wait(100);
+          const bad = await p2.evaluate(() => {
+            const sub = document.querySelector('#prepPanel details.sub:not([hidden])');
+            if (!sub) return [{field: 'none', reason: 'no visible sub-panel'}];
+            const out = [];
+            sub.querySelectorAll('input[list]').forEach(el => {
+              const v = el.value;
+              if (!v) return;
+              const listId = el.getAttribute('list');
+              const dl = listId ? document.getElementById(listId) : null;
+              const opts = dl ? [...dl.querySelectorAll('option')].map(o => o.value) : [];
+              if (!opts.includes(v)) out.push({field: el.id, listId, value: v});
+            });
+            return out;
+          });
+          bad.forEach(b => mismatches.push({step: stepName, chip: chipLabel, ...b}));
+        }
+      }
+      T.check('labq.filled_values_in_datalist', totalChips >= 16 && mismatches.length === 0, JSON.stringify({totalChips, mismatches}));
+      errs.push(...a2.errs);
+    } finally { await a2.close(); }
+  });
+
   await T.t('nd_toast', async () => {
     await p.$$eval('#toast .pill', els => els.forEach(e => e.click()));
     await h.wait(100);
@@ -161,7 +222,7 @@ const SYN_PDB = [
 
     T.check('tidy16.fresh_labq_universal_and_btw_verbatim',
       lysChips.some(c => c.text === 'Sonication, Tris/NaCl lysis') &&
-      clvChips.some(c => c.text === 'Ulp1 / TEV overnight dialysis') &&
+      clvChips.some(c => c.text === 'Ulp1 overnight dialysis') &&
       runChips.some(c => c.text === 'HisTrap FF 1 mL, standard IMAC') &&
       finChips.some(c => c.text === 'Standard HEPES/NaCl SEC & storage') &&
       JSON.stringify(btwLabels) === JSON.stringify(['Amicon 10 kDa', 'Amicon 30 kDa', 'HiPrep 26/10 desalting', '0.22 µm spin filter']) &&
