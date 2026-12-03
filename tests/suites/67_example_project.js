@@ -27,6 +27,9 @@ const {open, H, suite} = require('../lib/harness');
     const steps = rows.filter(r => /^\d\./.test(r[0])), yields = steps.map(r => +r[5]).filter(v => !isNaN(v) && v > 0), pur = steps.map(r => +String(r[6] || '').replace(/[^\d.]/g, '')).filter(v => v > 0);
     T.check('example/step-yields-plausible', steps.length === 3 && yields.length >= 2 && yields.every(v => v <= 100), JSON.stringify(steps));
     T.check('example/purity-plausible', pur.length === 3 && pur.every(v => v >= 85), JSON.stringify(pur));
+    /* #2024: the example's SUMO is yeast Smt3 (UniProt Q12306, residues 1-98: one Tyr, no Trp), so His6-SUMO absorbs about 0.11 per mg/mL, not 4.71 */
+    const prot = await p.$$eval('#protTable tr', rs => rs.map(r => [...r.cells].map(c => c.textContent.trim()))), tagOnly = prot.find(r => r[0] === 'Tag only') || [];
+    T.check('example/sumo-tag-a280-real', tagOnly.length >= 5 && +tagOnly[4] > 0 && +tagOnly[4] < 0.5, JSON.stringify(prot));
     const ht = +((svg.match(/height="([\d.]+)in"/) || [])[1] || 99);
     T.check('example/figure-fits-a-page', ht <= 9.5, `figure ${ht} in tall`);
     const msgs = await h.toasts();

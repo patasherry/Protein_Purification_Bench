@@ -17566,10 +17566,10 @@ function exampleTraces(){
 /* #1933 example project: a whole example project to look round the app with: a construct, expression and lysis, three runs (IMAC, reverse IMAC after SUMO
    cleavage, SEC), one SDS-PAGE gel whose lanes are those runs' fractions, NanoDrop readings and the final sample. Every number is invented and
    generated here (the plasmid is the synthetic stand-in the tests use), and every file goes through the same loaders as a user's own files. */
-const EX_GB = `LOCUS       pET28-SUMO-example       4301 bp    DNA     circular SYN 01-OCT-2026
+const EX_GB = `LOCUS       pET28-SUMO-example       4331 bp    DNA     circular SYN 01-OCT-2026
 DEFINITION  Example project: pET-28 style His6-SUMO fusion of an invented protein (synthetic).
 FEATURES             Location/Qualifiers
-     source          1..4301
+     source          1..4331
                      /organism="synthetic construct"
      promoter        201..219
                      /label="T7 promoter"
@@ -17577,27 +17577,27 @@ FEATURES             Location/Qualifiers
                      /label="lac operator"
      RBS             271..283
                      /label="RBS"
-     CDS             290..1909
+     CDS             290..1939
                      /label="His6-SUMO-standin"
-                     /translation="MGSSHHHHHHGSGLVPRGSHMMFPCDVENWCTHCDQQDIDVQCWEIWCWWPCICVFLQ
-                     FVEWLVGEWWHNEVDWCYHSVQMRWRNLIGIDWLTSMRNDLKTEAREQIGGSLYDETQ
-                     GMFSQCDVWMMNYSWRDDKSDCLWRLPNARNGYESCHLFIPPSDGRPVKFQVKQNPIF
-                     DGFIIASWGKLAFQVNYWMFTYCRVPPPPESPCHDHRGEMYCEAWFVENYADHYPFKN
-                     YNSEESRSSLDFEMKSGTAHTNFVATLDKTNGNIVVTMIYHIPIHTSNAAKSKHYNRN
-                     NDIEISHMHSYYASNDEPHSGQMDPRPDGGFAFWRFYYSNFVVFAAETFQHHAKHLTI
-                     WMKVQFCNRWTQTFVFTTARGYAFGFSYEVCMTTVSEVCIHKCETRVADRMYTYTHKR
-                     TVSTITKVHRFQEPRMDIQDHLEFNFKFRIEPSGIGQTPMQHNMDNAMVRRAPMTYLT
-                     DEIEDKKCGKFQKPFVTWSMDKCGQDKADKDYIDKERAMVQKYFCTIEGKCGHLLTHL
-                     RTGKNAKCAATVHTSIR"
+                     /translation="MGSSHHHHHHGSGLVPRGSHMMSDSEVNQEAKPEVKPEVKPETHINLKVSDGSSEIFF
+                     KIKKTTPLRRLMEAFAKRQGKEMDSLRFLYDGIRIQADQTPEDLDMEDNDIIEAHREQ
+                     IGGSLYDETQGMFSQCDVWMMNYSWRDDKSDCLWRLPNARNGYESCHLFIPPSDGRPV
+                     KFQVKQNPIFDGFIIASWGKLAFQVNYWMFTYCRVPPPPESPCHDHRGEMYCEAWFVE
+                     NYADHYPFKNYNSEESRSSLDFEMKSGTAHTNFVATLDKTNGNIVVTMIYHIPIHTSN
+                     AAKSKHYNRNNDIEISHMHSYYASNDEPHSGQMDPRPDGGFAFWRFYYSNFVVFAAET
+                     FQHHAKHLTIWMKVQFCNRWTQTFVFTTARGYAFGFSYEVCMTTVSEVCIHKCETRVA
+                     DRMYTYTHKRTVSTITKVHRFQEPRMDIQDHLEFNFKFRIEPSGIGQTPMQHNMDNAM
+                     VRRAPMTYLTDEIEDKKCGKFQKPFVTWSMDKCGQDKADKDYIDKERAMVQKYFCTIE
+                     GKCGHLLTHLRTGKNAKCAATVHTSIR"
      misc_feature    290..352
                      /label="6xHis"
-     misc_feature    353..616
+     misc_feature    353..646
                      /label="SUMO"
-     terminator      1970..2017
+     terminator      2000..2047
                      /label="T7 terminator"
-     CDS             complement(2418..3212)
+     CDS             complement(2448..3242)
                      /label="KanR"
-     rep_origin      3413..4001
+     rep_origin      3443..4031
                      /label="ori"
 ORIGIN
         1 atttgccgcc tgacaagtca atgcgatccg taggggcagc gcagtatgcc aagactatag
@@ -17605,73 +17605,74 @@ ORIGIN
       121 ctggtttacg atagtatgtc caacggcgag ctttacattt gctgtgagag gtacagggat
       181 tagtgagaag ccgtgcgtat taatacgact cactataggc gccttggaat tgtgagcgga
       241 taacaattcc agccggtggc gaacagtatt aaggagatat accgacctga tgggcagcag
-      301 ccatcatcat catcatcatg gcagcggcct ggtgccgcgt ggcagccata tgatgtttcc
-      361 gtgcgatgtg gaaaactggt gcacccattg cgatcagcag gatattgatg tgcagtgctg
-      421 ggaaatttgg tgctggtggc cgtgcatttg cgtgtttctg cagtttgtgg aatggctggt
-      481 gggcgaatgg tggcataacg aagtggattg gtgctatcat agcgtgcaga tgcgttggcg
-      541 taacctgatt ggcattgatt ggctgaccag catgcgtaac gatctgaaaa ccgaagcgcg
-      601 tgaacagatt ggcggcagcc tgtatgatga aacccagggc atgtttagcc agtgcgatgt
-      661 gtggatgatg aactatagct ggcgtgatga taaaagcgat tgcctgtggc gtctgccgaa
-      721 cgcgcgtaac ggctatgaaa gctgccatct gtttattccg ccgagcgatg gccgtccggt
-      781 gaaatttcag gtgaaacaga acccgatttt tgatggcttt attattgcga gctggggcaa
-      841 actggcgttt caggtgaact attggatgtt tacctattgc cgtgtgccgc cgccgccgga
-      901 aagcccgtgc catgatcatc gtggcgaaat gtattgcgaa gcgtggtttg tggaaaacta
-      961 tgcggatcat tatccgttta aaaactataa cagcgaagaa agccgtagca gcctggattt
-     1021 tgaaatgaaa agcggcaccg cgcataccaa ctttgtggcg accctggata aaaccaacgg
-     1081 caacattgtg gtgaccatga tttatcatat tccgattcat accagcaacg cggcgaaaag
-     1141 caaacattat aaccgtaaca acgatattga aattagccat atgcatagct attatgcgag
-     1201 caacgatgaa ccgcatagcg gccagatgga tccgcgtccg gatggcggct ttgcgttttg
-     1261 gcgtttttat tatagcaact ttgtggtgtt tgcggcggaa acctttcagc atcatgcgaa
-     1321 acatctgacc atttggatga aagtgcagtt ttgcaaccgt tggacccaga cctttgtgtt
-     1381 taccaccgcg cgtggctatg cgtttggctt tagctatgaa gtgtgcatga ccaccgtgag
-     1441 cgaagtgtgc attcataaat gcgaaacccg tgtggcggat cgtatgtata cctataccca
-     1501 taaacgtacc gtgagcacca ttaccaaagt gcatcgtttt caggaaccgc gtatggatat
-     1561 tcaggatcat ctggaattta actttaaatt tcgtattgaa ccgagcggca ttggccagac
-     1621 cccgatgcag cataacatgg ataacgcgat ggtgcgtcgt gcgccgatga cctatctgac
-     1681 cgatgaaatt gaagataaaa aatgcggcaa atttcagaaa ccgtttgtga cctggagcat
-     1741 ggataaatgc ggccaggata aagcggataa agattatatt gataaagaac gtgcgatggt
-     1801 gcagaaatat ttttgcacca ttgaaggcaa atgcggccat ctgctgaccc atctgcgtac
-     1861 cggcaaaaac gcgaaatgcg cggcgaccgt gcataccagc attcgttaag ccgatgctaa
-     1921 tattctgatt tggggttgat ttgcgcttca ggcgctaaag tggttttgac tagcataacc
-     1981 ccttggggcc tctaaacggg tcttgagggg ttttttgcaa ttcgtacctt gggggtcgtt
-     2041 accactctgt tcccacgagc ggcatttctg gatggccagc ttttgacatt taatttcacc
-     2101 cataaaccag cgtaaagctg caagtggctc catgaactta gctgctagtg tcagactcgc
-     2161 ctcggatcct tactacacta acttgaacgc ctagtggtca aagagtactg gtaatcgtcg
-     2221 gtatctatat aagcagggga ggggaaacat ttgttctcag ccggtgactc ctaatgctaa
-     2281 gacatttccc ttcagggggg gctcccccgc gatgccataa atctgagcaa ccagctgaag
-     2341 caggcacgac agtgcgacat tatatcactg tggtaggtta gcttcatcta atgtccaact
-     2401 agccggccaa ttcgcattta ctgcactttg catttcattt cgcaaatttt ttcaatgcca
-     2461 cgatcacgct gcggcgccac gctgcacaga tccagggtgc catactgggt ataggtatgc
-     2521 tgaaaatgca catacgcttc gcagccaatg cccggcgcca cgcagcacgc gccaatgctg
-     2581 gtataacgcc aatagttcac gcacgctttc ggtttaaaat cttcacgaaa aatcgcaaag
-     2641 ccgctatagt tatgaaacca cagccactga atcacgttgg tttccaggtt ccacgcgcac
-     2701 gcgcaataaa tgctaaagca gttggtctgc tgatacagaa aaatgcacgc catccacagt
-     2761 ttggtcaggc aatagccaat acgatccatg ttaaaccagt tcggtttgtt cggcactttt
-     2821 tcccaggtca cacggttgca ggtttctttg cccggcattt tgcccgggcc atggcagttc
-     2881 ataatggtat atttccaatg gctggtttta aaacgtttat acatgccttt atagttatca
-     2941 atgcccaggc taaaatgttc ataatccgca aacggggtgc aatcggtcat atcaaagcag
-     3001 caggtggtac gatcgttctg gttaaaatct tccgggctgc cacgataacg aatacggcta
-     3061 tacgccgcgc cacgggtacg gttcggctga atccacagct gcagcacacg atacggttcc
-     3121 atgcacacgc aatgaataaa ttcgttcggg ccggtcgggc aatgccagcc gctatgatac
-     3181 ggataaatgc cataatccgg atagcacatc atgtaacatg tccttttgac gggagcaggt
-     3241 cgcctcaaga taagagtaaa cctgcctacc aaaactttaa gccggcagaa gcttaactat
-     3301 acccaccgat gtgtactctg ttacaccgtc agtgagtgta atgctctggc tagagcccac
-     3361 gcttccggct tcgtcctcgt gctccaagta cgataccgca aggcagacgc tgggcaacgc
-     3421 ccgctgcttt aatcgctacc aaaacgcaaa caaaagcata cccaaaagta cacgggtgag
-     3481 ggaggtgata tagtacagct acgaagtatc tggcgcctca ataggattat agcggtctct
-     3541 caggctgctt gccgtccggc ccggccgcga cactccggtg caagcttaat tcgtacgtac
-     3601 ttcccattgg atctcgttta tcgattaagc ccgatctagg ttcctagagg ttaaattgga
-     3661 cgtcttccca ctccgttgct gcgtgtctag gcggtttagc gtaagcgaac aggaccctgc
-     3721 ctcagctcat aagtccttat tctctcacgt tgtgttacga aagattcact cgaggtcgtg
-     3781 tgagggttgg gctagcggca attatgaaac tatcacatca cataagcggg ctagatataa
-     3841 tttaatctta atccataaaa cactagctca gcagttgaaa aaatggctag gttccagctt
-     3901 ttggggagac gtctttctga gggtcagccg tgattccgat tcgattagac tggtccccac
-     3961 gggtccatga gtacgaggaa actcggtatc gagcctaaaa gttataaggc atctcgccca
-     4021 ggaaagtaac gacgtatggg tagttctcca tcaccagcta taatggctag cgcactctcg
-     4081 ttccagggcg tagttacact gagcgtgcca tgtcagcatg ctagcgtatc gccccccaat
-     4141 gccccgcaat agggtaattc gccgacgagt aagcgtagat tacacaccca ggaaacgatc
-     4201 tagacagatt gaaatcccct tcattatagg tcgtgtagcg ctagacagtc acctttaaag
-     4261 gaagaatcag aggcaagatc tacgtggcag tctcgtgttg a
+      301 ccatcatcat catcatcatg gcagcggcct ggtgccgcgt ggcagccata tgatgagcga
+      361 tagcgaagtg aaccaggaag cgaaaccgga agtgaaaccg gaagtgaaac cggaaaccca
+      421 tattaacctg aaagtgagcg atggcagcag cgaaattttt tttaaaatta aaaaaaccac
+      481 cccgctgcgt cgtctgatgg aagcgtttgc gaaacgtcag ggcaaagaaa tggatagcct
+      541 gcgttttctg tatgatggca ttcgtattca ggcggatcag accccggaag atctggatat
+      601 ggaagataac gatattattg aagcgcatcg tgaacagatt ggcggcagcc tgtatgatga
+      661 aacccagggc atgtttagcc agtgcgatgt gtggatgatg aactatagct ggcgtgatga
+      721 taaaagcgat tgcctgtggc gtctgccgaa cgcgcgtaac ggctatgaaa gctgccatct
+      781 gtttattccg ccgagcgatg gccgtccggt gaaatttcag gtgaaacaga acccgatttt
+      841 tgatggcttt attattgcga gctggggcaa actggcgttt caggtgaact attggatgtt
+      901 tacctattgc cgtgtgccgc cgccgccgga aagcccgtgc catgatcatc gtggcgaaat
+      961 gtattgcgaa gcgtggtttg tggaaaacta tgcggatcat tatccgttta aaaactataa
+     1021 cagcgaagaa agccgtagca gcctggattt tgaaatgaaa agcggcaccg cgcataccaa
+     1081 ctttgtggcg accctggata aaaccaacgg caacattgtg gtgaccatga tttatcatat
+     1141 tccgattcat accagcaacg cggcgaaaag caaacattat aaccgtaaca acgatattga
+     1201 aattagccat atgcatagct attatgcgag caacgatgaa ccgcatagcg gccagatgga
+     1261 tccgcgtccg gatggcggct ttgcgttttg gcgtttttat tatagcaact ttgtggtgtt
+     1321 tgcggcggaa acctttcagc atcatgcgaa acatctgacc atttggatga aagtgcagtt
+     1381 ttgcaaccgt tggacccaga cctttgtgtt taccaccgcg cgtggctatg cgtttggctt
+     1441 tagctatgaa gtgtgcatga ccaccgtgag cgaagtgtgc attcataaat gcgaaacccg
+     1501 tgtggcggat cgtatgtata cctataccca taaacgtacc gtgagcacca ttaccaaagt
+     1561 gcatcgtttt caggaaccgc gtatggatat tcaggatcat ctggaattta actttaaatt
+     1621 tcgtattgaa ccgagcggca ttggccagac cccgatgcag cataacatgg ataacgcgat
+     1681 ggtgcgtcgt gcgccgatga cctatctgac cgatgaaatt gaagataaaa aatgcggcaa
+     1741 atttcagaaa ccgtttgtga cctggagcat ggataaatgc ggccaggata aagcggataa
+     1801 agattatatt gataaagaac gtgcgatggt gcagaaatat ttttgcacca ttgaaggcaa
+     1861 atgcggccat ctgctgaccc atctgcgtac cggcaaaaac gcgaaatgcg cggcgaccgt
+     1921 gcataccagc attcgttaag ccgatgctaa tattctgatt tggggttgat ttgcgcttca
+     1981 ggcgctaaag tggttttgac tagcataacc ccttggggcc tctaaacggg tcttgagggg
+     2041 ttttttgcaa ttcgtacctt gggggtcgtt accactctgt tcccacgagc ggcatttctg
+     2101 gatggccagc ttttgacatt taatttcacc cataaaccag cgtaaagctg caagtggctc
+     2161 catgaactta gctgctagtg tcagactcgc ctcggatcct tactacacta acttgaacgc
+     2221 ctagtggtca aagagtactg gtaatcgtcg gtatctatat aagcagggga ggggaaacat
+     2281 ttgttctcag ccggtgactc ctaatgctaa gacatttccc ttcagggggg gctcccccgc
+     2341 gatgccataa atctgagcaa ccagctgaag caggcacgac agtgcgacat tatatcactg
+     2401 tggtaggtta gcttcatcta atgtccaact agccggccaa ttcgcattta ctgcactttg
+     2461 catttcattt cgcaaatttt ttcaatgcca cgatcacgct gcggcgccac gctgcacaga
+     2521 tccagggtgc catactgggt ataggtatgc tgaaaatgca catacgcttc gcagccaatg
+     2581 cccggcgcca cgcagcacgc gccaatgctg gtataacgcc aatagttcac gcacgctttc
+     2641 ggtttaaaat cttcacgaaa aatcgcaaag ccgctatagt tatgaaacca cagccactga
+     2701 atcacgttgg tttccaggtt ccacgcgcac gcgcaataaa tgctaaagca gttggtctgc
+     2761 tgatacagaa aaatgcacgc catccacagt ttggtcaggc aatagccaat acgatccatg
+     2821 ttaaaccagt tcggtttgtt cggcactttt tcccaggtca cacggttgca ggtttctttg
+     2881 cccggcattt tgcccgggcc atggcagttc ataatggtat atttccaatg gctggtttta
+     2941 aaacgtttat acatgccttt atagttatca atgcccaggc taaaatgttc ataatccgca
+     3001 aacggggtgc aatcggtcat atcaaagcag caggtggtac gatcgttctg gttaaaatct
+     3061 tccgggctgc cacgataacg aatacggcta tacgccgcgc cacgggtacg gttcggctga
+     3121 atccacagct gcagcacacg atacggttcc atgcacacgc aatgaataaa ttcgttcggg
+     3181 ccggtcgggc aatgccagcc gctatgatac ggataaatgc cataatccgg atagcacatc
+     3241 atgtaacatg tccttttgac gggagcaggt cgcctcaaga taagagtaaa cctgcctacc
+     3301 aaaactttaa gccggcagaa gcttaactat acccaccgat gtgtactctg ttacaccgtc
+     3361 agtgagtgta atgctctggc tagagcccac gcttccggct tcgtcctcgt gctccaagta
+     3421 cgataccgca aggcagacgc tgggcaacgc ccgctgcttt aatcgctacc aaaacgcaaa
+     3481 caaaagcata cccaaaagta cacgggtgag ggaggtgata tagtacagct acgaagtatc
+     3541 tggcgcctca ataggattat agcggtctct caggctgctt gccgtccggc ccggccgcga
+     3601 cactccggtg caagcttaat tcgtacgtac ttcccattgg atctcgttta tcgattaagc
+     3661 ccgatctagg ttcctagagg ttaaattgga cgtcttccca ctccgttgct gcgtgtctag
+     3721 gcggtttagc gtaagcgaac aggaccctgc ctcagctcat aagtccttat tctctcacgt
+     3781 tgtgttacga aagattcact cgaggtcgtg tgagggttgg gctagcggca attatgaaac
+     3841 tatcacatca cataagcggg ctagatataa tttaatctta atccataaaa cactagctca
+     3901 gcagttgaaa aaatggctag gttccagctt ttggggagac gtctttctga gggtcagccg
+     3961 tgattccgat tcgattagac tggtccccac gggtccatga gtacgaggaa actcggtatc
+     4021 gagcctaaaa gttataaggc atctcgccca ggaaagtaac gacgtatggg tagttctcca
+     4081 tcaccagcta taatggctag cgcactctcg ttccagggcg tagttacact gagcgtgcca
+     4141 tgtcagcatg ctagcgtatc gccccccaat gccccgcaat agggtaattc gccgacgagt
+     4201 aagcgtagat tacacaccca ggaaacgatc tagacagatt gaaatcccct tcattatagg
+     4261 tcgtgtagcg ctagacagtc acctttaaag gaagaatcag aggcaagatc tacgtggcag
+     4321 tctcgtgttg a
 //
 `;
 const EX_REV_FT = 150; /* mAU: the reverse IMAC flow-through plateau, set so the step recovers about 75% of the cleaved protein */
@@ -17687,7 +17688,7 @@ function exRuns(){
   /* 1. IMAC, HisTrap FF crude 5 mL: load and wash at 4% B, 10% B wash, 10 to 100% B over 40 mL. The fusion elutes at 46.5 mL */
   const imacB = v => v < 25 ? 4 : v < 30 ? 10 : v < 70 ? 10 + 90*(v - 30)/40 : 100;
   const imac = csv({end: 90, dx: 0.05, inj: 0.5, pB: imacB, cond: (v, b) => 31 + b*0.04,
-    uv: v => 12 + imacB(v)*0.12 + 1850*sig(v, 2, 0.35)*(1 - sig(v, 14, 0.9)) + 120*g(v, 27.2, 0.6) + 1120*g(v, 46.5, 2.1) + 140*g(v, 58, 1.6),
+    uv: v => 12 + imacB(v)*0.12 + 1850*sig(v, 2, 0.35)*(1 - sig(v, 14, 0.9)) + 120*g(v, 27.2, 0.6) + 675*g(v, 46.5, 2.1) + 140*g(v, 58, 1.6),
     fr: [...tubes('FT', 2, 22, 4), [22, 'Waste'], ...tubes('A', 30, 54, 2), [54, 'Waste']],
     log: [[0, 'Method Run 11/24/2026 10:14:05 AM -08:00 Method: HisTrap_5mL_gradient Result: /DefaultHome/Example/IMAC_001'], [0, '"Base CV, 4.83 {ml}, HisTrap FF crude, 5 ml"'], [0, 'Phase Equilibration'],
       [0.5, 'Phase Sample Application'], [14, 'Phase Wash'], [25, 'Phase Wash 2 (10% B)'], [30, 'Phase Elution'], [70, 'Phase Hold'], [82, 'Phase Re-equilibration'], [90, 'End of method']]});
@@ -17716,11 +17717,11 @@ function exGelBlob(){
     const col = al => `rgba(24,32,92,${(al*Math.min(1, a)).toFixed(3)})`; gr.addColorStop(0, col(0)); gr.addColorStop(0.5, col(0.92)); gr.addColorStop(1, col(0));
     x.fillStyle = gr; x.beginPath(); x.ellipse(X + lw/2, Y, lw/2 - 4, h, 0, 0, 2*Math.PI); x.fill(); };
   [[250, .5], [150, .55], [100, .6], [75, .85], [50, .65], [37, .7], [25, .6], [20, .55], [15, .5], [10, .45]].forEach(([m, a]) => band(0, m, a, 3));
-  const crude = [[150, .3], [110, .28], [85, .42], [70, .45], [63.6, .4], [55, .32], [45, .5], [40, .4], [33, .45], [28, .32], [24, .36], [19, .3], [15, .26]];
-  crude.forEach(([m, a]) => band(1, m, a, 4)); crude.forEach(([m, a]) => band(2, m, m === 63.6 ? 0.06 : a*0.95, 4));
-  [[3, .55], [4, 1], [5, .6]].forEach(([i, a]) => { band(i, 63.6, a, 6); if (a === 1) band(i, 70, 0.12, 3); });
-  band(6, 63.6, 0.12, 4); band(6, 50.4, 0.85, 6); band(6, 27, 0.25, 3); band(6, 13.2, 0.55, 4);
-  band(7, 50.4, 0.9, 6); band(8, 13.2, 0.6, 4); band(8, 27, 0.3, 3); band(8, 63.6, 0.1, 3);
+  const crude = [[150, .3], [110, .28], [85, .42], [70, .45], [64.0, .4], [55, .32], [45, .5], [40, .4], [33, .45], [28, .32], [24, .36], [19, .3], [15, .26]];
+  crude.forEach(([m, a]) => band(1, m, a, 4)); crude.forEach(([m, a]) => band(2, m, m === 64.0 ? 0.06 : a*0.95, 4));
+  [[3, .55], [4, 1], [5, .6]].forEach(([i, a]) => { band(i, 64.0, a, 6); if (a === 1) band(i, 70, 0.12, 3); });
+  band(6, 64.0, 0.12, 4); band(6, 50.4, 0.85, 6); band(6, 27, 0.25, 3); band(6, 13.5, 0.55, 4);
+  band(7, 50.4, 0.9, 6); band(8, 13.5, 0.6, 4); band(8, 27, 0.3, 3); band(8, 64.0, 0.1, 3);
   [[9, .7], [10, 1], [11, .45]].forEach(([i, a]) => band(i, 50.4, a, 6));
   const d = x.getImageData(0, 0, W, H), p = d.data; let s = 7; const r = () => (s = (s*16807) % 2147483647)/2147483647;
   for (let k = 0; k < p.length; k += 4) { const n = (r() - 0.5)*7; p[k] += n; p[k + 1] += n; p[k + 2] += n; }
@@ -17749,7 +17750,7 @@ async function openExampleProject(){
   const G = gels[gels.length - 1];
   if (G && R.length === 3) { G.nLanes = EX_LANES.length; G.labels = EX_LANES.join(', '); G.name = 'SDS-PAGE, all steps';
     G.assign = ['marker', R[0].id, R[0].id, R[0].id, R[0].id, R[0].id, 'cleave', R[1].id, R[1].id, R[2].id, R[2].id, R[2].id]; G.stain = 'coomassie_g250'; processGel(G); }
-  addNanoDrop(parseNanoDrop('Sample Name\tA280\tA260/A280\nIMAC pool A8-A10\t4.10\t0.58\nReverse IMAC pool B2-B6\t0.67\t0.57\nSEC pool C11-D1\t6.80\t0.56\n'), 'Example_NanoDrop.tsv');
+  addNanoDrop(parseNanoDrop('Sample Name\tA280\tA260/A280\nIMAC pool A8-A10\t2.43\t0.58\nReverse IMAC pool B2-B6\t0.67\t0.57\nSEC pool C11-D1\t6.80\t0.56\n'), 'Example_NanoDrop.tsv');
   renderList(); syncControls(); render(); selectStep('figure'); await flushSave(true);
   { const tb = $('#toast'); if (tb) tb.replaceChildren(); }
   if (innerWidth < 700) { const pp = $('#paper'); if (pp) pp.scrollIntoView({block: 'start'}); }
