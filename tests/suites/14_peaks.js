@@ -946,6 +946,34 @@ async function overlayDisplayInvariant() {
   } finally { T.check('overlay_display/no-page-errors', !errs.length, errs.join(' | ')); await close(); }
 }
 
+// #2013: fused HPLC peaks get drop lines under one baseline by default (heights 100 and 60, sigma 0.3 min, 1.15 min apart, valley 24 mAU,
+// about 40% of the smaller; analytic areas 75.20 and 45.12 mAU·min), the baseline choice is shown for overlays, Valley to valley keeps its
+// meaning (on this trace its chords give negative areas), and a negative area shows — with a note, never 0.
+async function overlayDropBaseline() {
+  const {p, errs, close} = await open(), h = H(p);
+  const tbl = () => p.evaluate(() => [...document.getElementById('intTable').rows].slice(1).map(r => [...r.cells].map(c => c.textContent.trim())).filter(r => r.length >= 6));
+  const note = () => p.evaluate(() => { const c = document.querySelector('#intTable td.warnc'); return c ? c.textContent : ''; });
+  const near = (v, ref) => Math.abs(v - ref) / ref <= 0.03, g = (x, c, s, hh) => hh*Math.exp(-0.5*((x - c)/s)**2);
+  const load = async (name, f) => { let csv = 'Time (min),Absorbance (mAU)\n'; for (let i = 0; i <= 2000; i++) { const x = i/100; csv += x.toFixed(2) + ',' + f(x).toFixed(5) + '\n'; }
+    await p.setInputFiles('#file', {name, mimeType: 'text/csv', buffer: Buffer.from(csv)}); await h.wait(800); await p.evaluate(() => document.getElementById('intAuto').click()); await h.wait(800); };
+  try {
+    await p.click('#homeQuick'); await h.wait(800);
+    await load('fused.csv', x => g(x, 10, 0.3, 100) + g(x, 11.15, 0.3, 60));
+    const d = await tbl(), d1 = d.find(r => r[1] === 'P1'), d2 = d.find(r => r[1] === 'P2'), info = JSON.stringify(d);
+    T.check('overlay_drop/fused-areas', !!d1 && !!d2 && near(num(d1[4]), 75.20) && near(num(d2[4]), 45.12) && num(d1[4]) > 0 && num(d2[4]) > 0, info);
+    T.check('overlay_drop/fused-heights', !!d1 && !!d2 && near(num(d1[3]), 100) && near(num(d2[3]), 60), info);
+    const sel = p.locator('#o-ovIntBase');
+    T.check('overlay_drop/baseline-control-visible', (await sel.count()) === 1 && await sel.isVisible() && (await sel.inputValue()) === 'drop', 'baseline select for overlay traces');
+    if (await sel.count()) {
+      await sel.selectOption('line'); await h.wait(600);
+      const l = await tbl(), l2 = l.find(r => r[1] === 'P2'), nt = await note(), li = JSON.stringify(l) + ' note: ' + nt;
+      // valley to valley runs a chord from each peak's own outer foot to the shared valley (24 mAU), which lies above the concave flank: negative
+      T.check('overlay_drop/line-is-valley-to-valley', !!l2 && (l2[4] === '—' || num(l2[4]) < 0.5*45.12), 'Valley to valley keeps the chord between each peak\'s own valleys: ' + li);
+      T.check('overlay_drop/negative-shows-dash', !!l2 && l2[4] === '—' && l2[5] === '—' && /P2/.test(nt) && !l.some(r => /^0(\.0+)?$/.test(r[4])), 'a negative area is — with a note, never 0.0: ' + li);
+    }
+  } finally { T.check('overlay_drop/no-page-errors', !errs.length, errs.join(' | ')); await close(); }
+}
+
 (async () => {
   await T.t('overlap', overlap);
   await T.t('axis_tick_collision', axisTickCollision);
@@ -962,5 +990,6 @@ async function overlayDisplayInvariant() {
   await T.t('suitability_and_dual_uv_and_sec_axis', suitabilityAndDualUvAndSecAxis);
   await T.t('int_clear_undo', intClearUndoTest);
   await T.t('overlay_display_invariant', overlayDisplayInvariant);
+  await T.t('overlay_drop_baseline', overlayDropBaseline);
   T.done();
 })();
