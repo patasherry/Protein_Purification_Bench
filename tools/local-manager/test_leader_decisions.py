@@ -8,12 +8,13 @@ const ql = require('./.github/scripts/queue-leader.js'), out = {};
 const {SAFE_FILE, trustedBy} = ql;
 out.safe = ['docs/X.md', 'README.md', 'tests/suites/a.js', 'tests/README.md'].every(f => SAFE_FILE({filename: f}));
 out.unsafe = ['protein-purification-bench.html', 'AGENTS.md', '.github/workflows/tests.yml', '.github/ISSUE_TEMPLATE/request.yml', 'tools/local-manager/manager.py', '.gitignore'].every(f => !SAFE_FILE({filename: f}));
+out.rules = ['docs/LOCAL_AI_BRIEF.md', 'docs/REVIEW_LESSONS.md', 'docs/GOALS.md', 'tests/compare.js', 'tests/quick.js', 'tests/run.js', 'tests/package.json', 'tests/package-lock.json', 'tests/tools/codemap.js'].every(f => !SAFE_FILE({filename: f}));
 out.trust = trustedBy({user: {login: 'patasherry'}, author_association: 'NONE'}, 'patasherry') && trustedBy({user: {login: 'x'}, author_association: 'COLLABORATOR'}, 'o')
   && trustedBy({user: {login: 'github-actions[bot]'}}, 'o') && !trustedBy({user: {login: 'evil-copilot'}, author_association: 'NONE'}, 'o') && !trustedBy({user: {login: 'x'}, author_association: 'CONTRIBUTOR'}, 'o');
 const now = new Date().toISOString(), me = {login: 'patasherry'}, R = 'patasherry/repo', fork = 'stranger/repo';
 const pr = (n, files, extra = {}) => Object.assign({number: n, title: 'PR ' + n, body: '', draft: false, created_at: now, user: me, author_association: 'OWNER', labels: [], head: {ref: 'b' + n, sha: 's' + n, repo: {full_name: R}}, _files: files}, extra);
 const PRS = [
-  pr(1, ['docs/GOALS.md']),                                              // owner docs-only: merge
+  pr(1, ['docs/x.md']),                                                  // owner docs-only: merge
   pr(2, ['protein-purification-bench.html']),                             // app: never by the leader
   pr(3, ['AGENTS.md']),                                                   // rulebook: never
   pr(4, ['docs/x.md'], {head: {ref: 'p', sha: 's4', repo: {full_name: fork}}}), // fork: never
@@ -23,9 +24,11 @@ const PRS = [
   pr(8, ['tests/suites/y.js']),                                           // tests with the report from a stranger: never
   pr(9, ['docs/y.md'], {user: {login: 'Copilot'}, author_association: 'NONE'}), // Copilot docs: merge
   pr(10, []),                                                             // empty: never
+  pr(11, ['docs/GOALS.md']),                                             // a doc agents are given as instructions: never (2026-12-02)
+  pr(12, ['tests/compare.js']),                                          // the comparer that grades PRs: never (2026-12-02)
 ];
 const report = '<!-- test-suite-report -->\n### ✅ No regressions';
-const comments = {7: [{body: report, user: {login: 'github-actions[bot]'}}], 8: [{body: report, user: {login: 'stranger'}, author_association: 'NONE'}]};
+const comments = {7: [{body: report, user: {login: 'github-actions[bot]'}}], 12: [{body: report, user: {login: 'github-actions[bot]'}}], 8: [{body: report, user: {login: 'stranger'}, author_association: 'NONE'}]};
 const merged = [];
 const github = {
   paginate: async (fn, opts) => { const r = await fn(opts); return Array.isArray(r) ? r : r.data; },
@@ -52,6 +55,7 @@ except Exception: out = {'crash': r.stdout + r.stderr}
 check('leader ran', 'crash' not in out, out.get('crash', '')[:600])
 check('SAFE_FILE: docs, README, tests are safe', out.get('safe'))
 check('SAFE_FILE: app, AGENTS.md, workflows, issue templates, tools, .gitignore are not', out.get('unsafe'))
+check('SAFE_FILE: agent instruction docs and test runner/package files are not', out.get('rules'))
 check('trustedBy: owner, collaborator, Actions bot yes; look-alike bot and contributor no', out.get('trust'))
 check('merges exactly: owner docs (1), tests with a trusted report (7), Copilot docs (9)', out.get('merged') == [1, 7, 9], out.get('merged'))
 print(f'{len(bad)} failed' if bad else 'all passed'); sys.exit(1 if bad else 0)
