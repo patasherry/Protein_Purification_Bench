@@ -1220,6 +1220,9 @@ APP_ = 'protein-purification-bench.html'
 # while PR #1380 committed 414 node_modules files because the root .gitignore did not cover them.
 ALLOWED = re.compile(r'^(protein-purification-bench\.html|hplc-figure-bench\(WF1\.13\)\.html|README\.md|tests/(suites|data|lib|ux)/|tests/README\.md|docs/|\.gitignore$|tests/\.gitignore$)')
 MAX_SENDBACKS = 2
+# Docs that are sent to agents as standing instructions or priorities: a PR that changes one is never auto-merged, it waits for
+# the lead like a workflow change (security review, 2026-12-02). The queue leader keeps the same list for tests/docs-only PRs.
+RULE_DOCS = {'docs/LOCAL_AI_BRIEF.md', 'docs/REVIEW_LESSONS.md', 'docs/GOALS.md'}
 
 
 OWNER_ASK = '<!-- owner-merge-ask -->'
@@ -1519,7 +1522,8 @@ def gate(s):
             if not science and t.get('conclusion') == 'success' and held(s, pr, ilabels):
                 s['gated'][str(n)] = sha
                 continue
-            if AUTO_MERGE and not science and not merged_now and t.get('conclusion') == 'success' and full.get('mergeable_state') in ('clean', 'unstable', 'has_hooks'):
+            rules = bool(RULE_DOCS & set(files))  # it changes what every agent is told: the lead reads it before it merges
+            if AUTO_MERGE and not science and not rules and not merged_now and t.get('conclusion') == 'success' and full.get('mergeable_state') in ('clean', 'unstable', 'has_hooks'):
                 if not DRY:
                     gh(f'repos/{REPO}/pulls/{n}/merge', 'PUT', {'merge_method': 'squash'})
                     post(n, '**Merged by the local manager:** it passed the tests and the automatic review, and it does not change a number the app reports.' + SIGN.format(rv.MODEL))

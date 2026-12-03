@@ -31,7 +31,11 @@ const MACHINE_PER_WEEK = 10;
 const isState = l => /^(for-|needs-|awaiting-|relay|paste-)/.test(l) || /-running$/.test(l) || ['queued', 'parked', 'ux-report', 'ready-for-lead', 'status-page', 'board-tracker', 'pitches-ready'].includes(l);
 /* Issue templates, AGENTS.md and workflows are never auto-merged (security fix, 2026-11-27): templates grant labels, and
    AGENTS.md is the rulebook every agent obeys. Changes to them go to the coordinator. */
-const SAFE = f => /^(tests\/|docs\/)/.test(f) || f === 'README.md' || f === 'tests/README.md';
+/* Narrowed 2026-12-02 (security review): the docs that are sent to agents as standing instructions or priorities are
+   rulebooks too, and the test runner, comparer and package files decide how a PR is graded and what gets installed, so a
+   tests-only PR could otherwise grade itself. Those go to the coordinator. What stays safe matches the manager's ALLOWED. */
+const RULE_DOCS = new Set(['docs/LOCAL_AI_BRIEF.md', 'docs/REVIEW_LESSONS.md', 'docs/GOALS.md']);
+const SAFE = f => (/^(tests\/(suites|data|lib|ux)\/|docs\/)/.test(f) || f === 'README.md' || f === 'tests/README.md') && !RULE_DOCS.has(f);
 const SAFE_FILE = f => SAFE(f.filename);
 /* Who the automation takes work from (security fix, 2026-11-27). The repository is public, so issues, pull requests and
    report comments written by anyone else must never be merged, queued or turned into new issues. Trusted: the owner and
