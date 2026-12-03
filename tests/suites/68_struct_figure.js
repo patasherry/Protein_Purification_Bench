@@ -104,9 +104,45 @@ const inspectExportSvg = (p, svg) => svg ? p.evaluate(raw => {
     const tcInitVis = (await p.locator('#projTitleCard').count()) > 0 && await p.locator('#projTitleCard').isVisible();
     T.check('title_card.hidden_without_structure', !tcInitVis, 'title card should be hidden before loading structure');
 
-    /* 2. Load synthetic 2-chain mmCIF via #pdbFile on Construct step */
+    /* 2. Construct step: visible file-loading button next to PDB entry, predicted-model text, and load via file picker */
     await h.step('construct');
-    await p.setInputFiles('#pdbFile', cifPath);
+    const fileCtrl = await p.evaluate(() => {
+      const btn = document.getElementById('pdbFileBtn');
+      const code = document.getElementById('pdbCode');
+      const get = document.getElementById('pdbGet');
+      const panel = document.getElementById('protPanel');
+      if (!btn || !code || !get || !panel) return {hasBtn: !!btn, vis: false, text: panel ? panel.innerText : ''};
+      const br = btn.getBoundingClientRect(), cr = code.getBoundingClientRect(), gr = get.getBoundingClientRect();
+      const cs = getComputedStyle(btn);
+      const vis = br.width > 0 && br.height > 0 && cs.display !== 'none' && cs.visibility !== 'hidden';
+      return {
+        hasBtn: true,
+        vis,
+        w: Math.round(br.width),
+        h: Math.round(br.height),
+        besidePdb: br.left >= gr.right - 1 && Math.abs(br.bottom - gr.bottom) <= 4,
+        codeLeft: Math.round(cr.left),
+        getRight: Math.round(gr.right),
+        btnLeft: Math.round(br.left),
+        text: panel.innerText.replace(/\s+/g, ' ').trim()
+      };
+    });
+    let fileChooserOpened = false;
+    if (fileCtrl.vis) {
+      const [fc] = await Promise.all([
+        p.waitForEvent('filechooser', {timeout: 5000}),
+        p.click('#pdbFileBtn')
+      ]);
+      fileChooserOpened = !!fc;
+      await fc.setFiles(cifPath);
+    } else {
+      await p.setInputFiles('#pdbFile', cifPath);
+    }
+    T.check(
+      'construct.file_load_control_and_text',
+      !!(fileCtrl.vis && fileCtrl.besidePdb && fileChooserOpened && /predicted model/i.test(fileCtrl.text) && /AlphaFold/i.test(fileCtrl.text)),
+      JSON.stringify({hasBtn: fileCtrl.hasBtn, vis: fileCtrl.vis, besidePdb: fileCtrl.besidePdb, fileChooserOpened})
+    );
     await h.wait(500);
 
     const tcGeom = await p.evaluate(() => {

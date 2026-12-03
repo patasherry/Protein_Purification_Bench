@@ -452,7 +452,7 @@ body.proj #panel[data-sec="1"] > #secPanel{order:5}
 body.proj #panel > .optsec{order:6}
 #protPanel .subhead,[data-sub="pcon"] .subhead{margin:6px 0 -2px;font-size:11.5px;font-weight:600;letter-spacing:.04em;text-transform:uppercase;color:var(--muted);grid-column:1/-1}
 [data-sub="pcon"] > .subhead + *{margin-top:4px} #panel #cysOxWrap{font-size:12px;min-height:24px;gap:6px;margin-block:-3px}
-body:not(.searching) #protPanel.notag .tagf,#protPanel .tablewrap:has(> :empty),body.searching #protUse + .subhead:not(:has(+ .row > label:not(.srchmiss))),body.searching #protPanel > #epsWarn + .subhead:not(:has(~ label:not(.srchmiss):not([hidden]))),body.searching [data-sub="pcon"] .subhead:not(:has(~ .row:not([style*="none"]) label:not(.srchmiss))){display:none}
+body:not(.searching) #protPanel.notag .tagf,#protPanel .tablewrap:has(> :empty),body.searching #protUse + .subhead:not(:has(+ .row > label:not(.srchmiss))),body.searching #protPanel > #epsWarn + .subhead:not(:has(~ label:not(.srchmiss):not([hidden]), ~ div > label:not(.srchmiss):not([hidden]))),body.searching [data-sub="pcon"] .subhead:not(:has(~ .row:not([style*="none"]) label:not(.srchmiss))){display:none}
 body:not(.proj) #panel[data-kind="struct"] > #protPanel,body:not(.proj) #panel[data-kind="nd"] > #ndPanel{order:-1}
 #panel > .grp:first-child{order:-2}
 #panel > .proj-title-card{order:-3;display:grid;gap:8px;padding:10px 12px;margin:10px 10px 0;background:var(--card);border:0;border-radius:12px}
@@ -1050,7 +1050,11 @@ button,input,select,textarea{font-family:inherit}
       </div>
       <p class="hint warnc" id="epsWarn" hidden></p>
       <p class="subhead">3D structure (optional)</p>
-      <label class="f" title="3D structure (optional): load a PDB entry or .cif/.pdb file">PDB entry<span class="joined"><input type="text" id="pdbCode" maxlength="4" placeholder="e.g. 3PFN" autocomplete="off" spellcheck="false" aria-label="PDB code"><button type="button" class="btn" id="pdbGet">Load</button></span></label>
+      <div style="display:flex;flex-wrap:wrap;gap:9px 10px;align-items:end">
+        <label class="f" style="flex:1 1 130px" title="3D structure (optional): load a PDB entry by 4-character code">PDB entry<span class="joined"><input type="text" id="pdbCode" maxlength="4" placeholder="e.g. 3PFN" autocomplete="off" spellcheck="false" aria-label="PDB code"><button type="button" class="btn" id="pdbGet">Load</button></span></label>
+        <button type="button" class="btn" id="pdbFileBtn" style="flex:none" title="Load a .cif, .mmcif, .pdb, or .ent file (experimental PDB structures or predicted models from AlphaFold DB, ColabFold, AlphaFold3, etc.)">Load structure file</button>
+      </div>
+      <p class="hint" id="pdbHint">Accepts PDB entries and predicted models (.cif, .mmcif, .pdb, .ent from AlphaFold DB, ColabFold, AlphaFold3, etc.).</p>
       <input type="file" id="pdbFile" accept=".cif,.mmcif,.pdb,.ent" hidden>
       <p class="hint" id="pdbStatus"></p>
       <div class="tagseg" id="protView" style="grid-template-columns:1fr 1fr" role="group" aria-label="Figure view" hidden><button type="button" class="tagbtn" data-pview="construct" aria-pressed="false">Construct diagram</button><button type="button" class="tagbtn" data-pview="struct" aria-pressed="true">3D structure</button></div>
@@ -1059,7 +1063,7 @@ button,input,select,textarea{font-family:inherit}
       <label class="f" id="protEntWrap" hidden>Chain to use for the sequence<select id="protEnt"></select></label>
       <p class="hint" id="auInfo"></p>
       <p class="hint">Mass is the average mass of the chain. pI uses the Bjellqvist pK values, the same as ExPASy ProtParam. A280 of a 1 mg/mL solution assumes all cysteines reduced (5500 per Trp, 1490 per Tyr). The asymmetric unit mass adds every entity in the deposited model except water.</p>
-      <p class="hint">If this view cannot reach the PDB, download the entry's .cif file from rcsb.org and drop it here or anywhere on the page.</p>
+      <p class="hint">Accepts PDB entries and predicted models (.cif, .mmcif, .pdb, .ent from AlphaFold DB, ColabFold, AlphaFold3, etc.). You can also drop a structure file anywhere on the page, or download a PDB entry's .cif file from rcsb.org if this view cannot reach the PDB.</p>
     </section>
 
 
@@ -10144,6 +10148,7 @@ async function loadPdb(raw){
 async function loadStructFile(f){ try { setStruct(parseStructure(await f.text(), f.name)); pdbStatus(''); } catch (e) { toast(`Could not read a structure from ${f.name}`); } }
 $('#pdbGet').addEventListener('click', () => loadPdb($('#pdbCode').value));
 $('#pdbCode').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); loadPdb(e.target.value); } });
+$('#pdbFileBtn').addEventListener('click', () => $('#pdbFile').click());
 $('#pdbStatus').addEventListener('click', e => { if (e.target.id === 'pdbPick') $('#pdbFile').click(); });
 $('#pdbFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadStructFile(f); });
 $('#protEnt').addEventListener('change', e => { if (!struct) return; struct.ent = e.target.value; const en = struct.ents.find(x => x.id === struct.ent); if (en) { opt.protSeq = en.seq; opt.protSrc = struct.code; } saveOpt(); syncControls(); render(); });
