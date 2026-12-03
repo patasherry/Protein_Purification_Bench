@@ -5083,10 +5083,12 @@ function molarCleavagePct(areaCut, areaUncut, mwCut, mwUncut){
 }
 function makeGel(name, canvas, existingId){
   const id = existingId != null && String(existingId).trim() !== '' ? existingId : nextUid('g');
-  return Object.assign({}, ENTITY_CODECS.Gel.def, {id, name, src: canvas, thumb: canvas.toDataURL('image/jpeg', 0.6), assign: [],
+  const g = Object.assign({}, ENTITY_CODECS.Gel.def, {id, name, src: canvas, thumb: canvas.toDataURL('image/jpeg', 0.6), assign: [],
     preset: LADDERS[opt.ladder] ? opt.ladder : 'biorad', ladder: (LADDERS[opt.ladder] || LADDERS.biorad).v, marks: [], tags: [], edits: {added: [], removed: []},
     stain: 'other', sigMode: '', srgbLin: false, prepDef: {}, lanePrep: {}, out: null, hist: null, crop: {l:0, r:1, t:0, b:1},
     rawHiClip: !(canvas && canvas._rawHiClip === false), rawLoClip: !(canvas && canvas._rawLoClip === false)});
+  Object.defineProperties(g, {_raw16: {value: (canvas && canvas._raw16) || null, writable: true, configurable: true}, _ceil16: {value: (canvas && canvas._ceil16) || 0, writable: true, configurable: true}});
+  return g;
 }
 function processGel(g){
   const s = g.src, r = ((+g.rot % 360) + 360) % 360, sw = s.width, sh = s.height;
@@ -9490,25 +9492,40 @@ const isImage = f => !/\.(arw|asc|csv|tsv|txt|dat|xy|f(?:asta|aa|a))$/i.test(f.n
 function loadScript(src, integrity){ return new Promise((res, rej) => { const s = document.createElement('script'); if (integrity) { s.integrity = integrity; s.crossOrigin = 'anonymous'; } s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
 let tiffP = null;
 function tiffLib(){ if (!tiffP) tiffP = loadScript('https://cdn.jsdelivr.net/npm/pako@2.1.0/dist/pako.min.js', 'sha384-rNlaE5fs9dGIjmxWDALQh/RBAaGRYT5ChrzHo6tRfgrZ36iRFAiquP5g41Jsv+0j').catch(() => {}).then(() => loadScript('https://cdn.jsdelivr.net/npm/utif@3.1.0/UTIF.js', 'sha384-RyBmXHdfZ/Uon+ud+/AqSyWpUWnKYt2tkRG/P4gWoRUGDU+qIAV3tGBPNlYTBZEF')).catch(e => { tiffP = null; throw e; }); return tiffP; }
-function toCanvas(src, w, h){
-  const k = Math.min(1, 2400/Math.max(w, h)), c = document.createElement('canvas');
-  c.width = Math.round(w*k); c.height = Math.round(h*k); const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, c.width, c.height); return c;
+function toCanvas(src, w, h, raw16, ceil16){
+  const k = Math.min(1, 2400/Math.max(w, h)), cw = Math.max(1, Math.round(w*k)), ch = Math.max(1, Math.round(h*k)), c = document.createElement('canvas');
+  c.width = cw; c.height = ch; const x = c.getContext('2d'); x.imageSmoothingQuality = 'high'; x.drawImage(src, 0, 0, cw, ch);
+  const s16 = raw16 || (src && src._raw16), c16 = ceil16 || (src && src._ceil16);
+  if (s16 && s16.length === w * h) {
+    if (cw === w && ch === h) c._raw16 = s16;
+    else {
+      const o16 = new Uint16Array(cw * ch), x0s = new Int32Array(cw), x1s = new Int32Array(cw), fxs = new Float64Array(cw);
+      for (let i = 0; i < cw; i++) { const sx = Math.max(0, Math.min(w - 1, (i + 0.5) * w / cw - 0.5)), i0 = sx | 0; x0s[i] = i0; x1s[i] = Math.min(w - 1, i0 + 1); fxs[i] = sx - i0; }
+      for (let j = 0; j < ch; j++) {
+        const sy = Math.max(0, Math.min(h - 1, (j + 0.5) * h / ch - 0.5)), j0 = sy | 0, r0 = j0 * w, r1 = Math.min(h - 1, j0 + 1) * w, fy = sy - j0, ro = j * cw;
+        for (let i = 0; i < cw; i++) { const i0 = x0s[i], i1 = x1s[i], fx = fxs[i], v0 = s16[r0 + i0] + (s16[r0 + i1] - s16[r0 + i0]) * fx, v1 = s16[r1 + i0] + (s16[r1 + i1] - s16[r1 + i0]) * fx; o16[ro + i] = Math.min(65535, Math.max(0, Math.round(v0 + (v1 - v0) * fy))); }
+      }
+      c._raw16 = o16;
+    }
+    c._ceil16 = c16 || 65535;
+  }
+  return c;
 }
-function scaleGray16ToRgba(readU16, n, intp){
-  let mx = 0;
-  for (let i = 0; i < n; i++) { const v = readU16(i); if (v > mx) mx = v; }
-  const ceil = mx <= 4095 ? 4095 : mx <= 16383 ? 16383 : 65535;
+function scaleGray16ToRgba(readU16, n, intp, maxSample){
+  const raw16 = new Uint16Array(n); let mx = 0;
+  for (let i = 0; i < n; i++) { const v = readU16(i); raw16[i] = v; if (v > mx) mx = v; }
+  const ceil = mx <= 4095 ? 4095 : mx <= 16383 ? 16383 : 65535, ceil16 = maxSample > 0 && maxSample >= mx && maxSample <= 65535 ? maxSample : ceil;
   let hiN = 0, loN = 0;
   const rgba = new Uint8ClampedArray(n * 4);
   for (let i = 0; i < n; i++) {
-    const v = readU16(i);
+    const v = raw16[i];
     if (v >= ceil) hiN++;
     if (v <= 4) loN++;
     let px = Math.round(v * 255 / ceil);
-    if (intp === 0) px = 255 - px;
+    if (intp === 0) { px = 255 - px; raw16[i] = ceil16 - v; }
     const qi = i * 4; rgba[qi] = rgba[qi + 1] = rgba[qi + 2] = px; rgba[qi + 3] = 255;
   }
-  return {rgba, rawHiClip: (intp === 0 ? loN : hiN) >= 6, rawLoClip: (intp === 0 ? hiN : loN) >= 6};
+  return {rgba, raw16, ceil16, rawHiClip: (intp === 0 ? loN : hiN) >= 6, rawLoClip: (intp === 0 ? hiN : loN) >= 6};
 }
 async function decodeBasicTiff(buf){
   if (!buf || buf.byteLength < 8) return null;
@@ -9534,56 +9551,101 @@ async function decodeBasicTiff(buf){
   const w = tags[256] && tags[256][0], h = tags[257] && tags[257][0];
   if (!(w > 0 && h > 0)) return null;
   const comp = (tags[259] && tags[259][0]) || 1;
-  if (comp !== 1 && comp !== 8 && comp !== 32946) return {unsupported: true, comp};
-  if (tags[322] || (tags[284] && tags[284][0] === 2) || (tags[339] && tags[339].some(v => v !== 1))) return {unsupported: true, comp};
+  if (comp !== 1 && comp !== 5 && comp !== 8 && comp !== 32946) return {unsupported: true, comp};
+  if ((tags[266] && tags[266][0] !== 1) || (tags[284] && tags[284][0] === 2) || (tags[339] && tags[339].some(v => v !== 1))) return {unsupported: true, comp};
   const pred = (tags[317] && tags[317][0]) || 1;
-  if (pred !== 1 && (pred !== 2 || (tags[258] && tags[258][0] === 16))) return {unsupported: true, comp};
+  if (pred !== 1 && pred !== 2) return {unsupported: true, comp};
   const intp = tags[262] ? tags[262][0] : 1;
   if (intp !== 0 && intp !== 1 && intp !== 2) return {unsupported: true, comp};
   const bpsArr = tags[258] || [8], bps = bpsArr[0];
   if ((bps !== 8 && bps !== 16) || bpsArr.some(b => b !== bps)) return {unsupported: true, comp};
   const spp = tags[277] ? tags[277][0] : (intp === 2 ? Math.max(3, bpsArr.length) : (bpsArr.length || 1));
   if ((intp < 2 && spp !== 1 && spp !== 2) || (intp === 2 && spp !== 3 && spp !== 4)) return {unsupported: true, comp};
-  const offs = tags[273], rowBytes = w * spp * (bps >> 3), totBytes = h * rowBytes;
-  if (!offs || !offs.length) return {unsupported: true, comp};
-  const cnts = tags[279] || (comp === 1 && offs.length === 1 ? [totBytes] : null);
-  if (!cnts || cnts.length < offs.length) return {unsupported: true, comp};
+  const bpp = spp * (bps >> 3), rowBytes = w * bpp, totBytes = h * rowBytes;
   const inflateSlice = async s => {
     if (typeof DecompressionStream === 'undefined') throw new Error('no-ds');
     const run = async fmt => new Uint8Array(await new Response(new Blob([s]).stream().pipeThrough(new DecompressionStream(fmt))).arrayBuffer());
     try { return await run('deflate'); } catch (e) { return await run('deflate-raw'); }
   };
+  const lzwSlice = (src, maxLen, minLen) => {
+    const out = new Uint8Array(maxLen), pfx = new Int32Array(4096), sfx = new Uint8Array(4096), stk = new Uint8Array(4096), lim = src.length * 8;
+    let bp = 0, bits = 9, next = 258, old = -1, first = 0, op = 0;
+    while (op < maxLen) {
+      if (bp + bits > lim) break;
+      const o = bp >>> 3, c = (((src[o] << 16) | ((src[o + 1] || 0) << 8) | (src[o + 2] || 0)) >>> (24 - (bp & 7) - bits)) & ((1 << bits) - 1), at0 = !bp;
+      bp += bits;
+      if (at0 && c !== 256) throw 1;
+      if (c === 257) break;
+      if (c === 256) { bits = 9; next = 258; old = -1; continue; }
+      if (old < 0) { if (c >= 256) throw 1; out[op++] = first = old = c; continue; }
+      let cur = c, sp = 0;
+      if (c === next) { stk[sp++] = first; cur = old; }
+      else if (c > next) throw 1;
+      while (cur >= 258) { if (sp >= 4096) throw 1; stk[sp++] = sfx[cur]; cur = pfx[cur]; }
+      if (cur >= 256 || sp >= 4096) throw 1;
+      stk[sp++] = first = cur;
+      while (sp > 0 && op < maxLen) out[op++] = stk[--sp];
+      if (next < 4096) { pfx[next] = old; sfx[next] = first; next++; if (next + 1 === (1 << bits) && bits < 12) bits++; }
+      old = c;
+    }
+    if (op < minLen) throw 1;
+    return out.subarray(0, op);
+  };
+  const unpred = (b, rb, rows) => {
+    if (pred !== 2) return;
+    for (let y = 0; y < rows; y++) {
+      const ro = y * rb;
+      if (bps === 8) for (let x = bpp; x < rb; x++) b[ro + x] = (b[ro + x] + b[ro + x - bpp]) & 255;
+      else if (le) for (let x = bpp; x < rb; x += 2) { const o = ro + x, v = ((b[o] | (b[o + 1] << 8)) + (b[o - bpp] | (b[o - bpp + 1] << 8))) & 65535; b[o] = v & 255; b[o + 1] = v >>> 8; }
+      else for (let x = bpp; x < rb; x += 2) { const o = ro + x, v = (((b[o] << 8) | b[o + 1]) + ((b[o - bpp] << 8) | b[o - bpp + 1])) & 65535; b[o] = v >>> 8; b[o + 1] = v & 255; }
+    }
+  };
+  const decChunk = async (so, sc, maxLen, minLen, copy1) => {
+    if (so + sc > buf.byteLength) throw 1;
+    const sl = u8.subarray(so, so + sc);
+    if (comp === 1) { if (sl.length < minLen) throw 1; return copy1 ? sl.slice(0, maxLen) : sl.subarray(0, Math.min(sl.length, maxLen)); }
+    if (comp === 5) return lzwSlice(sl, maxLen, minLen);
+    const inf = await inflateSlice(sl); if (inf.length < minLen) throw 1; return inf.subarray(0, Math.min(inf.length, maxLen));
+  };
   const raw = new Uint8Array(totBytes);
-  let dstOff = 0;
   try {
-    for (let s = 0; s < offs.length && dstOff < totBytes; s++) {
-      const so = offs[s], sc = cnts[s];
-      if (so + sc > buf.byteLength) return {unsupported: true, comp};
-      const chunk = comp === 1 ? u8.subarray(so, so + sc) : await inflateSlice(u8.subarray(so, so + sc));
-      const take = Math.min(chunk.length, totBytes - dstOff);
-      raw.set(chunk.subarray(0, take), dstOff);
-      dstOff += take;
+    if (tags[322] || tags[323]) {
+      const tw = tags[322] && tags[322][0], th = tags[323] && tags[323][0], toffs = tags[324], tcnts = tags[325];
+      if (!(tw > 0 && th > 0 && toffs && tcnts)) return {unsupported: true, comp};
+      const tx = Math.ceil(w / tw), ty = Math.ceil(h / th), trb = tw * bpp, tBytes = th * trb;
+      if (toffs.length < tx * ty || tcnts.length < tx * ty) return {unsupported: true, comp};
+      for (let gy = 0; gy < ty; gy++) for (let gx = 0; gx < tx; gx++) {
+        const i = gy * tx + gx, tile = await decChunk(toffs[i], tcnts[i], tBytes, tBytes, pred === 2);
+        unpred(tile, trb, th);
+        const cpB = Math.min(trb, rowBytes - gx * trb), cpH = Math.min(th, h - gy * th);
+        for (let r = 0; r < cpH; r++) raw.set(tile.subarray(r * trb, r * trb + cpB), (gy * th + r) * rowBytes + gx * trb);
+      }
+    } else {
+      const offs = tags[273], cnts = tags[279] || (comp === 1 && offs && offs.length === 1 ? [totBytes] : null);
+      if (!offs || !offs.length || !cnts || cnts.length < offs.length) return {unsupported: true, comp};
+      const rps = Math.min(h, Math.max(1, (tags[278] && tags[278][0]) || h));
+      let dstOff = 0;
+      for (let s = 0; s < offs.length && dstOff < totBytes; s++) {
+        const rem = totBytes - dstOff, maxL = tags[278] ? Math.min(rps * rowBytes, rem) : rem, minL = offs.length === 1 || tags[278] ? maxL : 1;
+        const chunk = await decChunk(offs[s], cnts[s], maxL, minL, false);
+        raw.set(chunk, dstOff); dstOff += chunk.length;
+      }
+      if (dstOff < totBytes) return {unsupported: true, comp};
+      unpred(raw, rowBytes, h);
     }
   } catch (e) { return {unsupported: true, comp}; }
-  if (dstOff < totBytes) return {unsupported: true, comp};
-  if (pred === 2 && bps === 8) {
-    for (let y = 0; y < h; y++) { const ro = y * rowBytes; for (let x = spp; x < rowBytes; x++) raw[ro + x] = (raw[ro + x] + raw[ro + x - spp]) & 255; }
-  }
-  const n = w * h;
-  if (bps === 16 && spp === 1 && intp < 2) {
-    const r16 = scaleGray16ToRgba(le ? i => raw[2 * i] | (raw[2 * i + 1] << 8) : i => (raw[2 * i] << 8) | raw[2 * i + 1], n, intp);
-    return {w, h, rgba: r16.rgba, rawHiClip: r16.rawHiClip, rawLoClip: r16.rawLoClip};
+  const n = w * h, rd = le ? k => raw[2 * k] | (raw[2 * k + 1] << 8) : k => (raw[2 * k] << 8) | raw[2 * k + 1];
+  if (bps === 16 && intp < 2) {
+    const r16 = scaleGray16ToRgba(i => rd(i * spp), n, intp, tags[281] && tags[281][0]);
+    if (spp === 2) for (let i = 0; i < n; i++) r16.rgba[i * 4 + 3] = Math.round(rd(i * 2 + 1) * 255 / 65535);
+    return {w, h, rgba: r16.rgba, raw16: r16.raw16, ceil16: r16.ceil16, rawHiClip: r16.rawHiClip, rawLoClip: r16.rawLoClip};
   }
   const rgba = new Uint8ClampedArray(n * 4);
   if (bps === 8 && intp < 2) {
     for (let i = 0; i < n; i++) { let px = raw[i * spp]; if (intp === 0) px = 255 - px; const qi = i * 4; rgba[qi] = rgba[qi + 1] = rgba[qi + 2] = px; rgba[qi + 3] = spp === 2 ? raw[i * 2 + 1] : 255; }
-  } else if (bps === 16 && intp < 2) {
-    const rd = le ? k => raw[2 * k] | (raw[2 * k + 1] << 8) : k => (raw[2 * k] << 8) | raw[2 * k + 1];
-    for (let i = 0; i < n; i++) { let px = Math.round(rd(i * 2) * 255 / 65535); if (intp === 0) px = 255 - px; const qi = i * 4; rgba[qi] = rgba[qi + 1] = rgba[qi + 2] = px; rgba[qi + 3] = Math.round(rd(i * 2 + 1) * 255 / 65535); }
   } else if (bps === 8) {
     for (let i = 0; i < n; i++) { const si = i * spp, qi = i * 4; rgba[qi] = raw[si]; rgba[qi + 1] = raw[si + 1]; rgba[qi + 2] = raw[si + 2]; rgba[qi + 3] = spp === 4 ? raw[si + 3] : 255; }
   } else {
-    const rd = le ? k => raw[2 * k] | (raw[2 * k + 1] << 8) : k => (raw[2 * k] << 8) | raw[2 * k + 1];
     for (let i = 0; i < n; i++) { const si = i * spp, qi = i * 4; rgba[qi] = Math.round(rd(si) * 255 / 65535); rgba[qi + 1] = Math.round(rd(si + 1) * 255 / 65535); rgba[qi + 2] = Math.round(rd(si + 2) * 255 / 65535); rgba[qi + 3] = spp === 4 ? Math.round(rd(si + 3) * 255 / 65535) : 255; }
   }
   return {w, h, rgba, rawHiClip: true, rawLoClip: true};
@@ -9595,19 +9657,67 @@ async function imageToCanvas(file){
     if (basic && !basic.unsupported) {
       const c0 = document.createElement('canvas'); c0.width = basic.w; c0.height = basic.h;
       c0.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(basic.rgba.buffer, basic.rgba.byteOffset, basic.w * basic.h * 4), basic.w, basic.h), 0, 0);
-      const c = toCanvas(c0, basic.w, basic.h); c._rawHiClip = basic.rawHiClip; c._rawLoClip = basic.rawLoClip; return c;
+      if (basic.raw16) { c0._raw16 = basic.raw16; c0._ceil16 = basic.ceil16; }
+      const c = toCanvas(c0, basic.w, basic.h, basic.raw16, basic.ceil16); c._rawHiClip = basic.rawHiClip; c._rawLoClip = basic.rawLoClip; return c;
     }
     try { await tiffLib(); } catch (e) { const err = new Error('tiff-lib-offline'); err.lzwOffline = !!(basic && basic.comp === 5); throw err; }
-    const ifds = window.UTIF.decode(buf); window.UTIF.decodeImage(buf, ifds[0]);
-    const ifd = ifds[0], w = ifd.width, h = ifd.height, n = w*h;
-    const bps = ifd.t258 ? ifd.t258[0] : 1, spp = ifd.t277 ? ifd.t277[0] : (ifd.t258 ? ifd.t258.length : 1), intp = ifd.t262 ? ifd.t262[0] : 1;
-    let rgba, rawHiClip = true, rawLoClip = true;
-    if (bps === 16 && spp === 1 && ifd.data) {
-      const raw = ifd.data, r16 = scaleGray16ToRgba(i => raw[2 * i] | (raw[2 * i + 1] << 8), n, intp);
-      rgba = r16.rgba; rawHiClip = r16.rawHiClip; rawLoClip = r16.rawLoClip;
+    const ifds = window.UTIF.decode(buf), ifd = ifds && ifds[0]; if (!ifd) throw new Error('bad-tiff');
+    const iw = ifd.t256 && ifd.t256[0], ih = ifd.t257 && ifd.t257[0];
+    if ((ifd.t256 || ifd.t257 || ifd.width === undefined) && !(iw > 0 && ih > 0)) throw new Error('bad-tiff');
+    if (ifd.t258 && ifd.t258.some(b => b !== ifd.t258[0])) throw new Error('bad-tiff');
+    const soff = ifd.t273 || ifd.t324, cmpr = (ifd.t259 && ifd.t259[0]) || 1;
+    if (!soff && ifd.width === undefined && !(ifd.t513 && (cmpr === 6 || cmpr === 7))) throw new Error('bad-tiff');
+    if (soff) {
+      const bcnt = ifd.t279 || ifd.t325, u8 = new Uint8Array(buf), bps0 = ifd.t258 ? Math.min(32, ifd.t258[0]) : 1, spp0 = ifd.t277 ? ifd.t277[0] : (ifd.t258 ? ifd.t258.length : 1), bipp = bps0 * spp0;
+      const need1 = iw > 0 && ih > 0 ? ih * Math.ceil(iw * (ifd.t284 && ifd.t284[0] === 2 ? bps0 : bipp) / 8) * (ifd.t284 && ifd.t284[0] === 2 ? spp0 : 1) : 0;
+      if (!soff.length) throw new Error('bad-tiff');
+      if (bcnt) {
+        if (bcnt.length < soff.length) throw new Error('bad-tiff');
+        let sumB = 0;
+        for (let i = 0; i < soff.length; i++) { if (!(soff[i] >= 0 && bcnt[i] > 0 && soff[i] + bcnt[i] <= buf.byteLength)) throw new Error('bad-tiff'); sumB += bcnt[i]; }
+        if (cmpr === 1 && (sumB < need1 || (!ifd.t324 && soff.length === 1 && soff[0] + need1 > buf.byteLength))) throw new Error('bad-tiff');
+      } else if (!(cmpr === 1 && !ifd.t324 && soff.length === 1 && need1 > 0 && soff[0] >= 0 && soff[0] + need1 <= buf.byteLength)) throw new Error('bad-tiff');
+      if (cmpr === 5 && bcnt && window.UTIF.decode && window.UTIF.decode._decodeLZW) {
+        const lzwLen = s => {
+          const ln = new Uint16Array(4096), lim = s.length * 8;
+          for (let k = 0; k < 256; k++) ln[k] = 1;
+          let bp = 0, bits = 9, next = 258, old = -1, out = 0;
+          while (bp + bits <= lim) {
+            const o = bp >>> 3, c = (((s[o] << 16) | ((s[o + 1] || 0) << 8) | (s[o + 2] || 0)) >>> (24 - (bp & 7) - bits)) & ((1 << bits) - 1);
+            if (!bp && c !== 256) return -1;
+            bp += bits;
+            if (c === 257) return out;
+            if (c === 256) { bits = 9; next = 258; old = -1; continue; }
+            if (old < 0) { if (c >= 256) return -1; old = c; out++; continue; }
+            if (c > next) return -1;
+            out += c < next ? ln[c] : ln[old] + 1;
+            if (next < 4096) { ln[next++] = ln[old] + 1; if (next + 1 === (1 << bits) && bits < 12) bits++; }
+            old = c;
+          }
+          return -1;
+        };
+        let tot = 0;
+        for (let i = 0; i < soff.length; i++) { const n0 = lzwLen(u8.subarray(soff[i], soff[i] + bcnt[i])); if (n0 < 0) throw new Error('bad-tiff'); tot += n0; }
+        if (iw > 0 && ih > 0 && tot < Math.ceil(iw * ih * bps0 / 8)) throw new Error('bad-tiff');
+      }
+    }
+    const intp = ifd.t262 ? ifd.t262[0] : 1;
+    if (ifd.t278 && ifd.t257 && ifd.t278[0] > ifd.t257[0]) ifd.t278 = [ifd.t257[0]];
+    if (intp < 3 && ifd.t317 && ifd.t317[0] === 2 && ifd.t33422 != null) delete ifd.t33422;
+    window.UTIF.decodeImage(buf, ifd, ifds);
+    const w = ifd.width, h = ifd.height, n = w*h; if (!(w > 0 && h > 0)) throw new Error('bad-tiff');
+    const bps = ifd.t258 ? ifd.t258[0] : 1, spp = ifd.t277 ? ifd.t277[0] : (ifd.t258 ? ifd.t258.length : 1);
+    const dataLE = ifd.isLE === undefined ? new DataView(buf).getUint16(0, false) !== 0x4D4D : (ifd.isLE || ifd.t33422 == null);
+    let rgba, raw16 = null, ceil16 = 0, rawHiClip = true, rawLoClip = true;
+    if (bps === 16 && (spp === 1 || spp === 2) && intp < 2 && ifd.data && ifd.data.length >= n * spp * 2) {
+      const raw = ifd.data, rd = dataLE ? k => raw[2 * k] | (raw[2 * k + 1] << 8) : k => (raw[2 * k] << 8) | raw[2 * k + 1];
+      const r16 = scaleGray16ToRgba(i => rd(i * spp), n, intp, ifd.t281 && ifd.t281[0]);
+      if (spp === 2) for (let i = 0; i < n; i++) r16.rgba[i * 4 + 3] = Math.round(rd(i * 2 + 1) * 255 / 65535);
+      rgba = r16.rgba; raw16 = r16.raw16; ceil16 = r16.ceil16; rawHiClip = r16.rawHiClip; rawLoClip = r16.rawLoClip;
     } else rgba = window.UTIF.toRGBA8(ifd);
     const c0 = document.createElement('canvas'); c0.width = w; c0.height = h; c0.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, w*h*4), w, h), 0, 0);
-    const c = toCanvas(c0, w, h); c._rawHiClip = rawHiClip; c._rawLoClip = rawLoClip; return c;
+    if (raw16) { c0._raw16 = raw16; c0._ceil16 = ceil16; }
+    const c = toCanvas(c0, w, h, raw16, ceil16); c._rawHiClip = rawHiClip; c._rawLoClip = rawLoClip; return c;
   }
   const url = URL.createObjectURL(file);
   try { const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; }); return toCanvas(img, img.naturalWidth, img.naturalHeight); }
