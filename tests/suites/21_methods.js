@@ -298,6 +298,19 @@ const F = {gb: src('gb'), imac: src('his'), q: src('q'), sec: path.join(DATA, 's
     T.check('methods_mfrac_ml_unit', mText.includes('collecting 0.05 mL fractions') && !mText.includes('0.05 µL fractions'), `Methods text: ${mText}`);
   });
 
+  /* #2025: an overnight cleavage reads "overnight", not "for Overnight"; a pool followed by a Concentrate step is described once,
+     not as "Its concentration was adjusted. The pool was then concentrated ..." */
+  await T.t('overnight_and_single_concentration', async () => { const {p: px, errs: ex, close: cx} = await open(), hx = H(px); px.setDefaultTimeout(10000);
+    try { await px.click('#homeExample'); await px.waitForFunction(() => document.querySelectorAll('#tl [data-step^="run:"]').length >= 3, null, {timeout: 20000}).catch(() => {}); await hx.wait(1200);
+      await hx.step('figure'); await hx.wait(500); const ex1 = await hx.methods(), tr = (ex1.match(/Tag removal[^\n]*/) || [''])[0];
+      T.check('overnight_and_single_concentration.example_overnight', /\bovernight\./.test(tr) && !/for overnight/i.test(ex1), tr);
+    } finally { errs.push(...ex); await cx(); }
+    const {p: py, errs: ey, close: cy} = await open(), hy = H(py); py.setDefaultTimeout(10000);
+    try { await hy.newProject('Pool then concentrate'); await hy.addRun(src('his')); await hy.suggest(); await hy.addConc(src('nd'), 0.5); await hy.step('figure'); await hy.wait(500);
+      const st = ((await hy.methods()).match(/Step 1 [^\n]*/) || [''])[0];
+      T.check('overnight_and_single_concentration.said_once', (st.match(/\bconcentrat/g) || []).length === 1 && /concentrated from 2\.0 mL to 0\.50 mL/.test(st), st);
+    } finally { errs.push(...ey); await cy(); } });
+
   T.check('no page errors', !errs.length, errs.join(' | '));
   await close();
   T.done();
