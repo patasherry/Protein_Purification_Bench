@@ -761,6 +761,200 @@ async function fresh(id, fn){
     T.check(id + '/standard-turbid-visible', await stdRow.locator('.nd-turbid').isVisible(), 'Expected .nd-turbid warning when Baseline Correction (nm) precedes Baseline Absorbance at 340 nm');
   });
 
+  // #1941: flow-through is crude only before cleavage / on first capture; post-cleavage and Reverse/Subtractive IMAC flow-throughs convert with cleaved ε and enter yields, while lysate/load stay crude everywhere and Reload is not crude load.
+  await fresh('flowthrough-post-cleavage-and-subtractive-imac', async (p, h) => {
+    const id = 'nd/flowthrough-cleaved';
+    await h.newProject('Post-cleavage and subtractive IMAC FT');
+    await h.step('construct');
+    await p.fill('#protSeq', 'MAGSWWWGKLLPEDG' + 'ASVTGKLLPEDG'.repeat(6));
+    await p.dispatchEvent('#protSeq', 'input');
+    await p.dispatchEvent('#protSeq', 'change');
+    await p.selectOption('#o-tagPreset2', 'sumo');
+    await h.wait(250);
+
+    await h.addRun(F.unicorn('HisTrap_IMAC_capture.tsv'));
+    await h.pool('F4-F5');
+    await p.click('#tl [data-addmenu]');
+    await p.click('#tl [data-addstep="cleave"]');
+    await h.wait(200);
+    await h.addRun(F.unicorn('Subtractive_IMAC_step.tsv'));
+    await h.pool('F1-F2');
+    await h.addRun(F.unicorn('HiTrap_Q_polishing.tsv'));
+    await h.pool('F1-F2');
+
+    await h.step('final');
+    const tsv = [
+      'Sample Name\tA280\tA260/A280',
+      'Clarified lysate\t3.000\t0.95',
+      'IMAC flow-through\t2.500\t0.85',
+      'Capture reload F4-F5\t2.438\t0.57',
+      'Subtractive IMAC flow-through\t1.887\t0.57',
+      'Polishing flow-through\t0.944\t0.57',
+      'FT pool\t1.887\t0.57'
+    ].join('\n');
+    await p.setInputFiles(SEL.nd, {name: 'ft_workflow.tsv', mimeType: 'text/tab-separated-values', buffer: Buffer.from(tsv)});
+    await p.locator(SEL.row).nth(5).waitFor();
+
+    const rowLoc = name => p.locator(SEL.row).filter({has: p.locator(`input[data-ndk="name"][value="${name}"]`)});
+    const grpLoc = stepNum => p.locator('#ndList .ndg').filter({has: p.locator('.ndg-t', {hasText: new RegExp('^' + stepNum + ' · ')})});
+    const readRow = async name => {
+      const r = rowLoc(name), v = r.locator(SEL.concentration);
+      const grp = await r.evaluate(e => e.closest('.ndg')?.querySelector('.ndg-t')?.textContent.trim() || '');
+      return {val: (await v.textContent()).trim(), title: ((await v.getAttribute('title')) || '').trim(), grp};
+    };
+
+    // 1. Reload is not misclassified as crude load, and uses tagged ε (0.8125) on Step 1 before cleavage
+    const reload = await readRow('Capture reload F4-F5');
+    T.check(id + '/reload-not-crude-tagged-eps', reload.val === '3.00 mg/mL' && reload.title === 'tagged ε' && reload.grp.startsWith('1 · '), JSON.stringify(reload));
+
+    // 2. Subtractive IMAC FT and post-cleavage column FT auto-assign and convert with cleaved (untagged) ε (1.8873)
+    const subFt = await readRow('Subtractive IMAC flow-through');
+    const polFt = await readRow('Polishing flow-through');
+    T.check(id + '/subtractive-imac-ft-cleaved-eps', subFt.val === '1.00 mg/mL' && subFt.title === 'untagged ε' && subFt.grp.startsWith('2 · '), JSON.stringify(subFt));
+    T.check(id + '/post-cleavage-ft-cleaved-eps', polFt.val === '0.50 mg/mL' && polFt.title === 'untagged ε' && polFt.grp.startsWith('3 · '), JSON.stringify(polFt));
+
+    // 3. First-capture IMAC flow-through and Clarified lysate stay crude, even if manually assigned to Step 1 or Step 2 (Subtractive IMAC)
+    const capFt0 = await readRow('IMAC flow-through');
+    const lys0 = await readRow('Clarified lysate');
+    T.check(id + '/capture-ft-and-lysate-initial-crude',
+      capFt0.val === 'A₂₈₀ 2.50' && capFt0.title === 'crude sample, not converted' && !capFt0.grp.startsWith('2 · ') &&
+      lys0.val === 'A₂₈₀ 3.00' && lys0.title === 'crude sample, not converted',
+      JSON.stringify({capFt0, lys0}));
+
+    await rowLoc('IMAC flow-through').locator(SEL.edit).click();
+    await rowLoc('IMAC flow-through').locator(SEL.run).selectOption({index: 1});
+    await rowLoc('Clarified lysate').locator(SEL.edit).click();
+    await rowLoc('Clarified lysate').locator(SEL.run).selectOption({index: 2});
+    await h.wait(200);
+    const capFt1 = await readRow('IMAC flow-through');
+    const lys2 = await readRow('Clarified lysate');
+    const s1Stats = (await grpLoc(1).locator(SEL.poolStats).textContent()).trim();
+    const s1Mg = (await grpLoc(1).locator(SEL.mass).first().textContent()).trim();
+    const s2Stats = (await grpLoc(2).locator(SEL.poolStats).textContent()).trim();
+    const s2Mg = (await grpLoc(2).locator(SEL.mass).first().textContent()).trim();
+    T.check(id + '/capture-ft-and-lysate-stay-crude-when-assigned',
+      capFt1.val === 'A₂₈₀ 2.50' && capFt1.title === 'crude sample, not converted' && s1Stats === '3.00 mg/mL' && s1Mg === '6.00 mg' &&
+      lys2.val === 'A₂₈₀ 3.00' && lys2.title === 'crude sample, not converted' && s2Stats === '1.00 mg/mL' && s2Mg === '2.00 mg',
+      JSON.stringify({capFt1, lys2, s1Stats, s1Mg, s2Stats, s2Mg}));
+
+    // 4. #sumTable yields populated from auto-assigned Subtractive IMAC & post-cleavage flow-through readings
+    const readSum = async () => {
+      await h.step('figure');
+      await h.wait(200);
+      const sumMore = p.locator('#sumMore');
+      if (await sumMore.isVisible()) {
+        const isAll = await p.$eval('#sumTable', t => t.classList.contains('all'));
+        if (!isAll) await sumMore.click();
+      }
+      const tbl = await h.sumTable(), head = tbl[0] || [];
+      const ci = re => head.findIndex(x => re.test(x));
+      return {head, rows: tbl.slice(1), cProt: ci(/^Protein \(mg\)/), cNdC: ci(/^NanoDrop mg\/mL/), cNdMg: ci(/^NanoDrop mg$/), cYld: ci(/^Yield \(%\)/), cStep: ci(/^Step yield/)};
+    };
+    const sum0 = await readSum();
+    const r2Row0 = sum0.rows.find(r => /^2\./.test(r[0] || '')), r3Row0 = sum0.rows.find(r => /^3\./.test(r[0] || ''));
+    T.check(id + '/sumtable-auto-ft-yields',
+      !!r2Row0 && r2Row0[sum0.cNdC] === '1.00' && r2Row0[sum0.cNdMg] === '2.00' && r2Row0[sum0.cYld] === '84' && r2Row0[sum0.cStep] === '84' &&
+      !!r3Row0 && r3Row0[sum0.cNdC] === '0.50' && r3Row0[sum0.cNdMg] === '1.00' && r3Row0[sum0.cYld] === '42' && r3Row0[sum0.cStep] === '50',
+      JSON.stringify(sum0));
+
+    // 5. Manual #ndList dropdown assignment of initially unassigned "FT pool" onto post-cleavage Step 3 converts without unhide workaround and updates yields & final product measurement
+    await h.step('final');
+    const ftUnassigned = await readRow('FT pool');
+    T.check(id + '/ft-pool-unassigned-starts-crude', ftUnassigned.val === 'A₂₈₀ 1.89' && ftUnassigned.title === 'crude sample, not converted' && ftUnassigned.grp === 'No step', JSON.stringify(ftUnassigned));
+
+    await rowLoc('FT pool').locator(SEL.edit).click();
+    await rowLoc('FT pool').locator(SEL.run).selectOption({index: 3});
+    await h.wait(200);
+    const ftAssigned = await readRow('FT pool');
+    const s3PoolStats = (await grpLoc(3).locator(SEL.poolStats).textContent()).trim();
+    const s3PoolMg = (await grpLoc(3).locator(SEL.mass).first().textContent()).trim();
+    T.check(id + '/ft-pool-manual-assign-converts',
+      ftAssigned.val === '1.00 mg/mL' && ftAssigned.title === 'untagged ε' && s3PoolStats === '0.75 ± 0.35 mg/mL, n 2' && s3PoolMg === '1.50 mg',
+      JSON.stringify({ftAssigned, s3PoolStats, s3PoolMg}));
+
+    await rowLoc('FT pool').locator(SEL.edit).click();
+    await rowLoc('FT pool').locator(SEL.stage).selectOption('final');
+    await h.wait(150);
+    const fvLoc = grpLoc(3).locator(SEL.finalVolume);
+    if (await fvLoc.count()) {
+      await fvLoc.fill('1.2');
+      await fvLoc.dispatchEvent('change');
+      await h.wait(200);
+    }
+    const s3FinalStats = (await grpLoc(3).locator(SEL.finalStats).count()) ? (await grpLoc(3).locator(SEL.finalStats).textContent()).trim() : '';
+    const s3FinalMg = (await grpLoc(3).locator(SEL.mass).count()) > 1 ? (await grpLoc(3).locator(SEL.mass).nth(1).textContent()).trim() : '';
+    const sum1 = await readSum();
+    const r3Row1 = sum1.rows.find(r => /^3\./.test(r[0] || ''));
+    T.check(id + '/ft-pool-final-stage-and-sumtable',
+      s3FinalStats === 'Final 1.00 mg/mL' && s3FinalMg === '1.20 mg' &&
+      !!r3Row1 && r3Row1[sum1.cProt] === '1.20' && r3Row1[sum1.cNdMg] === '1.20' && r3Row1[sum1.cYld] === '51' && r3Row1[sum1.cStep] === '60',
+      JSON.stringify({s3FinalStats, s3FinalMg, r3Row1}));
+  });
+
+  await fresh('reverse-imac-flowthrough-auto-assign', async (p, h) => {
+    const id = 'nd/reverse-imac-ft';
+    await h.newProject('Reverse IMAC FT');
+    await h.step('construct');
+    await p.fill('#protSeq', 'MAGSWWWGKLLPEDG' + 'ASVTGKLLPEDG'.repeat(6));
+    await p.dispatchEvent('#protSeq', 'input');
+    await p.dispatchEvent('#protSeq', 'change');
+    await p.selectOption('#o-tagPreset2', 'sumo');
+    await h.wait(200);
+
+    await h.addRun(F.unicorn('HisTrap_IMAC_capture.tsv'));
+    await h.pool('F4-F5');
+    await h.addRun(F.unicorn('Reverse_IMAC_HisTrap.tsv'));
+    await h.pool('F1-F2');
+
+    await h.step('final');
+    const block = (name, hgt) => [name, '11/18/2026 10:00 AM', 'Wavelength (nm)\t10mm Absorbance',
+      ...Array.from({length: 61}, (_, i) => `${220 + i * 2}\t${band(220 + i * 2, hgt)}`)].join('\n');
+    const specTsv = [block('HisTrap capture pool F4-F5', 2.438), block('Reverse IMAC load', 3.200), block('Reverse IMAC flow-through', 1.887), block('FT', 0.944)].join('\n');
+    await p.setInputFiles(SEL.nd, {name: 'rev_imac_ft_spec.tsv', mimeType: 'text/tab-separated-values', buffer: Buffer.from(specTsv)});
+    await p.locator(SEL.row).nth(3).waitFor();
+    await h.wait(200);
+
+    const rowLoc = name => p.locator(SEL.row).filter({has: p.locator(`input[data-ndk="name"][value="${name}"]`)});
+    const revVal = (await rowLoc('Reverse IMAC flow-through').locator(SEL.concentration).textContent()).trim();
+    const revTitle = ((await rowLoc('Reverse IMAC flow-through').locator(SEL.concentration).getAttribute('title')) || '').trim();
+    const revShow = await rowLoc('Reverse IMAC flow-through').locator('[data-ndk="show"]').isChecked();
+    const loadVal = (await rowLoc('Reverse IMAC load').locator(SEL.concentration).textContent()).trim();
+    const loadTitle = ((await rowLoc('Reverse IMAC load').locator(SEL.concentration).getAttribute('title')) || '').trim();
+    const loadShow = await rowLoc('Reverse IMAC load').locator('[data-ndk="show"]').isChecked();
+    const ftShow0 = await rowLoc('FT').locator('[data-ndk="show"]').isChecked();
+
+    // Reassign unassigned "FT" spectrum to Step 2 (Reverse IMAC): plot checkbox auto-enables
+    await rowLoc('FT').locator(SEL.edit).click();
+    await rowLoc('FT').locator(SEL.run).selectOption({index: 2});
+    await h.wait(200);
+    const ftShow1 = await rowLoc('FT').locator('[data-ndk="show"]').isChecked();
+
+    await h.step('figure');
+    await h.wait(200);
+    const sumMore = p.locator('#sumMore');
+    if (await sumMore.isVisible()) {
+      const isAll = await p.$eval('#sumTable', t => t.classList.contains('all'));
+      if (!isAll) await sumMore.click();
+    }
+    const tbl = await h.sumTable(), head = tbl[0] || [], cNdMg = head.findIndex(x => /^NanoDrop mg$/.test(x)), cYld = head.findIndex(x => /^Yield \(%\)/.test(x));
+    const r2 = tbl.slice(1).find(r => /^2\./.test(r[0] || ''));
+    T.check(id + '/converts-load-stays-crude-and-spectra-plot',
+      revVal === '1.00 mg/mL' && revTitle === 'untagged ε' && revShow === true &&
+      loadVal === 'A₂₈₀ 3.20' && loadTitle === 'crude sample, not converted' && loadShow === false &&
+      ftShow0 === false && ftShow1 === true &&
+      !!r2 && r2[cNdMg] === '1.50' && r2[cYld] === '63',
+      JSON.stringify({revVal, revTitle, revShow, loadVal, loadTitle, loadShow, ftShow0, ftShow1, r2}));
+  });
+
+  await fresh('reverse-imac-flowthrough-quick-spectra', async p => {
+    const id = 'nd/reverse-imac-ft-spectra';
+    const block = (name, hgt) => [name, '11/18/2026 10:00 AM', 'Wavelength (nm)\t10mm Absorbance',
+      ...Array.from({length: 61}, (_, i) => `${220 + i * 2}\t${band(220 + i * 2, hgt)}`)].join('\n');
+    const tsv = [block('Cell lysate', 2.0), block('IMAC flow-through', 1.5), block('Reverse IMAC flow-through', 1.2)].join('\n');
+    const r = await ndSpectra(p, {name: 'rev_ft_quick.tsv', mimeType: 'text/tab-separated-values', buffer: Buffer.from(tsv)});
+    T.check(id + '/plots-reverse-imac-ft-hides-crude', r.paths === 1, JSON.stringify(r));
+  });
+
   T.done();
 })();
 
