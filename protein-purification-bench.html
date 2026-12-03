@@ -2297,7 +2297,7 @@ function findUvCols(cols, rows, xc){
   return out;
 }
 function parseEZStart(text){
-  const lines = text.split(/\r\n|\n|\r/), rate = lines.map(L => /^\s*Sampling Rate\s*:\s*([-+]?\d*\.?\d+)\s*Hz\b/i.exec(L)).find(Boolean), points = lines.map(L => /^\s*Total Data Points\s*:\s*(\d+)\s*Pts\b/i.exec(L)).find(Boolean);
+  const lines = text.split(/\r\n|\n|\r/), rate = lines.map(L => /^\s*Sampling Rate\s*:\s*([-+]?\d*\.?\d+)(?:\s+[-+]?\d*\.?\d+)*\s*Hz\b/i.exec(L)).find(Boolean), points = lines.map(L => /^\s*Total Data Points\s*:\s*(\d+)(?:\s+\d+)*\s*Pts\b/i.exec(L)).find(Boolean);
   if (!rate || !points || !(+rate[1] > 0) || !(+points[1] > 1)) return null;
   const n = +points[1], vals = []; let sat = 0, satMax = -Infinity;
   for (const L of lines) { const q = parseMeas(L); if (q) { vals.push(q.v); if (q.sat) { sat++; satMax = Math.max(satMax, Math.abs(q.v)); } } }

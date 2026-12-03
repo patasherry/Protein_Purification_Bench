@@ -52,6 +52,24 @@ const IMAC = require('../data/gen_imac_missing');
     T.check('ezstart_sampling_rate_minutes', !!tr && tr.cols[0] === 'Time (min)' && tr.rows.length === 4 && Math.abs(tr.rows[1][0] - 1/120) < 1e-12 && JSON.stringify(tr.rows[0].slice(1)) === JSON.stringify([1, 10]), JSON.stringify(tr && {cols: tr.cols, rows: tr.rows}));
   });
 
+  /* #2015: a two-channel EZStart .asc writes one value per channel on its header lines (Sampling Rate:\t2.0\t2.0\tHz).
+     Main did not recognise it, read the 4 two-number header lines as data and drew a 2-point trace. */
+  await T.t('ezstart_two_channel_asc', async () => {
+    await p.reload(); await h.wait(500);
+    await h.newProject('EZStart two channels');
+    await p.locator('#toast').evaluate(e => e.replaceChildren()).catch(() => {});
+    const n = 1200, ch = c => Array.from({length: n}, (_, i) => String(Math.round((c ? 300 : 800) * Math.exp(-0.5 * ((i - (c ? 500 : 700)) / 40) ** 2) + (i % 7) - 3)));
+    const content = ['Version:\t3', 'Maxchannels:\t2', 'Sample ID:\tsynthetic_2ch', 'Acquisition Date and Time:\t1/2/2026 10:00:00 AM',
+      'Sampling Rate:\t2.000000\t2.000000\tHz', `Total Data Points:\t${n}\t${n}\tPts.`, 'X Axis Title:\tSeconds\tSeconds', 'Y Axis Title:\tmVolts\tmVolts',
+      'X Axis Multiplier:\t1.000000\t1.000000', 'Y Axis Multiplier:\t0.001\t0.001', ...ch(0), ...ch(1)].join('\r\n') + '\r\n';
+    await p.setInputFiles('#file', {name: 'ezstart_2ch.asc', mimeType: 'text/plain', buffer: Buffer.from(content)});
+    await h.wait(900);
+    const toasts = (await h.toasts()).join(' | ');
+    T.check('ezstart_two_channel/toast-min', /Loaded \d+ traces?/i.test(toasts) && /\bmin\b/.test(toasts), toasts);
+    const svg = await h.exportSvg(), longest = Math.max(0, ...[...svg.matchAll(/<path\b[^>]*\sd="([^"]*)"/g)].map(m => (m[1].match(/-?\d*\.?\d+(?:e[-+]?\d+)?/gi) || []).length / 2));
+    T.check('ezstart_two_channel/svg-trace-points', longest > 100, `longest path has ${longest} points`);
+  });
+
 
   await T.t('leading_id_csv_axis_selection', async () => {
     await p.reload();
