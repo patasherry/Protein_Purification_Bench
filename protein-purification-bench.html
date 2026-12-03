@@ -1221,7 +1221,7 @@ button,input,select,textarea{font-family:inherit}
           </div>
           <label class="check"><input type="checkbox" id="pr-expr" data-prep="expr">Expression panel</label>
         </details>
-        <datalist id="dl-exstore"><option value="frozen at −80 °C"><option value="lysed the same day"></datalist>
+        <datalist id="dl-exstore"><option value="flash-frozen in liquid nitrogen, stored at −80 °C"><option value="stored at −80 °C"><option value="frozen at −80 °C"><option value="lysed the same day"></datalist>
       </details>
       <details class="sub" data-sub="plys" open><summary>Lysis and clarification</summary>
         <div class="row">
@@ -1301,7 +1301,7 @@ button,input,select,textarea{font-family:inherit}
           </div>
           <label class="f">Buffer or detail<input type="text" id="btw-note" data-btw="note" placeholder="e.g. into 20 mM Tris pH 8.0, 50 mM NaCl"></label>
         </details>
-        <datalist id="dl-device"><option value="Amicon Ultra-15"><option value="Amicon Ultra-4"><option value="Amicon Ultra-0.5"><option value="Vivaspin 20"><option value="PD-10 desalting column"><option value="0.22 µm syringe filter"></datalist>
+        <datalist id="dl-device"><option value="Amicon Ultra"><option value="Amicon Ultra-15"><option value="Amicon Ultra-4"><option value="Amicon Ultra-0.5"><option value="Vivaspin 20"><option value="HiPrep 26/10 Desalting"><option value="PD-10 desalting column"><option value="0.22 µm spin filter"><option value="0.22 µm syringe filter"></datalist>
       </details>
       <details class="sub" data-sub="pfin" open><summary>Final sample and quality</summary>
         <div class="row3">
@@ -1318,10 +1318,10 @@ button,input,select,textarea{font-family:inherit}
           <label class="check"><input type="checkbox" id="pr-finPanel" data-prep="finPanel">Final sample panel</label>
         </details>
       </details>
-      <datalist id="dl-protease"><option value="Ulp1"><option value="SUMO protease"><option value="TEV"><option value="3C (PreScission)"><option value="thrombin"><option value="enterokinase"><option value="factor Xa"></datalist>
+      <datalist id="dl-protease"><option value="Ulp1"><option value="SUMO protease"><option value="TEV"><option value="HRV 3C"><option value="3C (PreScission)"><option value="thrombin"><option value="enterokinase"><option value="factor Xa"></datalist>
       <datalist id="dl-strain"><option value="BL21(DE3)"><option value="Rosetta 2(DE3)"><option value="BL21(DE3) pLysS"><option value="C41(DE3)"><option value="Lemo21(DE3)"><option value="ArcticExpress(DE3)"><option value="SHuffle T7"></datalist>
-      <datalist id="dl-medium"><option value="LB"><option value="TB"><option value="2xYT"><option value="ZYP-5052 autoinduction"><option value="M9 minimal"></datalist>
-      <datalist id="dl-lysis"><option value="Sonication"><option value="Microfluidizer"><option value="French press"><option value="Lysozyme and sonication"><option value="BugBuster"></datalist>
+      <datalist id="dl-medium"><option value="LB"><option value="TB"><option value="2xYT"><option value="ZYM-5052 autoinduction"><option value="ZYP-5052 autoinduction"><option value="M9 minimal"></datalist>
+      <datalist id="dl-lysis"><option value="Sonication"><option value="High-pressure homogenizer"><option value="Microfluidizer"><option value="French press"><option value="Lysozyme and sonication"><option value="BugBuster"></datalist>
       <p class="hint">A gel with lanes labelled U and I (uninduced, induced), plus S, P or time points, is shown as the expression gel. Pick Expression or Lysis for any lane in the gel's lane list.</p>
       <p class="hint">From a GenBank file the tool finds the ORF, its promoter, RBS and terminator, splits the tag at the protease site and checks the ORF against the Protein section. SnapGene and Benchling both export GenBank (.gb).</p>
       <p class="hint">With the culture volume set, the summary table gives the yield per liter, and per gram of cells when the cell mass is set.</p>

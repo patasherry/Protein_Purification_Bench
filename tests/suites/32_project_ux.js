@@ -87,6 +87,22 @@ const SYN_PDB = [
       mwco: (document.querySelector('#btw-mwco') || {}).value
     }));
     T.check('conc_quick.applies_preset', vals.dev === 'Amicon Ultra' && vals.mwco === '10', JSON.stringify(vals));
+
+    /* #2001: a value a quick fill writes must be offered by that field's own datalist,
+       or the box autocompletes to nothing the next time it is typed in. */
+    const sug = await p.evaluate(() => {
+      const bad = [];
+      document.querySelectorAll('input[list]').forEach(el => {
+        const v = String(el.value || '').trim();
+        if (!v) return;
+        const dl = document.getElementById(el.getAttribute('list'));
+        if (!dl) return;
+        const os = [...dl.querySelectorAll('option')].map(o => o.value);
+        if (!os.includes(v)) bad.push({id: el.id, list: el.getAttribute('list'), value: v});
+      });
+      return bad;
+    });
+    T.check('conc_quick.filled_values_are_suggested', sug.length === 0, JSON.stringify(sug));
   });
 
   await T.t('nd_toast', async () => {
