@@ -3486,7 +3486,11 @@ function autoIntegrate(run){
     /* overlapping regions, or neighbours whose valley never returns near baseline, share the valley as their boundary */
     if (regs[k].l < regs[k-1].r || ys[m] - mn > 0.05*range) { regs[k-1].r = m; regs[k].l = m; }
   }
-  const keep = regs.filter(g => g.r - g.l > 3).slice(0, 12);
+  /* trapezoid areas (#2014): a region with no area above its own line is not a peak (an SEC shoulder on a falling flank, whose region starts at
+     the shoulder itself): it goes back to the neighbour it was split from, or is dropped. The Gaussian fit shares one baseline, so it keeps them */
+  const keep = []; regs.filter(g => g.r - g.l > 3).forEach(g => { const q = opt.intMethod === 'gauss' ? null : integrateRegion(xs, ys, xs[g.l], xs[g.r], opt.intBase), p = keep[keep.length - 1];
+    if (!q || q.area > 0) keep.push(g); else if (p && p.r === g.l) p.r = g.r; });
+  keep.splice(12);
   run.integ = (run.integ || []).filter(r => !r.auto).concat(keep.map(g => ({a: xs[g.l], b: xs[g.r], auto: true})));
   return keep.length;
 }
@@ -9367,7 +9371,7 @@ function renderIntTable(run){
     return `<tr${tiny ? ' class="xrow" title="A fitted component with under 1% of the area"' : si.extrap ? ' title="Outside the range of your standards, so the size is an extrapolation"' : ''}><td><span class="sw" style="background:${esc(run.color)};opacity:.45"></span>${r.name}</td>
       <td><input type="number" step="0.01" id="ia${k}" data-ri="${ri}" data-rk="a" value="${esc(fmt(r.a, 2))}" aria-label="${r.name} start"></td>
       <td><input type="number" step="0.01" id="ib${k}" data-ri="${ri}" data-rk="b" value="${esc(fmt(r.b, 2))}" aria-label="${r.name} end"></td>
-      <td${lowR2 ? ` class="warnc" title="Fit R² = ${fmt(r.r2, 3)} (< 0.96): symmetric Gaussian center (${fmt(r.apex, 2)} ${u}) shifts from empirical apex (${fmt(r.empApex ?? r.apex, 2)} ${u})"` : ''}>${fmt(r.apex, 2)}</td>${hasKav ? `<td>${si.kav == null ? '' : fmt(si.kav, 3)}</td>` : ''}${hasMw ? `<td>${mwCell}</td>` : ''}${hasOl ? `<td>${olCell}</td>` : ''}<td>${fmtAuto(r.height)}</td><td>${r.fwhm == null ? '—' : fmt(r.fwhm, 2)}</td><td>${fmtAuto(r.area)}</td><td>${r.pct == null ? '' : fmt(r.pct, 1)}</td>
+      <td${lowR2 ? ` class="warnc" title="Fit R² = ${fmt(r.r2, 3)} (< 0.96): symmetric Gaussian center (${fmt(r.apex, 2)} ${u}) shifts from empirical apex (${fmt(r.empApex ?? r.apex, 2)} ${u})"` : ''}>${fmt(r.apex, 2)}</td>${hasKav ? `<td>${si.kav == null ? '' : fmt(si.kav, 3)}</td>` : ''}${hasMw ? `<td>${mwCell}</td>` : ''}${hasOl ? `<td>${olCell}</td>` : ''}<td>${fmtAuto(Math.abs(r.height) < 1e-9 ? 0 : r.height)}</td><td>${r.fwhm == null ? '—' : fmt(r.fwhm, 2)}</td><td>${fmtAuto(r.area)}</td><td>${r.pct == null ? '' : fmt(r.pct, 1)}</td>
       ${hasMg ? `<td${flat && r.mg != null ? ' class="warnc" title="The peak top is flat, so the UV detector was probably saturated: this mass is a lower bound. Dilute the load or use a shorter path length"' : r.scaled && r.mg != null ? ' title="Peak mass rescaled using the pool NanoDrop mass (concentration × measured volume)"' : ''}>${r.mg == null ? '' : (flat ? '≥' : r.scaled ? '≈' : '') + fmt(r.mg, 2)}</td>` : ''}${hasTheo ? `<td>${theoCell(r.theoMass, r.ndMass)}</td>` : ''}${rat ? `<td>${ratAt(r)}</td>` : ''}<td>${r.as == null ? '—' : fmt(r.as, 2)}</td><td>${r.tf == null ? '—' : fmt(r.tf, 2)}</td><td>${r.plates == null ? '—' : r.plates}</td><td>${r.rs == null ? '—' : fmt(r.rs, 2)}</td>${gs ? `<td${r.r2 != null && r.r2 < 0.98 ? ' class="warnc" title="Below 0.98, so one Gaussian may not describe this peak. Split it, or use trapezoid areas"' : ''}>${r.r2 == null ? '' : fmt(r.r2, 3)}</td>` : ''}<td><button type="button" class="xbtn" data-rdel="${ri}" aria-label="Remove ${r.name}">×</button></td></tr>`; }).join('');
   const blank = n => '<td></td>'.repeat(n);
   const poolTheo = pool ? theoPeakMass(pool.area, run) : null, poolNdUg = pool && pool.measured && pool.mg != null ? pool.mg * 1000 : null;

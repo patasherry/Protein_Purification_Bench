@@ -919,6 +919,25 @@ async function intClearUndoTest() {
   }
 }
 
+// #2014: an auto-detected SEC shoulder is a region of its own with a positive area. Synthetic UNICORN SEC run (Superdex 200 Increase in the
+// file name): a main peak (100 mAU at 14 mL, sigma 0.6 mL) and a 30% shoulder 2.5 sigma later (30 mAU at 15.5 mL), baseline 0.
+// Trapezoid areas, Detect peaks: every Area and % of regions is 0 or more, and every Ve lies strictly between its Start and End.
+async function secShoulderRegion() {
+  const g = (x, c, s, hh) => hh*Math.exp(-0.5*((x - c)/s)**2), rows = ['Chrom.1,,Chrom.1,', 'UV,,Fraction,', 'ml,mAU,ml,Fraction'];
+  for (let i = 0; i <= 1200; i++) { const x = i*0.02, f = i % 50 === 0 && i > 0 ? `${x.toFixed(4)},F${i/50}` : ','; rows.push(`${x.toFixed(4)},${(g(x, 14, 0.6, 100) + g(x, 15.5, 0.6, 30)).toFixed(3)},${f}`); }
+  const {p, errs, close} = await open(), h = H(p);
+  try {
+    await h.newProject('SEC shoulder');
+    await h.addRun({name: 'sec_Superdex 200 Increase 10-300 GL shoulder.csv', mimeType: 'text/csv', buffer: Buffer.from(rows.join('\r\n') + '\r\n')});
+    await setOpt(p, 'o-intMethod', 'trap'); await h.wait(300); await detect(p);
+    const t = await h.peakTable(), head = t[0] || [], ip = head.findIndex(c => /^% of regions/.test(c)), {rows: rs} = await peaks(p, h);
+    const pct = t.slice(1).filter(r => /^P\d+$/.test(r[0] || '')).map(r => num(r[ip])), info = JSON.stringify(t.slice(0, 6));
+    T.check('sec_shoulder/regions-found', rs.length >= 1, info);
+    T.check('sec_shoulder/areas-non-negative', rs.length >= 1 && rs.every(r => r.area >= 0) && pct.every(v => !(v < 0)), info);
+    T.check('sec_shoulder/ve-inside-region', rs.length >= 1 && rs.every(r => r.ve > r.a && r.ve < r.b), info);
+  } finally { T.check('sec_shoulder/no-page-errors', !errs.length, errs.join(' | ')); await close(); }
+}
+
 (async () => {
   await T.t('overlap', overlap);
   await T.t('axis_tick_collision', axisTickCollision);
@@ -934,5 +953,6 @@ async function intClearUndoTest() {
   await T.t('seq_derived_peak_mass_and_wl_guard', seqDerivedPeakMassAndWlGuard);
   await T.t('suitability_and_dual_uv_and_sec_axis', suitabilityAndDualUvAndSecAxis);
   await T.t('int_clear_undo', intClearUndoTest);
+  await T.t('sec_shoulder_region', secShoulderRegion);
   T.done();
 })();
