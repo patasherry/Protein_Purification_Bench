@@ -919,6 +919,33 @@ async function intClearUndoTest() {
   }
 }
 
+// #2038: overlay peak Height and Area come from the measured trace, not the display. Two Gaussians (100 mAU at 10 min, sigma 0.2;
+// 30 mAU at 13 min, sigma 0.3) have analytic areas 50.13 and 22.56 mAU·min; the trace's Y scale, Normalize and X min must not move them.
+async function overlayDisplayInvariant() {
+  const {p, errs, close} = await open(), h = H(p);
+  const tbl = () => p.evaluate(() => [...document.getElementById('intTable').rows].slice(1).map(r => [...r.cells].map(c => c.textContent.trim())).filter(r => r.length >= 6));
+  const setSel = (sel, v) => p.evaluate(([sel, v]) => { const e = document.querySelector(sel); if (!e) return false; if (e.type === 'checkbox') e.checked = v; else e.value = v; e.dispatchEvent(new Event('input', {bubbles: true})); e.dispatchEvent(new Event('change', {bubbles: true})); return true; }, [sel, v]);
+  const near = (v, ref) => Math.abs(v - ref) / ref <= 0.03;
+  try {
+    await p.click('#homeQuick'); await h.wait(800);
+    let csv = 'Time (min),Absorbance (mAU)\n'; for (let i = 0; i <= 2000; i++) { const x = i/100; csv += x.toFixed(2) + ',' + (100*Math.exp(-0.5*((x-10)/0.2)**2) + 30*Math.exp(-0.5*((x-13)/0.3)**2)).toFixed(5) + '\n'; }
+    await p.setInputFiles('#file', {name: 'ov_scale.csv', mimeType: 'text/csv', buffer: Buffer.from(csv)}); await h.wait(800);
+    await p.evaluate(() => document.getElementById('intAuto').click()); await h.wait(800);
+    const base = await tbl(), b1 = base.find(r => r[1] === 'P1');
+    T.check('overlay_display/defaults', !!b1 && near(num(b1[4]), 50.13) && near(num(b1[3]), 100), JSON.stringify(base));
+    await setSel('.trace:not(.run) [data-k=scale]', '2'); await h.wait(600);
+    const sc = await tbl(), s1 = sc.find(r => r[1] === 'P1'), s2 = sc.find(r => r[1] === 'P2');
+    T.check('overlay_display/yscale-area', !!s1 && near(num(s1[4]), 50.13) && !!s2 && near(num(s2[4]), 22.56), 'Y scale 2: ' + JSON.stringify(sc));
+    T.check('overlay_display/yscale-height', !!s1 && near(num(s1[3]), 100) && !!s2 && near(num(s2[3]), 30), 'Y scale 2: ' + JSON.stringify(sc));
+    await setSel('.trace:not(.run) [data-k=scale]', '1'); await setSel('#o-normalize', true); await h.wait(600);
+    const nm = await tbl(), n1 = nm.find(r => r[1] === 'P1');
+    T.check('overlay_display/normalize-area', !!n1 && near(num(n1[4]), 50.13) && near(num(n1[3]), 100), 'Normalize: ' + JSON.stringify(nm));
+    await setSel('#o-normalize', false); await setSel('#o-xmin', '11'); await h.wait(600);
+    const xm = await tbl();
+    T.check('overlay_display/xmin-keeps-name-and-pct', xm.length === 1 && xm[0][1] === 'P2' && near(num(xm[0][4]), 22.56) && Math.abs(num(xm[0][5]) - 31.0) <= 0.5, 'X min 11: ' + JSON.stringify(xm));
+  } finally { T.check('overlay_display/no-page-errors', !errs.length, errs.join(' | ')); await close(); }
+}
+
 (async () => {
   await T.t('overlap', overlap);
   await T.t('axis_tick_collision', axisTickCollision);
@@ -934,5 +961,6 @@ async function intClearUndoTest() {
   await T.t('seq_derived_peak_mass_and_wl_guard', seqDerivedPeakMassAndWlGuard);
   await T.t('suitability_and_dual_uv_and_sec_axis', suitabilityAndDualUvAndSecAxis);
   await T.t('int_clear_undo', intClearUndoTest);
+  await T.t('overlay_display_invariant', overlayDisplayInvariant);
   T.done();
 })();

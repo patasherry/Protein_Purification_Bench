@@ -2776,10 +2776,15 @@ function processXY(xs, ys, lo, hi, norm, sc, normDen){
   if (sc !== 1) ys = ys.map(v=>v*sc);
   return {xs, ys, normDen: den};
 }
-function processTrace(t, full, normDen){
+function traceXY(t){
   const sh = +t.xshift || 0, rawX = [], rawY = [];
   for (const r of t.rows) { const x = r[t.xc], y = r[t.yc]; if (x != null && y != null && isFinite(x) && isFinite(y)) { rawX.push(x + sh); rawY.push(y); } }
-  const {xs, ys} = cleanXY(rawX, rawY);
+  return cleanXY(rawX, rawY);
+}
+/* the whole trace as measured (x shift, smoothing and figure baseline only): peak areas and heights never follow the Y scale, normalization or x range (#2038) */
+const traceFull = t => { const {xs, ys} = traceXY(t); return processXY(xs, ys, -Infinity, Infinity, false, 1); };
+function processTrace(t, full, normDen){
+  const {xs, ys} = traceXY(t);
   const lo = full ? -Infinity : numOr(opt.xmin, -Infinity), hi = full ? Infinity : numOr(opt.xmax, Infinity), sc = numOr(t.scale, 1);
   return arguments.length >= 3 ? processXY(xs, ys, lo, hi, opt.normalize, sc, normDen) : processXY(xs, ys, lo, hi, opt.normalize, sc);
 }
@@ -9306,8 +9311,8 @@ function peakRatio260(dual, r){
 function overlayPeakRows(){
   const dec = numOr(opt.peakDec, 2), out = [];
   traces.filter(t => t.visible && t.peaks && t.peaks.length).forEach(t => {
-    const pt = processTrace(t); if (pt.xs.length < 2) return;
-    const sh = +t.xshift || 0, pks = t.peaks.slice().sort((a, b) => a.x - b.x).map((pk, idx) => ({pk, xx: pk.x + sh, idx})).filter(q => q.xx >= pt.xs[0] && q.xx <= pt.xs[pt.xs.length - 1]);
+    const pt = traceFull(t); if (pt.xs.length < 2) return;
+    const sh = +t.xshift || 0, lo = Math.max(pt.xs[0], numOr(opt.xmin, -Infinity)), hi = Math.min(pt.xs[pt.xs.length - 1], numOr(opt.xmax, Infinity)), pks = t.peaks.slice().sort((a, b) => a.x - b.x).map((pk, idx) => ({pk, xx: pk.x + sh, idx})).filter(q => q.xx >= pt.xs[0] && q.xx <= pt.xs[pt.xs.length - 1]);
     if (!pks.length) return;
     const items = pks.map(q => Object.assign(q, {im: peakApex(pt.xs, pt.ys, q.xx)}));
     const bound = (im, dir, stop) => { let j = im, m = im; for (;;) { const nj = j + dir; if (nj < 0 || nj >= pt.xs.length || (stop !== undefined && (dir < 0 ? nj <= stop : nj >= stop))) break; j = nj; if (pt.ys[j] <= pt.ys[m]) m = j; else if (pt.ys[im] - pt.ys[m] > 0 && pt.ys[j] - pt.ys[m] > 0.03 * (pt.ys[im] - pt.ys[m])) break; } return m; };
@@ -9317,10 +9322,11 @@ function overlayPeakRows(){
       if (k < items.length - 1) { let v = it.im; for (let j = it.im; j <= items[k + 1].im; j++) if (pt.ys[j] < pt.ys[v]) v = j; if (r > v) r = v; }
       const reg = r > l ? integrateRegion(pt.xs, pt.ys, pt.xs[l], pt.xs[r], opt.intBase) : null;
       const area = reg ? Math.max(0, reg.area) : 0, height = reg ? reg.height : pt.ys[it.im];
-      return {trace: t, peak: it.pk.label || ('P' + (k + 1)), rt: fmt(pt.xs[it.im], dec), height, area};
+      return {trace: t, peak: it.pk.label || ('P' + (k + 1)), rt: fmt(pt.xs[it.im], dec), height, area, xx: it.xx};
     });
     const tot = tRows.reduce((s, q) => s + q.area, 0);
-    tRows.forEach(q => { q.pct = tot > 0 ? 100 * q.area / tot : null; out.push(q); });
+    /* the x range only decides which peaks are listed; names, areas and % Area are those of the whole trace */
+    tRows.forEach(q => { q.pct = tot > 0 ? 100 * q.area / tot : null; if (q.xx >= lo && q.xx <= hi) out.push(q); });
   });
   return out;
 }
