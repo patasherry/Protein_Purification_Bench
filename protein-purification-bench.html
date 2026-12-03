@@ -1201,7 +1201,9 @@ button,input,select,textarea{font-family:inherit}
             <button type="button" class="btn quiet" id="odExportCsvBtn">Export CSV</button>
             <button type="button" class="btn quiet" id="odFigBtn" hidden>Show in figure</button>
           </div>
+          <label class="check"><input type="checkbox" id="odSubBlank">Raw readings include the blank (plate reader)</label>
           <p class="hint" id="odLinkSummary"></p>
+          <p class="hint warnc" id="odWarn" role="status" hidden></p>
           <div id="odGrowthPlot"></div>
           <div id="odSpecPlot" hidden></div>
           <div id="odTableWrap" hidden>
@@ -6631,29 +6633,57 @@ function canonClones(pr){
 const selClone = () => (prep.clones || []).find(c => c.id === prep.selectedCloneId && c.status !== 'failed') || null;
 const OD_MARKERS = [['inoculation', 'Inoculation'], ['induction', 'Induction'], ['temp_shift', 'Temp. shift'], ['sampling', 'Sampling'], ['harvest', 'Harvest']];
 function normOdMarker(v){ const s = String(v == null ? '' : v).trim().toLowerCase(); return !s ? '' : /^inoc/.test(s) ? 'inoculation' : /^induc/.test(s) ? 'induction' : /temp|shift/.test(s) ? 'temp_shift' : /^sampl/.test(s) ? 'sampling' : /^harv/.test(s) ? 'harvest' : ''; }
-function normalizeGrowthRow(r, idx){
+function odBlankNum(b){
+  if (b == null || typeof b === 'boolean' || typeof b === 'object') return null;
+  const raw = String(b).trim();
+  if (!raw || !/^[+-]?(?:\d+(?:[.,]\d*)?|[.,]\d+)(?:e[+-]?\d+)?$/i.test(raw)) return null;
+  const n = Number(raw.replace(',', '.'));
+  return Number.isFinite(n) ? n : null;
+}
+function calcGrowthOd(rawOd, dilution, blank, subBlank){
+  if (rawOd == null || !isFinite(+rawOd)) return null;
+  const dil = dilution == null || !isFinite(+dilution) || +dilution <= 0 ? 1 : +dilution;
+  const b = subBlank ? odBlankNum(blank) : null;
+  return +(((+rawOd) - (b != null ? b : 0)) * dil).toFixed(6);
+}
+function rowCorrectedOd(r, subBlank){
+  const raw = r.rawOd, dil = r.dilution == null || !isFinite(+r.dilution) || +r.dilution <= 0 ? 1 : +r.dilution;
+  const fc = r.fileCorrectedOd != null && isFinite(+r.fileCorrectedOd) ? +r.fileCorrectedOd : null;
+  if (raw == null || !isFinite(+raw)) return fc != null ? +fc.toFixed(6) : null;
+  const b = subBlank ? odBlankNum(r.blank) : null;
+  if (b != null) return +(((+raw) - b) * dil).toFixed(6);
+  if (fc != null) return +fc.toFixed(6);
+  return +((+raw) * dil).toFixed(6);
+}
+function normalizeGrowthRow(r, idx, subBlank){
   const o = r && typeof r === 'object' && !Array.isArray(r) ? r : {};
-  const id = String(o.id != null && String(o.id).trim() !== '' ? o.id : ('gr' + (idx + 1) + '_' + Date.now().toString(36)));
-  const timestamp = String(o.timestamp != null ? o.timestamp : (o.time != null ? o.time : ''));
-  const elRaw = o.elapsed === '' || o.elapsed == null || !isFinite(+o.elapsed) ? null : +o.elapsed;
+  const strIn = v => v == null || typeof v === 'object' || typeof v === 'boolean' ? '' : String(v);
+  const id = String(o.id != null && typeof o.id !== 'object' && typeof o.id !== 'boolean' && String(o.id).trim() !== '' ? o.id : ('gr' + (idx + 1) + '_' + Date.now().toString(36)));
+  const timestamp = strIn(o.timestamp != null ? o.timestamp : o.time);
+  const isNumIn = v => v !== '' && v != null && typeof v !== 'boolean' && typeof v !== 'object' && isFinite(+v);
+  const elRaw = !isNumIn(o.elapsed) ? null : +o.elapsed;
   const dilRaw = o.dilution !== undefined ? o.dilution : o.dil;
-  const dilution = dilRaw === '' || dilRaw == null || !isFinite(+dilRaw) || +dilRaw <= 0 ? 1 : +dilRaw;
-  const rawIn = o.rawOd === '' || o.rawOd == null || !isFinite(+o.rawOd) ? null : +o.rawOd;
+  const dilution = !isNumIn(dilRaw) || +dilRaw <= 0 ? 1 : +dilRaw;
+  const rawIn = !isNumIn(o.rawOd) ? null : +o.rawOd;
+  const fileCorrectedOd = !isNumIn(o.fileCorrectedOd) ? null : +(+o.fileCorrectedOd).toFixed(6);
   const corrIn = o.correctedOd !== undefined ? o.correctedOd : o.od;
-  const corrFb = corrIn === '' || corrIn == null || !isFinite(+corrIn) ? null : +corrIn;
-  const rawOd = rawIn != null ? rawIn : (corrFb != null ? +(corrFb / dilution).toFixed(6) : null);
-  const correctedOd = rawOd != null ? +(rawOd * dilution).toFixed(6) : null;
+  const corrFb = !isNumIn(corrIn) ? null : +corrIn;
+  const rawOd = rawIn;
+  const effFileCorr = fileCorrectedOd != null ? fileCorrectedOd : (rawIn == null && corrFb != null ? +corrFb.toFixed(6) : null);
+  const blank = strIn(o.blank);
+  const correctedOd = rowCorrectedOd({rawOd, dilution, blank, fileCorrectedOd: effFileCorr}, !!subBlank);
   const sp = o.spec && typeof o.spec === 'object' && Array.isArray(o.spec.wl) && Array.isArray(o.spec.ab) && o.spec.wl.length >= 2 && o.spec.wl.length === o.spec.ab.length
     ? {wl: o.spec.wl.map(Number).filter(isFinite), ab: o.spec.ab.map(Number).filter(isFinite)} : null;
   const spec = sp && sp.wl.length >= 2 && sp.wl.length === sp.ab.length ? sp : null;
-  const marker = normOdMarker(o.marker);
-  return {id, timestamp, elapsed: elRaw, cultureId: String(o.cultureId == null ? '' : o.cultureId), rawOd, dilution, correctedOd, blank: String(o.blank == null ? '' : o.blank), instrument: String(o.instrument == null ? '' : o.instrument), operator: String(o.operator == null ? '' : o.operator), marker, harvestLink: marker === 'harvest' || !!o.harvestLink, notes: String(o.notes == null ? '' : o.notes), spec};
+  const marker = normOdMarker(strIn(o.marker));
+  return {id, timestamp, elapsed: elRaw, cultureId: strIn(o.cultureId), rawOd, dilution, correctedOd, fileCorrectedOd: effFileCorr, blank, instrument: strIn(o.instrument), operator: strIn(o.operator), marker, harvestLink: marker === 'harvest' || o.harvestLink === true || o.harvestLink === 'true' || o.harvestLink === 1, notes: strIn(o.notes), spec};
 }
 function canonGrowth(pr){
   if (!pr || typeof pr !== 'object') return pr;
+  pr.growthSubBlank = pr.growthSubBlank === true || pr.growthSubBlank === 'true' || pr.growthSubBlank === 1;
   const raw = Array.isArray(pr.growth) ? pr.growth : Array.isArray(pr.odReadings) ? pr.odReadings : [];
   const seen = new Set();
-  pr.growth = raw.filter(x => x && typeof x === 'object' && !Array.isArray(x)).map((x, i) => { const r = normalizeGrowthRow(x, i); if (seen.has(r.id)) r.id = r.id + '_' + (i + 1); seen.add(r.id); return r; });
+  pr.growth = raw.filter(x => x && typeof x === 'object' && !Array.isArray(x)).map((x, i) => { const r = normalizeGrowthRow(x, i, pr.growthSubBlank); if (seen.has(r.id)) r.id = r.id + '_' + (i + 1); seen.add(r.id); return r; });
   return pr;
 }
 const PREP_DEF = {on: true, construct: true, transform: false, expr: true, lysis: true, finPanel: false, structPanel: false, structPos: 'end', structWfW: 1, name: '', backbone: '', promoter: 'T7', resist: '', strain: '', medium: '', cultureL: '', od: '', inducer: '', temp: '', time: '', pellet: '', lysMethod: '', lysBuffer: '', clarify: '', lysVol: '', lysLanes: false, indKind: 'IPTG', gb: null,
@@ -6662,7 +6692,7 @@ const PREP_DEF = {on: true, construct: true, transform: false, expr: true, lysis
   constructs: [], primers: [], parentConstructId: null, derivedConstructIds: [],
   cMethod: 'plasmid', cEnz: '', cOverlap: '', cRecomb: '', cDetails: { digest: {}, overlap: {}, recomb: {} },
   /* the cloning workflow (#1402). includeCloning is deliberately not here: CL() sets it, so a project saved before it existed is migrated from its records */
-  cloning: {type: '', tpl: '', stages: [], ext: {src: '', ver: '', note: ''}}};
+  cloning: {type: '', tpl: '', stages: [], ext: {src: '', ver: '', note: ''}}, growthSubBlank: false};
 let prep = JSON.parse(JSON.stringify(PREP_DEF));
 const PREP_LANE = ['expr', 'lysis', 'cleave'], PREP_NAME = {construct: 'Construct', transform: 'Transformation', expr: 'Expression', lysis: 'Lysis', cleave: 'Dialysis and cleavage', final: 'Final sample', struct: 'Protein structure'}, prepObj = {};
 const hasTxt = v => String(v == null ? '' : v).trim() !== '';
@@ -10444,8 +10474,49 @@ function renderGrowthPlots(){
     sBox.innerHTML = spSvg;
   }
 }
+function growthCorrDiffPct(r, subBlank){
+  if (!r || r.fileCorrectedOd == null || !isFinite(+r.fileCorrectedOd) || (subBlank && odBlankNum(r.blank) != null) || r.rawOd == null || !isFinite(+r.rawOd)) return null;
+  const fc = +r.fileCorrectedOd, rc = calcGrowthOd(r.rawOd, r.dilution, r.blank, false);
+  if (rc == null) return null;
+  const diff = Math.abs(fc - rc);
+  if (diff <= 1e-6) return 0;
+  if (Math.abs(rc) > 1e-9) return diff > Math.abs(rc) * 0.05 + 1e-9 ? (diff / Math.abs(rc)) * 100 : 0;
+  return 100;
+}
+function renderGrowthWarnings(){
+  const el = $('#odWarn'); if (!el) return;
+  const list = Array.isArray(prep.growth) ? prep.growth : [], sub = !!prep.growthSubBlank;
+  const hi = list.filter(r => r && r.rawOd != null && isFinite(+r.rawOd) && +r.rawOd > 1);
+  const disc = list.map(r => ({r, pct: growthCorrDiffPct(r, sub)})).filter(x => x.pct && x.pct > 5);
+  const fmtOdHi = v => { const n = +v; if (n > 1 && n < 1.000001) return String(n); const s = n.toFixed(6).replace(/0+$/, '').replace(/\.$/, ''), d = s.includes('.') ? s.length - s.indexOf('.') - 1 : 0; return d < 2 && Math.abs(n) < 10 ? n.toFixed(2) : s; };
+  const fmtPct = p => p < 5.005 ? String(+p.toFixed(6)) : p < 5.05 ? p.toFixed(2) : p < 9.95 ? p.toFixed(1) : String(Math.round(p));
+  const msgs = [];
+  if (hi.length) {
+    const vals = hi.slice(0, 3).map(r => fmtOdHi(r.rawOd)).join(', ') + (hi.length > 3 ? ', …' : '');
+    msgs.push(`Raw OD600 above 1.0 (${vals}) is outside the typical spectrophotometer linear range, check dilution.`);
+  }
+  if (disc.length) {
+    const x0 = disc[0], fcNum = +x0.r.fileCorrectedOd, rcNum = calcGrowthOd(x0.r.rawOd, x0.r.dilution, x0.r.blank, false);
+    let dec = 3; while (dec < 6 && fcNum.toFixed(dec) === rcNum.toFixed(dec)) dec++;
+    const fc = fcNum.toFixed(dec), rc = rcNum.toFixed(dec);
+    msgs.push(disc.length === 1
+      ? `Imported Corrected OD600 (${fc}) differs by more than 5% (${fmtPct(x0.pct)}%) from raw × dilution (${rc}), keeping file value.`
+      : `${disc.length} imported Corrected OD600 values differ by more than 5% from raw × dilution (e.g. ${fc} vs ${rc}), keeping file values.`);
+  }
+  el.textContent = msgs.join(' ');
+  el.hidden = !msgs.length;
+  document.querySelectorAll('#odTableBody tr').forEach(tr => {
+    const r = list.find(x => x.id === tr.dataset.odId); if (!r) return;
+    const rawHi = r.rawOd != null && isFinite(+r.rawOd) && +r.rawOd > 1;
+    const dp = growthCorrDiffPct(r, sub), hasDisc = !!(dp && dp > 5);
+    const inp = tr.querySelector('[data-od="rawOd"]'), cell = tr.querySelector('.od-corr');
+    if (inp) { inp.style.borderColor = rawHi ? 'var(--warn)' : ''; inp.title = rawHi ? 'Raw OD600 above 1.0 (outside typical linear range)' : ''; }
+    if (cell) { cell.style.color = hasDisc ? 'var(--warn)' : ''; cell.title = hasDisc ? `Imported Corrected (${(+r.fileCorrectedOd).toFixed(3)}) differs by ${fmtPct(dp)}% from raw × dilution` : ''; }
+  });
+}
 function renderGrowth(forceTable){
   if (!Array.isArray(prep.growth)) prep.growth = [];
+  const sb = $('#odSubBlank'); if (sb && sb.checked !== !!prep.growthSubBlank) sb.checked = !!prep.growthSubBlank;
   const list = prep.growth, wrap = $('#odTableWrap'), body = $('#odTableBody'), dl = $('#dl-od-cultures');
   if (wrap) wrap.hidden = !list.length;
   if (dl) {
@@ -10477,6 +10548,7 @@ function renderGrowth(forceTable){
       if (body._h !== html) { body._h = html; body.innerHTML = html; }
     }
   }
+  renderGrowthWarnings();
   renderGrowthSummary();
   renderGrowthPlots();
 }
@@ -10547,14 +10619,13 @@ function parseGrowthCSV(text){
     const corrCell = cCorr >= 0 ? pNum(cell(cCorr)) : null;
     if (rawOd == null && cOd >= 0) rawOd = pNum(cell(cOd));
     if (rawOd == null && spec600 != null) rawOd = spec600;
-    if (rawOd == null && corrCell != null) rawOd = +(corrCell / dilution).toFixed(6);
-    if (rawOd == null) continue;
+    if (rawOd == null && corrCell == null) continue;
     out.push(normalizeGrowthRow({
       id: nextOdId(), timestamp: ts, elapsed: el, cultureId: cult,
-      rawOd, dilution, correctedOd: +(rawOd * dilution).toFixed(6),
+      rawOd, dilution, correctedOd: corrCell, fileCorrectedOd: corrCell,
       blank: cell(cBlank), instrument: cell(cInst), operator: cell(cOp),
       marker: cell(cMark), notes: cell(cNotes), spec
-    }, out.length));
+    }, out.length, !!prep.growthSubBlank));
   }
   return out;
 }
@@ -10600,7 +10671,7 @@ function parseGrowthNanoDrop(text){
         blank: '', instrument: 'NanoDrop', operator: '',
         marker: normOdMarker(nm), notes: nm,
         spec: wl.length >= 2 ? {wl, ab} : null
-      }, out.length));
+      }, out.length, !!prep.growthSubBlank));
     });
     if (out.length) return out;
   }
@@ -10621,18 +10692,36 @@ function exportGrowthCSV(){
   saveFile(`${safe(prep.name || prep.strain || (PROJ && PROJ.name) || 'expression')}_OD600_growth.csv`, csv);
 }
 function onGrowthEdit(e){
-  const el = e.target, row = el.closest && el.closest('#odTableBody tr');
+  const el = e.target;
+  if (el && el.id === 'odSubBlank') {
+    const on = !!el.checked;
+    if (!!prep.growthSubBlank === on) return;
+    prep.growthSubBlank = on;
+    (prep.growth = Array.isArray(prep.growth) ? prep.growth : []).forEach(r => { if (r) r.correctedOd = rowCorrectedOd(r, on); });
+    syncPrepOdFromGrowth();
+    renderGrowth(true);
+    render();
+    queueSave();
+    return;
+  }
+  const row = el && el.closest && el.closest('#odTableBody tr');
   if (!row || !el.dataset || !el.dataset.od) return;
   const list = prep.growth = Array.isArray(prep.growth) ? prep.growth : [];
   const r = list.find(x => x.id === row.dataset.odId); if (!r) return;
-  const k = el.dataset.od, val = el.value;
+  const k = el.dataset.od, val = el.value, sub = !!prep.growthSubBlank;
   if (k === 'rawOd') {
     r.rawOd = val === '' || !isFinite(+val) ? null : +val;
-    r.correctedOd = r.rawOd == null ? null : +(r.rawOd * (r.dilution || 1)).toFixed(6);
+    r.fileCorrectedOd = null;
+    r.correctedOd = rowCorrectedOd(r, sub);
   } else if (k === 'dilution') {
     const dv = val === '' || !isFinite(+val) || +val <= 0 ? 1 : +val;
     r.dilution = dv;
-    r.correctedOd = r.rawOd == null ? null : +(r.rawOd * dv).toFixed(6);
+    if (r.rawOd != null) r.fileCorrectedOd = null;
+    r.correctedOd = rowCorrectedOd(r, sub);
+  } else if (k === 'blank') {
+    r.blank = val;
+    if (sub && r.rawOd != null) r.fileCorrectedOd = null;
+    r.correctedOd = rowCorrectedOd(r, sub);
   } else if (k === 'elapsed') {
     r.elapsed = val === '' || !isFinite(+val) ? null : +val;
   } else if (k === 'marker') {
@@ -10652,12 +10741,13 @@ function onGrowthEdit(e){
   }
   const cell = row.querySelector('.od-corr');
   if (cell) cell.textContent = r.correctedOd != null && isFinite(+r.correctedOd) ? (+r.correctedOd).toFixed(3) : '—';
-  if (r.marker === 'induction') syncPrepOdFromGrowth();
+  renderGrowthWarnings();
+  if (k === 'rawOd' || k === 'dilution' || k === 'blank' || k === 'marker') syncPrepOdFromGrowth();
   clearTimeout(odRenderT);
   odRenderT = setTimeout(() => {
     renderGrowthSummary();
     renderGrowthPlots();
-    if (curFig() && curFig().id === 'growth') refreshPaperFig();
+    refreshPaperFig();
     queueSave();
   }, 80);
 }
@@ -10680,7 +10770,7 @@ $('#prepPanel').addEventListener('click', e => {
       rawOd: null, dilution: 1, correctedOd: null,
       blank: last ? last.blank : '', instrument: last ? last.instrument : '', operator: last ? last.operator : '',
       marker: '', notes: '', spec: null
-    }, list.length));
+    }, list.length, !!prep.growthSubBlank));
     renderGrowth(true);
     const rows = document.querySelectorAll('#odTableBody tr');
     if (rows.length) { const inp = rows[rows.length - 1].querySelector('[data-od="rawOd"]'); if (inp) inp.focus(); }

@@ -291,5 +291,209 @@ const T = suite('1750_od600_growth');
     }
   });
 
+  await T.t('blank_subtraction_preserved_corrected_and_warnings', async () => {
+    const {p, errs, close} = await open({width: 1280, height: 900}), h = H(p);
+    try {
+      await h.newProject('OD600 Blank & Warnings');
+      await h.step('expr');
+      await h.wait(250);
+
+      await p.fill('#pr-strain', 'BL21(DE3)');
+      await p.dispatchEvent('#pr-strain', 'change');
+      await p.fill('#pr-inducer', '0.5');
+      await p.dispatchEvent('#pr-inducer', 'change');
+      await h.wait(150);
+
+      const subBlankLbl = p.locator('#odGrowthSec label', {hasText: 'Raw readings include the blank (plate reader)'});
+      const subBlankCb = subBlankLbl.locator('input[type="checkbox"]');
+      const hasCb = (await subBlankCb.count()) === 1;
+      const cbDefaultOff = hasCb && (await subBlankLbl.isVisible()) && !(await subBlankCb.isChecked());
+      T.check('od600/sub-blank-checkbox-default-off', cbDefaultOff, `hasCb=${hasCb}`);
+
+      // Import CSV with explicit Corrected OD600 column:
+      // Row 0: rawOd=1.00 (exact 1.00 boundary -> no >1.0 warning), dil=1, Corrected=0.96 (4.0% <= 5% diff -> no >5% warning), Blank="0,05"
+      // Row 1: rawOd=0.55, dil=10, Corrected=5.00 vs 0.55*10=5.50 (9.1% > 5% diff -> preserved 5.000 + discrepancy warning), Blank="0,05"
+      const csv = [
+        'Timestamp,Elapsed (h),Culture ID,Raw OD600,Dilution factor,Corrected OD600,Blank,Instrument,Operator,Marker,Notes',
+        '2026-12-01 09:00,0,Plate Culture,1.00,1,0.96,"0,05",Spark 10M,PS,inoculation,exact 1.0 boundary and 4% diff',
+        '2026-12-01 11:30,2.5,Plate Culture,0.55,10,5.00,"0,05",Spark 10M,PS,induction,file blank-subtracted'
+      ].join('\n');
+      await p.setInputFiles('#odCsvFile', {name: 'synth_plate_corrected.csv', mimeType: 'text/csv', buffer: Buffer.from(csv)});
+      await h.wait(350);
+
+      const readState = () => p.evaluate(() => {
+        const raws = [...document.querySelectorAll('#odTableBody tr [data-od="rawOd"]')].map(e => e.value);
+        const corrs = [...document.querySelectorAll('#odTableBody tr .od-corr')].map(e => e.textContent.trim());
+        const pts = [...document.querySelectorAll('#odGrowthPlot svg[data-chart="od-growth"] circle[data-pt-od]')].map(c => +c.dataset.ptOd);
+        const warnEl = document.querySelector('#odWarn, #odGrowthWarn, [data-od-warn]');
+        const warnText = warnEl && !warnEl.hidden && !!(warnEl.offsetWidth || warnEl.offsetHeight) ? warnEl.textContent.trim() : '';
+        return {
+          raws,
+          corrs,
+          pts,
+          prepOd: document.querySelector('#pr-od')?.value || '',
+          summary: document.querySelector('#odLinkSummary')?.textContent || '',
+          paperText: document.querySelector('#paper svg')?.textContent || '',
+          methods: document.querySelector('#methodsText')?.value || '',
+          warnText
+        };
+      });
+
+      const s1 = await readState();
+      T.check('od600/csv-preserves-file-corrected-and-warns',
+        s1.corrs.length === 2 &&
+        s1.corrs[0] === '0.960' && s1.corrs[1] === '5.000' &&
+        Math.abs(+s1.prepOd - 5) < 0.001 && /Induction OD600 5\.00/.test(s1.summary) &&
+        s1.pts.length === 2 && Math.abs(s1.pts[1] - 5) < 0.001 &&
+        /corrected/i.test(s1.warnText) && /more than 5%/i.test(s1.warnText) && /9\.1%/.test(s1.warnText) && /5\.000/.test(s1.warnText) &&
+        !/0\.960/.test(s1.warnText) && !/above 1\.0/i.test(s1.warnText),
+        JSON.stringify(s1));
+
+      // Add Row 2 with rawOd = 1.25 (> 1.0) and non-numeric blank 'LB', check 1.001 boundary formatting,
+      // then edit rawOd down to 0.80 (<= 1.0, while Row 0 stays at exact 1.00) to clear the > 1.0 warning.
+      await p.click('#odAddBtn');
+      const rows = p.locator('#odTableBody tr');
+      await rows.nth(2).locator('[data-od="elapsed"]').fill('5');
+      await rows.nth(2).locator('[data-od="rawOd"]').fill('1.25');
+      await rows.nth(2).locator('[data-od="dilution"]').fill('4');
+      await rows.nth(2).locator('[data-od="blank"]').fill('LB');
+      await rows.nth(2).locator('[data-od="marker"]').selectOption('harvest');
+      await rows.nth(2).locator('[data-od="marker"]').dispatchEvent('change');
+      await h.wait(250);
+
+      const sHigh = await readState();
+      await p.setViewportSize({width: 390, height: 860});
+      await h.wait(150);
+      const hMobWarn = await h.hScroll();
+      await p.setViewportSize({width: 1280, height: 900});
+      await h.wait(150);
+
+      await rows.nth(2).locator('[data-od="rawOd"]').fill('1.001');
+      await rows.nth(2).locator('[data-od="rawOd"]').dispatchEvent('change');
+      await h.wait(200);
+      const sNearOne = await readState();
+
+      await rows.nth(2).locator('[data-od="rawOd"]').fill('0.80');
+      await rows.nth(2).locator('[data-od="rawOd"]').dispatchEvent('change');
+      await h.wait(250);
+      const sCleared = await readState();
+
+      T.check('od600/raw-above-1-warning-and-boundary',
+        sHigh.corrs[2] === '5.000' && sHigh.pts.length === 3 &&
+        /above 1\.0 \(1\.25\)/i.test(sHigh.warnText) && /linear range/i.test(sHigh.warnText) &&
+        /above 1\.0 \(1\.001\)/i.test(sNearOne.warnText) &&
+        !hMobWarn &&
+        sCleared.corrs[2] === '3.200' &&
+        !/above 1\.0/i.test(sCleared.warnText),
+        JSON.stringify({sHigh, sNearOne, hMobWarn, sCleared}));
+
+      // Ticking checkbox computes (raw - blank) * dilution (comma '0,05' -> 0.05; 'LB' -> non-numeric),
+      // unticking before manual edits restores fileCorrectedOd, and manual edits clear fileCorrectedOd
+      // while keeping #paper SVG and #methodsText synchronized past the 80ms debounce.
+      let sTicked = null, sUntickedRestore = null, sEditedTicked = null, sUntickedAfterEdit = null;
+      if (hasCb) {
+        await subBlankCb.click();
+        await h.wait(250);
+        sTicked = await readState();
+
+        await subBlankCb.click();
+        await h.wait(250);
+        sUntickedRestore = await readState();
+
+        await subBlankCb.click();
+        await h.wait(250);
+
+        // Manually edit dilution on imported Row 1 (10 -> 8, changing induction OD 5 -> 4) and rawOd on Row 0 (1.00 -> 0.65)
+        await rows.nth(1).locator('[data-od="dilution"]').fill('8');
+        await rows.nth(1).locator('[data-od="dilution"]').dispatchEvent('change');
+        await rows.nth(0).locator('[data-od="rawOd"]').fill('0.65');
+        await rows.nth(0).locator('[data-od="rawOd"]').dispatchEvent('change');
+        await h.wait(250);
+        sEditedTicked = await readState();
+
+        // Untick to confirm manually edited rows now compute raw * dilution (0.65 * 1 = 0.650, 0.55 * 8 = 4.400), then re-tick
+        await subBlankCb.click();
+        await h.wait(250);
+        sUntickedAfterEdit = await readState();
+        await subBlankCb.click();
+        await h.wait(250);
+      }
+
+      T.check('od600/sub-blank-comma-text-and-dynamic-edit',
+        !!sTicked &&
+        sTicked.corrs[0] === '0.950' && sTicked.corrs[1] === '5.000' && sTicked.corrs[2] === '3.200' &&
+        sTicked.warnText === '' &&
+        sUntickedRestore.corrs[0] === '0.960' && sUntickedRestore.corrs[1] === '5.000' &&
+        /more than 5%/i.test(sUntickedRestore.warnText) &&
+        sEditedTicked.corrs[0] === '0.600' && sEditedTicked.corrs[1] === '4.000' && sEditedTicked.corrs[2] === '3.200' &&
+        Math.abs(+sEditedTicked.prepOd - 4) < 0.001 && /Induction OD600 4\.00/.test(sEditedTicked.summary) &&
+        /OD(?:600)?\s*4(?:\.0+)?\b/.test(sEditedTicked.paperText) && !/OD(?:600)?\s*5\b/.test(sEditedTicked.paperText) &&
+        /OD600 of 4(?:\.0+)?\b/.test(sEditedTicked.methods) && !/OD600 of 5\b/.test(sEditedTicked.methods) &&
+        Math.abs(sEditedTicked.pts[1] - 4) < 0.001 &&
+        sUntickedAfterEdit.corrs[0] === '0.650' && sUntickedAfterEdit.corrs[1] === '4.400' &&
+        sUntickedAfterEdit.warnText === '',
+        JSON.stringify({sTicked, sUntickedRestore, sEditedTicked, sUntickedAfterEdit}));
+
+      // Export & re-import project JSON: checkbox state and blank-subtracted values persist
+      let persistedOk = false, persistDetail = 'no-checkbox';
+      if (hasCb) {
+        const [projDl] = await Promise.all([p.waitForEvent('download', {timeout: 10000}), p.click('#projSave')]);
+        const projJson = JSON.parse(fs.readFileSync(await projDl.path(), 'utf8'));
+        await p.click('#homeBtn');
+        await h.wait(400);
+        await p.setInputFiles('#projFile', {
+          name: 'OD600_SubBlank_Restored.json',
+          mimeType: 'application/json',
+          buffer: Buffer.from(JSON.stringify(projJson))
+        });
+        await h.wait(1200);
+        await h.step('expr');
+        await h.wait(300);
+        const cbAfter = await subBlankCb.isChecked();
+        const sRestored = await readState();
+        persistedOk = !!projJson.prep?.growthSubBlank && cbAfter &&
+          sRestored.corrs[0] === '0.600' && sRestored.corrs[1] === '4.000' && sRestored.corrs[2] === '3.200' &&
+          Math.abs(+sRestored.prepOd - 4) < 0.001;
+        persistDetail = JSON.stringify({jsonFlag: projJson.prep?.growthSubBlank, cbAfter, sRestored});
+      }
+      T.check('od600/sub-blank-persists-project-roundtrip', persistedOk, persistDetail);
+
+      // Verify 5.1% discrepancy boundary formatting (not "5%") and Corrected-only CSV preservation (rawOd stays empty, no false >1.0 warning, no double blank subtraction)
+      await p.click('#homeBtn');
+      await h.wait(400);
+      await h.newProject('OD600 CorrOnly & 5.1% Boundary');
+      await h.step('expr');
+      await h.wait(250);
+
+      const csv51 = 'Elapsed (h),Culture ID,Raw OD600,Dilution factor,Corrected OD600\n1,BoundaryCult,1.00,1,0.949';
+      await p.setInputFiles('#odCsvFile', {name: 'synth_boundary_51.csv', mimeType: 'text/csv', buffer: Buffer.from(csv51)});
+      await h.wait(300);
+      const s51 = await readState();
+
+      await p.click('#odTableBody tr [data-od-del]');
+      await h.wait(150);
+
+      const csvCorrOnly = 'Elapsed (h),Culture ID,Corrected OD600,Blank\n1,CorrOnly,4.20,0.05';
+      await p.setInputFiles('#odCsvFile', {name: 'synth_corr_only.csv', mimeType: 'text/csv', buffer: Buffer.from(csvCorrOnly)});
+      await h.wait(300);
+      const sCorrUnticked = await readState();
+      let sCorrTicked = null;
+      const cb2 = p.locator('#odSubBlank');
+      if ((await cb2.count()) === 1) {
+        await cb2.click();
+        await h.wait(250);
+        sCorrTicked = await readState();
+      }
+      T.check('od600/corrected-only-csv-and-5pct-boundary',
+        s51.corrs[0] === '0.949' && /more than 5% \(5\.1%\)/.test(s51.warnText) &&
+        sCorrUnticked.raws[0] === '' && sCorrUnticked.corrs[0] === '4.200' && sCorrUnticked.warnText === '' &&
+        !!sCorrTicked && sCorrTicked.raws[0] === '' && sCorrTicked.corrs[0] === '4.200' && sCorrTicked.warnText === '',
+        JSON.stringify({s51, sCorrUnticked, sCorrTicked}));
+    } finally {
+      T.check('od600/blank-warn-no-errors', !errs.length, errs.join(' | '));
+      await close();
+    }
+  });
+
   T.done();
 })();
