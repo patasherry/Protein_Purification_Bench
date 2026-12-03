@@ -919,6 +919,40 @@ async function intClearUndoTest() {
   }
 }
 
+// #2012: the pool baseline when a pool ends on a flank. Synthetic UNICORN CSVs (0.05 mL steps, 0 to 24 mL, baseline 0, no noise), extinction 1:
+// one Gaussian (100 mAU at 12 mL, sigma 1 mL) pooled on its rising flank (9.5 to 11.5 mL) and over the whole peak (9 to 15 mL), and two fused
+// Gaussians (100 at 10 mL and 60 at 12.2 mL, sigma 0.8) pooled from 7 mL to the valley. The expected area is the trapezoid of the written values
+// above 0 mAU, where the true baseline lies. A pool over nothing but a dip below 0 mAU shows — for mg, never a negative number.
+async function poolFlankBaseline() {
+  const g = (x, c, s, hh) => hh*Math.exp(-0.5*((x - c)/s)**2), XS = Array.from({length: 481}, (_, i) => +(i*0.05).toFixed(4));
+  const mk = (f, starts) => { const YS = XS.map(x => +f(x).toFixed(3)), F = new Map(starts.map((x, k) => [Math.round(x*20), 'F' + (k + 1)]));
+    const rows = ['Chrom.1,,Chrom.1,', 'UV,,Fraction,', 'ml,mAU,ml,Fraction'];
+    XS.forEach((x, i) => { const lab = F.get(i); rows.push(`${x.toFixed(4)},${YS[i].toFixed(3)},${lab ? x.toFixed(4) + ',' + lab : ','}`); });
+    const area = (a, b) => { let s = 0; for (let i = 0; i < XS.length - 1; i++) if (XS[i] >= a - 1e-9 && XS[i+1] <= b + 1e-9) s += (YS[i] + YS[i+1])/2*0.05; return s; };
+    return {csv: rows.join('\r\n') + '\r\n', area, YS}; };
+  const one = mk(x => g(x, 12, 1, 100), Array.from({length: 33}, (_, k) => 4 + k*0.5));   // F1 at 4 mL ... every 0.5 mL: F12 starts at 9.5, F15 ends at 11.5
+  const two0 = x => g(x, 10, 0.8, 100) + g(x, 12.2, 0.8, 60); let vi = 0; XS.forEach((x, i) => { if (x > 10 && x < 12.2 && (!vi || two0(x) < two0(XS[vi]))) vi = i; });
+  const V = XS[vi], two = mk(two0, [5, 6, 7, 8, 9, 10, 11, V, 13, 14, 15, 16]);   // F3 starts at 7 mL, F7 ends at the valley
+  const dip = mk(x => g(x, 11.3, 0.15, -30), [10, 11, 11.6, 12, 13]);   // a dip below 0 mAU and nothing else: F2 (11 to 11.6 mL) is below the baseline
+  const cases = [['rising_flank', one, 'F12-F15', 9.5, 11.5], ['clean_full_pool', one, 'F11-F22', 9, 15], ['valley_pool', two, 'F3-F7', 7, V], ['dip_only', dip, 'F2', 11, 11.6]];
+  const setVal = (p, sel, v) => p.evaluate(([sel, v]) => { const e = document.querySelector(sel); if (!e) return false; e.value = v; e.dispatchEvent(new Event('input', {bubbles: true})); e.dispatchEvent(new Event('change', {bubbles: true})); return true; }, [sel, String(v)]);
+  for (const [id, d, pool, A, B] of cases) {
+    const {p, errs, close} = await open(), h = H(p);
+    try {
+      await h.newProject('Pool flank ' + id);
+      await h.addRun({name: id + '.csv', mimeType: 'text/csv', buffer: Buffer.from(d.csv)});
+      await setVal(p, '#o-extinction', '1'); await h.wait(300);
+      await h.pool(pool); await h.wait(300);
+      const t = await h.peakTable(), head = t[0] || [], ia = head.findIndex(c => /^Area/.test(c)), im = head.findIndex(c => /^Protein \(mg\)/.test(c)), row = t.find(r => /^Pool/.test(r[0] || ''));
+      const exp = d.area(A, B), area = row ? num(row[ia]) : NaN, mg = row && im >= 0 ? num(row[im]) : NaN, info = `${id}: pool ${pool} (${A} to ${B} mL) row ${JSON.stringify(row)}, expected area ${exp.toFixed(2)}`;
+      if (id === 'dip_only') { T.check('pool_flank/negative-mg-not-a-number', !!row && im >= 0 && row[im] === '—', 'a pool below its baseline shows no mg number: ' + info); continue; }
+      T.check(`pool_flank/${id}-span`, !!row && Math.abs(num(row[1]) - A) < 0.011 && Math.abs(num(row[2]) - B) < 0.011, info);
+      T.check(`pool_flank/${id}-area`, area > 0 && Math.abs(area - exp)/exp <= (id === 'clean_full_pool' ? 0.005 : 0.03), info);
+      T.check(`pool_flank/${id}-mg`, mg > 0, info);
+    } finally { T.check(`pool_flank/${id}-no-page-errors`, !errs.length, errs.join(' | ')); await close(); }
+  }
+}
+
 (async () => {
   await T.t('overlap', overlap);
   await T.t('axis_tick_collision', axisTickCollision);
@@ -934,5 +968,6 @@ async function intClearUndoTest() {
   await T.t('seq_derived_peak_mass_and_wl_guard', seqDerivedPeakMassAndWlGuard);
   await T.t('suitability_and_dual_uv_and_sec_axis', suitabilityAndDualUvAndSecAxis);
   await T.t('int_clear_undo', intClearUndoTest);
+  await T.t('pool_flank_baseline', poolFlankBaseline);
   T.done();
 })();
