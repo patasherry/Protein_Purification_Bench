@@ -129,61 +129,13 @@ Not built yet: calculators (primer dilution, molar ratios, recipe scaling), gene
 *   **Raw Files:** Files uploaded inside a project (ÄKTA, HPLC, NanoDrop, gel images) are kept as uploaded in the same browser database (`blobs` store), or the page's asset store when hosted. The project record holds only name, size, date and a reference. A **Raw files (n)** list in the project bar downloads or removes each one. They are not included in the exported project `.json`.
 *   **Project Backups:** Single-file `.json` project exports containing all runs, traces, cropped/original gels, NanoDrop readings, activity assays, structures, steps, figure settings, and the Project Explorer folder hierarchy, protein preparations, and uploaded Explorer attachments (up to 5 MB each).
 
-## Protein mg from the UV area and NanoDrop
+## Reference Documentation
 
-*   **Formula:** $\text{mg} = \frac{A_{280}\text{ area (mAU}\cdot\text{mL)}}{1000 \times \varepsilon_{1\text{ mg/mL}} \times \text{path (cm)}}$.
-*   **Step-Aware Extinction Coefficient:** When a protein sequence and tag are provided, steps up to protease cleavage use the tagged form's $A_{280}$ (1 mg/mL) and steps after cleavage use the cleaved form's $A_{280}$ (1 mg/mL). A sequence counts as tagged only when a tag preset is chosen or a tag sequence is entered: the Tag menu starts at **No tag**, so a sequence pasted on its own uses the untagged $A_{280}$ for every step. Settings and projects saved under the old His-SUMO default keep that tag. If a tag preset without a known sequence (such as GST or MBP) is selected without an entered tag sequence, the coefficient is withheld until the sequence is entered or a manual coefficient is typed. Otherwise, the single $A_{280}$ value set under Peak integration is used.
-*   **Branch-Aware Yields:** In branched purification workflows, recovery yields and pool amounts are calculated along each specific branch path rather than assuming a single linear sequence. The summary table and Methods text report yields and splits per branch.
-*   **NanoDrop Override and Aliquot Allocation:** When a step's pool or Concentrated step has a measured NanoDrop concentration and volume, that measured mass ($\text{conc} \times \text{vol}$) is used for the step and scales integrated peak mg estimates for peaks overlapping the pool (leaving unpooled peaks at their Beer–Lambert UV mass). If only an aliquot went on to the next chromatography step, optional **Loaded on the next step** and **Kept back** fields allow downstream step yield calculations to count from the loaded share rather than the total concentrated output.
-*   **mAU Traces:** `AU` traces are automatically converted to `mAU`.
-*   **Time to Volume Conversion:** Runs recorded in minutes are converted to mL using the run's flow rate (read from the file or entered under Run conditions). Without a flow rate, no UV mg is reported.
-*   **A280 Wavelength:** Only 280 nm UV curves report protein mass; other wavelengths report area only.
-*   **UV Path Length:** Read automatically from UNICORN 7 `.zip` archives when present; otherwise defaults to `2 mm` (standard ÄKTA pure/start flow cell) and is noted as assumed unless set on the run card (e.g., `10 mm` for HPLC).
-*   **Integration Scope:** Peak and pool areas always integrate the raw recorded trace over the full run using the selected integration baseline (**Valley to valley** or **Zero (0 mAU)**), with peaks resolved either by multi-Gaussian deconvolution (default) or boundary trapezoids. Display smoothing, figure baseline drift removal, and plot zooming change only the drawn curve, never the integrated areas or mg yields.
-*   **Pool Volume Calculation:** Sums pooled fraction segments from start to end markers, capping the final fraction at the logged end of fractionation (or one median fraction width) and capping fractions before tube-number gaps exceeding $1.5\times$ the median width.
-
-## Gel measurements
-
-*   **Auto Crop & Lane Tracking:** Automatically trims to the stained lanes between the wells and dye front, fits the lane grid across vertical segments to follow tilted or fanning lanes, and extracts background-corrected vertical profiles (rolling-minimum opening).
-*   **Molecular Weight Estimation:** Matches detected ladder bands to the selected preset (or manual clicks) and interpolates sample band sizes piecewise-linearly in $\log_{10}(\text{kDa})$. Calibration requires finite marks at distinct positions with sizes decreasing top to bottom.
-*   **Band Tagging & Purity:** Supports two purity denominators (**All stain in the lane** between the top 3% and bottom 2% margins, or **Target plus marked contaminants**). When no bands are manually marked, purity is estimated from bands within $\pm 8\%$ of the expected protein mass for that step. Removing a band removes its area from the lane denominator.
-*   **Molar Cleavage & Expression:** Cleavage efficiency (%) is calculated on a molar basis ($\text{area} / \text{MW}$ of cleaved vs. uncleaved bands). Expression gels with `U`, `I`, `S`, and `P` lanes quantify expression level (% of induced lane) and solubility (% in `S` vs. `S + P`, automatically normalized by total fraction scale when sample loading and `S`/`P` fraction volumes are entered).
-*   **Sample Loading, Stain Guardrails & Signal Mode:** Under **7. Sample loading and stain**, optional sample-prep inputs ($V_{\text{sample}}$, $V_{\text{buffer}}$, stock buffer $X$, $V_{\text{load}}$, pre-dilution) and per-lane fraction volumes (auto-populated from linked chromatography fractions or NanoDrop pools when left blank) compute neat sample equivalent $V_{\text{eff}}$, final loading-buffer concentration, fraction-scaled band areas, and estimated $\mu\text{g}$ loaded, appending `v_eff_uL`, `c_buf_final_X`, `v_frac_mL`, `frac_loaded_pct`, `area_per_uL`, `area_total_frac`, `est_load_ug`, and `signal_mode` to the exported band CSV and a Gassmann et al. (*Electrophoresis* 2009) densitometry sentence to Methods text. Transillumination stains (Coomassie R-250/G-250, Silver) default to Beer–Lambert optical density ($-\log_{10}(I/I_0)$), fluorescent stains (SYPRO Ruby, Stain-Free/TCE) switch automatically to linear intensity, optional IEC 61966-2-1 sRGB gamma linearization can be enabled, and inline guardrail warnings flag final buffer concentrations outside `0.8X–1.5X`, estimated loads exceeding the stain's linear dynamic range, or proteins with $<2$ Trp on Stain-Free gels.
-*   **Known Contaminants:** Optional size-matching against common *E. coli* IMAC co-purifiers (Bolanos-Garcia & Davies 2006) and purification additives (off by default; only plausible step contexts within the calibrated ladder range are flagged as `size ≈ Name`).
-*   **Display vs. Measurement:** Dark/light contrast sliders and color settings affect the displayed image only; densitometry always reads the underlying grayscale intensities (inverted only when **Invert** is checked for light-on-dark gels).
-
-## Import and SEC calibration
-
-*   **SEC "Read peaks":** Once **"Size peaks with calibration standards"** is enabled, clicking **"Read peaks"** skips unticked standards, takes detected peaks in elution order within any entered $V_0 / V_t$ limits, and asks you to confirm the proposed assignment before applying it. If there are fewer peaks than standards, leftover low-MW standards are listed and their volumes are cleared so a fit never mixes two runs.
-*   **Column Presets:** Superdex 75 and 200 Increase 10/300 GL (24 mL), Superose 6 Increase 10/300 GL (24 mL), Superdex 75 and 200 Increase 5/150 GL (3 mL, [Cytiva specifications](https://www.cytivalifesciences.co.jp/catalog/0063.html)), and HiLoad 16/600 (120 mL) and 26/600 (320 mL) columns are recognized by name.
-*   **Decimal & Delimiter Handling:** Tab-delimited UNICORN files and pasted tables support decimal commas. NanoDrop imports treat a lone comma as a decimal point (`0,123` $\rightarrow$ `0.123`) unless followed by three digits after a nonzero number (`1,234` $\rightarrow$ `1234`). Timestamps and row positions distinguish replicates during duplicate checks.
-
-## Storage and Backups
-
-*   **Browser Storage:** Saves figure preferences, SEC calibrations, and custom contaminant lists in `localStorage` (`hplc-fig-opt`), and saves projects automatically in `IndexedDB` (`hfb-projects`).
-*   **Host Integration:** Uses cloud database and asset storage when hosted in an environment providing `window.claude`.
-*   **Project Backups:** Export and import complete projects as `.json` files via **"Export project"** and **"Open project (.json)"** (in the header and on the home screen; dropping instrument data or gel images directly on the home screen opens Quick-Figure mode automatically).
-
-## External Libraries and Network Dependencies
-
-*   **Fonts:** Instrument Sans from Google Fonts (`fonts.googleapis.com` and `fonts.gstatic.com`).
-*   **TIFF Gel Support:** Built-in offline reader for uncompressed and Deflate 8/16-bit TIFFs; `pako` 2.1.0 and `UTIF` 3.1.0, both from `cdn.jsdelivr.net`, loaded on demand only when an LZW or specialized TIFF image is opened. Both are pinned by Subresource Integrity, so the browser refuses them if the CDN serves anything other than the published files.
-*   **PDB Structures:** Structure files fetched on demand from RCSB Protein Data Bank (`files.rcsb.org/download/`) when a PDB code is loaded.
-*   **Content Security Policy:** When the page is opened on its own, it tells the browser that script may only send data to RCSB (and load images from the page itself), so nothing in a project can be sent anywhere else.
+*   **Calculations and scientific methods:** [docs/METHODS.md](docs/METHODS.md) — UV and NanoDrop protein mass formulas, step- and branch-aware yields, SDS-PAGE gel densitometry and purity, and SEC calibration.
+*   **Storage, network dependencies, and repository layout:** [docs/DEVELOPERS.md](docs/DEVELOPERS.md) — browser storage keys, host integration, external libraries and Content Security Policy, repository layout, and schema compatibility notes.
 
 ## License and Citation
 
 Protein Purification Bench is released under the [MIT License](LICENSE). To cite it in a publication, use [CITATION.cff](CITATION.cff) (GitHub shows a "Cite this repository" button for it) and name the commit or date of the copy you used.
 
 The two libraries the app loads on demand for some TIFF images keep their own licenses: `pako` (MIT and Zlib) and `UTIF` (MIT).
-
-## Repository Layout
-
-*   `protein-purification-bench.html`: Single-file web application (HTML, CSS, and JavaScript).
-*   `README.md`: User-facing documentation.
-*   `LICENSE` / `CITATION.cff`: The MIT license and how to cite the app.
-*   `AGENTS.md` / `CLAUDE.md`: Shared instructions and rules for coding agents.
-*   `.github/workflows/`: GitHub Actions for automated browser tests and PR reviews.
-*   `tests/`: Automated Playwright browser test suite and synthetic test datasets.
-
-**A note on the name.** The app was called HPLC Figure Bench until November 2026. Exported project files still write `"app": "HPLC Figure Bench"` (while the importer accepts both `"HPLC Figure Bench"` and `"Protein Purification Bench"`), and the browser still stores settings under `hplc-fig-opt` and projects under `hfb-projects`, so everything you saved under the old name keeps working and a file you save today still opens in an older copy of the app.
