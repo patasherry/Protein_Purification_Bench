@@ -9894,7 +9894,9 @@ const AA3 = {ALA:'A', ARG:'R', ASN:'N', ASP:'D', CYS:'C', GLN:'Q', GLU:'E', GLY:
 const TAG_SEQ = {his: 'MGSSHHHHHHSSGLVPRGSH', /* cleaves at R|G, leaving GSH */
   histev: 'MGSSHHHHHHSSGENLYFQG', his3c: 'MGSSHHHHHHSSGLEVLFQGP',
   sumo: 'MGSSHHHHHHGSGLVPRGSASMSDSEVNQEAKPEVKPEVKPETHINLKVSDGSSEIFFKIKKTTPLRRLMEAFAKRQGKEMDSLRFLYDGIRIQADQTPEDLDMEDNDIIEAHREQIGG'};
-const cleanSeq = s => String(s || '').replace(/^>.*$/gm, '').toUpperCase().replace(/[^A-Z]/g, '');
+/* a pasted sequence: the first FASTA record only, without Pearson ';' comment lines, and up to the first stop '*' (#2031) */
+const seqRec = s => String(s || '').replace(/^;.*$/gm, '').split(/^\s*>.*$/m).find(x => /[A-Za-z*]/.test(x)) || '';
+const cleanSeq = s => seqRec(s).toUpperCase().replace(/\*[\s\S]*$/, '').replace(/[^A-Z]/g, '');
 function seqMass(s){ if (!s) return 0; let m = 18.01524; for (const c of s) m += AA_MASS[c] ?? 110; return m; }
 const seqUnknowns = s => { let u = 0; for (const c of s) if (!(c in AA_MASS)) u++; return u; };
 const seqCys = s => { let n = 0; for (const c of s) if (c === 'C') n++; return n; };
@@ -10217,6 +10219,9 @@ function renderProt(){
   if (isDna) msg.push(`This looks like a DNA/RNA sequence (A/C/G/T only). <button type="button" class="linkbtn" id="protTransDna">Translate DNA ORF</button>`);
   else if (mine && !(man > 0 && man <= 100) && fNote && fNote.a280 === 0) msg.push(`${fNote.k === 'Tagged' ? 'This tagged sequence' : F.length > 1 && F[1].a280 > 0 ? 'The untagged sequence' : 'This sequence'} has no Trp or Tyr (ε₂₈₀ = 0), so A₂₈₀ cannot quantify it; use A₂₀₅ or a dye-binding assay.`);
   if (F.length === 1 && opt.tagPreset && opt.tagPreset !== 'custom' && !TAG_SEQ[opt.tagPreset] && TAG_PRESETS[opt.tagPreset]) msg.push(`Enter your ${esc(TAG_PRESETS[opt.tagPreset][0])} tag sequence above (or load a GenBank file) to compute tagged mass and pre-cleavage A₂₈₀; until then, pre-cleavage mg are withheld.`);
+  { const raw = String(opt.protSeq || ''), nr = (raw.match(/^\s*>/gm) || []).length, r = seqRec(raw).toUpperCase(), si = r.indexOf('*'), after = si < 0 ? 0 : r.slice(si + 1).replace(/[^A-Z]/g, '').length;
+    if (nr > 1) msg.push(`${nr} FASTA records pasted; using the first.`);
+    if (after) msg.push(`Stop (*) after residue ${mine.length}: the ${after} residue${after > 1 ? 's' : ''} after it ${after > 1 ? 'are' : 'is'} not counted.`); }
   if (F.length > 1 && F[0].scar) msg.push(`${esc(F[0].scar)}.`);
   if (main && mine && mine !== main.seq) msg.push(`The table uses your pasted sequence, not ${esc(struct.code)}. <button type="button" class="linkbtn" id="protTake">Use ${esc(struct.code)}</button>`);
   if (F.length && +opt.protKda > 0 && Math.abs(opt.protKda - F[0].mass/1000) > 0.15) msg.push(`Gel and SEC still use ${fmt(+opt.protKda, 1)} kDa. <button type="button" class="linkbtn" id="protApply">Update to ${fmt(F[0].mass/1000, 1)}</button>`);
