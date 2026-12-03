@@ -759,6 +759,111 @@ const {open, H, suite, fs, path, src} = require('../lib/harness');
     }
   });
 
+  await T.t('dangling-active-prep-id-repaired-on-import', async () => {
+    const {p: p6, errs: errs6, close: close6} = await open(), h6 = H(p6);
+    const tmpFiles = [];
+    try {
+      await h6.newProject('Dangling Active Prep Project');
+      await h6.wait(300);
+
+      // Create a second non-archived preparation so the project has two non-archived preparations
+      await p6.click('#openDirBtn');
+      await h6.wait(250);
+      await p6.click('#dirNewPrep');
+      await h6.wait(150);
+      await p6.fill('#dirPromptInput', 'Prep 002');
+      await p6.click('#dirPromptConfirm');
+      await h6.wait(300);
+      await p6.click('#projExplorerClose');
+      await h6.wait(250);
+
+      // Export the project via #projSave
+      const [expDl] = await Promise.all([
+        p6.waitForEvent('download', {timeout: 10000}),
+        p6.click('#projSave')
+      ]);
+      const savePath = await expDl.path();
+      const raw = JSON.parse(fs.readFileSync(savePath, 'utf8'));
+
+      // Corrupt only directory.activePrepId to a nonexistent ID
+      const dangling = JSON.parse(JSON.stringify(raw));
+      dangling.directory.activePrepId = 'prep-nonexistent-1999';
+      const danglingPath = savePath + '.dangling.json';
+      fs.writeFileSync(danglingPath, JSON.stringify(dangling), 'utf8');
+      tmpFiles.push(danglingPath);
+
+      // Import the damaged file through #projFile
+      await p6.setInputFiles('#projFile', danglingPath);
+      await h6.wait(1800);
+
+      // Edit #protSeq to a distinctive sequence
+      await h6.step('construct');
+      await h6.wait(250);
+      if (await p6.isVisible('#gbGoProt')) {
+        await p6.click('#gbGoProt');
+        await h6.wait(250);
+      }
+      const distinctSeq = 'MHHHHHHACDEFGHIKLMNPQRSTVWY';
+      await p6.fill('#protSeq', distinctSeq);
+      await p6.dispatchEvent('#protSeq', 'input');
+      await p6.dispatchEvent('#protSeq', 'change');
+      await h6.wait(300);
+
+      // Open Explorer, switch to Prep 002, then switch back to Prep 001 through visible controls
+      await p6.click('#openDirBtn');
+      await h6.wait(300);
+      await p6.click('#dirContent [data-dir-name="Prep 002"] [data-dir-open]');
+      await h6.wait(500);
+
+      await p6.click('#openDirBtn');
+      await h6.wait(300);
+      await p6.click('#dirContent [data-dir-name="Prep 001"] [data-dir-open]');
+      await h6.wait(500);
+
+      const restoredSeq = await p6.$eval('#protSeq', el => el.value);
+      T.check(
+        'dangling-active-prep-edit-survives-switch',
+        restoredSeq === distinctSeq,
+        `Expected "${distinctSeq}", got "${restoredSeq}"`
+      );
+
+      // Guard: when every preparation is archived, import must keep no active preparation
+      const allArchived = JSON.parse(JSON.stringify(raw));
+      allArchived.directory.preparations.forEach(pr => { pr.archived = true; });
+      allArchived.directory.activePrepId = allArchived.directory.preparations[0].id;
+      const allArchPath = savePath + '.all_archived.json';
+      fs.writeFileSync(allArchPath, JSON.stringify(allArchived), 'utf8');
+      tmpFiles.push(allArchPath);
+
+      await p6.setInputFiles('#projFile', allArchPath);
+      await h6.wait(1800);
+
+      await p6.click('#openDirBtn');
+      await h6.wait(300);
+      const livePrepCount = await p6.locator('#dirContent [data-dir-type="prep"]').count();
+      const statusActive = (await p6.$eval('#dirStatusActive', el => el.textContent)).trim();
+      await p6.click('#projExplorerClose');
+      await h6.wait(200);
+
+      const [reExpDl] = await Promise.all([
+        p6.waitForEvent('download', {timeout: 10000}),
+        p6.click('#projSave')
+      ]);
+      const reExp = JSON.parse(fs.readFileSync(await reExpDl.path(), 'utf8'));
+      const reActiveId = reExp.directory ? reExp.directory.activePrepId : undefined;
+      T.check(
+        'all-archived-preps-keep-empty-active-id',
+        livePrepCount === 0 && statusActive === '' && reActiveId === '',
+        `livePreps=${livePrepCount}, statusActive="${statusActive}", reActiveId="${reActiveId}"`
+      );
+
+      errs.push(...errs6);
+    } finally {
+      for (const f of tmpFiles) { try { fs.unlinkSync(f); } catch (e) {} }
+      await close6();
+    }
+  });
+
   T.check('no-page-errors', !errs.length, errs.join(' | '));
   await close();
   T.done();
