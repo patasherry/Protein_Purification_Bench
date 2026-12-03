@@ -14318,11 +14318,13 @@ function cleanDirectory(d){
     return p;
   }) : [];
   const files = Array.isArray(d.files) ? d.files.filter(isO) : [];
+  const livePreps = preparations.filter(p => !p.archived && typeof p.id === 'string' && p.id.trim());
+  const activePrepId = typeof d.activePrepId === 'string' && livePreps.some(p => p.id === d.activePrepId) ? d.activePrepId : (livePreps[0] ? livePreps[0].id : '');
   return {
     folders,
     preparations,
     files,
-    activePrepId: typeof d.activePrepId === 'string' ? d.activePrepId : (preparations[0] ? preparations[0].id : 'prep-1'),
+    activePrepId,
     currentFolderId: typeof d.currentFolderId === 'string' ? d.currentFolderId : 'root'
   };
 }
