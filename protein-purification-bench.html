@@ -5829,7 +5829,9 @@ function autoLadder(g){
       for (let j = 0; j < m; j++) ys[j] = P[pi[j]].yRot;
       for (const li of lc) { for (let j = 0; j < m; j++) xs[j] = lv[li[j]];
         const rss = fitRss(xs, ys, m, m >= 5 ? 2 : 1); if (rss == null) continue;
-        let score = Math.sqrt(rss/m)/span*DET.ladFit + base; if (best && score >= best.score) continue;
+        /* a ladder cropped at the top or bottom loses its end bands, not bands in the middle: each ladder size skipped inside the matched run costs a little (#2032) */
+        let gaps = 0; for (let j = 1; j < m; j++) gaps += li[j] - li[j-1] - 1;
+        let score = Math.sqrt(rss/m)/span*DET.ladFit + base + 0.05*gaps; if (best && score >= best.score) continue;
         if (refs.length && DET.ladRef > 0) { const ar = [], an = []; li.forEach((k, j) => (refs.includes(vals[k]) ? ar : an).push(P[pi[j]].area));
           if (ar.length && an.length) { const md = an.slice().sort((u, v) => u - v)[an.length >> 1]; let pen = 0; ar.forEach(a => { pen += Math.max(0, Math.log(1.2*md/Math.max(a, 1e-9))); }); score += DET.ladRef*pen/ar.length; } }
         if (!best || score < best.score) best = {score, pi, li}; } } }
