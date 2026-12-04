@@ -276,6 +276,27 @@ async function zoomToPeakButton() {
   } finally { T.check('zoom_to_peak_button_no_errors', !errs.length, errs.join(' | ')); await close(); }
 }
 
+// #2038: overlay peak Height, Area and % Area come from the trace as measured, not the display: a Y scale of 2, normalization and an x range
+// leave them unchanged (analytic areas 50.13 and 22.56 mAU·min); the x range only hides peaks outside it, and P2 keeps its name
+async function overlayAreaDisplayIndependent() {
+  const {p, errs, close} = await open(), h = H(p);
+  try {
+    await p.click('#homeQuick'); await p.waitForTimeout(800);
+    let csv = 'Time (min),UV (mAU)\n'; for (let i = 0; i <= 2000; i++) { const x = i/100; csv += x.toFixed(2) + ',' + (100*Math.exp(-((x-8)**2)/(2*0.2**2)) + 30*Math.exp(-((x-13)**2)/(2*0.3**2))).toFixed(4) + '\n'; }
+    await p.setInputFiles('#file', {name: 'two_peaks_scale.csv', mimeType: 'text/csv', buffer: Buffer.from(csv)}); await p.waitForTimeout(600);
+    await p.evaluate(() => document.querySelector('#detectAll').click()); await p.waitForTimeout(500);
+    const rows = () => p.$$eval('#intTable tr', rs => rs.slice(1).map(r => [...r.cells].map(c => c.textContent.trim())));
+    const card = p.locator('.trace:not(.run)').filter({has: p.locator('input[value="two_peaks_scale"]')}).first(), sc = card.locator('[data-k=scale]');
+    await sc.evaluate(e => { let d = e.closest('details'); while (d) { d.open = true; d = d.parentElement && d.parentElement.closest('details'); } });
+    await sc.fill('2'); await sc.dispatchEvent('change'); await p.waitForTimeout(400);
+    const r1 = await rows(), p1 = r1.find(r => r[1] === 'P1') || [];
+    T.check('overlay_area/y-scale-2', Math.abs(parseFloat(p1[4]) - 50.13)/50.13 <= 0.03 && Math.abs(parseFloat(p1[3]) - 100) <= 3, JSON.stringify(r1));
+    await setOpt(p, 'o-xmin', '11'); await p.waitForTimeout(400);
+    const r2 = await rows();
+    T.check('overlay_area/x-range-hides-not-renames', r2.length === 1 && r2[0][1] === 'P2' && Math.abs(parseFloat(r2[0][4]) - 22.56)/22.56 <= 0.05 && Math.abs(parseFloat(r2[0][5]) - 31) <= 1, JSON.stringify(r2));
+  } finally { T.check('overlay_area/no-page-errors', !errs.length, errs.join(' | ')); await close(); }
+}
+
 // Issue #828: Migrate peak field separator from 'x' to comma, with UI input hint and legacy 'x' fallback
 async function peakSeparator() {
   const {p, errs, close} = await open(), h = H(p);
@@ -934,5 +955,6 @@ async function intClearUndoTest() {
   await T.t('seq_derived_peak_mass_and_wl_guard', seqDerivedPeakMassAndWlGuard);
   await T.t('suitability_and_dual_uv_and_sec_axis', suitabilityAndDualUvAndSecAxis);
   await T.t('int_clear_undo', intClearUndoTest);
+  await T.t('overlay_area_display_independent', overlayAreaDisplayIndependent);
   T.done();
 })();
