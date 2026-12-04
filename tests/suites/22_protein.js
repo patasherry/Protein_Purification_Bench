@@ -1095,6 +1095,22 @@ ORIGIN
     }
   });
 
+  /* #2027: preset His-tag with Tag end C-terminal puts protein-LVPR|GS-HHHHHH on the C terminus, not the N-terminal preset; the cleaved form keeps LVPR, not His6 */
+  await T.t('c_terminal_preset', async () => {
+    const P = await open(), q = P.p, hq = H(q); q.setDefaultTimeout(10000);
+    const put = (k, v) => q.evaluate(({k, v}) => { const el = document.querySelector(`[data-opt="${k}"]`); if (el) { el.value = v; el.dispatchEvent(new Event('input', {bubbles: true})); el.dispatchEvent(new Event('change', {bubbles: true})); } }, {k, v});
+    try {
+      const seq = 'MAEWYKLSTDEGRKWVSAL';
+      await hq.newProject('C-terminal tag preset'); await q.fill('#protSeq', seq); await q.dispatchEvent('#protSeq', 'change'); await hq.wait(300);
+      await put('tagPreset', 'his'); await put('tagPos', 'C'); await hq.wait(400);
+      const rows = await q.$$eval('#protTable tr', rs => rs.map(r => ({cells: [...r.cells].map(c => c.textContent.trim()), tip: [r.title, ...[...r.querySelectorAll('[title]')].map(e => e.title)].join(' ')})));
+      const un = rows.find(r => r.cells[0] === 'Untagged') || {cells: [], tip: ''}, exp = calcMW(seq + 'LVPR')/1000, got = num(un.cells[2]);
+      T.check('c_terminal_preset.untagged_mass', num(un.cells[1]) === seq.length + 4 && got != null && Math.abs(got - exp) <= 0.05, `expected ${seq.length + 4} aa, ${exp.toFixed(2)} kDa; got ${JSON.stringify(un.cells)}`);
+      T.check('c_terminal_preset.no_his_in_cleaved', /left after thrombin/.test(un.tip) && !/HHHHHH/.test(un.tip), un.tip);
+      errs.push(...P.errs);
+    } finally { await P.close(); }
+  });
+
   T.check('no page errors', !errs.length, errs.join(' | '));
   await close();
   T.done();
