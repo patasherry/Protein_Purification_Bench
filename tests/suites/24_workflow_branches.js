@@ -432,4 +432,20 @@ const {open, H, suite, src, DATA, path, fs} = require('../lib/harness');
     } finally { await close(); }
   });
 
+  /* #2022: IMAC, then SEC on a minutes axis with no flow (no UV mass), then a measured Concentrated step: the final pool and the yield line use the
+     concentrated amount, not the earlier IMAC pool */
+  await T.t('final-pool-from-concentrated-step', async () => {
+    const {p, errs, close} = await open(), h = H(p); p.setDefaultTimeout(10000); p.on('dialog', d => d.accept());
+    const set = async (sel, val) => { await p.evaluate(([s, v]) => { const el = document.querySelector(s); if (el.type === 'checkbox') el.checked = !!v; else el.value = String(v); el.dispatchEvent(new Event('input', {bubbles: true})); el.dispatchEvent(new Event('change', {bubbles: true})); }, [sel, val]); await h.wait(250); };
+    try {
+      await h.newProject('Final from concentrate'); await h.gb(src('gb')); await h.addRun(src('his')); await h.suggest(); await h.addRun(src('s200')); await h.suggest(); await h.addConc(src('nd'), 0.5);
+      await set('#o-wfYield', true); await h.step('figure'); await p.evaluate(() => { const b = document.getElementById('methodsBox'); if (b) b.open = true; }); await h.wait(600);
+      const m = await h.methods(), res = m.slice(m.indexOf('Results')), left = (res.match(/concentration left ([\d.]+) mg/) || [])[1];
+      const line = (await h.svgTexts()).map(x => x.t.replace(/\u00a0/g, ' ')).find(t => /^Final (pool|sample)/.test(t)) || '';
+      T.check('final-from-conc: Results give no earlier pool as the final pool', !!left && !/The final pool held/.test(res), res);
+      T.check('final-from-conc: yield line names the concentrated amount', !!left && line.includes(`${left} mg`) && !/IMAC/.test(line) && /NanoDrop/.test(line), JSON.stringify({left, line}));
+      T.check('final-from-conc: no page errors', !errs.length, errs.join(' | '));
+    } finally { await close(); }
+  });
+
   T.done(); })();
