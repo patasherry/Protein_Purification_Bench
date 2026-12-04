@@ -4245,7 +4245,7 @@ function zoomCompose(S, m, win, buildIn, zObj, cfg){
       + `</g>`;
   }
   out.push(`<g id="${conId}" class="zoom-inset" data-plot="inset" transform="translate(${r2(ix)} ${r2(iy)})"><g id="${insId}" class="zoom-inset-inner">${(beside || above) ? `<rect class="zoom-inset-tint" x="${r2(ins.geo.L)}" y="${r2(ins.geo.T)}" width="${r2(ins.geo.R - ins.geo.L)}" height="${r2(ins.geo.B - ins.geo.T)}" fill="#EDF5FA" stroke="${zC}" stroke-width="${zW}"/>` : `<rect class="zoom-inset-bg" width="${r2(iw)}" height="${r2(ih)}" fill="#EDF5FA" stroke="${zC}" stroke-width="${zW}"/>`}${ins.svg}</g>${handles}</g></svg>`);
-  return {svg: out.join(''), geo: Object.assign({}, g, {oyMain, zoomInset: (beside || above) ? null : {x: ix, y: iy, w: iw, h: ih, figW: S.W, figH: S.H, zObj}})};
+  return {svg: out.join(''), geo: Object.assign({}, g, {W: S.W, H: S.H, oyMain, zoomInset: (beside || above) ? null : {x: ix, y: iy, w: iw, h: ih, figW: S.W, figH: S.H, zObj}})};
 }
 
 /* ---------- figure: HPLC overlay ---------- */
