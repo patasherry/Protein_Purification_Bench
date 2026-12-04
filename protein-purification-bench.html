@@ -7745,7 +7745,8 @@ function assayMethodsParts(lc, v){
     const wl = assayNum(p.wavelengthNm), eps = assayNum(p.eps_mM), pathCm = assayNum(p.pathCm) ?? 1;
     const optTxt = wl > 0 || eps > 0 || usesDa ? `, monitored at ${wl > 0 ? `${+wl.toPrecision(6)} nm` : '[wavelength not entered]'}${eps > 0 ? ` (ε = ${+eps.toPrecision(6)} mM⁻¹ cm⁻¹${pathCm > 0 ? `, ${fmtAuto(pathCm)} cm path` : ''})` : (usesDa ? ' ([extinction coefficient not entered])' : '')}` : '';
     const unitTxt = hasTxt(p.unitDef) ? ` One unit (U) was defined as ${lc(v(p.unitDef)).replace(/\.$/, '')} (1 U = 16.67 nkat).` : ' One unit (U) was defined as 1 µmol of product formed per min (16.67 nkat).';
-    const repTxt = maxRep >= 2 || B.n > 0 ? ` Assays were performed${maxRep >= 2 ? ` in ${maxRep === 3 ? 'triplicate' : maxRep === 2 ? 'duplicate' : `n = ${maxRep} replicates`}` : ''}${B.n > 0 ? `${maxRep >= 2 ? ' and' : ''} corrected against ${B.n > 1 ? `reagent blanks (n = ${B.n})` : 'a reagent blank'}` : ''}.` : '';
+    const blankUsed = B.n > 0 && (entries.length ? entries.some(e => e && !e.excluded && e.subtractBlank !== false) : a.subtractBlank !== false);
+    const repTxt = maxRep >= 2 || blankUsed ? ` Assays were performed${maxRep >= 2 ? ` in ${maxRep === 3 ? 'triplicate' : maxRep === 2 ? 'duplicate' : `n = ${maxRep} replicates`}` : ''}${blankUsed ? `${maxRep >= 2 ? ' and' : ''} corrected against ${B.n > 1 ? `reagent blanks (n = ${B.n})` : 'a reagent blank'}` : ''}.` : '';
     const fit = mode === 'kinetics' ? fitAssayKinetics(a) : null;
     const fitMeth = fit ? ` Steady-state kinetic data were fitted to ${fit.model === 'hill' ? 'the Hill equation' : fit.model === 'subInhib' ? 'the Haldane substrate-inhibition model' : 'the Michaelis-Menten equation'} by ${a.fit && a.fit.weight === 'sd' ? '1/SD²-weighted ' : ''}nonlinear least-squares (Levenberg-Marquardt) regression.` : '';
     P.push(`Enzyme activity assay${nm ? ` (${nm})` : ''}: activity was measured with ${subPart} in ${bufTxt}${phTxt}${tempTxt}${volTxt}${optTxt}.${unitTxt}${repTxt}${fitMeth}`);
@@ -11723,7 +11724,8 @@ function assayRate(entryOrAssay, parentAssay){
   const prot = (a && a.protocol) || {};
   const rawUnit = String(e.rawUnit || (e === a && a.rawUnit) || prot.readoutUnit || 'dA/min').trim();
   const B = a ? assayBlankStats(a) : {n: 0, mean: 0, sd: 0, sem: 0};
-  const useBlank = B.n > 0 && e.subtractBlank !== false && (rawUnit === 'dA/min' || e.subtractBlank === true || e === a);
+  /* the blank is entered in the same unit as the rates, so it is subtracted whatever the unit; subtractBlank: false is the only opt-out (#2043) */
+  const useBlank = B.n > 0 && e.subtractBlank !== false;
   const netRaw = useBlank ? meanRaw - B.mean : meanRaw;
   const hasSd = sdRaw != null || (useBlank && B.n > 1);
   const sdNet = hasSd ? Math.sqrt((sdRaw || 0)**2 + (useBlank ? B.sd**2 : 0)) : null;
@@ -11931,7 +11933,7 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
       const vs = (Array.isArray(e.rawVals) ? e.rawVals : e.val !== undefined ? [e.val] : []).map(assayNum).filter(v => v != null);
       if (!vs.length) return;
       const df = assayNum(e.dil) > 0 ? +e.dil : (Array.isArray(a.dilutions) && assayNum(a.dilutions[0]) > 0 ? +a.dilutions[0] : 1);
-      const useBlank = B.n > 0 && e.subtractBlank !== false && (ru === 'dA/min' || e.subtractBlank === true);
+      const useBlank = B.n > 0 && e.subtractBlank !== false;
       const eps = assayNum(e.eps_mM) ?? assayNum(prot.eps_mM), pathCm = (assayNum(e.pathCm) ?? assayNum(prot.pathCm) ?? 1) || 1;
       const rxnV = assayNum(e.rxnVolMl) ?? assayNum(prot.rxnVolMl), enzV = assayNum(e.enzVolMl) ?? assayNum(prot.enzVolMl);
       const scale = ru === 'dA/min' && eps > 0 && pathCm > 0 && rxnV > 0 && enzV > 0 ? (rxnV*df)/(eps*pathCm*enzV)
