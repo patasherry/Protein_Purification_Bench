@@ -10035,6 +10035,9 @@ const AA3 = {ALA:'A', ARG:'R', ASN:'N', ASP:'D', CYS:'C', GLN:'Q', GLU:'E', GLY:
 const TAG_SEQ = {his: 'MGSSHHHHHHSSGLVPRGSH', /* cleaves at R|G, leaving GSH */
   histev: 'MGSSHHHHHHSSGENLYFQG', his3c: 'MGSSHHHHHHSSGLEVLFQGP',
   sumo: 'MGSSHHHHHHGSGLVPRGSASMSDSEVNQEAKPEVKPEVKPETHINLKVSDGSSEIFFKIKKTTPLRRLMEAFAKRQGKEMDSLRFLYDGIRIQADQTPEDLDMEDNDIIEAHREQIGG'};
+/* the same presets for Tag end C-terminal: protein, protease site, then His6 (the protease site stays on the protein). A C-terminal SUMO has no preset: SUMO protease cannot cut it there (#2027) */
+const TAG_SEQ_C = {his: 'LVPRGSHHHHHH', histev: 'ENLYFQGHHHHHH', his3c: 'LEVLFQGPHHHHHH'};
+const tagPresetSeq = (k, pos) => (pos === 'C' ? TAG_SEQ_C : TAG_SEQ)[k] || '';
 /* a pasted sequence: the first FASTA record only, without Pearson ';' comment lines, and up to the first stop '*' (#2031) */
 const seqRec = s => String(s || '').replace(/^;.*$/gm, '').split(/^\s*>.*$/m).find(x => /[A-Za-z*]/.test(x)) || '';
 const cleanSeq = s => seqRec(s).toUpperCase().replace(/\*[\s\S]*$/, '').replace(/[^A-Z]/g, '');
@@ -10301,7 +10304,7 @@ function protForms(){
   return protFormsMemo.val.map(x => Object.assign({}, x));
 }
 function protFormsCalc(){
-  const p = cleanSeq(opt.protSeq), tg = cleanSeq(opt.tagSeq) || TAG_SEQ[opt.tagPreset] || '', name = (TAG_PRESETS[opt.tagPreset] || ['tag'])[0];
+  const p = cleanSeq(opt.protSeq), tg = cleanSeq(opt.tagSeq) || tagPresetSeq(opt.tagPreset, opt.tagPos), name = (TAG_PRESETS[opt.tagPreset] || ['tag'])[0];
   if (!p) return [];
   if (!tg) return [{k: 'Untagged', seq: p}].map(x => Object.assign(x, {mass: seqMass(x.seq), pi: seqPI(x.seq), a280: seqA280(x.seq), unk: seqUnknowns(x.seq)}));
   const fusion = opt.tagPos === 'C' ? p + tg : tg + p;
@@ -10322,7 +10325,7 @@ const epsMwDa = () => { const F = protForms(), f = opt.epsMode === 'tagged' && F
 function renderProt(){
   const put = (sel, v) => { const e = $(sel); if (e && e !== document.activeElement && e.value !== v) e.value = v; };
   put('#pdbCode', opt.pdbCode || ''); put('#protSeq', opt.protSeq || ''); put('#tagSeq', opt.tagSeq || '');
-  $('#tagSeq').placeholder = TAG_SEQ[opt.tagPreset] || "Paste the tag's sequence, including any linker and protease site";
+  $('#tagSeq').placeholder = tagPresetSeq(opt.tagPreset, opt.tagPos) || "Paste the tag's sequence, including any linker and protease site";
   $('#protPanel').classList.toggle('notag', !opt.tagPreset && !cleanSeq(opt.tagSeq) && !($('#tagSeq').value || '').trim());
   const epsSel = $('#o-epsMode');
   if (epsSel) {
@@ -10359,7 +10362,7 @@ function renderProt(){
   const note = $('#protNote'), main = struct && struct.ents.find(e => e.id === struct.ent), mine = cleanSeq(opt.protSeq), man = manEps(), fNote = opt.epsMode === 'tagged' && F[1] ? F[1] : F[0], isDna = mine.length >= 24 && mine.replace(/[ACGTU]/g, '').length / mine.length <= 0.10, msg = [];
   if (isDna) msg.push(`This looks like a DNA/RNA sequence (A/C/G/T only). <button type="button" class="linkbtn" id="protTransDna">Translate DNA ORF</button>`);
   else if (mine && !(man > 0 && man <= 100) && fNote && fNote.a280 === 0) msg.push(`${fNote.k === 'Tagged' ? 'This tagged sequence' : F.length > 1 && F[1].a280 > 0 ? 'The untagged sequence' : 'This sequence'} has no Trp or Tyr (ε₂₈₀ = 0), so A₂₈₀ cannot quantify it; use A₂₀₅ or a dye-binding assay.`);
-  if (F.length === 1 && opt.tagPreset && opt.tagPreset !== 'custom' && !TAG_SEQ[opt.tagPreset] && TAG_PRESETS[opt.tagPreset]) msg.push(`Enter your ${esc(TAG_PRESETS[opt.tagPreset][0])} tag sequence above (or load a GenBank file) to compute tagged mass and pre-cleavage A₂₈₀; until then, pre-cleavage mg are withheld.`);
+  if (F.length === 1 && opt.tagPreset && opt.tagPreset !== 'custom' && !tagPresetSeq(opt.tagPreset, opt.tagPos) && TAG_PRESETS[opt.tagPreset]) msg.push(`Enter your ${esc(TAG_PRESETS[opt.tagPreset][0])} tag sequence above (or load a GenBank file) to compute tagged mass and pre-cleavage A₂₈₀; until then, pre-cleavage mg are withheld.`);
   { const raw = String(opt.protSeq || ''), nr = (raw.match(/^\s*>/gm) || []).length, r = seqRec(raw).toUpperCase(), si = r.indexOf('*'), after = si < 0 ? 0 : r.slice(si + 1).replace(/[^A-Z]/g, '').length;
     if (nr > 1) msg.push(`${nr} FASTA records pasted; using the first.`);
     if (after) msg.push(`Stop (*) after residue ${mine.length}: the ${after} residue${after > 1 ? 's' : ''} after it ${after > 1 ? 'are' : 'is'} not counted.`); }
@@ -10447,8 +10450,8 @@ function loadGenBankText(text, fname){
     /* the plasmid is what was expressed: its ORF becomes the Protein section's sequence, with a way back */
     if (!m || m.src !== 'gb') { if (prev && !cleanSeq(opt.protSeq)) Object.assign(opt, prev); prep.prevProt = null; }
     else if (!prev) { prep.prevProt = null; useOrf(m, true); }
-    else if (prev.protSrc || (m.match && !m.match.ok) || (m.tagSeq && m.tagSeq !== (cleanSeq(prev.tagSeq) || TAG_SEQ[prev.tagPreset] || ''))) {
-      const diff = m.protSeq !== cleanSeq(prev.protSeq) || (m.tagSeq || '') !== (cleanSeq(prev.tagSeq) || TAG_SEQ[prev.tagPreset] || '');
+    else if (prev.protSrc || (m.match && !m.match.ok) || (m.tagSeq && m.tagSeq !== (cleanSeq(prev.tagSeq) || tagPresetSeq(prev.tagPreset, prev.tagPos)))) {
+      const diff = m.protSeq !== cleanSeq(prev.protSeq) || (m.tagSeq || '') !== (cleanSeq(prev.tagSeq) || tagPresetSeq(prev.tagPreset, prev.tagPos));
       prep.prevProt = diff ? prev : null; useOrf(m, true);
     } else prep.prevProt = null;
     if (!cur || cur === 'overlay') { if (runs.filter(r => r.inWf).length >= 2) cur = 'workflow'; }
@@ -10483,7 +10486,7 @@ function renderPrep(){
       const mt = m.match, ps = cleanSeq(opt.protSeq);
       if (!ps) h += ' <button type="button" class="linkbtn" id="gbUse">Use this ORF for the Protein section</button>';
       else if (mt && mt.ok && prep.prevProt) h += ` The Protein section now uses this ORF, since it differed from ${esc(prep.prevProt.protSrc || 'your sequence')}. <button type="button" class="linkbtn" id="gbBack">Switch back</button>`;
-      else if (mt && mt.ok && m.tagSeq && m.tagSeq !== (cleanSeq(opt.tagSeq) || TAG_SEQ[opt.tagPreset] || '')) h += ` <span class="warnc">Its tag differs from the Protein section's.</span> <button type="button" class="linkbtn" id="gbUse">Use the ORF instead</button>`;
+      else if (mt && mt.ok && m.tagSeq && m.tagSeq !== (cleanSeq(opt.tagSeq) || tagPresetSeq(opt.tagPreset, opt.tagPos))) h += ` <span class="warnc">Its tag differs from the Protein section's.</span> <button type="button" class="linkbtn" id="gbUse">Use the ORF instead</button>`;
       else if (mt && mt.ok && !mt.extra) h += ' Matches the Protein section.';
       else if (mt && mt.ok) h += ` Contains the Protein section's sequence, with ${Math.abs(mt.extra)} residue${Math.abs(mt.extra) === 1 ? '' : 's'} ${mt.extra > 0 ? 'more' : 'fewer'} after the cut.`;
       else if (mt && mt.mm && mt.mm.length) h += ` <span class="warnc">Differs from the Protein section at ${mt.mm.length} position${mt.mm.length === 1 ? '' : 's'} (${esc(mt.mm.slice(0, 4).join(', '))}${mt.mm.length > 4 ? ', …' : ''}).</span> <button type="button" class="linkbtn" id="gbUse">Use the ORF instead</button>`;
