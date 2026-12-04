@@ -7540,7 +7540,7 @@ function guessGradient(r){
   /* consecutive steps read as one list */
   const out = []; parts.forEach(t => { const q = out[out.length - 1]; if (q && /^steps? to/.test(q) && /^step to/.test(t)) out[out.length - 1] = q.replace(/^step to/, 'steps to') + ' then ' + t.replace(/^step to /, ''); else out.push(t); });
   return out.join(', then ').replace(/^./, c => c.toUpperCase()); }
-const guessCV = r => { if (r.cvLog > 0) return r.cvLog; const m = (guessColumn(r).match(/(\d+(?:\.\d+)?)\s*mL/) || [])[1]; if (m) return +m; if (isSec(r)) { const c = secCalFor(r); return c && +c.vt > 0 ? +c.vt : null; } return null; };
+const guessCV = r => { if (r.cvLog > 0) return r.cvLog; const m = (guessColumn(r).match(/(\d+(?:\.\d+)?)\s*mL/) || [])[1]; if (m) return +m; if (isSec(r)) { const c = secCalFor(r), f = uvFlow(r); return c && +c.vt > 0 ? (c.unit === 'min' ? (f > 0 ? +(c.vt*f).toPrecision(3) : null) : +c.vt) : null; } return null; };
 function guessFrac(r){ const segs = fracSegments(r, uvOf(r).xs[uvOf(r).xs.length - 1]).filter(sg => !sg.waste).map(sg => sg.b - sg.a).filter(w => w > 0).sort((p, q) => p - q);
   if (segs.length < 3) return '';
   const med = segs[segs.length >> 1], min = segs[0], max = segs[segs.length - 1];
