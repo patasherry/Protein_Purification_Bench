@@ -9342,7 +9342,10 @@ function peakRatio260(dual, r){
 function overlayPeakRows(){
   const dec = numOr(opt.peakDec, 2), out = [];
   traces.filter(t => t.visible && t.peaks && t.peaks.length).forEach(t => {
-    const pt = processTrace(t); if (pt.xs.length < 2) return;
+    /* peaks are integrated on the whole trace as measured (x shift kept), not on the display: Y scale, normalization and the x range do not change Height, Area or % Area.
+       The x range only decides which peaks are listed (#2038), as procFull does for runs */
+    const pt = (() => { const sh = +t.xshift || 0, rx = [], ry = []; for (const r of t.rows) { const x = r[t.xc], y = r[t.yc]; if (x != null && y != null && isFinite(x) && isFinite(y)) { rx.push(x + sh); ry.push(y); } } const c = cleanXY(rx, ry); return processXY(c.xs, c.ys, -Infinity, Infinity, false, 1); })(); if (pt.xs.length < 2) return;
+    const wLo = numOr(opt.xmin, -Infinity), wHi = numOr(opt.xmax, Infinity), inWin = x => x >= wLo && x <= wHi;
     const sh = +t.xshift || 0, pks = t.peaks.slice().sort((a, b) => a.x - b.x).map((pk, idx) => ({pk, xx: pk.x + sh, idx})).filter(q => q.xx >= pt.xs[0] && q.xx <= pt.xs[pt.xs.length - 1]);
     if (!pks.length) return;
     const items = pks.map(q => Object.assign(q, {im: peakApex(pt.xs, pt.ys, q.xx)}));
@@ -9353,10 +9356,10 @@ function overlayPeakRows(){
       if (k < items.length - 1) { let v = it.im; for (let j = it.im; j <= items[k + 1].im; j++) if (pt.ys[j] < pt.ys[v]) v = j; if (r > v) r = v; }
       const reg = r > l ? integrateRegion(pt.xs, pt.ys, pt.xs[l], pt.xs[r], opt.intBase) : null;
       const area = reg ? Math.max(0, reg.area) : 0, height = reg ? reg.height : pt.ys[it.im];
-      return {trace: t, peak: it.pk.label || ('P' + (k + 1)), rt: fmt(pt.xs[it.im], dec), height, area};
+      return {trace: t, peak: it.pk.label || ('P' + (k + 1)), rt: fmt(pt.xs[it.im], dec), height, area, show: inWin(it.xx)};
     });
     const tot = tRows.reduce((s, q) => s + q.area, 0);
-    tRows.forEach(q => { q.pct = tot > 0 ? 100 * q.area / tot : null; out.push(q); });
+    tRows.forEach(q => { q.pct = tot > 0 ? 100 * q.area / tot : null; const show = q.show; delete q.show; if (show) out.push(q); });
   });
   return out;
 }
