@@ -10257,12 +10257,14 @@ function structFromPdb(text){
     else if (rec === 'SEQRES') { const id = l[11]; const s = seqres.get(id) || []; l.slice(19).trim().split(/\s+/).forEach(r => { if (r) s.push(AA3[r] || (r.length <= 2 ? r.replace(/^D/, '') : 'X')); }); seqres.set(id, s); }
     else if (rec === 'MODEL') model++;
     else if (rec === 'ENDMDL' && model) done = true;
-    else if (!done && rec === 'ATOM' && /^ (CA|P) $/.test(l.slice(12, 16)) && /[ A1]/.test(l[16])) { const id = l[21]; if (!ca.has(id)) ca.set(id, {id, ca: []}); ca.get(id).ca.push([+l.slice(30, 38), +l.slice(38, 46), +l.slice(46, 54)]); } });
+    else if (!done && rec === 'ATOM' && /^ (CA|P) $/.test(l.slice(12, 16)) && /[ A1]/.test(l[16])) { const id = l[21]; if (!ca.has(id)) ca.set(id, {id, ca: [], res: ''}); const q = ca.get(id); q.ca.push([+l.slice(30, 38), +l.slice(38, 46), +l.slice(46, 54)]); q.res += AA3[l.slice(17, 20).trim()] || 'X'; } });
   /* entities: chains with the same sequence */
-  const ents = []; [...new Set([...seqres.keys(), ...ca.keys()])].forEach(id => { const seq = (seqres.get(id) || []).join('');
+  /* a chain with no SEQRES (AlphaFold2 and ColabFold models) takes its sequence from its modeled Cα residues, as structFromCif does (#2028) */
+  const ents = []; [...new Set([...seqres.keys(), ...ca.keys()])].forEach(id => { const sr = (seqres.get(id) || []).join(''), mr = !sr && ca.has(id) && !/^X*$/.test(ca.get(id).res) ? ca.get(id).res : '', seq = sr || mr;
     let e = ents.find(x => x.seq && x.seq === seq); if (!e) { const prot = /^[ACDEFGHIKLMNPQRSTVWYUOX]+$/.test(seq) && !/^[ACGTU]+$/.test(seq);
-      const mi = Object.keys(comp).find(k => (comp[k].chains || []).includes(id)); e = {id: String(ents.length + 1), type: 'polymer', desc: mi ? comp[mi].desc : '', seq, ptype: prot ? 'polypeptide(L)' : 'nucleic acid', chains: [], n: 0}; e.fw = prot ? seqMass(seq) : 0; ents.push(e); }
+      const mi = Object.keys(comp).find(k => (comp[k].chains || []).includes(id)); e = {id: String(ents.length + 1), type: 'polymer', desc: mi ? comp[mi].desc : '', seq, ptype: prot ? 'polypeptide(L)' : 'nucleic acid', chains: [], n: 0}; if (mr) e.partial = true; e.fw = prot ? seqMass(seq) : 0; ents.push(e); }
     e.chains.push(id); e.n++; if (ca.has(id)) ca.get(id).ent = e.id; });
+  ca.forEach(q => { delete q.res; });
   return {code: code.toUpperCase(), title: title.trim(), method, res, ents, chains: [...ca.values()].filter(x => x.ca.length > 1), fmt: 'pdb'};
 }
 const isProtEnt = e => e && e.seq && /polypeptide/i.test(e.ptype || '');
@@ -10276,6 +10278,8 @@ function setStruct(st, quiet){
   struct = st; opt.pdbCode = st.code; const pe = st.ents.filter(isProtEnt);
   const main = pe.slice().sort((a, b) => b.n*b.seq.length - a.n*a.seq.length)[0]; st.ent = main ? main.id : '';
   if (main && !quiet && (!cleanSeq(opt.protSeq) || opt.protSrc)) { opt.protSeq = main.seq; opt.protSrc = st.code; }
+  /* a structure with no protein chain does not leave the previous structure's sequence in the Protein section */
+  else if (!main && !quiet && opt.protSrc) { opt.protSeq = ''; opt.protSrc = ''; }
   if (PROJ && !quiet) PROJ.editSeq = (PROJ.editSeq || 0) + 1;
   saveOpt(); cur = 'struct'; syncControls(); render();
   if (!quiet) { const m = auMass(st); toast(`Loaded ${st.code}: ${st.chains.length} chain${st.chains.length === 1 ? '' : 's'}, asymmetric unit ${fmt(m.all/1000, 1)} kDa`); }
