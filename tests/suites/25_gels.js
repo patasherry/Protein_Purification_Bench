@@ -1692,5 +1692,31 @@ await T.t('tiff16-non-double-swap-and-step1-invariance', async () => {
   }
 });
 
+/* #2032: a Precision Plus ladder with 250/150/100 and 15/10 cropped off is matched as the contiguous 75, 50, 37, 25, 20, not 250, 150, 100, 50, 37.
+   Synthetic 8-lane gel: ladder rows of a full gel (75 and 25 darker, as on the real ladder), only rows 330 to 690 kept; sample band on the 50 kDa row. */
+await T.t('cropped-ladder-contiguous', async () => {
+  const a = await open(), pp = a.p, ph = H(pp); pp.on('dialog', d => d.accept());
+  const set = async (sel, val) => { await pp.evaluate(([s, v]) => { const el = document.querySelector(s); if (el.type === 'checkbox') el.checked = !!v; else el.value = String(v); el.dispatchEvent(new Event('input', {bubbles: true})); el.dispatchEvent(new Event('change', {bubbles: true})); }, [sel, val]); await ph.wait(250); };
+  try {
+    await ph.newProject('Cropped ladder'); await set('#o-gelAutoCrop', false);
+    const url = await pp.evaluate(() => {
+      const lad = [[250,138],[150,223],[100,299],[75,365],[50,451],[37,516],[25,611],[20,645],[15,724],[10,789]], top = 330, H0 = 360, W = 800;
+      const c = document.createElement('canvas'); c.width = W; c.height = H0; const x = c.getContext('2d'), im = x.createImageData(W, H0);
+      for (let y = 0; y < H0; y++) for (let col = 0; col < W; col++) { const ln = Math.floor(col/100), dx = Math.abs(col % 100 - 50), w = Math.exp(-0.5*(dx/30)**8), Y = y + top;
+        const bs = ln === 0 ? lad.map(([k, r]) => [r, k === 75 || k === 25 ? 120 : 70, 3.5]) : [[451, 100, 5]];
+        const dark = bs.reduce((s, [mu, hh, z]) => s + hh*Math.exp(-0.5*((Y - mu)/z)**2), 0)*w, v = Math.max(0, Math.round(235 - dark)), j = 4*(W*y + col);
+        im.data[j] = im.data[j+1] = im.data[j+2] = v; im.data[j+3] = 255; }
+      x.putImageData(im, 0, 0); return c.toDataURL('image/png'); });
+    await pp.setInputFiles('#gelFile', {name: 'cropped_ladder.png', mimeType: 'image/png', buffer: Buffer.from(url.split(',')[1], 'base64')}); await ph.wait(900);
+    await set('#g-preset', 'biorad'); await set('#g-n', 8); await set('#g-labels', 'M, A, B, C, D, E, F, G'); await set('#la0', 'marker');
+    await pp.evaluate(() => document.getElementById('g-autoLadder').click()); await ph.wait(500);
+    const rows = await pp.$$eval('#bandTable tr', rs => rs.map(r => r.textContent.replace(/\s+/g, ' ').trim()));
+    const lad = rows.find(r => /marked:/.test(r)) || '', chip = await pp.$eval('#bandTable [data-bl="1"].bchip', b => b.textContent).catch(() => ''), kda = parseFloat(chip);
+    T.check('cropped-ladder.contiguous-marks', /marked: 75, 50, 37, 25, 20\b/.test(lad), lad);
+    T.check('cropped-ladder.sample-size', Math.abs(kda - 50)/50 <= 0.05, `lane 2 band: ${chip}`);
+    T.check('cropped-ladder.no-errors', !a.errs.length, a.errs.join('|'));
+  } finally { await a.close(); }
+});
+
 T.done();})();
 
