@@ -6905,7 +6905,7 @@ const RES_SHORT = {Kan: 'kanamycin', Amp: 'ampicillin', Cm: 'chloramphenicol', S
 /* the expressed ORF in a GenBank file: the CDS that contains the protein sequence, else the longest CDS that is not a marker or regulator */
 function gbCassette(gb){
   const ps = cleanSeq(opt.protSeq), probe = ps.slice(0, Math.min(25, ps.length));
-  const cds = gb.feats.filter(f => f.type === 'CDS').map(f => { let tx = f.tx; if (!tx && gb.seq) tx = translateNt(gbFeatNt(f, gb.seq), f.codonStart, f.translTable, f.partial5); return Object.assign({}, f, {tx: tx.replace(/\*+$/, '')}); }).filter(c => c.tx.length >= 30);
+  const cds = gb.feats.filter(f => f.type === 'CDS').map(f => { let tx = f.tx; if (!tx && gb.seq) tx = translateNt(gbFeatNt(f, gb.seq), f.codonStart, f.translTable, f.partial5); return Object.assign({}, f, {tx: tx.replace(/\*[\s\S]*$/, '')}); }).filter(c => c.tx.length >= 30);
   let main = (probe && cds.find(c => !isBackbone(c) && c.tx.includes(probe))) || (probe && cds.find(c => c.tx.includes(probe))) || cds.filter(c => !isBackbone(c)).sort((p, q) => q.tx.length - p.tx.length)[0];
   if (!main && gb.seq && gb.seq.length >= 93) {
     const N = gb.seq.length, rc = revComp(gb.seq), ins = gb.feats.filter(f => (f.type === 'CDS' || f.type === 'misc_feature') && !isBackbone(f) && !/promoter|terminator|\boperator\b|\blac ?o\b|\brbs\b|ribosom|shine/i.test(f.label));
