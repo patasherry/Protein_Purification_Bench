@@ -311,6 +311,21 @@ const F = {gb: src('gb'), imac: src('his'), q: src('q'), sec: path.join(DATA, 's
       T.check('overnight_and_single_concentration.said_once', (st.match(/\bconcentrat/g) || []).length === 1 && /concentrated from 2\.0 mL to 0\.50 mL/.test(st), st);
     } finally { errs.push(...ey); await cy(); } });
 
+  /* #2057: an SEC calibration in minutes (Vt 48 min at 0.5 mL/min) gives the column as 24 mL, not "(48 mL)" */
+  await T.t('sec_cv_from_minutes_calibration', async () => { const {p: pz, errs: ez, close: cz} = await open(), hz = H(pz); pz.setDefaultTimeout(10000); pz.on('dialog', d => d.accept());
+    const fold = loc => loc.evaluate(e => { let d = e.closest('details'); while (d) { d.open = true; d = d.parentElement && d.parentElement.closest('details'); } });
+    const put = async (sel, v) => { const l = pz.locator(sel).first(); await fold(l); if (await l.evaluate(e => e.tagName) === 'SELECT') await l.selectOption(String(v)); else await l.fill(String(v)); await l.dispatchEvent('change'); await hz.wait(200); };
+    try { await hz.newProject('SEC minutes CV'); await hz.addRun(src('s200'));
+      const rs = (await hz.timeline()).find(x => /^run:/.test(x.k)); if (rs) await hz.step(rs.k); await hz.wait(400);
+      await put('.trace.run.sel [data-k=mCol]', 'Superdex 200 Increase 10/300 GL'); await put('.trace.run.sel [data-k=mFlow]', '0.5');
+      if (await pz.isVisible('#moreBtn') && /More options/i.test(await pz.locator('#moreBtn').textContent().catch(() => ''))) { await pz.click('#moreBtn'); await hz.wait(300); }
+      const st = pz.locator('#o-secStds'); await fold(st); if (!(await st.isChecked())) await st.check({force: true}); await hz.wait(300);
+      await put('#sec-unit', 'min'); await put('#sec-v0', 17.2); await put('#sec-vt', 48);
+      await hz.step('figure'); await pz.evaluate(() => { const b = document.getElementById('methodsBox'); if (b) b.open = true; }); await hz.wait(400);
+      const m = await hz.methods(), s1 = (m.match(/[^.]*Superdex 200 Increase[^.]*/) || [''])[0];
+      T.check('sec_cv_from_minutes_calibration.methods_24_ml', /Superdex 200 Increase 10\/300 GL \(24 mL\) column/.test(m) && !/\(48 mL\)/.test(m), s1);
+    } finally { errs.push(...ez); await cz(); } });
+
   T.check('no page errors', !errs.length, errs.join(' | '));
   await close();
   T.done();
