@@ -3045,6 +3045,7 @@ function peakMasses(run){
 const estimatePeakMass = peakMass;
 const estimatePeakMasses = peakMasses;
 /* ---------- size exclusion (SEC) ---------- */
+const secTraceUnit = t => { const u = String((t && (t.xu || (t.cols || [])[t.xc || 0])) || ''); return /min|time/i.test(u) ? 'min' : /^\s*(ml|volume)\b|\bml\b/i.test(u) ? 'mL' : /µl|\bul\b/i.test(u) ? 'µL' : 'min'; };
 const xUnit = run => { const u = (typeof run === 'string' ? run : (run && (run.xUnit || run.xu))) || ''; if (/min/i.test(u)) return 'min'; if (/µl|ul/i.test(u)) return 'µL'; return 'mL'; };
 const volMl = (v, run) => v == null ? v : xUnit(run) === 'µL' ? v*1e-3 : v;
 const runVolUnit = run => xUnit(run) === 'µL' ? 'µL' : 'mL';
@@ -12757,9 +12758,11 @@ function renderSec(){
     <input type="number" step="any" min="0" id="ss-k${i}" data-sec="std" data-i="${i}" data-f="kda" value="${esc(q.kda)}" aria-label="Size in kDa" title="kDa">
     <input type="number" step="0.01" id="ss-v${i}" data-sec="std" data-i="${i}" data-f="ve" value="${esc(q.ve)}" placeholder="${c.unit === 'min' ? 'min' : 'Ve, mL'}" aria-label="Elution volume" title="Elution volume or time">
     <button type="button" class="xbtn" data-sdel="${i}" aria-label="Remove ${esc(q.name)}">×</button></div>`).join('') || '<p class="hint">No standards yet. Add one, or pick a standard set above.</p>'; }
-  const src = runs.filter(r => xUnit(r) === c.unit).map(r => [r.id, r.name]).concat(c.unit === 'min' ? traces.filter(t => !t.ex).map(t => ['t' + t.id, t.name]) : []);
-  const stdOf = id => +!!(runs.find(r => r.id === id) || {}).isStd; src.sort((p, q) => stdOf(q[0]) - stdOf(p[0]));
-  const fromEl = $('#sec-from'), prevFrom = fromEl.value, fromHtml = src.length ? src.map(([id, nm]) => `<option value="${esc(id)}">${esc(nm)}${(runs.find(r => r.id === id) || {}).isStd ? ' (standards)' : ''}</option>`).join('') : '<option value="">No runs in these units</option>';
+  /* a trace counts in mL when its x column says so ("ml", "(mL)", "Volume"), else in minutes as before; overlay traces in the calibration's units are offered too (#2069) */
+  const src = runs.filter(r => xUnit(r) === c.unit).map(r => [r.id, r.name]).concat(traces.filter(t => !t.ex && secTraceUnit(t) === c.unit).map(t => ['t' + t.id, t.name]));
+  /* standards runs first, then traces, then other runs; the run being sized comes last, so it is never the default */
+  const rank = id => { const r = runs.find(x => x.id === id); return !r ? 1 : r.isStd ? 0 : r.id === lastSecRunId ? 3 : 2; }; src.sort((p, q) => rank(p[0]) - rank(q[0]));
+  const fromEl = $('#sec-from'), prevFrom = fromEl.value, fromHtml = src.length ? src.map(([id, nm]) => `<option value="${esc(id)}">${esc(nm)}${rank(id) === 0 ? ' (standards)' : rank(id) === 3 ? ' (this sample run)' : ''}</option>`).join('') : '<option value="">No runs in these units</option>';
   if (fromEl._h !== fromHtml) { fromEl._h = fromHtml; fromEl.innerHTML = fromHtml; if (src.some(x => x[0] === prevFrom)) fromEl.value = prevFrom; }
   const fit = secFit(c);
   const vc = $('#sec-viewCal'); if (vc) { vc.hidden = !(fit && fit.mw); vc.textContent = kind === 'cal' ? 'Back to SEC run' : 'View calibration plot'; }
@@ -12833,8 +12836,8 @@ $('#sec-read').addEventListener('click', () => {
   else { const r = runs.find(x => x.id === id); if (!r) return; if (!(r.integ || []).length) autoIntegrate(r); pk = integRows(r).map(q => ({x: q.apex, h: q.area})); }
   pk = pk.filter(q => isFinite(q.x) && q.x >= numOr(c.v0, -Infinity) && q.x <= numOr(c.vt, Infinity));
   if (pk.length < 2) { toast('Could not find peaks in that run within V0 and Vt'); return; }
-  const top = pk.slice().sort((p, q) => p.x - q.x).slice(0, want.length);
-  if (!confirm('Apply these proposed standard matches? Check peak identities against the run.\n\n' + top.map((q, i) => want[i].name + ' (' + want[i].kda + ' kDa): ' + Math.round(q.x*1000)/1000 + ' ' + c.unit).join('\n') + (top.length < want.length ? '\n\nNot matched, volume will be cleared:\n' + want.slice(top.length).map(q => q.name + ' (' + q.kda + ' kDa)').join('\n') : ''))) return;
+  const top = pk.slice().sort((p, q) => p.x - q.x).slice(0, want.length), notStd = id[0] !== 't' && !(runs.find(x => x.id === id) || {}).isStd;
+  if (!confirm((notStd ? 'This run is not marked as a standards run' + (id === lastSecRunId ? ' (it is the sample run being sized)' : '') + ', so these peaks are probably not your standards.\n\n' : '') + 'Apply these proposed standard matches? Check peak identities against the run.\n\n' + top.map((q, i) => want[i].name + ' (' + want[i].kda + ' kDa): ' + Math.round(q.x*1000)/1000 + ' ' + c.unit).join('\n') + (top.length < want.length ? '\n\nNot matched, volume will be cleared:\n' + want.slice(top.length).map(q => q.name + ' (' + q.kda + ' kDa)').join('\n') : ''))) return;
   top.forEach((q, i) => { want[i].ve = Math.round(q.x*1000)/1000; }); want.slice(top.length).forEach(q => { q.ve = ''; });
   saveOpt(); renderSec(); render();
   toast(top.length < want.length ? `Found ${top.length} peaks for ${want.length} standards. The unmatched smallest standards were cleared, so check the volumes.` : `Read ${top.length} standard volumes. Check them against the run.`);
