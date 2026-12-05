@@ -877,6 +877,7 @@ button,input,select,textarea{font-family:inherit}
   <div class="btns top-act">
     <button class="btn ghost" id="homeBtn" type="button" hidden>All projects</button>
     <button class="btn ghost" id="quickSave" type="button" hidden title="Turn what is loaded into a project that saves as you go">Save as project</button>
+    <span class="hint" id="quickNote" hidden>Quick figures are not saved. Use Save as project to keep this work.</span>
     <button class="btn ghost" id="projOpen" type="button" title="Open a project file saved from this tool">Open project (.json)</button>
     <button class="btn ghost" id="projSave" type="button" title="Save runs, traces, gels, labels, marks and settings in one file, so you can change a figure later">Export project</button>
     <input type="file" id="projFile" accept=".json,application/json" hidden>
@@ -8036,6 +8037,7 @@ function stepStatus(g){
   syncGelLoadStatus(g);
 }
 function render(){
+  { const qn = document.getElementById('quickNote'); if (qn) qn.hidden = !quickHasWork(); }
   document.body.classList.toggle('secstds', !!opt.secStds);
   gels.forEach(ensureLadder);
   if (PROJ && curStep === 'hplc' && !traces.some(t => !t.ex)) { curStep = 'construct'; cur = 'step:construct'; }  /* the last plain trace was removed, and its step with it */
@@ -13671,7 +13673,9 @@ function applyPending(P, meta){ let pd = null; try { pd = JSON.parse(localStorag
 ['input', 'change'].forEach(t => document.addEventListener(t, e => { if (PROJ && e.target && e.target.closest && e.target.closest('.app, #projBar')) PROJ.editSeq = (PROJ.editSeq || 0) + 1; }, true));
 document.addEventListener('click', e => { if (PROJ && e.target && e.target.closest && e.target.closest('.app button, #projBar button') && !e.target.closest('#tl [data-step], #figtabs, #panelToggle')) PROJ.editSeq = (PROJ.editSeq || 0) + 1; }, true);
 addEventListener('pagehide', () => { writePending(); if (PROJ) flushSave(); });
-addEventListener('beforeunload', e => { if (isDirty(PROJ)) { writePending(); e.preventDefault(); e.returnValue = ''; } });
+/* Quick mode keeps nothing: data the user loaded (not the built-in example) is lost on close or reload, so warn first (#2051) */
+function quickHasWork(){ return MODE === 'quick' && (runs.length > 0 || gels.length > 0 || traces.some(t => !t.ex)); }
+addEventListener('beforeunload', e => { if (isDirty(PROJ)) { writePending(); e.preventDefault(); e.returnValue = ''; } else if (quickHasWork()) { e.preventDefault(); e.returnValue = ''; } });
 function queueSave(){ if (!PROJ || PROJ.blocked) return; clearTimeout(saveT); saveT = setTimeout(() => flushSave(), 2500); }
 /* saves run one after another; each one writes only the project it was taken from */
 function flushSave(force){ clearTimeout(saveT); if (!PROJ || PROJ.blocked) return saveChain; const P = PROJ, S = snapshot(); S.seq = P.editSeq || 0; saveChain = saveChain.then(() => saveOne(P, S, force)).catch(() => {}); return saveChain; }
