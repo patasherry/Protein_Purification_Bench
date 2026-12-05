@@ -2583,7 +2583,8 @@ function curveKind(nm, yu){ yu = yu || '';
 function uvPathMm(curves){ const c = curves.find(q => q.kind === 'uvpath' && /^(cm|mm)$/i.test((q.yu || '').trim()) && q.ys && q.ys.some(y => isFinite(y) && y > 0));
   if (!c) return null; const v = c.ys.filter(y => isFinite(y) && y > 0).sort((a, b) => a - b), m = v[v.length >> 1] * (/^cm$/i.test(c.yu.trim()) ? 10 : 1); return m >= 0.5 ? +m.toFixed(3) : null; }
 function aktaFromCurves(curves, fname, extra){
-  const uvs = curves.filter(c => c.kind === 'uv' && c.xs.length > 1); if (!uvs.length) return null;
+  /* a file whose only UV curve is a method-derived one ("UV@01,SHFT") is still an ÄKTA run: use that curve when there is no plain UV (#2072) */
+  let uvs = curves.filter(c => c.kind === 'uv' && c.xs.length > 1); if (!uvs.length) uvs = curves.filter(c => c.kind === 'other' && c.xs.length > 1 && /(^|[:_])UV[^a-z]/i.test(c.name) && /^m?au$/i.test(String(c.yu || '').trim())); if (!uvs.length) return null;
   if (uvs.length > 1) { const idx280 = uvs.reduce((a, c, i) => (uvWavelengthOf(c.name) === 280 && a.push(i), a), []); if (idx280.length === 1 && idx280[0] > 0) uvs.unshift(uvs.splice(idx280[0], 1)[0]); }
   const pick = k => curves.find(c => c.kind === k && c.xs.length > 1) || null;
   const fr = (curves.find(c => c.kind === 'frac') || {ev: []}).ev.slice().sort((a,b)=>a.x-b.x);
@@ -7525,13 +7526,13 @@ window.btwSentence = btwSentence; window.btwShort = btwShort; window.manSentence
 /* the column, from the run's file name and method (HisTrap FF 1 mL, Resource Q 6 mL ...), or the SEC calibration's column */
 function guessColumn(r){
   const t = ' ' + [r.mCol, r.col, r.file, r.method, r.name].filter(Boolean).join(' ').replace(/[_]+/g, ' ') + ' ';
-  if (isSec(r) && r.colLog) return r.colLog;
+  if (isSec(r) && r.colLog) return String(r.colLog).replace(/_+/g, ' ');
   if (isSec(r)) { const c = secCalFor(r); if (c && c.col && c.col !== 'custom' && SEC_COLUMNS[c.col]) return SEC_COLUMNS[c.col].name; const g = secColumnGuess(r); return g !== 'custom' ? SEC_COLUMNS[g].name : ''; }
   const vol = (t.match(/(\d+(?:\.\d+)?)\s*-?\s*ml\b/i) || [])[1], grade = (t.match(/\b(FF|HP|excel|crude)\b/i) || [])[1];
   const V = vol ? ` ${vol} mL` : '', Gr = grade ? ' ' + (grade.length <= 2 ? grade.toUpperCase() : grade.toLowerCase()) : '';
   if (/his[\s.-]*trap/i.test(t)) return `HisTrap${Gr}${V}`;
   if (/mono[\s.-]*q/i.test(t)) return 'Mono Q 5/50 GL'; if (/mono[\s.-]*s\b/i.test(t)) return 'Mono S 5/50 GL';
-  if (r.colLog) return r.colLog;
+  if (r.colLog) return String(r.colLog).replace(/_+/g, ' ');
   if (/resource[\s.-]*q/i.test(t)) return 'Resource Q 6 mL'; if (/resource[\s.-]*s\b/i.test(t)) return 'Resource S 6 mL';
   if (/hi[\s.-]*trap[\s.-]*q/i.test(t)) return `HiTrap Q${Gr}${V}`; if (/hi[\s.-]*trap[\s.-]*sp/i.test(t)) return `HiTrap SP${Gr}${V}`;
   if (/heparin/i.test(t)) return `HiTrap Heparin${Gr}${V}`; if (/desalt/i.test(t)) return `HiTrap Desalting${V}`;
@@ -12808,6 +12809,8 @@ function scrollPanelTo(el){
 function openSecSettings(runId){
   if (runId) { if (PROJ) { if (curStep !== 'run:' + runId) selectStep('run:' + runId); else if (cur !== runId) selectFig(runId); } else selectFig(runId); }
   if (PROJ) document.body.classList.add('moreopen');
+  /* asking for SEC calibration means the standards controls are wanted, not hidden behind a checkbox (#2072) */
+  if (!opt.secStds) { opt.secStds = true; saveOpt(); syncControls(); }
   const pn = $('#secPanel'); if (pn) { pn.classList.remove('collapsed'); const h = pn.querySelector(':scope > h2'); if (h) h.setAttribute('aria-expanded', 'true'); }
   render(); scrollPanelTo(pn);
 }
