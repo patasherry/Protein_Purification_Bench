@@ -1718,5 +1718,27 @@ await T.t('cropped-ladder-contiguous', async () => {
   } finally { await a.close(); }
 });
 
+/* #2037: lane purity on a noisy or unevenly stained gel. One band (dark 90, sigma 5 px) tagged Target on background 235 with seeded Gaussian noise
+   (sigma 1.5 grey levels); the variant adds a 25-level top-to-bottom gradient. Noise-free, the lane reads 100%. */
+await T.t('noisy-background-purity', async () => {
+  const a = await start(), p = a.p;
+  const noisy = grad => p.evaluate(grad => { let st = 12345; const rnd = () => (st = (st*1103515245 + 12345) % 2147483648)/2147483648, gau = () => Math.sqrt(-2*Math.log(rnd() || 1e-12))*Math.cos(2*Math.PI*rnd());
+    const c = document.createElement('canvas'); c.width = 300; c.height = 360; const x = c.getContext('2d'), im = x.createImageData(300, 360);
+    for (let y = 0; y < 360; y++) for (let col = 0; col < 300; col++) { const ln = Math.floor(col/100), dx = Math.abs(col % 100 - 50), w = Math.exp(-0.5*(dx/24)**8);
+      const bands = ln === 0 ? [[72, 60, 4], [145, 65, 4], [216, 65, 4], [288, 70, 4]] : [[120, 90, 5]], dark = bands.reduce((s, [mu, hh, z]) => s + hh*Math.exp(-0.5*((y - mu)/z)**2), 0)*w;
+      const bg = grad ? 222.5 + 25*y/359 : 235, v = Math.max(0, Math.min(255, Math.round(bg - dark + 1.5*gau()))), j = 4*(300*y + col);
+      im.data[j] = im.data[j+1] = im.data[j+2] = v; im.data[j+3] = 255; }
+    x.putImageData(im, 0, 0); return c.toDataURL('image/png'); }, grad);
+  try {
+    await load(p, project(gel(await noisy(false))));
+    const L1 = lane(await csv(p)), pur1 = L1.length ? +L1[0][10] : NaN;
+    T.check('noisy-background.noise-purity', pur1 >= 97, JSON.stringify(L1.map(r => [r[5], r[6], r[10]])));
+    await load(p, project(gel(await noisy(true))));
+    const L2 = lane(await csv(p)), pur2 = L2.length ? +L2[0][10] : NaN;
+    T.check('noisy-background.gradient-purity', pur2 >= 93, JSON.stringify(L2.map(r => [r[5], r[6], r[10]])));
+    T.check('noisy-background.no-errors', !a.errs.length, a.errs.join('|'));
+  } finally { await a.close(); }
+});
+
 T.done();})();
 
