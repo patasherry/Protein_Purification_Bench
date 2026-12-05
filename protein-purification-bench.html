@@ -6208,7 +6208,7 @@ function assembleQcPassport(){
       detector: {
         path: r.path ?? null,
         effPathMm: effPathMm(r),
-        pathAssumed: pathAssumed(r),
+        pathAssumed: pathAssumed(r), pathFromFile: !!r.pathFromFile,
         wavelengthNm: uvWl(uv) || null,
         curveName: (uv && uv.name) || ''
       },
@@ -7717,7 +7717,7 @@ function methodsText(){
   }
   if (opt.secStds) { const multiSec = steps.filter(isSec).length > 1;
     sumRows().forEach(x => { if (!x.secMw || !isSec(x.r) || !isFinite(x.secMw.ve) || !isFinite(x.secMw.mw)) return; const cal = secCalFor(x.r), fit = secFit(cal); if (!fit || !fit.mw) return; const u = (cal && cal.unit) || xUnit(x.r), kav = fit.useKav ? fit.X(x.secMw.ve) : null, mono = secMonoFor(x.r);
-      R.push(`On SEC${multiSec ? ` (${stepTitle(x.r)})` : ''}, the pooled peak eluted at Ve = ${fmt(x.secMw.ve, 2)} ${u}${kav != null && isFinite(kav) ? ` (Kav = ${fmt(kav, 2)})` : ''}, corresponding to an apparent mass of ${x.secMw.extrap ? '~' : ''}${kdaRound(x.secMw.mw)} kDa${mono > 0 ? ` (${fmt(x.secMw.mw/mono, 1)}× the ${kdaRound(mono)} kDa monomer)` : ''}${x.secMw.extrap ? ' (extrapolated outside the calibrated standard range)' : ''}.`); }); }
+      R.push(`On SEC${multiSec ? ` (${stepTitle(x.r)})` : ''}, the pooled peak eluted at Ve = ${fmt(x.secMw.ve, 2)} ${u}${kav != null && isFinite(kav) ? ` (Kav = ${fmt(kav, 2)})` : ''}, corresponding to an apparent mass of ${x.secMw.extrap ? '~' : ''}${kdaRound(x.secMw.mw)} kDa${mono > 0 ? ` (${fmt(x.secMw.mw/mono, 1)}× the ${kdaRound(mono)} kDa monomer)` : ''}${x.secMw.extrap ? ' (extrapolated outside the calibrated standard range)' : ''}.${mono > 0 ? ' The apparent mass assumes a globular shape, so the oligomeric state needs SEC-MALS or AUC to confirm.' : ''}`); }); }
   if (prep.on) { const fc = numOr(prep.finConc, null), fv = numOr(prep.finVol, null), ra = v(prep.finRatio), cL = numOr(prep.cultureL, 0), cG = numOr(prep.pellet, 0);
     if (fc !== null && fc >= 0 && fv !== null && fv >= 0) R.push(`The final sample was ${fmtAuto(fc)} mg/mL in ${fmtAuto(fv)} mL, ${sig2(fc*fv)} mg${cL > 0 ? ` or ${sig2(fc*fv/cL)} mg per L of culture` : ''}${cG > 0 ? (cL > 0 ? ` (${sig2(fc*fv/cG)} mg per g of wet cell pellet)` : ` or ${sig2(fc*fv/cG)} mg per g of wet cell pellet`) : ''}${ra ? `, with an A260/A280 of ${ra}` : ''}.`);
     else if (ra) R.push(`The final sample had an A260/A280 of ${ra}.`);
@@ -7808,7 +7808,7 @@ function buildQcPassportSVG(){
     const ry = curY; curY += cardH + rowGap;
     const stepLbl = (idx + 1) + '. ' + (row.stepTitle || row.runName || row.runId);
     const det = row.detector || {}, detWl = det.wavelengthNm ? 'UV ' + det.wavelengthNm + ' nm' : (det.curveName || 'UV');
-    const detStr = `${detWl} · Path ${fmtAuto(det.effPathMm || 2)} mm (${det.pathAssumed ? 'assumed' : 'measured'})`;
+    const detStr = `${detWl} · Path ${fmtAuto(det.effPathMm || 2)} mm (${det.pathAssumed ? 'assumed' : det.pathFromFile ? 'from file' : 'entered'})`;
     body.push(`<g class="passport-row" data-run="${esc(row.runId)}">`);
     body.push(`<rect class="passport-row-card" x="${r2(pad)}" y="${r2(ry)}" width="${r2(cardW)}" height="${r2(cardH)}" rx="4" fill="${isGray ? '#fafafa' : '#f8fafc'}" stroke="#cbd5e1" stroke-width="${r2(Math.max(0.6, aw))}"/>`);
     const hy = ry + fs*1.32, detTxt = fitTxt(detStr, cardW*0.46, fs*0.76), stepMaxW = Math.max(cardW*0.5, cardW - innerPad*2 - tw(detTxt, fs*0.76) - fs*0.9), stepTxt = fitTxt(stepLbl, stepMaxW, fs*0.94);
@@ -7875,8 +7875,9 @@ function buildQcPassportSVG(){
       body.push(`<text x="${r2(nx0 + nw0/2)}" y="${r2(secTop + secH - fs*0.3)}" font-size="${r2(fs*0.62)}" fill="#475569" text-anchor="middle">260 / 280 nm</text>`);
       const mx = nx0 + nw0 + 6, mwMax = Math.max(24, x2 + w2 - mx - 4), mf = fs*0.72;
       const m1 = s0.a280 != null ? `A280: ${fmt(s0.a280, 2)}` : (s0.conc != null ? `${fmt(s0.conc, 2)} ${s0.unit || 'mg/mL'}` : 'A280: n/a');
-      const m2 = r280_260 != null ? `A280/A260: ${fmt(r280_260, 2)}` : 'A280/A260: n/a';
-      const m3 = r260_280 != null ? `260/280: ${fmt(r260_280, 2)}` : (s0.conc != null && s0.a280 != null ? `${fmt(s0.conc, 2)} ${s0.unit || 'mg/mL'}` : '');
+      /* one ratio convention, A260/A280 as NanoDrop reports it (#2066) */
+      const m2 = r260_280 != null ? `A260/A280: ${fmt(r260_280, 2)}` : 'A260/A280: n/a';
+      const m3 = s0.conc != null && s0.a280 != null ? `${fmt(s0.conc, 2)} ${s0.unit || 'mg/mL'}` : '';
       body.push(`<text x="${r2(mx)}" y="${r2(ny0 + fs*0.85)}" font-size="${r2(mf)}" fill="#0f172a">${esc(fitTxt(m1, mwMax, mf))}</text>`);
       body.push(`<text x="${r2(mx)}" y="${r2(ny0 + fs*2.05)}" font-size="${r2(mf)}" fill="#0f172a">${esc(fitTxt(m2, mwMax, mf))}</text>`);
       if (m3 && ny0 + fs*3.25 <= secTop + secH - fs*0.4) body.push(`<text x="${r2(mx)}" y="${r2(ny0 + fs*3.25)}" font-size="${r2(mf)}" fill="#475569">${esc(fitTxt(m3, mwMax, mf))}</text>`);
@@ -7914,8 +7915,8 @@ function buildQcPassportSVG(){
     }
     body.push(`</g></g>`);
     /* Row summary for measured-vs-absent caption */
-    const cCh = hasCh ? (ch.source === 'shade' ? 'chromatogram pool measured' : ch.source === 'integ' ? 'chromatogram peak integration measured' : 'chromatogram trace present') + ` (path ${fmtAuto(det.effPathMm || 2)} mm ${det.pathAssumed ? 'assumed' : 'measured'})` : 'chromatogram absent (No data)';
-    const cNd = s0 ? (r280_260 != null ? `NanoDrop A280 and A280/A260 measured (${fmt(r280_260, 2)})` : (s0.a280 != null || s0.conc != null ? 'NanoDrop concentration measured (A280/A260 absent)' : 'NanoDrop linked (values absent)')) : 'NanoDrop A280/A260 absent (No data)';
+    const cCh = hasCh ? (ch.source === 'shade' ? 'chromatogram pool measured' : ch.source === 'integ' ? 'chromatogram peak integration measured' : 'chromatogram trace present') + ` (path ${fmtAuto(det.effPathMm || 2)} mm ${det.pathAssumed ? 'assumed' : det.pathFromFile ? 'from file' : 'entered'})` : 'chromatogram absent (No data)';
+    const cNd = s0 ? (r280_260 != null ? `NanoDrop A280 and A260 measured; A280/A260 ${fmt(r280_260, 2)} computed from them` : (s0.a280 != null || s0.conc != null ? 'NanoDrop concentration measured (A280/A260 absent)' : 'NanoDrop linked (values absent)')) : 'NanoDrop A280/A260 absent (No data)';
     const pLane = hasGel ? row.gelLanes.find(l => l.purity != null) : null;
     const cGel = hasGel ? (pLane ? `SDS-PAGE lane ${row.gelLanes.map(l => l.label || ('#' + (l.laneIndex + 1))).join('/')} purity measured (${fmt(pLane.purity, 1)}%, ${row.gelLanes[0].purityBasis === 'tagged' ? 'tagged' : 'lane stain'} basis)` : `SDS-PAGE lane ${row.gelLanes.map(l => l.label || ('#' + (l.laneIndex + 1))).join('/')} present (purity unmeasured)`) : 'SDS-PAGE gel lane absent (No data)';
     capParts.push(`Step ${idx + 1} (${row.stepTitle || row.runName || row.runId}): ${cCh}; ${cNd}; ${cGel}.`);
