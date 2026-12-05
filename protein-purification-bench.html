@@ -7780,7 +7780,8 @@ function assayMethodsParts(lc, v){
     const optTxt = wl > 0 || eps > 0 || usesDa ? `, monitored at ${wl > 0 ? `${+wl.toPrecision(6)} nm` : '[wavelength not entered]'}${eps > 0 ? ` (ε = ${+eps.toPrecision(6)} mM⁻¹ cm⁻¹${pathCm > 0 ? `, ${fmtAuto(pathCm)} cm path` : ''})` : (usesDa ? ' ([extinction coefficient not entered])' : '')}` : '';
     const unitTxt = hasTxt(p.unitDef) ? ` One unit (U) was defined as ${lc(v(p.unitDef)).replace(/\.$/, '')} (1 U = 16.67 nkat).` : ' One unit (U) was defined as 1 µmol of product formed per min (16.67 nkat).';
     const blankUsed = B.n > 0 && (entries.length ? entries.some(e => e && !e.excluded && e.subtractBlank !== false) : a.subtractBlank !== false);
-    const repTxt = maxRep >= 2 || blankUsed ? ` Assays were performed${maxRep >= 2 ? ` in ${maxRep === 3 ? 'triplicate' : maxRep === 2 ? 'duplicate' : `n = ${maxRep} replicates`}` : ''}${blankUsed ? `${maxRep >= 2 ? ' and' : ''} corrected against ${B.n > 1 ? `reagent blanks (n = ${B.n})` : 'a reagent blank'}` : ''}.` : '';
+    /* with no replicates the sentence is about the blank alone, not "Assays were performed corrected against …" (#2049) */
+    const blankTxt = `${B.n > 1 ? `reagent blanks (n = ${B.n})` : 'a reagent blank'}`, repTxt = maxRep >= 2 ? ` Assays were performed in ${maxRep === 3 ? 'triplicate' : maxRep === 2 ? 'duplicate' : `n = ${maxRep} replicates`}${blankUsed ? ` and corrected against ${blankTxt}` : ''}.` : blankUsed ? ` Rates were corrected against ${blankTxt}.` : '';
     const fit = mode === 'kinetics' ? fitAssayKinetics(a) : null;
     const fitMeth = fit ? ` Steady-state kinetic data were fitted to ${fit.model === 'hill' ? 'the Hill equation' : fit.model === 'subInhib' ? 'the Haldane substrate-inhibition model' : 'the Michaelis-Menten equation'} by ${a.fit && a.fit.weight === 'sd' ? '1/SD²-weighted ' : ''}nonlinear least-squares (Levenberg-Marquardt) regression.` : '';
     P.push(`Enzyme activity assay${nm ? ` (${nm})` : ''}: activity was measured with ${subPart} in ${bufTxt}${phTxt}${tempTxt}${volTxt}${optTxt}.${unitTxt}${repTxt}${fitMeth}`);
@@ -7789,7 +7790,7 @@ function assayMethodsParts(lc, v){
       const isBeerOrNkat = entries.some(e => { const ru = String((e && e.rawUnit) || 'dA/min').trim(); return (ru === 'dA/min' && eps > 0 && rxnV > 0 && enzV > 0) || /^nkat\/mL$/i.test(ru); });
       const vUnitTxt = isBeerOrNkat ? 'U/mL' : String((entries[0] && entries[0].rawUnit) || 'U/mL');
       const kLbl = fit.model === 'hill' ? 'K₀.₅' : 'Km';
-      R.push(`Steady-state kinetics${nm ? ` (${nm})` : ''}: ${kLbl} = ${sig2(fit.Km)}${fit.seKm != null ? ` ± ${sig2(fit.seKm)}` : ''} ${cUnit}, Vmax = ${sig2(fit.Vmax)}${fit.seVmax != null ? ` ± ${sig2(fit.seVmax)}` : ''} ${vUnitTxt}${fit.hillN != null ? `, nH = ${fmt(fit.hillN, 2)}${fit.seHillN != null ? ` ± ${fmt(fit.seHillN, 2)}` : ''}` : ''}${fit.kiOut ? ', with no substrate inhibition detected in the range tested' : fit.Ki != null ? `, Ki = ${sig2(fit.Ki)}${fit.seKi != null ? ` ± ${sig2(fit.seKi)}` : ''} ${cUnit}` : ''}${fit.kcat != null ? `, kcat = ${sig2(fit.kcat)}${fit.seKcat != null ? ` ± ${sig2(fit.seKcat)}` : ''} s⁻¹` : ''} (R² = ${fit.r2 != null ? fmt(fit.r2, 4) : 'n.d.'}${fit.aicc != null ? `, AICc = ${fmt(fit.aicc, 2)}` : ''}${fit.kcatKm != null ? `, kcat/Km = ${fmtKcatKm(fit.kcatKm)}${fit.seKcatKm != null ? ` ± ${fmtKcatKm(fit.seKcatKm)}` : ''} M⁻¹ s⁻¹` : ''}).`);
+      R.push(`Steady-state kinetics${nm ? ` (${nm})` : ''}: ${kLbl} = ${sig2(fit.Km)}${fit.seKm != null ? ` ± ${sig2(fit.seKm)}` : ''} ${cUnit}, Vmax = ${sig2(fit.Vmax)}${fit.seVmax != null ? ` ± ${sig2(fit.seVmax)}` : ''} ${vUnitTxt}${fit.hillN != null ? `, nH = ${fmt(fit.hillN, 2)}${fit.seHillN != null ? ` ± ${fmt(fit.seHillN, 2)}` : ''}` : ''}${fit.kiOut ? ', with no substrate inhibition detected in the range tested' : fit.Ki != null ? `, Ki = ${sig2(fit.Ki)}${fit.seKi != null ? ` ± ${sig2(fit.seKi)}` : ''} ${cUnit}` : ''}${fit.kcat != null ? `, kcat = ${sig2(fit.kcat)}${fit.seKcat != null ? ` ± ${sig2(fit.seKcat)}` : ''} s⁻¹` : ''} (R² = ${fit.r2 != null ? fmt(fit.r2, 4) : 'n.d.'}${fit.aicc != null ? `, AICc = ${fmt(fit.aicc, 2)}` : ''}${fit.kcatKm != null ? `, kcat/Km = ${fmtKcatKm(fit.kcatKm)}${fit.seKcatKm != null ? ` ± ${fmtKcatKm(fit.seKcatKm)}` : ''} M⁻¹ s⁻¹` : ''}).${(() => { const df = fit.n - fit.p, t = tCrit95(df), ci = (v, se) => se != null && isFinite(se) && t ? `${sig2(v - t*se)} to ${sig2(v + t*se)}` : ''; const parts = [fit.seKm != null ? `${kLbl} ${ci(fit.Km, fit.seKm)} ${cUnit}` : '', fit.seVmax != null ? `Vmax ${ci(fit.Vmax, fit.seVmax)} ${vUnitTxt}` : '', fit.kcat != null && fit.seKcat != null ? `kcat ${ci(fit.kcat, fit.seKcat)} s⁻¹` : ''].filter(Boolean); return df > 0 && t && parts.length ? ` 95% confidence intervals (n = ${fit.n}, df = ${df}): ${parts.join(', ')}.` : ''; })()}`);
     } else if (mode === 'fractions') {
       const scored = entries.filter(e => e && !e.excluded).map(e => ({e, r: assayRate(e, a)})).filter(x => x.r && (x.r.uPerMl != null || x.r.rate != null));
       if (scored.length) {
@@ -12119,7 +12120,7 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
   }
   return {model: modelName, Vmax: bestP[0], Km: bestP[1], hillN: modelName === 'hill' ? bestP[2] : null, Ki: modelName === 'subInhib' ? bestP[2] : null, kiOut: modelName === 'subInhib' && (!(bestP[2] <= 100*maxX) || se[2] == null) /* no inhibition in the range: Ki runs away (#2047) */,
     seVmax: se[0], seKm: se[1], seHillN: modelName === 'hill' ? se[2] : null, seKi: modelName === 'subInhib' ? se[2] : null,
-    kcat, seKcat, kcatKm, seKcatKm, n, p: pDim, rss, wrss: ssrW, r2, rmse, aic, aicc, warn, sUnit: sUnit || 'mM', predict: x => evalF(bestP, x)};
+    kcat, seKcat, kcatKm, seKcatKm, n, p: pDim, rss, wrss: ssrW, r2, rmse, aic, aicc, warn, sUnit: sUnit || 'mM', vUnit: vUnit || null, predict: x => evalF(bestP, x)};
 }
 function assayCalc(a){
   if (!a || typeof a !== 'object') return null;
@@ -12247,13 +12248,16 @@ function parseAssayText(text, modeHint){
 }
 const assayProtoOpen = new Set(), assayBlankOpen = new Set();
 let activeAssayId = '';
+/* two-sided 95% Student t critical value for df degrees of freedom (exact table to 30, then 1.96 + 2.5/df) */
+function tCrit95(df){ const T = [0, 12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.160, 2.145, 2.131, 2.120, 2.110, 2.101, 2.093, 2.086, 2.080, 2.074, 2.069, 2.064, 2.060, 2.056, 2.052, 2.048, 2.045, 2.042]; return !(df >= 1) ? null : df <= 30 ? T[Math.floor(df)] : 1.96 + 2.5/df; }
 function fitSummaryHtml(f, a){
   if (!f) { const why = a && assayFitWhy.get(a); return why ? `<div class="assay-fit"><span class="af-warn warnc">${esc(why)}</span></div>` : `<div class="assay-fit muted">Insufficient points for fit</div>`; }
   const kLbl = f.model === 'hill' ? 'K₀.₅' : 'Km';
-  return `<div class="assay-fit" data-model="${esc(f.model)}"><span class="af-vmax">Vmax ${fmt(f.Vmax, 4)}${f.seVmax != null ? ` ± ${fmt(f.seVmax, 4)}` : ''}</span> <span class="af-km">${kLbl} ${fmt(f.Km, 6)}${f.seKm != null ? ` ± ${fmt(f.seKm, 6)}` : ''}${f.sUnit ? ` ${concUnitTxt(f.sUnit)}` : ''}</span>` +
+  return `<div class="assay-fit" data-model="${esc(f.model)}"><span class="af-vmax">Vmax ${fmt(f.Vmax, 4)}${f.seVmax != null ? ` ± ${fmt(f.seVmax, 4)}` : ''}${f.vUnit ? ` ${esc(String(f.vUnit).replace(/^u(?=M)/, 'µ'))}` : ''}</span> <span class="af-km">${kLbl} ${fmt(f.Km, 6)}${f.seKm != null ? ` ± ${fmt(f.seKm, 6)}` : ''}${f.sUnit ? ` ${concUnitTxt(f.sUnit)}` : ''}</span>` +
     (f.hillN != null ? ` <span class="af-hill">n ${fmt(f.hillN, 4)}${f.seHillN != null ? ` ± ${fmt(f.seHillN, 4)}` : ''}</span>` : '') +
     (f.kiOut ? ` <span class="af-ki muted">no substrate inhibition detected in range (Ki > max [S])</span>` : f.Ki != null ? ` <span class="af-ki">Ki ${fmt(f.Ki, 4)}${f.seKi != null ? ` ± ${fmt(f.seKi, 4)}` : ''}</span>` : '') +
-    (f.kcat != null ? ` <span class="af-kcat">kcat ${fmt(f.kcat, 2)} s⁻¹</span>` : '') +
+    /* a slow enzyme keeps its digits: two decimals hide kcat 0.004 as 0.00 (#2049) */
+    (f.kcat != null ? ` <span class="af-kcat">kcat ${Math.abs(f.kcat) < 0.1 ? String(+(+f.kcat).toPrecision(3)) : fmt(f.kcat, 2)} s⁻¹${f.seKcat != null ? ` (± ${String(+(+f.seKcat).toPrecision(2))})` : ''}</span>` : '') +
     (f.kcatKm != null ? ` <span class="af-kcatkm">kcat/Km ${fmtKcatKm(f.kcatKm)}${f.seKcatKm != null ? ` ± ${fmtKcatKm(f.seKcatKm)}` : ''} M⁻¹ s⁻¹</span>` : '') +
     ` <span class="af-r2">R² ${f.r2 != null ? fmt(f.r2, 5) : 'n.d.'}</span> <span class="af-rmse">RMSE ${f.rmse != null ? fmt(f.rmse, 3) : 'n.d.'}</span>` +
     (f.aicc != null ? ` <span class="af-aicc">AICc ${fmt(f.aicc, 2)}</span>` : '') +
