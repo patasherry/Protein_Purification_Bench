@@ -3222,6 +3222,8 @@ function secInfo(fit, ve, run){
   const out = {ve}; if (fit.useKav) out.kav = (ve - fit.v0)/(fit.vt - fit.v0);
   if (fit.v0 > 0 && fit.vt > fit.v0 && (ve < fit.v0 || ve > fit.vt)) out.rangeWarn = true;
   if (fit.useKav && ve <= fit.v0*1.02) { out.void = true; out.v0est = !!(fit.cal && fit.cal.v0est); return out; }
+  /* a peak this close to V₀ is excluded from the pores: its mass is not measurable, whatever the fit extrapolates to (#2065) */
+  if (fit.useKav && out.kav < 0.02) { out.void = true; out.nearVoid = true; out.v0est = !!(fit.cal && fit.cal.v0est); return out; }
   if (fit.mw) { out.mw = fit.mw(ve); const x = fit.X(ve), eps = 1e-9*Math.max(1, Math.abs(fit.xhi)); out.extrap = x < fit.xlo - eps || x > fit.xhi + eps; /* any point outside the standards themselves is an extrapolation */
     const m = secMonoFor(run); if (m > 0) { out.ratio = out.mw/m; out.olig = out.ratio < 0.75 ? 0 : Math.round(out.ratio); } }
   return out;
@@ -3243,10 +3245,11 @@ const kdaText = v => v >= 100 ? String(Math.round(v)) : v >= 10 ? fmt(v, v % 1 ?
 const OLIGO = ['', 'monomer', 'dimer', 'trimer', 'tetramer', 'pentamer', 'hexamer', 'heptamer', 'octamer'];
 function secLabel(info, kind){
   if (!info) return '';
-  if (info.void) return info.v0est ? '≈V₀' : 'void';
+  if (info.void) return info.nearVoid ? '≈V₀ (excluded)' : info.v0est ? '≈V₀' : 'void';
   if (info.mw == null) return '';
   const mw = `${info.extrap ? '~' : ''}${kdaRound(info.mw)} kDa`;
-  if (info.byproduct) return `${mw} (${info.byproduct.label}, theo. ${kdaText(info.byproduct.kda)} kDa)`;
+  /* a match on apparent mass alone (±15%) is a suggestion, not an identification (#2065) */
+  if (info.byproduct) return `${mw} (possibly ${info.byproduct.label}?, theo. ${kdaText(info.byproduct.kda)} kDa)`;
   if (kind === 'olig' && info.ratio != null) return `${mw} (${fmt(info.ratio, 1)}× monomer)`;
   return mw;
 }
@@ -9432,7 +9435,7 @@ function renderIntTable(run){
   const body = rows.map((r, k) => { const ri = run.integ.indexOf(r.reg), si = r.sec || {}, flat = !!uvF && uvFlatTop(uvF.xs, uvF.ys, r.a, r.b); if (flat) flats.push(r.name);
     const bp = si.byproduct, bpPct = bp ? Math.round((bp.exp - bp.kda)/bp.kda*100) : 0;
     const bpTag = bp ? ` <span class="badge sec-bp bp-${bp.kind}" title="${esc(`${bp.detail}: apparent ${fmt(bp.exp, 1)} kDa vs theoretical ${fmt(bp.kda, 1)} kDa (${bpPct >= 0 ? '+' : '−'}${Math.abs(bpPct)}%, within ±15%)`)}">${esc(bp.label)} · theo. ${esc(kdaText(bp.kda))} kDa</span>` : '';
-    const mwCell = si.void ? 'void' : si.mw == null ? '' : `${si.extrap ? '~' : ''}${kdaRound(si.mw)}${bpTag}`, olCell = si.void || si.ratio == null ? '' : si.olig ? `${fmt(si.ratio, 1)}×` : `${fmt(si.ratio, 1)}× (below monomer)`;
+    const mwCell = si.void ? (si.nearVoid ? '≈V₀ (excluded)' : 'void') : si.mw == null ? '' : `${si.extrap ? '~' : ''}${kdaRound(si.mw)}${bpTag}`, olCell = si.void || si.ratio == null ? '' : si.olig ? `${fmt(si.ratio, 1)}×` : `${fmt(si.ratio, 1)}× (below monomer)`;
     const tiny = r.gauss && rows.reduce((t, q) => t + Math.max(0, q.area || 0), 0)*0.01 > (r.area || 0);
     const lowR2 = gs && r.r2 != null && r.r2 < 0.96;
     return `<tr${tiny ? ' class="xrow" title="A fitted component with under 1% of the area"' : si.extrap ? ' title="Outside the range of your standards, so the size is an extrapolation"' : ''}><td><span class="sw" style="background:${esc(run.color)};opacity:.45"></span>${r.name}</td>
@@ -9478,7 +9481,7 @@ function buildIntCsvString(){
   runs.forEach(r => { const u = xUnit(r), cal = isSec(r) ? secCalFor(r) : null, p = poolRows(r), E = ndEpsFor(r.id), hasEps = (man > 0 && man <= 100) || (!(man > 100) && !!(E && E.e > 0)), hasMg = (!massWhy(r) && hasEps) || !!(p && p.measured), hasTheo = hasTheoRun(r), dual = dualUvCurves(r);
     integRows(r).forEach(x => { const si = x.sec || {}, mg = hasMg ? x.mg : null, tm = hasTheo ? x.theoMass : null, bp = si.byproduct;
       const row = [q(r.name), x.name, x.a.toFixed(3), x.b.toFixed(3), x.apex.toFixed(3), u, x.height.toFixed(2), x.area.toFixed(3), x.pct == null ? '' : x.pct.toFixed(2), mg == null ? '' : mg.toFixed(4), opt.intBase === 'zero' ? 'zero' : 'valley to valley', x.gauss ? 'Gaussian fit' : 'trapezoid', x.fwhm == null ? '' : x.fwhm.toFixed(3), x.r2 == null ? '' : x.r2.toFixed(4),
-        cal ? q(cal.name) : '', si.kav == null ? '' : si.kav.toFixed(4), si.void ? 'void' : si.mw == null ? '' : (si.extrap ? '~' : '') + si.mw.toFixed(1), si.ratio == null ? '' : si.ratio.toFixed(2), mg == null ? '' : x.scaled ? 'NanoDrop-scaled' : 'Beer-Lambert'];
+        cal ? q(cal.name) : '', si.kav == null ? '' : si.kav.toFixed(4), si.void ? (si.nearVoid ? 'near void (excluded)' : 'void') : si.mw == null ? '' : (si.extrap ? '~' : '') + si.mw.toFixed(1), si.ratio == null ? '' : si.ratio.toFixed(2), mg == null ? '' : x.scaled ? 'NanoDrop-scaled' : 'Beer-Lambert'];
       if (anyTheo) row.push(tm == null ? '' : fmt(tm, 1));
       if (anyBp) row.push(bp ? q(`${bp.label} (theo. ${kdaText(bp.kda)} kDa)`) : '');
       row.push(peakRatio260(dual, x), x.as == null ? '' : x.as.toFixed(3), x.tf == null ? '' : x.tf.toFixed(3), x.plates == null ? '' : String(x.plates), x.rs == null ? '' : x.rs.toFixed(3));
