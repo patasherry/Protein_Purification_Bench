@@ -2384,13 +2384,15 @@ function parseEmpowerArw(text, fname){
   for (const s of chRaw.concat([chAll])) { const w = uvWavelengthOf(s) || (+uvWl({name: s}) || null); if (w) { wl = w; break; } }
   if (!wl && meta.wavelength) { const wm = String(meta.wavelength).match(/(\d{3})(?:\.\d+)?/); if (wm && +wm[1] >= 190 && +wm[1] <= 900) wl = +wm[1]; }
   const isAlreadyMau = /\bmau\b/i.test(chAll);
-  const isNonUv = !wl && /\b(flr|fluor(?:escence)?|ri|refractive|cond(?:uctivity)?|elsd|cad|pressure|temp(?:erature)?)\b/i.test(chAll);
+  /* a fluorescence channel names its excitation and emission ("2475ChA ex280/em350"); the 280 in it is not a UV wavelength (#2017) */
+  const exEm = chAll.match(/\bex\s*(\d{3})\s*(?:nm)?\s*\/?\s*em\s*(\d{3})/i), isFlr = !!exEm || /\b(2475|flr|fluor(?:escence)?)\b/i.test(chAll);
+  const isNonUv = isFlr || !wl && /\b(flr|fluor(?:escence)?|ri|refractive|cond(?:uctivity)?|elsd|cad|pressure|temp(?:erature)?)\b/i.test(chAll);
   const isUv = !isNonUv && (wl != null || /\b(uv|tuv|pda|dad|abs(?:orb(?:ance)?)?|248[79]|299[68]|au)\b/i.test(chAll) || !chAll);
   let maxAbs = 0;
   for (const r of run.rows) { const ay = Math.abs(r[1]); if (isFinite(ay) && ay > maxAbs) maxAbs = ay; }
   const scale = isUv && !isAlreadyMau && maxAbs <= 5 ? 1000 : 1;
   const rows = scale === 1 ? run.rows : run.rows.map(r => [r[0], r[1] * scale]);
-  const cols = ['Time (min)', 'Absorbance (mAU)'];
+  const cols = ['Time (min)', isUv ? 'Absorbance (mAU)' : isFlr ? `Fluorescence${exEm ? ` (ex ${exEm[1]}/em ${exEm[2]} nm)` : ''}` : (chLabel || 'Signal')];
   const baseName = String(fname || '').replace(/\.[^.]+$/, '');
   const traceName = smp && chLabel ? (smp.toLowerCase().includes(chLabel.toLowerCase()) ? smp : `${smp} (${chLabel})`) : smp ? smp : chLabel ? (baseName ? `${baseName} (${chLabel})` : chLabel) : undefined;
   const satByCol = [0, 1].map(c => run.sats.reduce((s, sr) => s + (sr[c] ? 1 : 0), 0));
@@ -2398,7 +2400,7 @@ function parseEmpowerArw(text, fname){
   rows.forEach((r, idx) => { const sr = run.sats[idx]; if (sr[1] && isFinite(r[1])) satMax = Math.max(satMax, Math.abs(r[1])); });
   const cl = cleanXY(rows.map(r => r[0]), rows.map(r => r[1]));
   return Object.assign({rows, cols, xc: 0, yc: 1, uvCols: wl ? [{col: 1, wl, name: chLabel || `${wl} nm`}] : [], skipped: 0, retained: {start: run.start + 1, end: run.end + 1, count: rows.length}, discarded: [], saturated: satByCol[1] + satByCol[0], satByCol, satMax: isFinite(satMax) ? satMax : NaN, dupX: cl.dupX, dupDiff: cl.dupDiff},
-    traceName ? {name: traceName} : null, wl ? {uvWl: String(wl)} : null);
+    traceName ? {name: traceName} : null, wl && !isFlr ? {uvWl: String(wl)} : null);
 }
 function parseText(text, fname){
   const lines = text.split(/\r\n|\n|\r/);
