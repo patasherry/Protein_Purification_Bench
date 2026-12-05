@@ -5309,11 +5309,15 @@ function laneProfile(g, i){
   for (let y=0;y<P.h;y++){ const x0 = Math.max(0, Math.floor((i + DET.laneLo)*lw + tr[y])), x1 = Math.min(P.w, Math.ceil((i + DET.laneHi)*lw + tr[y])); let t = 0; const o = y*P.w; for (let x=x0;x<x1;x++) t += src[o + x]; pr[y] = x1 > x0 ? t/(x1 - x0) : 0; }
   const k = Math.max(1, Math.round(P.h*DET.smooth)), sm = new Float64Array(P.h);
   for (let y=0;y<P.h;y++){ let t = 0, c = 0; for (let j=Math.max(0,y-k); j<=Math.min(P.h-1,y+k); j++){ t += pr[j]; c++; } sm[y] = t/c; }
-  /* rolling-minimum background, then smoothed, so broad smears and uneven staining are removed */
+  /* background by morphological opening (rolling minimum, then rolling maximum over the same window: the rolling-ball idea), so broad smears and uneven
+     staining are removed and a sloped background is followed without lag. The minimum of noise sits below its mean, so the lane's median residual (the
+     noise floor left over) is taken off too before clipping at 0: otherwise noise adds a positive floor to every row and lowers purity (#2037) */
   const W = Math.max(5, Math.round(P.h*DET.bgWin)), mn = new Float64Array(P.h), bg = new Float64Array(P.h);
   for (let y=0;y<P.h;y++){ let m = Infinity; for (let j=Math.max(0,y-W); j<=Math.min(P.h-1,y+W); j++) if (sm[j] < m) m = sm[j]; mn[y] = m; }
-  for (let y=0;y<P.h;y++){ let t = 0, c = 0; for (let j=Math.max(0,y-W); j<=Math.min(P.h-1,y+W); j++){ t += mn[j]; c++; } bg[y] = Math.min(sm[y], t/c); }
-  const sig = new Float64Array(P.h); for (let y=0;y<P.h;y++) sig[y] = Math.max(0, sm[y] - bg[y]);
+  for (let y=0;y<P.h;y++){ let m = -Infinity; for (let j=Math.max(0,y-W); j<=Math.min(P.h-1,y+W); j++) if (mn[j] > m) m = mn[j]; bg[y] = Math.min(sm[y], m); }
+  const rs = new Float64Array(P.h); for (let y=0;y<P.h;y++) rs[y] = sm[y] - bg[y];
+  const med = Float64Array.from(rs).sort()[P.h >> 1] || 0;
+  const sig = new Float64Array(P.h); for (let y=0;y<P.h;y++) sig[y] = Math.max(0, rs[y] - med);
   return sig;
 }
 /* robust noise level of a profile: median absolute first difference, scaled to a standard deviation */
