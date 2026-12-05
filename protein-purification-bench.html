@@ -275,6 +275,15 @@ body{background:var(--bg);color:var(--ink);font:14px/1.45 "Instrument Sans",syst
 .tl-menu button{display:grid;gap:1px;text-align:left;font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--field);color:var(--ink);cursor:pointer}
 .tl-menu button:hover{border-color:var(--accent)} .tl-menu button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .tl-menu b{font-weight:600;font-size:13px} .tl-menu span{color:var(--muted);font-size:12px} .tl-menu .tl-tip{margin:0 0 2px;color:var(--muted);font-size:12px;line-height:1.4}
+#stepsPanel{position:relative}
+#stepsPanel > h2 .steps-prog{margin-right:132px}
+.steps-pick-btn{position:absolute;top:11px;right:34px;font-size:12px;padding:2px 6px;min-height:24px;z-index:1}
+.steps-pick-menu{display:grid;gap:4px;margin:2px 0 8px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--field)}
+.steps-pick-menu[hidden]{display:none}
+.steps-pick-item{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;padding:2px 0}
+.steps-pick-item input{margin:0;accent-color:var(--accent)}
+.steps-pick-foot{display:flex;justify-content:flex-end;margin-top:2px}
+.steps-pick-foot .btn.quiet{min-height:24px;padding:2px 6px;font-size:12px}
 .ss-gels .gchip{font:inherit;font-size:12.5px;border:1px solid var(--line);background:var(--field);color:var(--ink);border-radius:999px;padding:3px 10px;cursor:pointer}
 .ss-gels .gchip:hover{border-color:var(--accent)}
 body.proj:not(.onhplc) #list .trace:not(.sel),body.proj:not(.onhplc) #list .trace-bulk{display:none}
@@ -985,6 +994,8 @@ button,input,select,textarea{font-family:inherit}
     <div class="psearch"><div class="psearch-row"><input type="search" id="panelSearch" placeholder="Search settings/data/files" aria-label="Search settings" autocomplete="off"><button type="button" class="icon panel-tog" id="panelToggle" aria-controls="panel" aria-expanded="true" aria-label="Collapse side menu" title="Collapse side menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M6 2.5v11"/><path class="pt-arr" d="M10.5 6 8.5 8l2 2"/></svg></button></div><p class="hint" id="searchEmpty" hidden>No matching settings, traces or readings.</p></div>
     <section class="grp steps" id="stepsPanel" hidden>
       <h2>Steps<span class="steps-prog" id="stepsProg"></span></h2>
+      <button type="button" class="btn quiet steps-pick-btn" id="stepsPickBtn" aria-expanded="false" aria-controls="stepsPickMenu">Steps in this project</button>
+      <div class="steps-pick-menu" id="stepsPickMenu" role="group" aria-label="Steps in this project" hidden></div>
       <ol class="tl" id="tl"></ol>
     </section>
     <section class="grp stepsheet" id="stepSheet" hidden>
@@ -6744,7 +6755,7 @@ function prepSteps(){
   const lanes = id => gels.some(g => lanesFor(g, id).length), ks = [];
   /* with only a protein sequence, nothing is added until the user enters a plasmid, conditions, or expression lanes */
   const engaged = !!prep.gb || hasTxt(prep.name) || hasTxt(prep.backbone) || TR_KEYS.concat(EXPR_KEYS, LYS_KEYS).some(k => hasTxt(prep[k])) || lanes('expr') || lanes('lysis');
-  if (prep.construct && engaged && (prep.gb || cleanSeq(opt.protSeq))) ks.push('construct');
+  if (prep.construct && !skipped('construct') && engaged && (prep.gb || cleanSeq(opt.protSeq))) ks.push('construct');
   if (prep.transform && !skipped('transform') && (TR_KEYS.some(k => hasTxt(prep[k])) || hasTxt(prep.strain) || !!(prep.stepMeta && prep.stepMeta.transform && prep.stepMeta.transform.date))) ks.push('transform');
   if (prep.expr && !skipped('expr') && (EXPR_KEYS.some(k => hasTxt(prep[k])) || lanes('expr'))) ks.push('expr');
   if (prep.lysis && !skipped('lysis') && (LYS_KEYS.some(k => hasTxt(prep[k])) || lanes('lysis'))) ks.push('lysis');
@@ -7641,7 +7652,7 @@ function methodsText(){
   const lc = t => !t ? t : /^[A-Z][A-Z0-9]|^[A-Z][a-z]+[A-Z]/.test(t) ? t : t.replace(/^./, c => c.toLowerCase());
   const art = t => /^[aeiouäÄ]/i.test(t) || /^[FHLMNRSX][A-Z0-9]/.test(t) ? 'an' : 'a', deg = t => unitIf(t, '°C'), hrs = t => unitIf(t, 'h');
   const steps = runs.filter(r => r.inWf), pre = prepSteps(), letterOf = r => opt.wfLetters ? String.fromCharCode(65 + pre.concat(wfFigList()).indexOf(r)) : '';
-  if (cm && prep.on && (prep.gb || hasTxt(prep.name) || EXPR_KEYS.some(k => hasTxt(prep[k])))) P.push(`${cm.tn} (${fmt(cm.mTag, 1)} kDa)${cm.name ? ` was encoded in ${cm.name}${cm.backbone ? `, a ${cm.backbone} derivative` : ''}${cm.res.length ? ` carrying ${cm.res.join(' and ')} resistance` : ''}` : ''}.${cm.cut ? ` A ${cm.cut.name} site separates the tag from ${cm.pn} (${fmt(cm.mProt, 1)} kDa, ${cm.protSeq.length} residues after cleavage).` : ''}`);
+  if (cm && prep.on && !skipped('construct') && (prep.gb || hasTxt(prep.name) || EXPR_KEYS.some(k => hasTxt(prep[k])))) P.push(`${cm.tn} (${fmt(cm.mTag, 1)} kDa)${cm.name ? ` was encoded in ${cm.name}${cm.backbone ? `, a ${cm.backbone} derivative` : ''}${cm.res.length ? ` carrying ${cm.res.join(' and ')} resistance` : ''}` : ''}.${cm.cut ? ` A ${cm.cut.name} site separates the tag from ${cm.pn} (${fmt(cm.mProt, 1)} kDa, ${cm.protSeq.length} residues after cleavage).` : ''}`);
   { const clm = clMethodsText(); if (clm) P.push(clm); }
   if (PROJ && prep.on && !skipped('transform') && !['trPlasmid', 'trMethod', 'trSel', 'trCol', 'trStock'].some(k => hasTxt(prep[k]))) P.push('Transformation: [not entered].');
   if (PROJ && prep.on && !skipped('expr') && !EXPR_KEYS.some(k => hasTxt(prep[k]))) P.push('Expression: [not entered].');
@@ -14566,7 +14577,7 @@ function leaveWorkspace(){
 function showHome(){ document.title = 'Protein Purification Bench'; leaveWorkspace().then(() => { if (MODE === 'home') renderHome(); }); setSaveState(''); document.body.classList.remove('proj'); $('#home').hidden = false; document.querySelector('.app').hidden = true; window.scrollTo(0, 0); applyProjUI(); renderHome(); }
 function enterApp(){ $('#home').hidden = true; document.querySelector('.app').hidden = false; window.scrollTo(0, 0); }
 function resetWorkspace(){ rawFiles = []; runs = []; traces = []; gels = []; struct = null; ndSamples = []; assays = []; srcDiag = {}; uid = 1; ndUid = 1; prep = JSON.parse(JSON.stringify(PREP_DEF)); prep.on = true;
-  QKEYS.forEach(k => { opt[k] = DEF[k]; }); customTagSeq = ''; cur = 'overlay'; marking = null; tagMode = ''; nextHidden.clear(); projUndo = null; undoStack.length = 0; clAll = false; clDoneOpen = false; tlHtml = ''; }
+  QKEYS.forEach(k => { opt[k] = DEF[k]; }); customTagSeq = ''; cur = 'overlay'; marking = null; tagMode = ''; nextHidden.clear(); projUndo = null; undoStack.length = 0; clAll = false; clDoneOpen = false; addOpen = false; stepsPickOpen = false; tlHtml = ''; }
 const newPid = () => 'p-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 async function newProject(name, protein, include){
   const targetHomeFolder = MODE === 'home' && !homeShowArchive && homeCurFolder && homeCurFolder !== 'root' ? homeCurFolder : 'root';
@@ -17328,7 +17339,7 @@ function stepList(){
   const trWarn = trc.length ? `${trc.length} panel title${trc.length === 1 ? '' : 's'} cut off` : '';
   /* name what is missing, at most four on the row so it stays short; the full list is in the tooltip */
   L.push({k: 'figure', t: 'Figure and methods', done: hasWf && !gaps && !trWarn, warn: trWarn, gn: gn.length ? `Missing: ${gn.length > 4 ? `${gn.slice(0, 3).join(', ')} and ${gn.length - 3} more` : gn.join(', ')}` : '', gt: [trWarn, gn.length ? `Still to fill in: ${gn.join(', ')}` : ''].filter(Boolean).join(' · '), s: gaps ? `${gaps} detail${gaps === 1 ? '' : 's'} still needed for Methods text${trWarn ? ` (${trWarn})` : ''}` : trWarn || (hasWf ? 'Workflow figure, summary, methods text' : 'Builds after you add a purification step.')});
-  L.forEach(x => { if (['transform', 'expr', 'lysis'].includes(x.k) && skipped(x.k)) Object.assign(x, {done: false, warn: '', skip: true, s: 'Skipped, left out of the figure and methods'}); });
+  L.forEach(x => { if (SKIPPABLE_STEPS.includes(x.k) && skipped(x.k)) Object.assign(x, {done: false, warn: '', skip: true, s: 'Skipped, left out of the figure and methods'}); });
   return L;
 }
 const STEP_LANE = k => k === 'expr' || k === 'lysis' || k === 'cleave' ? k : k.startsWith('run:') || k.startsWith('man:') ? k.slice(4) : null;
@@ -17356,7 +17367,17 @@ function clFoldPlan(L, key){ const subs = L.filter(s => s.sub && s.k.startsWith(
   const ci = subs.findIndex(s => s.k === key), next = subs.find((s, i) => i > ci && !fin(s)) || (ci >= 0 ? null : subs.find(s => !fin(s)));
   const done = subs.filter(fin), show = new Set([key, next && next.k, ...subs.filter(s => s.warn).map(s => s.k), ...(clDoneOpen ? done.map(s => s.k) : [])]);
   return {all: subs.length, done: done.length, last: subs[subs.length - 1].k, hide: clAll ? new Set() : new Set(subs.filter(s => !show.has(s.k)).map(s => s.k))}; }
-let addOpen = false;
+let addOpen = false, stepsPickOpen = false;
+const UPSTREAM_PICK = [['construct', 'Construct'], ['transform', 'Transformation'], ['expr', 'Expression'], ['lysis', 'Lysis']];
+const SKIPPABLE_STEPS = UPSTREAM_PICK.map(([k]) => k);
+function setStepSkipped(k, skip){
+  if (!SKIPPABLE_STEPS.includes(k)) return;
+  const next = Object.assign({}, prep.skip);
+  if (skip) next[k] = true; else delete next[k];
+  prep.skip = next;
+  gels.forEach(g => { g._prepA = null; });
+  render();
+}
 const ADD_OPTS = () => [['run', 'Column run with a chromatogram', 'Load an ÄKTA or HPLC export'], ['man:column', 'Column without a chromatogram', 'A gravity or spin column, or a run with no export'],
   ['man:batch', 'Batch binding', 'Resin mixed with the sample, then washed and eluted'], prep.cleave ? null : ['cleave', 'Dialysis and protease cleavage', 'Ulp1, TEV, 3C and others'],
   ['conc', 'Concentrate and NanoDrop', 'Spin concentrator, then the NanoDrop reading'], ['man:precip', 'Precipitation', 'For example an ammonium sulfate cut'],
@@ -17370,9 +17391,20 @@ function addMan(kind){ const L = wfList(), last = L[L.length - 1], id = nextUid(
 function renderSteps(){
   if (!PROJ) return; const L = stepList(), key = curStep, fp = clFoldPlan(L, key), act = L.filter(s => !s.add), sp = $('#stepsProg');
   if (sp) sp.textContent = `${act.filter(s => s.done && !s.warn).length} of ${act.length} steps done`;
+  const pb = $('#stepsPickBtn'), pm = $('#stepsPickMenu');
+  if (pb) pb.setAttribute('aria-expanded', stepsPickOpen ? 'true' : 'false');
+  if (pm) {
+    pm.hidden = !stepsPickOpen;
+    if (stepsPickOpen) {
+      const mh = UPSTREAM_PICK.map(([id, label]) => `<label class="steps-pick-item"><input type="checkbox" data-step-pick="${id}"${skipped(id) ? '' : ' checked'}> ${esc(label)}</label>`).join('')
+        + `<div class="steps-pick-foot"><button type="button" class="btn quiet" data-steps-pick-close="1">Close</button></div>`;
+      if (pm._h !== mh) { pm._h = mh; pm.innerHTML = mh; }
+      UPSTREAM_PICK.forEach(([id]) => { const cb = pm.querySelector(`input[data-step-pick="${id}"]`); if (cb) cb.checked = !skipped(id); });
+    }
+  }
   const fold = s => !fp ? '' : s.k === 'clone:setup' && !clAll && fp.done ? `<li class="tl-fold"><button type="button" data-cldone="1" aria-expanded="${clDoneOpen}">${clDoneOpen ? 'Hide' : 'Show'} ${fp.done} done</button></li>`
     : s.k === fp.last ? `<li class="tl-fold"><button type="button" data-clall="${clAll ? 0 : 1}">${clAll ? 'Fold stages' : `Show all stages (${fp.all})`}</button></li>` : '';
-  const h = L.map(s => fp && fp.hide.has(s.k) ? fold(s) : (s.g ? `<li class="tl-head"><p class="tl-h"><span>${esc(s.g)}</span>${s.g === 'Upstream' || s.g === 'Cloning' ? `<button type="button" class="tl-stage-add" data-addstage="1" title="Add a biological stage" aria-label="Add a biological stage">+</button>` : ''}</p></li>` : '') + (s.add ? `<li class="tl-addrow">${addRowHtml()}</li>` : `<li class="${s.done ? 'done' : ''}${s.warn ? ' warn' : ''}${s.sub ? ' sub' : ''}${s.k === key ? ' cur' : ''}"><button type="button" class="tl-i" data-step="${esc(s.k)}"${s.k === key ? ' aria-current="step"' : ''}${s.gt || s.s ? ` title="${esc(s.gt || s.s)}"` : ''}>
+  const h = L.map(s => fp && fp.hide.has(s.k) ? fold(s) : (s.g ? `<li class="tl-head"><p class="tl-h"><span>${esc(s.g)}</span>${s.g === 'Upstream' || s.g === 'Cloning' ? `<button type="button" class="tl-stage-add" data-addstage="1" title="Add a biological stage" aria-label="Add a biological stage">+</button>` : ''}</p></li>` : '') + (s.add ? `<li class="tl-addrow">${addRowHtml()}</li>` : `<li class="${s.done ? 'done' : ''}${s.warn ? ' warn' : ''}${s.skip ? ' skip' : ''}${s.sub ? ' sub' : ''}${s.k === key ? ' cur' : ''}"><button type="button" class="tl-i" data-step="${esc(s.k)}"${s.k === key ? ' aria-current="step"' : ''}${s.gt || s.s ? ` title="${esc(s.gt || s.s)}"` : ''}>
     <span class="mk" aria-hidden="true">${s.warn ? '!' : s.done ? '✓' : ''}</span><span class="tt">${esc(s.t)}</span><span class="td">${esc(stepMeta(s.k).date ? fmtWhen(new Date(stepMeta(s.k).date + 'T12:00').getTime()) : '')}</span><span class="ts">${esc(s.s || '')}</span>${s.gn ? `<span class="tg">${esc(s.gn)}</span>` : ''}</button></li>`) + fold(s)).join('');
   if (h !== tlHtml) { tlHtml = h; $('#tl').innerHTML = h; }
   renderStepSheet(L);
@@ -17396,7 +17428,7 @@ function renderStepSheet(L){
   const canMove = (it && (kind === 'man' || !it.prep)) || bi >= 0, up = kind === 'btw' ? bi > 0 : canMove && (kind === 'man' ? wi > 0 : wcol.indexOf(rr) > 0), dn = kind === 'btw' ? bi >= 0 && bi < wcol.length - 1 : canMove && (kind === 'man' ? wi < L2.length - 1 : wcol.indexOf(rr) < wcol.length - 1);
   const rmT = {run: 'Remove this column', man: 'Remove this step', cleave: 'Remove cleavage', btw: 'Remove this step'}[kind];
   const ah = onGel ? '' : (canMove ? `<button type="button" class="btn" data-move="-1"${up ? '' : ' disabled'}>Move up</button><button type="button" class="btn" data-move="1"${dn ? '' : ' disabled'}>Move down</button>` : '')
-    + (['transform', 'expr', 'lysis'].includes(kind) ? `<span class="sp"></span><button type="button" class="btn quiet" data-skip="1">${skipped(kind) ? 'Include this step' : 'Skip this step'}</button>` : '')
+    + (SKIPPABLE_STEPS.includes(kind) ? `<span class="sp"></span><button type="button" class="btn quiet" data-skip="1">${skipped(kind) ? 'Include this step' : 'Skip this step'}</button>` : '')
     + (rmT ? `<span class="sp"></span><button type="button" class="btn danger${rmArm === k ? ' armed' : ''}" data-remove="1">${rmArm === k ? 'Remove? Click again' : rmT}</button>` : '');
   const ae = $('#ssActs'); if (ae._h !== ah) { ae._h = ah; ae.innerHTML = ah; } ae.hidden = !ah;
   renderQuick(onGel || (clStg && clStg.skip) ? '' : kind);
@@ -17556,7 +17588,7 @@ function moveStep(k, d){ const kind = k.split(':')[0], id = k.slice(4);
     const ni = Math.max(0, Math.min(Lx.length, i + d)); m.after = ni > 0 ? Lx[ni - 1].id : ''; if (!m.after) prep.manual = [m].concat(prep.manual.filter(x => x !== m)); render(); } }
 $('#ssActs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; const k = curStep;
   if (b.dataset.move) { moveStep(k, +b.dataset.move); return; }
-  if (b.dataset.skip) { prep.skip = Object.assign({}, prep.skip, {[k]: !skipped(k)}); gels.forEach(g => { g._prepA = null; }); render(); return; }
+  if (b.dataset.skip) { setStepSkipped(k, !skipped(k)); return; }
   if (b.dataset.remove) { if (rmArm !== k || Date.now() - rmAt < 600) { if (rmArm !== k) { rmArm = k; rmAt = Date.now(); setTimeout(() => { if (rmArm === k) { rmArm = ''; render(); } }, 4000); } render(); return; }
     rmArm = ''; removeStep(k); } });
 /* the fields of a step without a chromatogram */
@@ -17596,6 +17628,23 @@ $('#tl').addEventListener('click', e => { const fo = e.target.closest('[data-cld
     else if (w.startsWith('btw:')) addBtw(w.slice(4));
     renderSteps(); return; }
   const b = e.target.closest('[data-step]'); if (b) selectStep(b.dataset.step); });
+$('#stepsPickBtn').addEventListener('click', () => {
+  stepsPickOpen = !stepsPickOpen; renderSteps();
+  if (stepsPickOpen) { const cb = $('#stepsPickMenu input'); if (cb) cb.focus(); }
+});
+$('#stepsPickMenu').addEventListener('change', e => {
+  const cb = e.target.closest('input[data-step-pick]'); if (!cb) return;
+  setStepSkipped(cb.dataset.stepPick, !cb.checked);
+});
+$('#stepsPickMenu').addEventListener('click', e => {
+  if (e.target.closest('[data-steps-pick-close]')) { stepsPickOpen = false; renderSteps(); $('#stepsPickBtn').focus(); }
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && stepsPickOpen) { stepsPickOpen = false; renderSteps(); $('#stepsPickBtn').focus(); }
+});
+document.addEventListener('click', e => {
+  if (stepsPickOpen && !e.target.closest('#stepsPickMenu, #stepsPickBtn')) { stepsPickOpen = false; renderSteps(); }
+});
 $('#tl').addEventListener('keydown', e => {
   const curBtn = e.target && e.target.closest && e.target.closest('.tl-i[data-step]');
   if (!curBtn) return;
