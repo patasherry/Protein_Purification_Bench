@@ -6896,7 +6896,9 @@ function parseGenBank(text){
   const oi = L.findIndex(l => /^ORIGIN/.test(l)); const seq = oi < 0 ? '' : L.slice(oi + 1).join('').replace(/[^A-Za-z]/g, '').toUpperCase();
   const len = lm ? +lm[2] : seq.length;
   const out = feats.map(f => { const nums = (f.loc.match(/\d+/g) || []).map(Number); if (!nums.length) return null;
-    const lab = String(f.q.label || f.q.gene || f.q.product || f.q.note || f.type).replace(/\s+/g, ' ').trim();
+    /* a SnapGene note that is only a colour ("color: #993366", or a bare hex code) is not a name (#2020) */
+    const nt = f.q.note && !/^\s*(colou?r\s*:.*|#[0-9a-f]{3,8})\s*$/i.test(String(f.q.note)) ? f.q.note : '';
+    const lab = String(f.q.label || f.q.gene || f.q.product || nt || f.type).replace(/\s+/g, ' ').trim();
     /* strand and span from the segments: on the reverse strand the reading order runs backwards along the plasmid, so the
        span is taken in plasmid order, and a segment that starts before the previous one ends crosses the origin */
     const sg = gbSegs(f.loc), rev = sg.length ? sg.every(g => g.comp) : /complement/.test(f.loc), gs = rev ? sg.slice().reverse() : sg;
