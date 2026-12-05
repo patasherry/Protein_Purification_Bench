@@ -13369,7 +13369,8 @@ async function openProject(rawData, name, noUndo){
 $('#projSave').addEventListener('click', () => {
   const hasDir = PROJ && PROJ.directory && ((PROJ.directory.folders || []).length > 1 || (PROJ.directory.files || []).length > 0 || (PROJ.directory.preparations || []).length > 1 || (PROJ.directory.preparations || []).some(p => p && p.data && ((p.data.runs && p.data.runs.length) || (p.data.gels && p.data.gels.length) || p.data.struct || (p.data.traces && p.data.traces.some(t => !t.ex)) || (p.data.assays && p.data.assays.length) || (p.data.prep && (p.data.prep.name || p.data.prep.gb || p.data.prep.parentConstructId || (p.data.prep.growth && p.data.prep.growth.length))))));
   if (!hasDir && !runs.length && !gels.length && !struct && !traces.some(t => !t.ex) && !assays.length && !prep.gb && !cleanSeq(opt.protSeq) && !prep.name && !prep.parentConstructId && !(prep.constructs && prep.constructs.length) && !(prep.growth && prep.growth.length) && !prep.cEnz && !prep.cOverlap && !prep.cRecomb && !CL().stages.length) { toast('Load some data first'); return; }
-  const nm = (runs[0] && runs[0].name) || (gels[0] && gels[0].name) || (traces.find(t => !t.ex) || {}).name || (PROJ && PROJ.name) || 'figures'; const d = projectData(); if (MODE === 'quick') d.quick = true;
+  /* a project's backup is named after the project, so backups of different preps do not share a name (#2054) */
+  const nm = (PROJ && PROJ.name) || (runs[0] && runs[0].name) || (gels[0] && gels[0].name) || (traces.find(t => !t.ex) || {}).name || 'figures'; const d = projectData(); if (MODE === 'quick') d.quick = true;
   const omitted = PROJ && PROJ.directory && Array.isArray(PROJ.directory.files) ? PROJ.directory.files.filter(f => f && !f.archived && !f._dataUrl && !f.dataUrl).length : 0;
   saveFile(`${safe(nm)}_project.json`, JSON.stringify(d));
   if (omitted) toast(`Exported project (${omitted} attachment${omitted === 1 ? '' : 's'} >5 MB stored in this browser only and not embedded in .json)`);
@@ -17771,7 +17772,7 @@ $('#saveAll').addEventListener('click', async () => {
   }
   const mTxt = methodsText(); if (mTxt && mTxt.trim()) files.push({name: 'methods_and_results.txt', data: enc.encode(mTxt)});
   if (!files.length) return toast('Nothing to save yet');
-  saveFile('chromatogram_figures.zip', zip(files));
+  saveFile(PROJ && PROJ.name ? `${safe(PROJ.name)}_figures.zip` : 'chromatogram_figures.zip', zip(files));
 });
 $('#copySvg').addEventListener('click', () => {
   const cf = curFig(), svg = svgForFile(buildFig(cf).svg, cf); if (!svg) return toast('Nothing to copy yet');
