@@ -7045,6 +7045,8 @@ function richLine(t, fsz){ const d = r2(fsz*0.28), sz = r2(fsz*0.7);
   return s; }
 function wrapWords(t, room){ const out = []; let ln = ''; String(t).split(/ +/).flatMap(w => w.length > room ? w.match(new RegExp(`.{1,${Math.max(2, room)}}`, 'g')) : [w]).forEach(w => { if (ln && (ln + ' ' + w).length > room) { out.push(ln); ln = w; } else ln = ln ? ln + ' ' + w : w; }); if (ln) out.push(ln); return out; }
 const nbsp = t => String(t).replace(/(\d) (°C|mM|µM|M|h|min|mL|L|g\/L|mg\/L|g|kDa|bp|%)(?=\s|,|\)|$)/g, '$1\u00a0$2').replace(/\bpH (\d)/g, 'pH\u00a0$1').replace(/(\d\u00a0(?:mM|µM|M|%)) (?=[A-Za-z])/g, '$1\u00a0').replace(/ × g\b/g, '\u00a0×\u00a0g').replace(/OD600 (\S)/g, 'OD600\u00a0$1');
+/* a protease ratio as written: a bare number N is "1:N (w/w)", a bare ratio "1:N" gets "(w/w)", anything with its own unit ("1 U per mg", "10 U/mg", "1:50 mol/mol") stays as typed (#2061) */
+const protRatioTxt = ra => { const r = String(ra || '').trim(); return /^\d+(\.\d+)?$/.test(r) ? `1:${r} (w/w)` : /^\d+(\.\d+)?\s*:\s*\d+(\.\d+)?$/.test(r) ? `${r} (w/w)` : r; };
 function prepLines(k){
   const p = prep, v = x => String(p[x] == null ? '' : p[x]).trim(), out = [];
   if (k === 'transform') { const pl = v('trPlasmid') || v('name') || (p.gb && p.gb.name) || ''; if (pl) out.push(pl);
@@ -7064,7 +7066,7 @@ function prepLines(k){
     if (q.sol) out.push({t: `≈${fmt(q.sol.pct, 0)}% soluble (${q.sol.s} vs ${q.sol.p})`, gap: !q.level});
     const lg = q.legend.filter(x => x[1] !== 'marker'); if (lg.length) out.push({t: lg.map(x => `${x[0]}\u00a0${x[1]}`).join(', ') + (q.sol ? '. S and P from equal culture volumes' : ''), c: '#555555'}); }
   else if (k === 'cleave') { const pr = cleaveProtease(), ra = v('ratio');
-    if (pr || ra) out.push([pr, ra ? (/^\d/.test(ra) && !/w\/w|mol|:/.test(ra) ? `1:${ra}` : ra) + (/w\/w|mol/i.test(ra) ? '' : ' (w/w)') : ''].filter(Boolean).join(', '));
+    if (pr || ra) out.push([pr, ra ? protRatioTxt(ra) : ''].filter(Boolean).join(', '));
     const bf = v('dialBuffer'); if (bf) out.push(`Dialyzed into ${bf}`);
     const tt = [hasTxt(p.clvTemp) ? `${v('clvTemp')}${/^\-?\d+(\.\d+)?$/.test(v('clvTemp')) ? ' °C' : ''}` : '', hasTxt(p.clvTime) ? `${v('clvTime')}${/^\d+(\.\d+)?$/.test(v('clvTime')) ? ' h' : ''}` : ''].filter(Boolean).join(', '); if (tt) out.push(tt);
     const nCh = parseInt(v('dialChanges'), 10), dv = [numOr(p.dialVol, 0) > 0 ? (nCh >= 0 ? `${nCh + 1} × ${fmtAuto(+p.dialVol)} L buffer` : `${fmtAuto(+p.dialVol)} L buffer`) : hasTxt(p.dialChanges) ? `${v('dialChanges')} buffer change${nCh === 1 ? '' : 's'}` : '', hasTxt(p.mwco) ? `${v('mwco')}${/^\d+(\.\d+)?$/.test(v('mwco')) ? ' kDa' : ''} MWCO` : ''].filter(Boolean).join(', '); if (dv) out.push(dv);
@@ -7631,7 +7633,7 @@ function methodsText(){
   wf.forEach((r, i) => { const ttl = stepTitle(r), Lt = letterOf(r);
     if (r.prep === 'manual') { P.push(manSentence(r, Lt, wf) + brTxt(r)); return; }
     if (r.prep === 'cleave') { const pr = cleaveProtease(), ra = v(prep.ratio), bf = v(prep.dialBuffer), T = v(prep.clvTemp), h = v(prep.clvTime), mw = v(prep.mwco);
-      P.push(`Tag removal${Lt ? ` (panel ${Lt})` : ''}: the pool was ${bf ? `dialyzed${mw ? ` (${unitIf(mw, 'kDa')} MWCO)` : ''} against ${bf}` : 'dialyzed'}${pr ? ` with ${pr}${ra ? ` at ${/^\d/.test(ra) && !/:/.test(ra) ? '1:' + ra : ra}${/w\/w|mol/i.test(ra) ? '' : ' (w/w)'}` : ''}` : ''}${T ? ` at ${deg(T)}` : ''}${h ? (/^(overnight|o\/n)$/i.test(h) ? ' overnight' : ` for ${hrs(h)}`) : ''}.`); return; }
+      P.push(`Tag removal${Lt ? ` (panel ${Lt})` : ''}: the pool was ${bf ? `dialyzed${mw ? ` (${unitIf(mw, 'kDa')} MWCO)` : ''} against ${bf}` : 'dialyzed'}${pr ? ` with ${pr}${ra ? ` at ${protRatioTxt(ra)}` : ''}` : ''}${T ? ` at ${deg(T)}` : ''}${h ? (/^(overnight|o\/n)$/i.test(h) ? ' overnight' : ` for ${hrs(h)}`) : ''}.`); return; }
     const k = steps.indexOf(r) + 1, c = runCond(r), sec = isSec(r), first = !wf.slice(0, wf.indexOf(r)).some(x => !x.prep || x.prep === 'manual'), cap = poolCaption(r), ft = /flow/i.test(cap);
     const src = c.mLoad ? c.mLoad : first && prep.on && LYS_KEYS.some(q => hasTxt(prep[q])) ? 'the clarified lysate' : first ? 'the sample' : 'the pool';
     /* a column name read from the file name is marked for checking; one typed by hand or logged by UNICORN is not */
