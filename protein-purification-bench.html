@@ -275,6 +275,16 @@ body{background:var(--bg);color:var(--ink);font:14px/1.45 "Instrument Sans",syst
 .tl-menu button{display:grid;gap:1px;text-align:left;font:inherit;padding:7px 10px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--field);color:var(--ink);cursor:pointer}
 .tl-menu button:hover{border-color:var(--accent)} .tl-menu button:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .tl-menu b{font-weight:600;font-size:13px} .tl-menu span{color:var(--muted);font-size:12px} .tl-menu .tl-tip{margin:0 0 2px;color:var(--muted);font-size:12px;line-height:1.4}
+#stepsPanel{position:relative}
+#stepsPickBtn{position:absolute;top:11px;right:34px;z-index:1}
+.steps-pick{display:grid;gap:6px;margin-bottom:4px}
+.steps-pick[hidden]{display:none}
+.steps-pick-btn{font:inherit;font-size:12px;font-weight:400;font-variant-caps:normal;text-transform:none;letter-spacing:0;color:var(--accent);background:transparent;border:0;padding:0;margin-left:6px;cursor:pointer;white-space:nowrap}
+.steps-pick-btn:hover{text-decoration:underline}
+.steps-pick-btn:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
+.steps-pick-menu{display:grid;gap:4px;padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--field)}
+.steps-pick-opt{display:flex;align-items:center;gap:8px;font-size:13px;cursor:pointer;padding:2px 0}
+.steps-pick-foot{display:flex;justify-content:flex-end;margin-top:2px}
 .ss-gels .gchip{font:inherit;font-size:12.5px;border:1px solid var(--line);background:var(--field);color:var(--ink);border-radius:999px;padding:3px 10px;cursor:pointer}
 .ss-gels .gchip:hover{border-color:var(--accent)}
 body.proj:not(.onhplc) #list .trace:not(.sel),body.proj:not(.onhplc) #list .trace-bulk{display:none}
@@ -764,9 +774,9 @@ button,input,select,textarea{font-family:inherit}
 #panel input[type=checkbox]:checked::after{transform:translateX(16px)}
 #panel input[type=checkbox]:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 #panel input[type=checkbox]:disabled{opacity:.45;cursor:default}
-#panel :is(.krow,.cl-ck,.cl-ck .check) input[type=checkbox]{-webkit-appearance:auto;appearance:auto;width:16px;height:16px;border-radius:0;background:transparent;accent-color:var(--accent);margin:0}
-#panel :is(.krow,.cl-ck,.cl-ck .check) input[type=checkbox]:checked{background:transparent}
-#panel :is(.krow,.cl-ck,.cl-ck .check) input[type=checkbox]::after{content:none}
+#panel :is(.krow,.cl-ck,.cl-ck .check,.steps-pick-opt) input[type=checkbox]{-webkit-appearance:auto;appearance:auto;width:16px;height:16px;border-radius:0;background:transparent;accent-color:var(--accent);margin:0}
+#panel :is(.krow,.cl-ck,.cl-ck .check,.steps-pick-opt) input[type=checkbox]:checked{background:transparent}
+#panel :is(.krow,.cl-ck,.cl-ck .check,.steps-pick-opt) input[type=checkbox]::after{content:none}
 #panel .check{min-height:32px;gap:10px}
 #panel .cl-ck .check{min-height:24px;gap:8px}
 /* Project Directory / Windows File Explorer styles */
@@ -985,6 +995,8 @@ button,input,select,textarea{font-family:inherit}
     <div class="psearch"><div class="psearch-row"><input type="search" id="panelSearch" placeholder="Search settings/data/files" aria-label="Search settings" autocomplete="off"><button type="button" class="icon panel-tog" id="panelToggle" aria-controls="panel" aria-expanded="true" aria-label="Collapse side menu" title="Collapse side menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M6 2.5v11"/><path class="pt-arr" d="M10.5 6 8.5 8l2 2"/></svg></button></div><p class="hint" id="searchEmpty" hidden>No matching settings, traces or readings.</p></div>
     <section class="grp steps" id="stepsPanel" hidden>
       <h2>Steps<span class="steps-prog" id="stepsProg"></span></h2>
+      <div id="stepsPickBtn"></div>
+      <div class="steps-pick" id="stepsPick" hidden></div>
       <ol class="tl" id="tl"></ol>
     </section>
     <section class="grp stepsheet" id="stepSheet" hidden>
@@ -6744,7 +6756,7 @@ function prepSteps(){
   const lanes = id => gels.some(g => lanesFor(g, id).length), ks = [];
   /* with only a protein sequence, nothing is added until the user enters a plasmid, conditions, or expression lanes */
   const engaged = !!prep.gb || hasTxt(prep.name) || hasTxt(prep.backbone) || TR_KEYS.concat(EXPR_KEYS, LYS_KEYS).some(k => hasTxt(prep[k])) || lanes('expr') || lanes('lysis');
-  if (prep.construct && engaged && (prep.gb || cleanSeq(opt.protSeq))) ks.push('construct');
+  if (prep.construct && !skipped('construct') && engaged && (prep.gb || cleanSeq(opt.protSeq))) ks.push('construct');
   if (prep.transform && !skipped('transform') && (TR_KEYS.some(k => hasTxt(prep[k])) || hasTxt(prep.strain) || !!(prep.stepMeta && prep.stepMeta.transform && prep.stepMeta.transform.date))) ks.push('transform');
   if (prep.expr && !skipped('expr') && (EXPR_KEYS.some(k => hasTxt(prep[k])) || lanes('expr'))) ks.push('expr');
   if (prep.lysis && !skipped('lysis') && (LYS_KEYS.some(k => hasTxt(prep[k])) || lanes('lysis'))) ks.push('lysis');
@@ -7641,7 +7653,7 @@ function methodsText(){
   const lc = t => !t ? t : /^[A-Z][A-Z0-9]|^[A-Z][a-z]+[A-Z]/.test(t) ? t : t.replace(/^./, c => c.toLowerCase());
   const art = t => /^[aeiouäÄ]/i.test(t) || /^[FHLMNRSX][A-Z0-9]/.test(t) ? 'an' : 'a', deg = t => unitIf(t, '°C'), hrs = t => unitIf(t, 'h');
   const steps = runs.filter(r => r.inWf), pre = prepSteps(), letterOf = r => opt.wfLetters ? String.fromCharCode(65 + pre.concat(wfFigList()).indexOf(r)) : '';
-  if (cm && prep.on && (prep.gb || hasTxt(prep.name) || EXPR_KEYS.some(k => hasTxt(prep[k])))) P.push(`${cm.tn} (${fmt(cm.mTag, 1)} kDa)${cm.name ? ` was encoded in ${cm.name}${cm.backbone ? `, a ${cm.backbone} derivative` : ''}${cm.res.length ? ` carrying ${cm.res.join(' and ')} resistance` : ''}` : ''}.${cm.cut ? ` A ${cm.cut.name} site separates the tag from ${cm.pn} (${fmt(cm.mProt, 1)} kDa, ${cm.protSeq.length} residues after cleavage).` : ''}`);
+  if (cm && prep.on && !skipped('construct') && (prep.gb || hasTxt(prep.name) || EXPR_KEYS.some(k => hasTxt(prep[k])))) P.push(`${cm.tn} (${fmt(cm.mTag, 1)} kDa)${cm.name ? ` was encoded in ${cm.name}${cm.backbone ? `, a ${cm.backbone} derivative` : ''}${cm.res.length ? ` carrying ${cm.res.join(' and ')} resistance` : ''}` : ''}.${cm.cut ? ` A ${cm.cut.name} site separates the tag from ${cm.pn} (${fmt(cm.mProt, 1)} kDa, ${cm.protSeq.length} residues after cleavage).` : ''}`);
   { const clm = clMethodsText(); if (clm) P.push(clm); }
   if (PROJ && prep.on && !skipped('transform') && !['trPlasmid', 'trMethod', 'trSel', 'trCol', 'trStock'].some(k => hasTxt(prep[k]))) P.push('Transformation: [not entered].');
   if (PROJ && prep.on && !skipped('expr') && !EXPR_KEYS.some(k => hasTxt(prep[k]))) P.push('Expression: [not entered].');
@@ -12967,7 +12979,7 @@ document.querySelectorAll('#panel > .grp').forEach(sec => { const h = sec.queryS
   let closed = GRP_DEFAULT_CLOSED.includes(h.firstChild.textContent.trim()); try { const v = localStorage.getItem(key); if (v === '1') closed = true; else if (v === '0') closed = false; } catch (e) {}
   const set = c => { sec.classList.toggle('collapsed', c); h.setAttribute('aria-expanded', String(!c)); };
   set(closed);
-  const tog = () => { const c = !sec.classList.contains('collapsed'); set(c); try { localStorage.setItem(key, c ? '1' : '0'); } catch (e) {} };
+  const tog = e => { if (e && e.target && e.target.closest('button, a, input, label')) return; const c = !sec.classList.contains('collapsed'); set(c); try { localStorage.setItem(key, c ? '1' : '0'); } catch (err) {} };
   h.addEventListener('click', tog); h.addEventListener('keydown', e => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); tog(); } }); });
 /* ---------- More options inside each section (open or closed remembered), and the settings search ---------- */
 /* rarely changed settings: moved, never removed, so every id and label stays. A setting changed from its default opens its More options. */
@@ -14566,7 +14578,7 @@ function leaveWorkspace(){
 function showHome(){ document.title = 'Protein Purification Bench'; leaveWorkspace().then(() => { if (MODE === 'home') renderHome(); }); setSaveState(''); document.body.classList.remove('proj'); $('#home').hidden = false; document.querySelector('.app').hidden = true; window.scrollTo(0, 0); applyProjUI(); renderHome(); }
 function enterApp(){ $('#home').hidden = true; document.querySelector('.app').hidden = false; window.scrollTo(0, 0); }
 function resetWorkspace(){ rawFiles = []; runs = []; traces = []; gels = []; struct = null; ndSamples = []; assays = []; srcDiag = {}; uid = 1; ndUid = 1; prep = JSON.parse(JSON.stringify(PREP_DEF)); prep.on = true;
-  QKEYS.forEach(k => { opt[k] = DEF[k]; }); customTagSeq = ''; cur = 'overlay'; marking = null; tagMode = ''; nextHidden.clear(); projUndo = null; undoStack.length = 0; clAll = false; clDoneOpen = false; tlHtml = ''; }
+  QKEYS.forEach(k => { opt[k] = DEF[k]; }); customTagSeq = ''; cur = 'overlay'; marking = null; tagMode = ''; nextHidden.clear(); projUndo = null; undoStack.length = 0; clAll = false; clDoneOpen = false; pickOpen = false; tlHtml = ''; }
 const newPid = () => 'p-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 async function newProject(name, protein, include){
   const targetHomeFolder = MODE === 'home' && !homeShowArchive && homeCurFolder && homeCurFolder !== 'root' ? homeCurFolder : 'root';
@@ -17328,9 +17340,12 @@ function stepList(){
   const trWarn = trc.length ? `${trc.length} panel title${trc.length === 1 ? '' : 's'} cut off` : '';
   /* name what is missing, at most four on the row so it stays short; the full list is in the tooltip */
   L.push({k: 'figure', t: 'Figure and methods', done: hasWf && !gaps && !trWarn, warn: trWarn, gn: gn.length ? `Missing: ${gn.length > 4 ? `${gn.slice(0, 3).join(', ')} and ${gn.length - 3} more` : gn.join(', ')}` : '', gt: [trWarn, gn.length ? `Still to fill in: ${gn.join(', ')}` : ''].filter(Boolean).join(' · '), s: gaps ? `${gaps} detail${gaps === 1 ? '' : 's'} still needed for Methods text${trWarn ? ` (${trWarn})` : ''}` : trWarn || (hasWf ? 'Workflow figure, summary, methods text' : 'Builds after you add a purification step.')});
-  L.forEach(x => { if (['transform', 'expr', 'lysis'].includes(x.k) && skipped(x.k)) Object.assign(x, {done: false, warn: '', skip: true, s: 'Skipped, left out of the figure and methods'}); });
+  L.forEach(x => { if (UPSTREAM_KEYS.includes(x.k) && skipped(x.k)) Object.assign(x, {done: false, warn: '', skip: true, s: 'Skipped, left out of the figure and methods'}); });
   return L;
 }
+const UPSTREAM_STEPS = [['construct', 'Construct'], ['transform', 'Transformation'], ['expr', 'Expression'], ['lysis', 'Lysis']];
+const UPSTREAM_KEYS = UPSTREAM_STEPS.map(x => x[0]);
+function setStepSkipped(k, skip){ prep.skip = Object.assign({}, prep.skip, {[k]: !!skip}); gels.forEach(g => { g._prepA = null; }); render(); }
 const STEP_LANE = k => k === 'expr' || k === 'lysis' || k === 'cleave' ? k : k.startsWith('run:') || k.startsWith('man:') ? k.slice(4) : null;
 const STEP_WHAT = {construct: 'Paste the protein sequence, or load the plasmid\'s GenBank file to draw the construct.',
   clone: 'Record each attempt as you go. A failed attempt stays in the record, and a stage can be skipped or repeated.',
@@ -17367,12 +17382,29 @@ function addRowHtml(){ /* ADD_OPTS() starts with ['run', 'Column run with a chro
 /* a new step without a chromatogram goes after the last step */
 function addMan(kind){ const L = wfList(), last = L[L.length - 1], id = nextUid('m');
   prep.manual = (prep.manual || []).concat([{id, kind, name: '', after: last ? last.id : ''}]); gels.forEach(g => { g._prepA = null; }); selectStep('man:' + id); }
+let pickOpen = false;
+function stepsPickHtml(){
+  if (!pickOpen) return '';
+  return `<div class="steps-pick-menu" role="group" aria-label="Steps in this project">${UPSTREAM_STEPS.map(([k, t]) => `<label class="steps-pick-opt"><input type="checkbox" data-pickstep="${k}"${skipped(k) ? '' : ' checked'}><span>${esc(t)}</span></label>`).join('')}<div class="steps-pick-foot"><button type="button" class="btn quiet" data-pickclose="1">Done</button></div></div>`;
+}
 function renderSteps(){
   if (!PROJ) return; const L = stepList(), key = curStep, fp = clFoldPlan(L, key), act = L.filter(s => !s.add), sp = $('#stepsProg');
   if (sp) sp.textContent = `${act.filter(s => s.done && !s.warn).length} of ${act.length} steps done`;
+  const pb = $('#stepsPickBtn');
+  if (pb) {
+    const bh = `<button type="button" class="steps-pick-btn" data-pickmenu="1" aria-expanded="${pickOpen}">Steps in this project</button>`;
+    if (pb._h !== bh) { pb._h = bh; pb.innerHTML = bh; }
+  }
+  const pk = $('#stepsPick');
+  if (pk) {
+    pk.hidden = !pickOpen;
+    const ph = stepsPickHtml();
+    if (pk._open !== pickOpen) { pk._open = pickOpen; pk._h = ph; pk.innerHTML = ph; }
+    else if (pickOpen) pk.querySelectorAll('input[data-pickstep]').forEach(cb => { const want = !skipped(cb.dataset.pickstep); if (cb.checked !== want) cb.checked = want; });
+  }
   const fold = s => !fp ? '' : s.k === 'clone:setup' && !clAll && fp.done ? `<li class="tl-fold"><button type="button" data-cldone="1" aria-expanded="${clDoneOpen}">${clDoneOpen ? 'Hide' : 'Show'} ${fp.done} done</button></li>`
     : s.k === fp.last ? `<li class="tl-fold"><button type="button" data-clall="${clAll ? 0 : 1}">${clAll ? 'Fold stages' : `Show all stages (${fp.all})`}</button></li>` : '';
-  const h = L.map(s => fp && fp.hide.has(s.k) ? fold(s) : (s.g ? `<li class="tl-head"><p class="tl-h"><span>${esc(s.g)}</span>${s.g === 'Upstream' || s.g === 'Cloning' ? `<button type="button" class="tl-stage-add" data-addstage="1" title="Add a biological stage" aria-label="Add a biological stage">+</button>` : ''}</p></li>` : '') + (s.add ? `<li class="tl-addrow">${addRowHtml()}</li>` : `<li class="${s.done ? 'done' : ''}${s.warn ? ' warn' : ''}${s.sub ? ' sub' : ''}${s.k === key ? ' cur' : ''}"><button type="button" class="tl-i" data-step="${esc(s.k)}"${s.k === key ? ' aria-current="step"' : ''}${s.gt || s.s ? ` title="${esc(s.gt || s.s)}"` : ''}>
+  const h = L.map(s => fp && fp.hide.has(s.k) ? fold(s) : (s.g ? `<li class="tl-head"><p class="tl-h"><span>${esc(s.g)}</span>${s.g === 'Upstream' || s.g === 'Cloning' ? `<button type="button" class="tl-stage-add" data-addstage="1" title="Add a biological stage" aria-label="Add a biological stage">+</button>` : ''}</p></li>` : '') + (s.add ? `<li class="tl-addrow">${addRowHtml()}</li>` : `<li class="${s.done ? 'done' : ''}${s.warn ? ' warn' : ''}${s.skip ? ' skip' : ''}${s.sub ? ' sub' : ''}${s.k === key ? ' cur' : ''}"><button type="button" class="tl-i" data-step="${esc(s.k)}"${s.k === key ? ' aria-current="step"' : ''}${s.gt || s.s ? ` title="${esc(s.gt || s.s)}"` : ''}>
     <span class="mk" aria-hidden="true">${s.warn ? '!' : s.done ? '✓' : ''}</span><span class="tt">${esc(s.t)}</span><span class="td">${esc(stepMeta(s.k).date ? fmtWhen(new Date(stepMeta(s.k).date + 'T12:00').getTime()) : '')}</span><span class="ts">${esc(s.s || '')}</span>${s.gn ? `<span class="tg">${esc(s.gn)}</span>` : ''}</button></li>`) + fold(s)).join('');
   if (h !== tlHtml) { tlHtml = h; $('#tl').innerHTML = h; }
   renderStepSheet(L);
@@ -17396,7 +17428,7 @@ function renderStepSheet(L){
   const canMove = (it && (kind === 'man' || !it.prep)) || bi >= 0, up = kind === 'btw' ? bi > 0 : canMove && (kind === 'man' ? wi > 0 : wcol.indexOf(rr) > 0), dn = kind === 'btw' ? bi >= 0 && bi < wcol.length - 1 : canMove && (kind === 'man' ? wi < L2.length - 1 : wcol.indexOf(rr) < wcol.length - 1);
   const rmT = {run: 'Remove this column', man: 'Remove this step', cleave: 'Remove cleavage', btw: 'Remove this step'}[kind];
   const ah = onGel ? '' : (canMove ? `<button type="button" class="btn" data-move="-1"${up ? '' : ' disabled'}>Move up</button><button type="button" class="btn" data-move="1"${dn ? '' : ' disabled'}>Move down</button>` : '')
-    + (['transform', 'expr', 'lysis'].includes(kind) ? `<span class="sp"></span><button type="button" class="btn quiet" data-skip="1">${skipped(kind) ? 'Include this step' : 'Skip this step'}</button>` : '')
+    + (UPSTREAM_KEYS.includes(kind) ? `<span class="sp"></span><button type="button" class="btn quiet" data-skip="1">${skipped(kind) ? 'Include this step' : 'Skip this step'}</button>` : '')
     + (rmT ? `<span class="sp"></span><button type="button" class="btn danger${rmArm === k ? ' armed' : ''}" data-remove="1">${rmArm === k ? 'Remove? Click again' : rmT}</button>` : '');
   const ae = $('#ssActs'); if (ae._h !== ah) { ae._h = ah; ae.innerHTML = ah; } ae.hidden = !ah;
   renderQuick(onGel || (clStg && clStg.skip) ? '' : kind);
@@ -17556,9 +17588,17 @@ function moveStep(k, d){ const kind = k.split(':')[0], id = k.slice(4);
     const ni = Math.max(0, Math.min(Lx.length, i + d)); m.after = ni > 0 ? Lx[ni - 1].id : ''; if (!m.after) prep.manual = [m].concat(prep.manual.filter(x => x !== m)); render(); } }
 $('#ssActs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; const k = curStep;
   if (b.dataset.move) { moveStep(k, +b.dataset.move); return; }
-  if (b.dataset.skip) { prep.skip = Object.assign({}, prep.skip, {[k]: !skipped(k)}); gels.forEach(g => { g._prepA = null; }); render(); return; }
+  if (b.dataset.skip) { setStepSkipped(k, !skipped(k)); return; }
   if (b.dataset.remove) { if (rmArm !== k || Date.now() - rmAt < 600) { if (rmArm !== k) { rmArm = k; rmAt = Date.now(); setTimeout(() => { if (rmArm === k) { rmArm = ''; render(); } }, 4000); } render(); return; }
     rmArm = ''; removeStep(k); } });
+$('#stepsPickBtn').addEventListener('click', e => {
+  if (e.target.closest('[data-pickmenu]')) { pickOpen = !pickOpen; renderSteps(); if (pickOpen) { const f = $('#stepsPick input[data-pickstep]'); if (f) f.focus(); } }
+});
+$('#stepsPick').addEventListener('click', e => {
+  if (e.target.closest('[data-pickclose]')) { pickOpen = false; renderSteps(); const b = $('#stepsPickBtn [data-pickmenu]'); if (b) b.focus(); }
+});
+$('#stepsPick').addEventListener('change', e => { const cb = e.target.closest('input[data-pickstep]'); if (cb) setStepSkipped(cb.dataset.pickstep, !cb.checked); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && pickOpen) { pickOpen = false; renderSteps(); const b = $('#stepsPickBtn [data-pickmenu]'); if (b) b.focus(); } });
 /* the fields of a step without a chromatogram */
 function syncMan(){ const id = curStep.startsWith('man:') ? curStep.slice(4) : '', m = (prep.manual || []).find(x => x.id === id); if (!m) return;
   const L = wfList().filter(x => x.id !== id), sel = $('#man-after'), oh = `<option value="">Before the first column</option>` + L.map(x => `<option value="${esc(x.id)}">After ${esc(stepTitle(x))}</option>`).join('');
