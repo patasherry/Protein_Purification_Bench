@@ -7689,13 +7689,14 @@ function methodsText(){
     if (smN > 2) parts.push(`${parts.length ? 'displayed traces were smoothed' : 'Chromatogram traces were smoothed'} with a ${smN}-point Savitzky–Golay filter`);
     if (parts.length) P.push(parts.join('; ') + '.');
   }
-  { const gs = gels.filter(g => g && g.pix); if (gs.length) {
+  /* densitometry is cited only when a gel lane is assigned to a step or gives a purity, not as soon as a gel image is loaded (#2064) */
+  { const gs = gels.filter(g => g && g.pix && gelBands(g).some(ln => { if (!ln || ln.marker) return false; const as = laneAssign(g, ln.i); if (as && as !== 'marker') return true; const pu = lanePurity(g, ln); return !!(pu && pu.purity != null); })); if (gs.length) {
     const g0 = gs[0], stNames = [...new Set(gs.map(g => g.stain && g.stain !== 'other' && STAIN_CFG[g.stain] ? STAIN_CFG[g.stain].name : '').filter(Boolean))];
     const modes = [...new Set(gs.map(effGelSigMode))], modeTxt = modes.length === 1 ? (modes[0] === 'od' ? 'Beer–Lambert optical density (−log₁₀(I/I₀))' : 'linear pixel intensity') : 'Beer–Lambert optical density or linear pixel intensity';
     const srgbTxt = gs.some(g => g.srgbLin) ? ' after IEC 61966-2-1 sRGB gamma linearization' : '';
     const ld0 = laneLoadInfo(g0, -1, null, null, '');
     const prepTxt = ld0.vEff != null ? (ld0.vSamp && ld0.vBuf ? `; samples (${fmtAuto(ld0.vSamp)} µL mixed with ${fmtAuto(ld0.vBuf)} µL${ld0.cBuf ? ` ${fmtAuto(ld0.cBuf)}X` : ''} loading buffer${ld0.cBufFinal != null ? `, ${fmt(ld0.cBufFinal, 2)}X final` : ''}${ld0.preDil && ld0.preDil !== 1 ? `, ${fmtAuto(ld0.preDil)}× pre-diluted` : ''}) were loaded at ${fmtAuto(ld0.vLoad)} µL per lane (${fmtAuto(+ld0.vEff.toFixed(3))} µL neat sample equivalent)` : `; samples were loaded at ${fmtAuto(ld0.vLoad)} µL per lane (${fmtAuto(+ld0.vEff.toFixed(3))} µL neat sample equivalent)`) : '';
-    P.push(`SDS-PAGE band densitometry${stNames.length ? ` (${stNames.join(', ')})` : ''} was quantified from ${modeTxt}${srgbTxt} with rolling-minimum local background subtraction following Gassmann et al. (Electrophoresis 2009, 30, 1845–1855)${prepTxt}.`);
+    P.push(`SDS-PAGE band densitometry${stNames.length ? ` (${stNames.join(', ')})` : ''} was quantified from ${modeTxt}${srgbTxt} with rolling-ball (morphological opening) local background subtraction following Gassmann et al. (Electrophoresis 2009, 30, 1845–1855)${prepTxt}.`);
   } }
   const actMR = assays.length ? assayMethodsParts(lc, v) : null;
   if (actMR && actMR.P.length) P.push(...actMR.P);

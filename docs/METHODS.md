@@ -15,7 +15,7 @@
 
 ## Gel measurements
 
-*   **Auto Crop & Lane Tracking:** Automatically trims to the stained lanes between the wells and dye front, fits the lane grid across vertical segments to follow tilted or fanning lanes, and extracts background-corrected vertical profiles (rolling-minimum opening).
+*   **Auto Crop & Lane Tracking:** Automatically trims to the stained lanes between the wells and dye front, fits the lane grid across vertical segments to follow tilted or fanning lanes, and extracts background-corrected vertical profiles (rolling-ball background: a morphological opening, then the lane's median residual is taken off as the noise floor).
 *   **Molecular Weight Estimation:** Matches detected ladder bands to the selected preset (or manual clicks) and interpolates sample band sizes piecewise-linearly in $\log_{10}(\text{kDa})$. Calibration requires finite marks at distinct positions with sizes decreasing top to bottom.
 *   **Band Tagging & Purity:** Supports two purity denominators (**All stain in the lane** between the top 3% and bottom 2% margins, or **Target plus marked contaminants**). When no bands are manually marked, purity is estimated from bands within $\pm 8\%$ of the expected protein mass for that step. Removing a band removes its area from the lane denominator.
 *   **Molar Cleavage & Expression:** Cleavage efficiency (%) is calculated on a molar basis ($\text{area} / \text{MW}$ of cleaved vs. uncleaved bands). Expression gels with `U`, `I`, `S`, and `P` lanes quantify expression level (% of induced lane) and solubility (% in `S` vs. `S + P`, automatically normalized by total fraction scale when sample loading and `S`/`P` fraction volumes are entered).
