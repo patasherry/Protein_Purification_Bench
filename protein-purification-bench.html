@@ -5210,8 +5210,11 @@ function autoCrop(g){
   const dflt = labs[0] === 'M' && labs.slice(1).every((t, i) => t === String(i + 1));
   /* lane labels the user typed (not the default M, 1, 2 ...) set the lane count: empty or very faint lanes cannot be seen */
   const keep = !dflt && labs.length >= 2 && labs.length !== nFound, nUse = keep ? labs.length : nFound;
-  const left = x0 - period/2, xa = grp[0].c, xz = grp[grp.length-1].c;
+  let left = x0 - period/2; const xa = grp[0].c, xz = grp[grp.length-1].c;
   let L = Math.max(0, left), R = Math.min(W, left + nUse*period);
+  /* with a typed lane count the window spans the stained lanes found: anchored on the strongest group it could run off one edge and clip there, losing the
+     ladders at both edges (#2033) */
+  if (keep && nUse >= 2) { const cs = wide.map(h => h.c), lo = Math.min(...cs), hi = Math.max(...cs); if (cs.some(c => c < L || c > R) && hi > lo) { period = (hi - lo)/(nUse - 1); left = lo - period/2; L = Math.max(0, left); R = Math.min(W, left + nUse*period); } }
   /* top and bottom: first and last rows with stain inside the lanes (the ladder's top band down to the dye front) */
   const rows = new Float64Array(H), li = Math.floor(L), ri = Math.ceil(R);
   for (let y=0; y<H; y++){ let a = 0; for (let k=li; k<ri; k++){ const v = T[y*W + k]; if (v > 3) a += v; } rows[y] = a/Math.max(1, ri - li); }
