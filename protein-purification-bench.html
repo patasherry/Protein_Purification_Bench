@@ -12149,7 +12149,8 @@ function parseAssayText(text, modeHint){
   const cDil = hasHeader ? col(/^(dil|dilution|\bdf\b)/i) : -1;
   const cVol = hasHeader ? col(/^(vol|volume|v_?ml)/i) : -1;
   const cProtC = hasHeader ? col(/^(prot.*conc|mg\s*\/\s*ml|protein\s*\(mg\/ml\)|conc.*mg)/i) : -1;
-  const cProtM = hasHeader ? col(/^(total\s*prot|prot.*mg|protein\s*\(mg\))/i) : -1;
+  /* total protein in mg, not a concentration: "Protein (mg/mL)" is the concentration column, never also the total (#2046) */
+  const cProtM0 = hasHeader ? col(/^(total\s*prot|prot[^/]*\bmg\b(?!\s*\/)|protein\s*\(mg\))/i) : -1, cProtM = cProtM0 === cProtC ? -1 : cProtM0;
   const cSd = hasHeader ? col(/^(sd|std|stdev|se|sem)$/i) : -1;
   const cUnit = hasHeader ? col(/^(unit|raw\s*unit|rate\s*unit)$/i) : -1;
   const mode = modeHint || (cConc >= 0 ? 'kinetics' : cFrac >= 0 ? 'fractions' : cGroup >= 0 ? 'profile' : 'steps'), sConcUnit = (cConc >= 0 && concUnitFromHeader(head[cConc])) || 'mM';
