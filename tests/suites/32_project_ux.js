@@ -56,7 +56,7 @@ const SYN_PDB = [
     });
     T.check('construct_pdb.toggle_construct', /Construct/.test(backTxt) && !/1ABC/.test(backTxt) && visAfter.prot && visAfter.prep, backTxt);
 
-    const to3d = p.locator('#protPanel button', {hasText: /3D|Structure/i}).first();
+    const to3d = p.locator('#protView button[data-pview="struct"]');
     const can3d = await to3d.isVisible().catch(() => false);
     if (can3d) {
       await to3d.click();
@@ -299,4 +299,3 @@ const SYN_PDB = [
   await close();
   T.done();
 })();
-
