@@ -8103,9 +8103,12 @@ function render(){
   if (truncOff.length) { const tNames = truncOff.slice(0, 3).map(t => (t.letter ? `panel ${t.letter} ` : '') + `"${t.shown}"`).join(', ') + (truncOff.length > 3 ? `, +${truncOff.length - 3} more` : '');
     const tMsg = `${truncOff.length} panel title${truncOff.length === 1 ? '' : 's'} cut off (${tNames}) — ${PROJ && kind === 'workflow' ? 'click the panel to shorten its title or widen the figure' : 'shorten the title or widen the figure'}`;
     s2 = s2 ? `${s2}. ${tMsg}` : tMsg; }
+  /* a workflow figure wider than a journal page is shrunk by the journal: say how small its text becomes at 183 mm (#2062) */
+  const tooWide = kind === 'workflow' && geo && geo.W > 7.25*72;
+  if (tooWide) { const wMsg = `Wider than a journal page (7.2 in): at 183 mm its ${fs} pt text prints at ${fmt(fs*7.2*72/geo.W, 1)} pt. Try the ${opt.wfLayout === 'row' ? 'Grid or Stack' : opt.wfLayout === 'grid' ? 'Stack' : 'Grid'} layout or fewer steps`; s2 = s2 ? `${s2}. ${wMsg}` : wMsg; }
   if (kind === 'workflow' && PROJ) s2 += '. Click a panel to edit it; drag the selected panel to move it';
   if (kind === 'workflow' && opt.runCond === 'full' && opt.wfLayout === 'row') s2 += '. Full run conditions read better in the Grid layout';
-  const hasWarn = !!(lblOff.length || truncOff.length);
+  const hasWarn = !!(lblOff.length || truncOff.length || tooWide);
   $('#spec2').textContent = s2; $('#spec2').classList.toggle('warn', hasWarn); $('#spec2').title = hasWarn ? s2 : '';
   $('#exNote').hidden = !(traces.length && traces.every(t => t.ex));
   const figs = figures(), tabs = $('#figtabs');
