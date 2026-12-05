@@ -10267,7 +10267,7 @@ function structFromPdb(text){
     else if (rec === 'SEQRES') { const id = l[11]; const s = seqres.get(id) || []; l.slice(19).trim().split(/\s+/).forEach(r => { if (r) s.push(AA3[r] || (r.length <= 2 ? r.replace(/^D/, '') : 'X')); }); seqres.set(id, s); }
     else if (rec === 'MODEL') model++;
     else if (rec === 'ENDMDL' && model) done = true;
-    else if (!done && rec === 'ATOM' && /^ (CA|P) $/.test(l.slice(12, 16)) && /[ A1]/.test(l[16])) { const id = l[21]; if (!ca.has(id)) ca.set(id, {id, ca: [], res: ''}); const q = ca.get(id); q.ca.push([+l.slice(30, 38), +l.slice(38, 46), +l.slice(46, 54)]); q.res += AA3[l.slice(17, 20).trim()] || 'X'; } });
+    else if (!done && (rec === 'ATOM' || rec === 'HETATM' && AA3[l.slice(17, 20).trim()]) && /^ (CA|P) $/.test(l.slice(12, 16)) && /[ A1]/.test(l[16])) { const id = l[21]; if (!ca.has(id)) ca.set(id, {id, ca: [], res: ''}); const q = ca.get(id); q.ca.push([+l.slice(30, 38), +l.slice(38, 46), +l.slice(46, 54)]); q.res += AA3[l.slice(17, 20).trim()] || 'X'; } });
   /* entities: chains with the same sequence */
   /* a chain with no SEQRES (AlphaFold2 and ColabFold models) takes its sequence from its modeled Cα residues, as structFromCif does (#2028) */
   const ents = []; [...new Set([...seqres.keys(), ...ca.keys()])].forEach(id => { const sr = (seqres.get(id) || []).join(''), mr = !sr && ca.has(id) && !/^X*$/.test(ca.get(id).res) ? ca.get(id).res : '', seq = sr || mr;
