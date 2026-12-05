@@ -141,6 +141,30 @@ const getA280Cell = r => r['A₂₈₀'] || r['A280'] || '';
   // Ensure tag preset is cleared for sequence-only tests
   await clearTagSeq();
 
+  /* #2028: a PDB with no SEQRES (AlphaFold2/ColabFold style: MODEL, ATOM, TER, ENDMDL) takes its sequence from the modeled residues, so the
+     asymmetric unit is not 0.0 kDa and the Protein table shows its 5 residues */
+  await T.t('pdb_without_seqres', async () => {
+    const P = await open(), q = P.p, hq = H(q); q.setDefaultTimeout(10000);
+    try {
+      const res = ['MET', 'LYS', 'THR', 'ALA', 'TYR'], f8 = v => v.toFixed(3).padStart(8);
+      const atoms = res.map((r, i) => `ATOM  ${String(i + 1).padStart(5)}  CA  ${r} A${String(i + 1).padStart(4)}    ${f8(3.8*i)}${f8(1.5*Math.sin(i))}${f8(0)}  1.00 90.00           C`);
+      const pdb = ['MODEL     1', ...atoms, 'TER', 'ENDMDL', 'END', ''].join('\n');
+      await hq.newProject('AlphaFold-style PDB');
+      await q.setInputFiles('#pdbFile', {name: 'af_model.pdb', mimeType: 'chemical/x-pdb', buffer: Buffer.from(pdb)}); await hq.wait(800);
+      const au = await q.$eval('#auInfo', e => e.textContent.trim()).catch(() => ''), exp = calcMW('MKTAY')/1000;
+      const rows = await q.$$eval('#protTable tr', rs => rs.map(r => [...r.cells].map(c => c.textContent.trim())));
+      const un = rows.find(r => r[0] === 'Untagged') || [];
+      T.check('pdb_without_seqres.au_mass', !/\b0\.0 kDa/.test(au) && au.includes(`${exp.toFixed(1)} kDa`), `AU: ${au}; expected ${exp.toFixed(1)} kDa`);
+      T.check('pdb_without_seqres.protein_table_5_aa', num(un[1]) === 5, JSON.stringify(rows));
+      /* then a nucleic-acid-only file: the previous structure's protein is not left in the Protein table */
+      await q.setInputFiles('#pdbFile', {name: 'dna_only.pdb', mimeType: 'chemical/x-pdb', buffer: Buffer.from(['SEQRES   1 B    4   DA  DC  DG  DT', 'END', ''].join('\n'))}); await hq.wait(800);
+      const rows2 = await q.$$eval('#protTable tr', rs => rs.map(r => [...r.cells].map(c => c.textContent.trim())));
+      T.check('pdb_without_seqres.no_stale_protein', !rows2.some(r => r[0] === 'Untagged' && num(r[1]) === 5), JSON.stringify(rows2));
+      errs.push(...P.errs);
+    } finally { await P.close(); }
+  });
+
+
   /* ================= 1. Sequence 1: No Trp (has 1 Tyr) ================= */
   await T.t('1_no_trp', async () => {
     const seq = 'MSDSEVNQEAKPEVKPEVKPETHINLKVSDGSSEIFFKIKKTTPLRRLMEAFAKRQGKEMDSLRFLYDGIRIQADQTPEDLDMEDNDIIEAHREQIGG';
@@ -1093,6 +1117,22 @@ ORIGIN
     } finally {
       await close16();
     }
+  });
+
+  /* #2027: preset His-tag with Tag end C-terminal puts protein-LVPR|GS-HHHHHH on the C terminus, not the N-terminal preset; the cleaved form keeps LVPR, not His6 */
+  await T.t('c_terminal_preset', async () => {
+    const P = await open(), q = P.p, hq = H(q); q.setDefaultTimeout(10000);
+    const put = (k, v) => q.evaluate(({k, v}) => { const el = document.querySelector(`[data-opt="${k}"]`); if (el) { el.value = v; el.dispatchEvent(new Event('input', {bubbles: true})); el.dispatchEvent(new Event('change', {bubbles: true})); } }, {k, v});
+    try {
+      const seq = 'MAEWYKLSTDEGRKWVSAL';
+      await hq.newProject('C-terminal tag preset'); await q.fill('#protSeq', seq); await q.dispatchEvent('#protSeq', 'change'); await hq.wait(300);
+      await put('tagPreset', 'his'); await put('tagPos', 'C'); await hq.wait(400);
+      const rows = await q.$$eval('#protTable tr', rs => rs.map(r => ({cells: [...r.cells].map(c => c.textContent.trim()), tip: [r.title, ...[...r.querySelectorAll('[title]')].map(e => e.title)].join(' ')})));
+      const un = rows.find(r => r.cells[0] === 'Untagged') || {cells: [], tip: ''}, exp = calcMW(seq + 'LVPR')/1000, got = num(un.cells[2]);
+      T.check('c_terminal_preset.untagged_mass', num(un.cells[1]) === seq.length + 4 && got != null && Math.abs(got - exp) <= 0.05, `expected ${seq.length + 4} aa, ${exp.toFixed(2)} kDa; got ${JSON.stringify(un.cells)}`);
+      T.check('c_terminal_preset.no_his_in_cleaved', /left after thrombin/.test(un.tip) && !/HHHHHH/.test(un.tip), un.tip);
+      errs.push(...P.errs);
+    } finally { await P.close(); }
   });
 
   T.check('no page errors', !errs.length, errs.join(' | '));

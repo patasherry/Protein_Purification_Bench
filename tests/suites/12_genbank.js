@@ -730,6 +730,20 @@ const files = {
     }
   });
 
+  /* #2019: a CDS annotated past its TAA stop is cut at the first stop: no "*" in the Protein sequence and the mass of the 30 residues only */
+  await T.t('cds_past_stop', async () => {
+    const P = await open(), h2 = H(P.p); P.p.on('dialog', d => d.accept());
+    try {
+      await h2.newProject('GenBank past stop'); await h2.gb(path.join(GB_DIR, 'gb_cds_past_stop.gb'));
+      const st = await P.p.$eval('#gbStatus', e => e.textContent.replace(/\u00a0/g, ' ').trim()), seq = await P.p.$eval('#protSeq', e => e.value.trim());
+      const AVG = {A: 71.0779, R: 156.1857, N: 114.1026, D: 115.0874, C: 103.1429, E: 129.114, Q: 128.1292, G: 57.0513, H: 137.1393, I: 113.1576, L: 113.1576, K: 128.1723, M: 131.1961, F: 147.1739, P: 97.1152, S: 87.0773, T: 101.1039, W: 186.2099, Y: 163.1733, V: 99.1311};
+      const pep = 'MKTAYIAKQRQISFVKSDFSRQLEERLGLI', kda = ([...pep].reduce((a, c) => a + AVG[c], 0) + 18.015)/1000;
+      T.check('past_stop.status_30_residues', /\b30 residues\b/.test(st) && st.includes(`${kda.toFixed(1)} kDa`), `status: ${st}; expected ${kda.toFixed(1)} kDa`);
+      T.check('past_stop.protseq_no_stop', seq === pep && /^[ACDEFGHIKLMNPQRSTVWY]+$/.test(seq), `protSeq: ${seq}`);
+      errs.push(...P.errs);
+    } finally { await P.close(); }
+  });
+
   T.check('no page errors', !errs.length, errs.join(' | '));
   await close();
   T.done();

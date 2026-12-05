@@ -1,0 +1,19 @@
+LOCUS       pSENT                  300 bp    DNA     circular SYN 01-JAN-2025
+DEFINITION  Synthetic vector, promoter and origin named only by sentence-length notes (#2021).
+FEATURES             Location/Qualifiers
+     promoter        20..60
+                     /note="tac promoter for inducible expression of
+                     glutathione S-transferase"
+     CDS             101..193
+                     /label="SentGene"
+     rep_origin      complement(220..290)
+                     /note="pBR322 origin of replication; base 2995
+                     represents the first base of the newly synthesized
+                     single strand"
+ORIGIN
+        1 gctaaagaca attacataac atacacgtca gcacgaaact tgttggccca gtgtgaatcg
+       61 cttaagggtt aagtaagtgt gacgcatacg cctttacttg atgaaaaccg cgtatattgc
+      121 gaaacagcgt cagattagct ttgtgaaaag cgattttagc cgtcagctgg aagaacgtct
+      181 gggcctgatt taactgctgt gtccacccca tcggactggc atttttatta cactcagaaa
+      241 cagaactcgg gtaattttga caggtcacgc agaggcgcgc cctcctgaag tgcgtggaca
+//

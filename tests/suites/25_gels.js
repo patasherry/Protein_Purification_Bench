@@ -1276,5 +1276,469 @@ await T.t('loading_normalization', async () => {
   }
 });
 
+/* #1816 (step 1 of 3): 16-bit TIFF grayscale plane preservation, pure-JS LZW & 16-bit Predictor-2, and Big-Endian LZW parity */
+function tiff16LzwEncode(raw) {
+  const CLEAR = 256, EOI = 257, out = [];
+  let bitBuf = 0, bitCnt = 0;
+  const emit = (code, bits) => {
+    bitBuf = (bitBuf << bits) | code;
+    bitCnt += bits;
+    while (bitCnt >= 8) { bitCnt -= 8; out.push((bitBuf >>> bitCnt) & 0xff); }
+    bitBuf &= (1 << bitCnt) - 1;
+  };
+  let dict = new Map(), nextCode = 258, codeSize = 9;
+  const reset = () => { dict = new Map(); nextCode = 258; codeSize = 9; };
+  emit(CLEAR, codeSize);
+  if (!raw.length) { emit(EOI, codeSize); if (bitCnt) out.push((bitBuf << (8 - bitCnt)) & 0xff); return Buffer.from(out); }
+  let omega = String.fromCharCode(raw[0]);
+  for (let i = 1; i < raw.length; i++) {
+    const k = String.fromCharCode(raw[i]), wk = omega + k;
+    const hit = wk.length === 1 ? wk.charCodeAt(0) : dict.get(wk);
+    if (hit !== undefined) {
+      omega = wk;
+    } else {
+      emit(omega.length === 1 ? omega.charCodeAt(0) : dict.get(omega), codeSize);
+      dict.set(wk, nextCode++);
+      if (nextCode === 512) codeSize = 10;
+      else if (nextCode === 1024) codeSize = 11;
+      else if (nextCode === 2048) codeSize = 12;
+      else if (nextCode >= 4095) { emit(CLEAR, codeSize); reset(); }
+      omega = k;
+    }
+  }
+  emit(omega.length === 1 ? omega.charCodeAt(0) : dict.get(omega), codeSize);
+  emit(EOI, codeSize);
+  if (bitCnt > 0) out.push((bitBuf << (8 - bitCnt)) & 0xff);
+  return Buffer.from(out);
+}
+
+function buildSynthTiff16(w, h, getPx, opts = {}) {
+  const zlibMod = require('zlib');
+  const le = opts.le !== false, comp = opts.comp || 1, pred = opts.pred || 1, intp = opts.intp !== undefined ? opts.intp : 1;
+  const writeU16 = (b, v, o) => le ? b.writeUInt16LE(v, o) : b.writeUInt16BE(v, o);
+  const writeU32 = (b, v, o) => le ? b.writeUInt32LE(v >>> 0, o) : b.writeUInt32BE(v >>> 0, o);
+  const encodeChunk = buf => comp === 1 ? buf : comp === 5 ? tiff16LzwEncode(buf) : zlibMod.deflateSync(buf);
+  const chunks = [], tags = [
+    [256, 4, 1, [w]], [257, 4, 1, [h]], [258, 3, 1, [16]],
+    [259, 3, 1, [comp]], [262, 3, 1, [intp]], [277, 3, 1, [1]]
+  ];
+  if (pred > 1) tags.push([317, 3, 1, [pred]]);
+  if (opts.extraTags) for (const t of opts.extraTags) tags.push(t);
+  if (opts.tileW && opts.tileH) {
+    const tw = opts.tileW, th = opts.tileH;
+    for (let ty = 0; ty < h; ty += th) {
+      for (let tx = 0; tx < w; tx += tw) {
+        const tb = Buffer.alloc(tw * th * 2);
+        for (let r = 0; r < th; r++) {
+          let prev = 0;
+          for (let c = 0; c < tw; c++) {
+            const x = tx + c, y = ty + r;
+            const v = (x < w && y < h) ? Math.max(0, Math.min(65535, Math.round(getPx(x, y)))) : 60000;
+            const outV = (pred === 2 && c > 0) ? ((v - prev) & 0xffff) : v;
+            prev = v;
+            writeU16(tb, outV, (r * tw + c) * 2);
+          }
+        }
+        chunks.push(encodeChunk(tb));
+      }
+    }
+    tags.push([322, 4, 1, [tw]], [323, 4, 1, [th]], [324, 4, chunks.length, null], [325, 4, chunks.length, chunks.map(c => c.length)]);
+  } else {
+    const rps = opts.rowsPerStrip || h;
+    for (let sy = 0; sy < h; sy += rps) {
+      const sh = Math.min(rps, h - sy), sb = Buffer.alloc(w * sh * 2);
+      for (let r = 0; r < sh; r++) {
+        let prev = 0;
+        for (let x = 0; x < w; x++) {
+          const v = Math.max(0, Math.min(65535, Math.round(getPx(x, sy + r))));
+          const outV = (pred === 2 && x > 0) ? ((v - prev) & 0xffff) : v;
+          prev = v;
+          writeU16(sb, outV, (r * w + x) * 2);
+        }
+      }
+      chunks.push(encodeChunk(sb));
+    }
+    tags.push([273, 4, chunks.length, null]);
+    tags.push([278, 4, 1, [opts.rawRpsTag !== undefined ? opts.rawRpsTag : (opts.rowsPerStrip || h)]]);
+    tags.push([279, 4, chunks.length, chunks.map(c => c.length)]);
+  }
+  tags.sort((a, b) => a[0] - b[0]);
+  const ifdOff = 8, ifdBytes = 2 + tags.length * 12 + 4;
+  let auxOff = ifdOff + ifdBytes + ((ifdOff + ifdBytes) & 1);
+  let auxSize = 0;
+  for (const [, tp, cnt] of tags) { const bLen = cnt * (tp === 3 ? 2 : 4); if (bLen > 4) auxSize += bLen + (bLen & 1); }
+  let curData = auxOff + auxSize;
+  const offs = [];
+  for (const c of chunks) { offs.push(curData); curData += c.length; }
+  for (const t of tags) { if (t[0] === 273 || t[0] === 324) t[3] = offs; }
+  const extraBufs = [], head = Buffer.alloc(auxOff);
+  const pushAux = bytes => {
+    const o = auxOff; extraBufs.push(bytes); auxOff += bytes.length;
+    if (auxOff & 1) { extraBufs.push(Buffer.from([0])); auxOff++; }
+    return o;
+  };
+  head.write(le ? 'II' : 'MM', 0);
+  writeU16(head, 42, 2);
+  writeU32(head, ifdOff, 4);
+  writeU16(head, tags.length, ifdOff);
+  tags.forEach(([tag, tp, cnt, vals], i) => {
+    const eo = ifdOff + 2 + i * 12, bLen = cnt * (tp === 3 ? 2 : 4);
+    writeU16(head, tag, eo); writeU16(head, tp, eo + 2); writeU32(head, cnt, eo + 4);
+    if (bLen <= 4) {
+      for (let k = 0; k < cnt; k++) { if (tp === 3) writeU16(head, vals[k], eo + 8 + k * 2); else writeU32(head, vals[k], eo + 8 + k * 4); }
+    } else {
+      const ab = Buffer.alloc(bLen);
+      for (let k = 0; k < cnt; k++) { if (tp === 3) writeU16(ab, vals[k], k * 2); else writeU32(ab, vals[k], k * 4); }
+      writeU32(head, pushAux(ab), eo + 8);
+    }
+  });
+  writeU32(head, 0, ifdOff + 2 + tags.length * 12);
+  return Buffer.concat([head, ...extraBufs, ...chunks]);
+}
+
+function synthGel16Px(x, y, w = 300, h = 360) {
+  const lw = w / 3, ln = Math.min(2, Math.floor(x / lw)), dx = Math.abs((x % lw) - lw / 2), wx = Math.exp(-0.5 * Math.pow(dx / (lw * 0.24), 8));
+  const sy = y * (360 / h);
+  const bs = ln === 0 ? [[72, 16000, 4], [145, 17000, 4], [216, 17000, 4], [288, 18000, 4]]
+    : ln === 1 ? [[120, 32000, 7], [230, 14000, 8]]
+    : [[120, 29000, 7], [230, 6500, 8]];
+  const dark = bs.reduce((s, [mu, hh, z]) => s + hh * Math.exp(-0.5 * Math.pow((sy - mu) / z, 2)), 0) * wx;
+  return Math.max(0, Math.min(65535, Math.round(60000 - dark)));
+}
+
+function sameGelBands(gotRows, refRows) {
+  if (!gotRows || !refRows) return false;
+  for (const lnIdx of [2, 3]) {
+    const gL = lane(gotRows, lnIdx), rL = lane(refRows, lnIdx);
+    if (gL.length !== rL.length || gL.length < 2) return false;
+    for (let i = 0; i < rL.length; i++) {
+      if (Math.abs(+gL[i][13] - +rL[i][13]) > 0.002) return false;
+      if (Math.abs(+gL[i][6] - +rL[i][6]) > 0.05) return false;
+      if (gL[i][7] !== rL[i][7]) return false;
+      if (rL[i][10] !== '' && Math.abs(+gL[i][10] - +rL[i][10]) > 0.1) return false;
+    }
+  }
+  return true;
+}
+
+async function uploadAndMeasureGel16(p, name, buf) {
+  const prev = await p.$$eval('#figtabs [data-fig^="g"]', els => els.length);
+  await p.setInputFiles('#gelFile', {name, mimeType: 'image/tiff', buffer: buf});
+  await p.waitForFunction(([n, nm]) => document.querySelectorAll('#figtabs [data-fig^="g"]').length > n ||
+    [...document.querySelectorAll('#toast .pill')].some(e => e.textContent.includes(nm) && /Could not open/i.test(e.textContent)),
+    [prev, name], {timeout: 20000}).catch(() => {});
+  const after = await p.$$eval('#figtabs [data-fig^="g"]', els => els.length);
+  if (after <= prev) return null;
+  await set(p, '#g-invert', false);
+  await set(p, '#g-n', 3);
+  await set(p, '#g-labels', 'M, A, B');
+  const markFirst = async lbl => {
+    const ch = p.locator('#bandTable tbody tr').filter({hasText: lbl}).first().locator('.bchip').first();
+    if ((await ch.count()) > 0) { await ch.click(); await p.waitForTimeout(120); }
+  };
+  await markFirst('A');
+  await markFirst('B');
+  return csv(p);
+}
+
+await T.t('tiff16-deflate-pred2-offline-parity', async () => {
+  const a = await start(), p = a.p;
+  try {
+    await p.context().route('https://cdnjs.cloudflare.com/**', r => r.abort('internetdisconnected'));
+    await p.context().route('https://cdn.jsdelivr.net/**', r => r.abort('internetdisconnected'));
+    await set(p, '#o-gelAutoCrop', false);
+
+    const refRows = await uploadAndMeasureGel16(p, 'ref_le16_uncomp.tif', buildSynthTiff16(300, 360, synthGel16Px, {le: true, comp: 1, pred: 1}));
+    const samplePaperMid = () => p.evaluate(async () => {
+      const imEl = document.querySelector('#paper svg image');
+      if (!imEl) return null;
+      const url = imEl.getAttribute('href') || imEl.getAttribute('xlink:href');
+      const im = await new Promise((res, rej) => { const x = new Image(); x.onload = () => res(x); x.onerror = rej; x.src = url; });
+      const c = document.createElement('canvas'); c.width = im.naturalWidth; c.height = im.naturalHeight;
+      const ctx = c.getContext('2d'); ctx.drawImage(im, 0, 0);
+      const d = ctx.getImageData(Math.floor(c.width * 0.5), Math.floor(c.height / 3), 1, 1).data;
+      return d[0];
+    });
+    const refPx = await samplePaperMid();
+
+    const lePred2Rows = await uploadAndMeasureGel16(p, 'deflate_le16_pred2.tif', buildSynthTiff16(300, 360, synthGel16Px, {le: true, comp: 8, pred: 2}));
+    T.check('tiff16-pred2.deflate-le-offline-parity', sameGelBands(lePred2Rows, refRows), JSON.stringify({got: lePred2Rows && lane(lePred2Rows, 2), ref: refRows && lane(refRows, 2)}));
+
+    const bePred2Rows = await uploadAndMeasureGel16(p, 'deflate_be16_pred2.tif', buildSynthTiff16(300, 360, synthGel16Px, {le: false, comp: 8, pred: 2}));
+    const bePx = bePred2Rows ? await samplePaperMid() : null;
+    T.check('tiff16-pred2.deflate-be-offline-parity', sameGelBands(bePred2Rows, refRows) && refPx !== null && bePx !== null && Math.abs(bePx - refPx) <= 2,
+      JSON.stringify({got: bePred2Rows && lane(bePred2Rows, 2), ref: refRows && lane(refRows, 2), bePx, refPx}));
+    T.check('tiff16-pred2.no-errors', !a.errs.length, a.errs.join('|'));
+  } finally {
+    await a.close();
+  }
+});
+
+await T.t('tiff16-big-endian-lzw-edge-cases', async () => {
+  const a = await start(), p = a.p;
+  try {
+    let offlineMode = true;
+    await p.context().route('https://cdnjs.cloudflare.com/**', r => offlineMode ? r.abort('internetdisconnected') : r.continue());
+    await p.context().route('https://cdn.jsdelivr.net/**', r => offlineMode ? r.abort('internetdisconnected') : r.continue());
+    await set(p, '#o-gelAutoCrop', false);
+
+    const refRows = await uploadAndMeasureGel16(p, 'ref_le16.tif', buildSynthTiff16(300, 360, synthGel16Px, {le: true, comp: 1, pred: 1}));
+
+    // (1) TIFF-6.0 single-strip default RowsPerStrip = 0xFFFFFFFF (t278 = 4294967295) Big-Endian 16-bit LZW:
+    // Tested offline first so unpatched main rejects comp=5 in ~200 ms without triggering UTIF's 4.29B-row loop;
+    // once offline LZW loads, also verify the UTIF fallback path (forced via t284=2) clamps t278 cleanly!
+    const rpsOfflineRows = await uploadAndMeasureGel16(p, 'be16_lzw_rps_ffffffff_offline.tif',
+      buildSynthTiff16(300, 360, synthGel16Px, {le: false, comp: 5, pred: 1, rawRpsTag: 0xffffffff}));
+    offlineMode = false;
+    let rpsUtifOk = false;
+    if (sameGelBands(rpsOfflineRows, refRows)) {
+      const rpsUtifRows = await uploadAndMeasureGel16(p, 'be16_lzw_rps_ffffffff_utif.tif',
+        buildSynthTiff16(300, 360, synthGel16Px, {le: false, comp: 5, pred: 1, rawRpsTag: 0xffffffff, extraTags: [[284, 3, 1, [2]]]}));
+      rpsUtifOk = sameGelBands(rpsUtifRows, refRows);
+    }
+    T.check('tiff16-be-lzw.rowsperstrip-ffffffff-parity', sameGelBands(rpsOfflineRows, refRows) && rpsUtifOk,
+      JSON.stringify({offlineBands: rpsOfflineRows && lane(rpsOfflineRows, 2), rpsUtifOk}));
+
+    // (2) Big-Endian 16-bit LZW with CFARepatternDim (t33422) routed through UTIF fallback (t284=2)
+    const cfaRows = await uploadAndMeasureGel16(p, 'be16_lzw_cfa_utif.tif',
+      buildSynthTiff16(300, 360, synthGel16Px, {le: false, comp: 5, pred: 1, extraTags: [[284, 3, 1, [2]], [33422, 3, 2, [2, 2]]]}));
+    T.check('tiff16-be-lzw.utif-cfa-tag-byte-order', sameGelBands(cfaRows, refRows),
+      JSON.stringify({got: cfaRows && lane(cfaRows, 2), ref: refRows && lane(refRows, 2)}));
+
+    // (3) Tiled (160x192) Big-Endian 16-bit LZW + Predictor 2 (t317=2)
+    const tiledRows = await uploadAndMeasureGel16(p, 'be16_lzw_tiled_pred2.tif',
+      buildSynthTiff16(300, 360, synthGel16Px, {le: false, comp: 5, pred: 2, tileW: 160, tileH: 192}));
+    T.check('tiff16-be-lzw.tiled-pred2-parity', sameGelBands(tiledRows, refRows),
+      JSON.stringify({got: tiledRows && lane(tiledRows, 2), ref: refRows && lane(refRows, 2)}));
+
+    T.check('tiff16-be-lzw.no-errors', !a.errs.length, a.errs.join('|'));
+  } finally {
+    await a.close();
+  }
+});
+
+await T.t('tiff16-non-double-swap-and-step1-invariance', async () => {
+  const a = await start(), p = a.p;
+  try {
+    await set(p, '#o-gelAutoCrop', false);
+
+    const refRows = await uploadAndMeasureGel16(p, 'guard_ref_le16.tif', buildSynthTiff16(300, 360, synthGel16Px, {le: true, comp: 1, pred: 1}));
+
+    // (1) Plain single-strip (RowsPerStrip=height, comp=5, pred=1) Big-Endian 16-bit LZW:
+    // Verify BOTH direct decoding AND UTIF fallback (forced via t284=2) do NOT double-swap byte order!
+    const plainDirect = await uploadAndMeasureGel16(p, 'guard_be16_lzw_direct.tif',
+      buildSynthTiff16(300, 360, synthGel16Px, {le: false, comp: 5, pred: 1}));
+    const plainUtif = await uploadAndMeasureGel16(p, 'guard_be16_lzw_utif.tif',
+      buildSynthTiff16(300, 360, synthGel16Px, {le: false, comp: 5, pred: 1, extraTags: [[284, 3, 1, [2]]]}));
+    T.check('tiff16-guard.plain-be-lzw-direct-and-utif-no-double-swap',
+      sameGelBands(plainDirect, refRows) && sameGelBands(plainUtif, refRows),
+      JSON.stringify({direct: plainDirect && lane(plainDirect, 2), utif: plainUtif && lane(plainUtif, 2)}));
+
+    // (2) Oversized >2400 px (2500x360 -> resampled to 2400x346) 16-bit BE LZW vs LE uncompressed parity
+    const overPx = (x, y) => synthGel16Px(x, y, 2500, 360);
+    const overLeRows = await uploadAndMeasureGel16(p, 'over_le16_2500x360.tif', buildSynthTiff16(2500, 360, overPx, {le: true, comp: 1, pred: 1}));
+    const overBeRows = await uploadAndMeasureGel16(p, 'over_be16_2500x360.tif', buildSynthTiff16(2500, 360, overPx, {le: false, comp: 5, pred: 2}));
+    const [savedOver] = await Promise.all([p.waitForEvent('download', {timeout: 20000}), p.evaluate(() => document.querySelector('#projSave').click())]);
+    const overJson = JSON.parse(fs.readFileSync(await savedOver.path(), 'utf8'));
+    const lastGelImg = overJson.gels[overJson.gels.length - 1].image;
+    const overDims = await p.evaluate(url => new Promise((res, rej) => {
+      const im = new Image(); im.onload = () => res({w: im.naturalWidth, h: im.naturalHeight}); im.onerror = rej; im.src = url;
+    }), lastGelImg);
+    T.check('tiff16-guard.oversized-resample-be-vs-le',
+      overDims.w === 2400 && overDims.h === 346 && sameGelBands(overBeRows, overLeRows),
+      JSON.stringify({overDims, be: overBeRows && lane(overBeRows, 2), le: overLeRows && lane(overLeRows, 2)}));
+
+    // (3) Step 1 number-invariance guard: 16-bit LE uncompressed TIFF with a faint ~1.8% contaminant band
+    // MUST match 8-bit PNG canvas densitometry identically in Step 1 ("the decoder keeps the depth, no number changes")
+    const faint16Px = (x, y) => {
+      const ln = Math.floor(x / 100), dx = Math.abs(x % 100 - 50), wx = Math.exp(-0.5 * Math.pow(dx / 24, 8));
+      const bs = ln === 0 ? [[72, 16000, 4], [145, 17000, 4], [216, 17000, 4], [288, 18000, 4]]
+        : [[120, 42000, 7], [230, 820, 7]];
+      const dark = bs.reduce((s, [mu, hh, z]) => s + hh * Math.exp(-0.5 * Math.pow((y - mu) / z, 2)), 0) * wx;
+      return Math.max(0, Math.min(65535, Math.round(65535 - dark)));
+    };
+    const faintTiffRows = await uploadAndMeasureGel16(p, 'step1_faint16.tif', buildSynthTiff16(300, 360, faint16Px, {le: true, comp: 1, pred: 1}));
+    const png8Url = await p.evaluate(() => {
+      const c = document.createElement('canvas'); c.width = 300; c.height = 360;
+      const x = c.getContext('2d'), im = x.createImageData(300, 360);
+      for (let y = 0; y < 360; y++) for (let col = 0; col < 300; col++) {
+        const ln = Math.floor(col / 100), dx = Math.abs(col % 100 - 50), wx = Math.exp(-0.5 * Math.pow(dx / 24, 8));
+        const bs = ln === 0 ? [[72, 16000, 4], [145, 17000, 4], [216, 17000, 4], [288, 18000, 4]]
+          : [[120, 42000, 7], [230, 820, 7]];
+        const dark = bs.reduce((s, [mu, hh, z]) => s + hh * Math.exp(-0.5 * Math.pow((y - mu) / z, 2)), 0) * wx;
+        const v16 = Math.max(0, Math.min(65535, Math.round(65535 - dark)));
+        const v8 = Math.round(v16 * 255 / 65535), j = 4 * (300 * y + col);
+        im.data[j] = im.data[j + 1] = im.data[j + 2] = v8; im.data[j + 3] = 255;
+      }
+      x.putImageData(im, 0, 0); return c.toDataURL('image/png');
+    });
+    const prevPng = await p.$$eval('#figtabs [data-fig^="g"]', els => els.length);
+    await p.setInputFiles('#gelFile', {name: 'step1_faint8.png', mimeType: 'image/png', buffer: Buffer.from(png8Url.split(',')[1], 'base64')});
+    await p.waitForFunction(n => document.querySelectorAll('#figtabs [data-fig^="g"]').length > n, prevPng, {timeout: 20000});
+    await set(p, '#g-invert', false);
+    await set(p, '#g-n', 3);
+    await set(p, '#g-labels', 'M, A, B');
+    for (const lbl of ['A', 'B']) {
+      const ch = p.locator('#bandTable tbody tr').filter({hasText: lbl}).first().locator('.bchip').first();
+      if ((await ch.count()) > 0) { await ch.click(); await p.waitForTimeout(120); }
+    }
+    const faintPngRows = await csv(p);
+    const cols16 = lane(faintTiffRows, 2).map(r => [r[6], r[10], r[13]]), cols8 = lane(faintPngRows, 2).map(r => [r[6], r[10], r[13]]);
+    T.check('tiff16-guard.step1-preserves-8bit-densitometry-numbers',
+      cols16.length >= 1 && JSON.stringify(cols16) === JSON.stringify(cols8),
+      JSON.stringify({tiff16: cols16, png8: cols8}));
+
+    // (4) Hostile / malformed TIFF rejection (OOB StripOffsets on comp=1 and comp=5, truncated LZW, mixed BitsPerSample=[16,8])
+    // and non-blocking preparation switching with a 16-bit gel
+    const makeHostileOobTiff = comp => {
+      const nTags = 8, ifdOff = 8, b = Buffer.alloc(ifdOff + 2 + nTags * 12 + 4);
+      b.write('II', 0); b.writeUInt16LE(42, 2); b.writeUInt32LE(ifdOff, 4); b.writeUInt16LE(nTags, ifdOff);
+      [[256, 4, 1, 32], [257, 4, 1, 32], [258, 3, 1, 16], [259, 3, 1, comp], [262, 3, 1, 1], [273, 4, 1, 0x00ffff00], [277, 3, 1, 1], [279, 4, 1, comp === 5 ? 64 : 2048]].forEach(([tg, tp, cnt, val], i) => {
+        const o = ifdOff + 2 + i * 12; b.writeUInt16LE(tg, o); b.writeUInt16LE(tp, o + 2); b.writeUInt32LE(cnt, o + 4);
+        if (tp === 3) b.writeUInt16LE(val, o + 8); else b.writeUInt32LE(val, o + 8);
+      });
+      return b;
+    };
+    const makeHostileMixedBpsTiff = () => {
+      const nTags = 8, ifdOff = 8, dataOff = ifdOff + 2 + nTags * 12 + 4, pay = 32 * 32 * 3, b = Buffer.alloc(dataOff + pay, 120);
+      b.fill(0, 0, dataOff);
+      b.write('II', 0); b.writeUInt16LE(42, 2); b.writeUInt32LE(ifdOff, 4); b.writeUInt16LE(nTags, ifdOff);
+      [[256, 4, 1, [32]], [257, 4, 1, [32]], [258, 3, 2, [16, 8]], [259, 3, 1, [1]], [262, 3, 1, [1]], [273, 4, 1, [dataOff]], [277, 3, 1, [2]], [279, 4, 1, [pay]]].forEach(([tg, tp, cnt, vs], i) => {
+        const o = ifdOff + 2 + i * 12; b.writeUInt16LE(tg, o); b.writeUInt16LE(tp, o + 2); b.writeUInt32LE(cnt, o + 4);
+        vs.forEach((v, k) => { if (tp === 3) b.writeUInt16LE(v, o + 8 + k * 2); else b.writeUInt32LE(v, o + 8 + k * 4); });
+      });
+      return b;
+    };
+    const makeHostileTruncLzwTiff = () => {
+      const trunc = tiff16LzwEncode(Buffer.alloc(32 * 32 * 2, 42)).subarray(0, 6);
+      const nTags = 9, ifdOff = 8, dataOff = ifdOff + 2 + nTags * 12 + 4, b = Buffer.alloc(dataOff + trunc.length);
+      b.write('MM', 0); b.writeUInt16BE(42, 2); b.writeUInt32BE(ifdOff, 4); b.writeUInt16BE(nTags, ifdOff);
+      [[256, 4, 1, 32], [257, 4, 1, 32], [258, 3, 1, 16], [259, 3, 1, 5], [262, 3, 1, 1], [273, 4, 1, dataOff], [277, 3, 1, 1], [279, 4, 1, trunc.length], [284, 3, 1, 2]].forEach(([tg, tp, cnt, val], i) => {
+        const o = ifdOff + 2 + i * 12; b.writeUInt16BE(tg, o); b.writeUInt16BE(tp, o + 2); b.writeUInt32BE(cnt, o + 4);
+        if (tp === 3) b.writeUInt16BE(val, o + 8); else b.writeUInt32BE(val, o + 8);
+      });
+      trunc.copy(b, dataOff);
+      return b;
+    };
+    const expectTiffRejected = async (nm, buf) => {
+      const prevN = await p.$$eval('#figtabs [data-fig^="g"]', els => els.length);
+      await p.setInputFiles('#gelFile', {name: nm, mimeType: 'image/tiff', buffer: buf});
+      await p.waitForFunction(([n, f]) => document.querySelectorAll('#figtabs [data-fig^="g"]').length > n ||
+        [...document.querySelectorAll('#toast .pill')].some(e => e.textContent.includes(f) && /Could not open/i.test(e.textContent)),
+        [prevN, nm], {timeout: 10000}).catch(() => {});
+      const afterN = await p.$$eval('#figtabs [data-fig^="g"]', els => els.length);
+      const gotErr = await p.$$eval('#toast .pill', (els, f) => els.some(e => e.textContent.includes(f) && /Could not open/i.test(e.textContent)), nm);
+      return afterN === prevN && gotErr;
+    };
+    const oob1Ok = await expectTiffRejected('hostile_oob_comp1.tif', makeHostileOobTiff(1));
+    const mixedOk = await expectTiffRejected('hostile_mixed_bps.tif', makeHostileMixedBpsTiff());
+    let oobLzwOk = false, truncLzwOk = false, recovRows = null;
+    if (oob1Ok && mixedOk) {
+      oobLzwOk = await expectTiffRejected('hostile_oob_lzw.tif', makeHostileOobTiff(5));
+      truncLzwOk = await expectTiffRejected('hostile_trunc_lzw.tif', makeHostileTruncLzwTiff());
+      recovRows = await uploadAndMeasureGel16(p, 'post_hostile_be16.tif', buildSynthTiff16(300, 360, synthGel16Px, {le: false, comp: 5, pred: 1}));
+    }
+    T.check('tiff16-guard.hostile-tiff-rejected-and-ui-responsive',
+      oob1Ok && mixedOk && oobLzwOk && truncLzwOk && sameGelBands(recovRows, refRows),
+      JSON.stringify({oob1Ok, mixedOk, oobLzwOk, truncLzwOk, recov: !!(recovRows && recovRows.length)}));
+
+    const pa = await open(), pp = pa.p, ph = H(pp);
+    try {
+      await ph.newProject('Gel16 Prep Switch');
+      await set(pp, '#o-gelAutoCrop', false);
+      await ph.addRun(src('his'));
+      const rStep = await pp.locator('#tl [data-step^="run:"]').first().getAttribute('data-step');
+      await ph.step(rStep);
+      const swPx = (x, y) => synthGel16Px(x, y, 900, 720);
+      const fc = pp.waitForEvent('filechooser');
+      await pp.click('#ssGels [data-gelfor]');
+      await (await fc).setFiles({name: 'prep_sw_le16.tif', mimeType: 'image/tiff', buffer: buildSynthTiff16(900, 720, swPx, {le: true, comp: 1, pred: 1})});
+      await pp.waitForFunction(() => document.querySelectorAll('#bandTable tbody tr').length >= 1, null, {timeout: 20000});
+      await set(pp, '#g-invert', false);
+      await set(pp, '#g-n', 3);
+      await set(pp, '#g-labels', 'M, A, B');
+      const swBefore = await csv(pp);
+      await pp.click('#openDirBtn');
+      await pp.waitForSelector('#dirNewPrep', {state: 'visible', timeout: 5000});
+      await pp.click('#dirNewPrep');
+      await pp.waitForSelector('#dirPromptInput', {state: 'visible', timeout: 5000});
+      await pp.fill('#dirPromptInput', 'Prep B');
+      await pp.click('#dirPromptConfirm');
+      await ph.wait(250);
+      await pp.click('#projExplorerClose');
+      const pOpts = await pp.$$eval('#projDirCrumbs .crumb-prep-sel option', os => os.map(o => o.value));
+      let swMs = 99999, swAfter = null;
+      if (pOpts.length >= 2) {
+        const t0 = Date.now();
+        await pp.selectOption('#projDirCrumbs .crumb-prep-sel', pOpts[1]);
+        await pp.waitForFunction(() => document.querySelectorAll('#tl [data-step^="run:"]').length === 0, null, {timeout: 15000});
+        await pp.selectOption('#projDirCrumbs .crumb-prep-sel', pOpts[0]);
+        await pp.waitForFunction(() => document.querySelectorAll('#tl [data-step^="run:"]').length === 1, null, {timeout: 15000});
+        swMs = Date.now() - t0;
+        await pp.click('#ssGels [data-gelopen]');
+        await pp.waitForSelector('#bandPanel:not([hidden]) #bandTable tbody tr', {timeout: 10000});
+        swAfter = await csv(pp);
+      }
+      T.check('tiff16-guard.prep-switch-fast-and-preserves-bands',
+        pOpts.length >= 2 && swMs < 12000 && swAfter !== null && JSON.stringify(lane(swAfter, 2)) === JSON.stringify(lane(swBefore, 2)) && !pa.errs.length,
+        JSON.stringify({pOpts: pOpts.length, swMs, errs: pa.errs}));
+    } finally {
+      await pa.close();
+    }
+
+    T.check('tiff16-guard.no-errors', !a.errs.length, a.errs.join('|'));
+  } finally {
+    await a.close();
+  }
+});
+
+/* #2032: a Precision Plus ladder with 250/150/100 and 15/10 cropped off is matched as the contiguous 75, 50, 37, 25, 20, not 250, 150, 100, 50, 37.
+   Synthetic 8-lane gel: ladder rows of a full gel (75 and 25 darker, as on the real ladder), only rows 330 to 690 kept; sample band on the 50 kDa row. */
+await T.t('cropped-ladder-contiguous', async () => {
+  const a = await open(), pp = a.p, ph = H(pp); pp.on('dialog', d => d.accept());
+  const set = async (sel, val) => { await pp.evaluate(([s, v]) => { const el = document.querySelector(s); if (el.type === 'checkbox') el.checked = !!v; else el.value = String(v); el.dispatchEvent(new Event('input', {bubbles: true})); el.dispatchEvent(new Event('change', {bubbles: true})); }, [sel, val]); await ph.wait(250); };
+  try {
+    await ph.newProject('Cropped ladder'); await set('#o-gelAutoCrop', false);
+    const url = await pp.evaluate(() => {
+      const lad = [[250,138],[150,223],[100,299],[75,365],[50,451],[37,516],[25,611],[20,645],[15,724],[10,789]], top = 330, H0 = 360, W = 800;
+      const c = document.createElement('canvas'); c.width = W; c.height = H0; const x = c.getContext('2d'), im = x.createImageData(W, H0);
+      for (let y = 0; y < H0; y++) for (let col = 0; col < W; col++) { const ln = Math.floor(col/100), dx = Math.abs(col % 100 - 50), w = Math.exp(-0.5*(dx/30)**8), Y = y + top;
+        const bs = ln === 0 ? lad.map(([k, r]) => [r, k === 75 || k === 25 ? 120 : 70, 3.5]) : [[451, 100, 5]];
+        const dark = bs.reduce((s, [mu, hh, z]) => s + hh*Math.exp(-0.5*((Y - mu)/z)**2), 0)*w, v = Math.max(0, Math.round(235 - dark)), j = 4*(W*y + col);
+        im.data[j] = im.data[j+1] = im.data[j+2] = v; im.data[j+3] = 255; }
+      x.putImageData(im, 0, 0); return c.toDataURL('image/png'); });
+    await pp.setInputFiles('#gelFile', {name: 'cropped_ladder.png', mimeType: 'image/png', buffer: Buffer.from(url.split(',')[1], 'base64')}); await ph.wait(900);
+    await set('#g-preset', 'biorad'); await set('#g-n', 8); await set('#g-labels', 'M, A, B, C, D, E, F, G'); await set('#la0', 'marker');
+    await pp.evaluate(() => document.getElementById('g-autoLadder').click()); await ph.wait(500);
+    const rows = await pp.$$eval('#bandTable tr', rs => rs.map(r => r.textContent.replace(/\s+/g, ' ').trim()));
+    const lad = rows.find(r => /marked:/.test(r)) || '', chip = await pp.$eval('#bandTable [data-bl="1"].bchip', b => b.textContent).catch(() => ''), kda = parseFloat(chip);
+    T.check('cropped-ladder.contiguous-marks', /marked: 75, 50, 37, 25, 20\b/.test(lad), lad);
+    T.check('cropped-ladder.sample-size', Math.abs(kda - 50)/50 <= 0.05, `lane 2 band: ${chip}`);
+    T.check('cropped-ladder.no-errors', !a.errs.length, a.errs.join('|'));
+  } finally { await a.close(); }
+});
+
+/* #2037: lane purity on a noisy or unevenly stained gel. One band (dark 90, sigma 5 px) tagged Target on background 235 with seeded Gaussian noise
+   (sigma 1.5 grey levels); the variant adds a 25-level top-to-bottom gradient. Noise-free, the lane reads 100%. */
+await T.t('noisy-background-purity', async () => {
+  const a = await start(), p = a.p;
+  const noisy = grad => p.evaluate(grad => { let st = 12345; const rnd = () => (st = (st*1103515245 + 12345) % 2147483648)/2147483648, gau = () => Math.sqrt(-2*Math.log(rnd() || 1e-12))*Math.cos(2*Math.PI*rnd());
+    const c = document.createElement('canvas'); c.width = 300; c.height = 360; const x = c.getContext('2d'), im = x.createImageData(300, 360);
+    for (let y = 0; y < 360; y++) for (let col = 0; col < 300; col++) { const ln = Math.floor(col/100), dx = Math.abs(col % 100 - 50), w = Math.exp(-0.5*(dx/24)**8);
+      const bands = ln === 0 ? [[72, 60, 4], [145, 65, 4], [216, 65, 4], [288, 70, 4]] : [[120, 90, 5]], dark = bands.reduce((s, [mu, hh, z]) => s + hh*Math.exp(-0.5*((y - mu)/z)**2), 0)*w;
+      const bg = grad ? 222.5 + 25*y/359 : 235, v = Math.max(0, Math.min(255, Math.round(bg - dark + 1.5*gau()))), j = 4*(300*y + col);
+      im.data[j] = im.data[j+1] = im.data[j+2] = v; im.data[j+3] = 255; }
+    x.putImageData(im, 0, 0); return c.toDataURL('image/png'); }, grad);
+  try {
+    await load(p, project(gel(await noisy(false))));
+    const L1 = lane(await csv(p)), pur1 = L1.length ? +L1[0][10] : NaN;
+    T.check('noisy-background.noise-purity', pur1 >= 97, JSON.stringify(L1.map(r => [r[5], r[6], r[10]])));
+    await load(p, project(gel(await noisy(true))));
+    const L2 = lane(await csv(p)), pur2 = L2.length ? +L2[0][10] : NaN;
+    T.check('noisy-background.gradient-purity', pur2 >= 93, JSON.stringify(L2.map(r => [r[5], r[6], r[10]])));
+    T.check('noisy-background.no-errors', !a.errs.length, a.errs.join('|'));
+  } finally { await a.close(); }
+});
+
 T.done();})();
 

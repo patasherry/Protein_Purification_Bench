@@ -329,6 +329,28 @@ function parseZip(buffer) {
     T.check('svg-preview.accessible-name', pv.role === 'img' && pv.name === info.title, JSON.stringify(pv));
   });
 
+  /* #2067: with the zoom inset Beside or Above, Save PNG has the whole figure's pixel size (7 x 3.4 in at 600 dpi = 4200 x 2040), not the main sub-panel's */
+  await T.t('png-size-inset-beside-above', async () => {
+    const {p: p2, errs: errs2, close: close2} = await open(), h2 = H(p2);
+    const set = (id, v) => p2.evaluate(([id, v]) => { const el = document.getElementById(id); if (!el) return false;
+      if (el.type === 'checkbox') el.checked = !!v; else el.value = v;
+      el.dispatchEvent(new Event('input', {bubbles: true})); el.dispatchEvent(new Event('change', {bubbles: true})); return true; }, [id, v]);
+    try {
+      await p2.click('#homeQuick'); await h2.wait(900);
+      await set('o-preset', 'double'); await set('o-dpi', '600'); await set('o-zoomInset', true); await h2.wait(500);
+      for (const pos of ['beside', 'above']) {
+        await set('o-zoomInsetPos', pos); await h2.wait(600);
+        const [dl] = await Promise.all([p2.waitForEvent('download', {timeout: 10000}).catch(() => null), p2.locator('#savePng').click()]);
+        const buf = dl ? fs.readFileSync(await dl.path()) : null, w = buf ? buf.readUInt32BE(16) : 0, ht = buf ? buf.readUInt32BE(20) : 0;
+        const spec = await p2.$eval('#spec', e => e.textContent).catch(() => '');
+        T.check(`export.png.inset-${pos}.pixel_size`, w === 4200 && ht === 2040, `PNG ${w}x${ht}, expected 4200x2040; status "${spec}"`);
+      }
+      errs.push(...errs2);
+    } finally {
+      await close2();
+    }
+  });
+
   T.check('no page errors', !errs.length, errs.join(' | '));
   await close();
   T.done();

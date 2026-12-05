@@ -644,5 +644,33 @@ const num = s => { const m = String(s == null ? '' : s).replace(/[≈~,]/g, '').
       T.check('delete_calibration_undo.no page errors', !o.errs.length, o.errs.join(' | '));
     } finally { await o.close(); }
   });
+
+  /* #2069: a plain two-column ml/mAU standards trace (loaded as an overlay trace) is offered under "Read standard volumes from" ahead of the sample run,
+     and Read peaks takes the standards' volumes from it. The trace is written here, synthetic: four Gaussian peaks at 10, 12.5, 14.5 and 16 mL. */
+  await T.t('standards_from_ml_trace', async () => {
+    const o = await open(), p3 = o.p, h3 = H(p3); p3.setDefaultTimeout(10000); const said = []; p3.on('dialog', d => { said.push(d.message()); d.accept(); });
+    const fold = loc => loc.evaluate(e => { let d = e.closest('details'); while (d) { d.open = true; d = d.parentElement && d.parentElement.closest('details'); } });
+    const put = async (sel, v) => { const l = p3.locator(sel).first(); await fold(l); await l.fill(String(v)); await l.dispatchEvent('change'); await h3.wait(150); };
+    const fs = require('fs'), os = require('os'), f = path.join(os.tmpdir(), `sec_standards_plain_${process.pid}.csv`), rows = ['ml,mAU'], peaks = [10, 12.5, 14.5, 16];
+    for (let x = 0; x <= 30.0001; x += 0.02) { let y = 1; peaks.forEach((c, i) => { y += [300, 250, 400, 200][i]*Math.exp(-0.5*((x - c)/0.25)**2); }); rows.push(`${x.toFixed(2)},${y.toFixed(3)}`); }
+    fs.writeFileSync(f, rows.join('\n'));
+    try {
+      await h3.newProject('SEC standards trace'); await h3.addRun(path.join(DATA, 'science/sec_inject2.csv'));
+      await p3.setInputFiles('#file', [f]); await h3.wait(1500);
+      const rs = (await h3.timeline()).find(x => /^run:/.test(x.k)); if (rs) await h3.step(rs.k); await h3.wait(400);
+      if (await p3.isVisible('#moreBtn') && /More options/i.test(await p3.locator('#moreBtn').textContent().catch(() => ''))) { await p3.click('#moreBtn'); await h3.wait(300); }
+      const st = p3.locator('#o-secStds'); await fold(st); if (!(await st.isChecked())) await st.check({force: true}); await h3.wait(300);
+      const opts = await p3.$$eval('#sec-from option', es => es.map(e => e.textContent));
+      T.check('standards_from_ml_trace.offered_first', /sec_standards_plain/.test(opts[0] || '') && opts.length === 2, JSON.stringify(opts));
+      await put('#sec-v0', 8); await put('#sec-vt', 24);
+      const stds = [['Thyroglobulin', 669], ['Ferritin', 440], ['Aldolase', 158], ['Ovalbumin', 44]];
+      while (await p3.locator('#secStdList .krow').count() < stds.length) { await p3.locator('#sec-addStd').click(); await h3.wait(150); }
+      for (let i = 0; i < stds.length; i++) { await put(`#ss-n${i}`, stds[i][0]); await put(`#ss-k${i}`, stds[i][1]); }
+      await p3.locator('#sec-read').click(); await h3.wait(600);
+      const ve = await p3.evaluate(n => Array.from({length: n}, (_, i) => +((document.getElementById('ss-v' + i) || {}).value)), stds.length);
+      T.check('standards_from_ml_trace.read_volumes', ve.length === 4 && ve.every((v, i) => Math.abs(v - peaks[i]) < 0.05) && !/not marked as a standards run/.test(said.join(' ')), JSON.stringify({ve, said}));
+      T.check('standards_from_ml_trace.no page errors', !o.errs.length, o.errs.join(' | '));
+    } finally { try { fs.unlinkSync(f); } catch (e) {} await o.close(); }
+  });
   T.done();
 })();
