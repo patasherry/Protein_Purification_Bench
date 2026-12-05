@@ -12836,14 +12836,17 @@ function renderSec(){
   $('#sec-fit').textContent = !fit || !fit.mw ? `Enter elution volumes for at least two standards (${fit ? fit.n : 0} so far), or read them from a standards run.${secGeomWarn(fit)}`
     : `Fit from ${fit.n} standards against ${fit.useKav ? 'Kav' : 'Ve'}: log MW = ${fmt(fit.a, 3)} ${fit.b < 0 ? '−' : '+'} ${fmt(Math.abs(fit.b), 3)}·${fit.useKav ? 'Kav' : 'Ve'}, R² = ${fmt(fit.r2, 4)}.${(w => w ? ` Largest miss: ${w.name} ${w.e > 0 ? '+' : '−'}${Math.round(Math.abs(w.e))}%.` : '')(secWorst(fit))}${fit.r2 < 0.97 ? ' The fit is loose, so check the volumes.' : ''}${secGeomWarn(fit)}`;
   const colP = c.col ? SEC_COLUMNS[c.col] : null, colVt = colP && typeof colP.vt === 'number' ? colP.vt : null, colV0 = colVt != null ? Math.round(colVt * 0.36 * 100) / 100 : null;
-  const v0 = numOr(c.v0, colV0), vt = numOr(c.vt, colVt);
+  /* compare in the calibration's own unit: the column presets are in mL, so they stand in only for a calibration in mL (#2059) */
+  /* typed V0 and Vt are in the calibration's own unit, and run apexes are compared in that unit too (#2059). The column presets stand in when
+     V0 or Vt is blank, as before */
+  const calMl = c.unit !== 'min', typedV = c.v0 !== '' && c.v0 != null && c.vt !== '' && c.vt != null, v0 = numOr(c.v0, colV0), vt = numOr(c.vt, colVt);
   const badVe = (v0 > 0 && vt > 0 && vt > v0) && (
     (c.stds || []).some(q => q.ve !== '' && isFinite(+q.ve) && (+q.ve < v0 || +q.ve > vt)) ||
     runs.filter(r => isSec(r) && r.secCal === c.id).some(r => {
       const fl = uvFlow(r);
       return (r.integ || []).some(rw => {
         const ax = rw.apex != null ? rw.apex : (rw.a + rw.b) / 2;
-        const ve = xUnit(r) === 'min' && fl > 0 ? ax * fl : ax;
+        const ru = xUnit(r) === 'min' ? 'min' : 'mL', cu = calMl ? 'mL' : 'min', ve = ru === cu ? ax : ru === 'min' ? (fl > 0 ? ax * fl : NaN) : (fl > 0 ? ax / fl : NaN);
         return isFinite(ve) && (ve < v0 || ve > vt);
       });
     })
@@ -12854,7 +12857,7 @@ function renderSec(){
   const flowMsg = badFlow ? "Flow rate exceeds the recommended maximum for this column. Check whether the value was entered in µL/min (uL/min) instead of mL/min." : '';
   const warnEl = $('#sec-warn');
   if (warnEl) {
-    const veMsg = badVe ? "Elution volume is outside the column's void-to-total range. Check that the value is in column volumes, not minutes." : '';
+    const veMsg = badVe ? (calMl || !typedV ? "Elution volume is outside the column's void-to-total range. Check that the value is in column volumes, not minutes." : 'An elution time is outside the void-to-total range (V₀ to Vt). Use the same unit for V₀, Vt and the standards (minutes, as the Units setting says).') : '';
     const msg = [veMsg, flowMsg].filter(Boolean).join(' ');
     warnEl.textContent = msg; warnEl.hidden = !msg;
   }
