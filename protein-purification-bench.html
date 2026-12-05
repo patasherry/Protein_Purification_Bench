@@ -3644,8 +3644,10 @@ function assayEntryMgMl(e, a, run, x){
     const pr = poolRows(run); if (pr && pr.conc > 0) return pr.conc;
   }
   if (a && a.mode === 'kinetics' && assayNum(a.fit && a.fit.enzConc_uM) > 0) {
-    const mw = assayStepMwKda(a.stepId || a.runId || 'final') || 50;
-    return (+a.fit.enzConc_uM)*mw/1000;
+    const mw = assayStepMwKda(a.stepId || a.runId || 'final') || 50, pr = a.protocol || {}, rv = assayNum(pr.rxnVolMl), ev = assayNum(pr.enzVolMl);
+    /* [E] is in the assay; rates converted by Beer-Lambert are per mL of the enzyme added, so the mg/mL they are divided by is the enzyme added's (#2044) */
+    const toStock = rv > 0 && ev > 0 && assayNum(pr.eps_mM) > 0 ? rv/ev : 1;
+    return (+a.fit.enzConc_uM)*mw/1000*toStock;
   }
   return 1;
 }
@@ -11968,7 +11970,7 @@ function hanesWoolfInit(pts){
 const assayFitWhy = new WeakMap();
 function fitAssayKinetics(assayOrPoints, fitOpts){
   if (assayOrPoints && typeof assayOrPoints === 'object' && !Array.isArray(assayOrPoints)) assayFitWhy.delete(assayOrPoints);
-  let pts = [], cfg = Object.assign({}, ASSAY_FIT_DEF, fitOpts || {}), vUnit = String((fitOpts && fitOpts.vUnit) || '').trim(), sUnit = String((fitOpts && (fitOpts.sUnit || fitOpts.concUnit)) || '').trim();
+  let toWell = null, pts = [], cfg = Object.assign({}, ASSAY_FIT_DEF, fitOpts || {}), vUnit = String((fitOpts && fitOpts.vUnit) || '').trim(), sUnit = String((fitOpts && (fitOpts.sUnit || fitOpts.concUnit)) || '').trim();
   if (Array.isArray(assayOrPoints)) {
     pts = assayOrPoints.flatMap(p => {
       if (Array.isArray(p)) { const x = assayNum(p[0]), y = assayNum(p[1]); return x != null && y != null ? [{x, y, sd: assayNum(p[2])}] : []; }
@@ -12001,6 +12003,8 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
       const rxnV = assayNum(e.rxnVolMl) ?? assayNum(prot.rxnVolMl), enzV = assayNum(e.enzVolMl) ?? assayNum(prot.enzVolMl);
       const scale = ru === 'dA/min' && eps > 0 && pathCm > 0 && rxnV > 0 && enzV > 0 ? (rxnV*df)/(eps*pathCm*enzV)
         : /^nkat\/mL$/i.test(ru) ? df/KAT_PER_U : df;
+      /* the Beer-Lambert path gives U per mL of the enzyme added; [E] is the concentration in the assay, so kcat takes it back to the well (#2044) */
+      if (ru === 'dA/min' && eps > 0 && pathCm > 0 && rxnV > 0 && enzV > 0) toWell = enzV/rxnV;
       if ((ru === 'dA/min' && eps > 0 && pathCm > 0 && rxnV > 0 && enzV > 0) || /^nkat\/mL$/i.test(ru)) vUnit = 'U/mL';
       const conv = vs.map(v => (v - (useBlank ? B.mean : 0))*scale);
       const m = conv.reduce((s, v) => s + v, 0)/conv.length;
@@ -12106,7 +12110,7 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
   const aicc = aic != null && n > k + 1 ? aic + 2*k*(k + 1)/(n - k - 1) : null;
   const enzU = assayNum(cfg.enzConc_uM), sites = assayNum(cfg.activeSitesPerMol) > 0 ? +cfg.activeSitesPerMol : 1, et = enzU > 0 ? enzU*sites : null;
   const mwKda = assayNum(cfg.mwKda) || (!Array.isArray(assayOrPoints) && assayOrPoints ? assayResolveProtein(assayOrPoints).kda : null);
-  const kcatScale = assayKcatScale(vUnit || 'dA/min', et, sites, mwKda);
+  const kcatScale0 = assayKcatScale(vUnit || 'dA/min', et, sites, mwKda), kcatScale = kcatScale0 != null && toWell > 0 ? kcatScale0*toWell : kcatScale0;
   const kcat = kcatScale != null ? bestP[0]*kcatScale : null;
   const seKcat = kcatScale != null && se[0] != null ? se[0]*kcatScale : null;
   let kcatKm = null, seKcatKm = null;
@@ -12363,7 +12367,7 @@ function renderAssays(){
     if (c.mode === 'kinetics') {
       const fitCtrl = `<div class="row"><label class="f">Model<select data-af="model"><option value="mm"${fCfg.model === 'mm' ? ' selected' : ''}>Michaelis-Menten</option><option value="hill"${fCfg.model === 'hill' ? ' selected' : ''}>Hill</option><option value="subInhib"${fCfg.model === 'subInhib' ? ' selected' : ''}>Substrate inhibition</option></select></label>` +
         `<label class="f">[S] unit<select data-sunit="1" aria-label="Substrate concentration unit">${['M', 'mM', 'µM', 'nM', 'pM'].map(u => `<option value="${u}"${assayNormConcUnit(assayConcUnit(a)) === assayNormConcUnit(u) ? ' selected' : ''}>${u}</option>`).join('')}</select></label>` +
-        `<label class="f">[E] (µM)<input type="number" step="any" min="0" data-af="enzConc_uM" value="${esc(fCfg.enzConc_uM ?? '')}"></label><label class="f">Sites<input type="number" step="any" min="1" data-af="activeSitesPerMol" value="${esc(fCfg.activeSitesPerMol ?? 1)}"></label>` +
+        `<label class="f" title="Enzyme concentration in the assay (in the well or cuvette), not in the stock added">[E] in assay (µM)<input type="number" step="any" min="0" data-af="enzConc_uM" value="${esc(fCfg.enzConc_uM ?? '')}"></label><label class="f">Sites<input type="number" step="any" min="1" data-af="activeSitesPerMol" value="${esc(fCfg.activeSitesPerMol ?? 1)}"></label>` +
         `<label class="f">Weight<select data-af="weight"><option value="none"${fCfg.weight !== 'sd' ? ' selected' : ''}>Unweighted</option><option value="sd"${fCfg.weight === 'sd' ? ' selected' : ''}>1/SD²</option></select></label></div>`;
       const tbl = `<div class="tablewrap"><table class="assay-tbl"><tr><th>[S] (${esc(concUnitTxt(assayConcUnit(a)))})</th><th>Replicates</th><th>Unit</th><th>DF</th><th>Series</th><th>Rate</th><th>SD</th><th></th></tr>` +
         c.entries.map(({entry: e, rate: r}, ei) => `<tr data-entry-idx="${ei}"><td><input type="number" step="any" min="0" data-ek="conc" value="${esc(e.conc ?? '')}" aria-label="Substrate concentration"></td><td><input type="text" data-ek="rawVals" value="${esc(rawStr(e.rawVals))}" aria-label="Replicates"></td><td><input type="text" data-ek="rawUnit" value="${esc(e.rawUnit || 'dA/min')}" aria-label="Raw unit"></td><td><input type="number" step="any" min="0" data-ek="dil" value="${esc(e.dil ?? 1)}" aria-label="Dilution"></td><td><input type="text" data-ek="series" value="${esc(e.series || '')}" aria-label="Series"></td><td class="ar-val">${r ? (r.uPerMl != null ? `${fmt(r.uPerMl, 2)} U/mL` : `${fmt(r.rate, 2)} ${esc(r.rawUnit)}`) : 'n.d.'}</td><td class="ar-sd">${r && (r.sdUPerMl ?? r.sdRate) != null ? fmt(r.sdUPerMl ?? r.sdRate, 2) : ''}</td><td><button type="button" class="xbtn" data-entry-del="${ei}" aria-label="Remove row">×</button></td></tr>`).join('') + `</table></div>`;
