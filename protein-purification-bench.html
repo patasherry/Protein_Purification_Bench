@@ -7565,17 +7565,20 @@ function guessGradient(r){
   const out = []; parts.forEach(t => { const q = out[out.length - 1]; if (q && /^steps? to/.test(q) && /^step to/.test(t)) out[out.length - 1] = q.replace(/^step to/, 'steps to') + ' then ' + t.replace(/^step to /, ''); else out.push(t); });
   return out.join(', then ').replace(/^./, c => c.toUpperCase()); }
 const guessCV = r => { if (r.cvLog > 0) return r.cvLog; const m = (guessColumn(r).match(/(\d+(?:\.\d+)?)\s*mL/) || [])[1]; if (m) return +m; if (isSec(r)) { const c = secCalFor(r), f = uvFlow(r); return c && +c.vt > 0 ? (c.unit === 'min' ? (f > 0 ? +(c.vt*f).toPrecision(3) : null) : +c.vt) : null; } return null; };
-function guessFrac(r){ const segs = fracSegments(r, uvOf(r).xs[uvOf(r).xs.length - 1]).filter(sg => !sg.waste).map(sg => sg.b - sg.a).filter(w => w > 0).sort((p, q) => p - q);
+/* SEC positions in Results and Methods: minutes become mL with the run's flow; with no flow they are called elution times, not volumes (#2058) */
+function secVeTxt(ve, u, r){ const fl = uvFlow(r); return u === 'min' ? (fl > 0 ? `Ve = ${fmt(ve*fl, 2)} mL` : `an elution time of ${fmt(ve, 2)} min`) : `Ve = ${fmt(ve, 2)} ${u}`; }
+function secVTxt(lab, v, u, r){ const fl = uvFlow(r), f2 = z => String(+(+z).toFixed(2)); return u === 'min' ? (fl > 0 ? `${lab} = ${f2(v*fl)} mL` : `${lab} at ${f2(v)} min (elution time)`) : `${lab} = ${f2(v)} ${u}`; }
+function guessFrac(r){ const fc = xUnit(r) === 'min' && uvFlow(r) > 0, fk = fc ? uvFlow(r) : 1, fu = fc ? 'mL' : xUnit(r), segs = fracSegments(r, uvOf(r).xs[uvOf(r).xs.length - 1]).filter(sg => !sg.waste).map(sg => (sg.b - sg.a)*fk).filter(w => w > 0).sort((p, q) => p - q);
   if (segs.length < 3) return '';
   const med = segs[segs.length >> 1], min = segs[0], max = segs[segs.length - 1];
-  if (max - min <= 0.1 * med) return `${fmtAuto(med)} ${xUnit(r)}`;
+  if (max - min <= 0.1 * med) return `${fmtAuto(med)} ${fu}`;
   /* a fraction cut short where the method changed size is smaller than every size that repeats: leave it out of the range, so one 0.12 mL
      stub does not make "0.12 to 0.75 mL" (#2053) */
   const cnt = new Map(); segs.forEach(w => { const k = +w.toPrecision(2); cnt.set(k, (cnt.get(k) || 0) + 1); });
   const rep = [...cnt].filter(([, n]) => n >= 2).map(([k]) => k), r0 = rep.length ? Math.min(...rep) : null, kept = r0 != null ? segs.filter(w => +w.toPrecision(2) >= r0) : segs;
   const lo = kept[0], hi = kept[kept.length - 1];
-  if (hi - lo <= 0.1 * med) return `${fmtAuto(lo)} ${xUnit(r)}`;
-  return `${fmtAuto(lo)} to ${fmtAuto(hi)} ${xUnit(r)}`; }
+  if (hi - lo <= 0.1 * med) return `${fmtAuto(lo)} ${fu}`;
+  return `${fmtAuto(lo)} to ${fmtAuto(hi)} ${fu}`; }
 /* each field: what the user typed, else what the file says */
 function runCond(r){
   const v = k => String(r[k] == null ? (k === 'mPh' && r.mPH != null ? r.mPH : (k === 'mBufA' && r.bufA != null ? r.bufA : (k === 'mBufB' && r.bufB != null ? r.bufB : (k === 'mCol' && r.col != null ? r.col : '')))) : r[k]).trim(), au = {mCol: guessColumn(r), mCV: (c => c ? String(+(+c).toPrecision(3)) : '')(guessCV(r)), mFlow: r.flowAuto ? fmt(r.flowAuto, r.flowAuto < 1 ? 2 : 1) : '', mTemp: '', mGrad: guessGradient(r), mFrac: guessFrac(r), mPh: ''};
@@ -7672,7 +7675,7 @@ function methodsText(){
     if (c.mBufB && !sec) { const bm = bufMismatch(r, c); t += ` Buffer B was ${lc(c.mBufB)}${bm ? ` [differs from buffer A in ${bm}, check]` : ''}.`; }
     if (hasTxt(r.mOther)) t += ` ${v(r.mOther).replace(/^./, x => x.toUpperCase()).replace(/\.?$/, '.')}`;
     if (sec && opt.secStds) { const cal = secCalFor(r), fit = secFit(cal); if (fit && fit.mw) { const u = (cal && cal.unit) || xUnit(r), fv = z => String(+(+z).toFixed(2)), kitName = cal && cal.set && cal.set !== 'custom' && SEC_STD_SETS[cal.set] ? SEC_STD_SETS[cal.set].name : 'molecular weight standards', usedStds = fit.pts.map(s => `${v(s.name) ? `${v(s.name)}, ` : ''}${+s.kda} kDa`).join('; ');
-      t += ` The column was calibrated with ${kitName} (${usedStds}; ${fit.useKav ? `V₀ = ${fv(fit.v0)} ${u}${cal && cal.v0est ? ' (estimated as 0.36 Vt)' : ''}, Vt = ${fv(fit.vt)} ${u}, linear fit of log₁₀(MW) vs Kav` : `linear fit of log₁₀(MW) vs Ve`}, R² = ${fmt(fit.r2, 3)}).`; } }
+      t += ` The column was calibrated with ${kitName} (${usedStds}; ${fit.useKav ? `${secVTxt('V₀', fit.v0, u, r)}${cal && cal.v0est ? ' (estimated as 0.36 Vt)' : ''}, ${secVTxt('Vt', fit.vt, u, r)}, linear fit of log₁₀(MW) vs Kav` : `linear fit of log₁₀(MW) vs Ve`}, R² = ${fmt(fit.r2, 3)}).`; } }
     const pool = poolLabel(r), pr = poolRows(r), vol = pr && xUnit(r) !== 'min' && pr.vol > 0 ? ` (${fmt(pr.vol, 1)} ${xUnit(r)})` : '';
     const nt = String(r.note || '').trim().replace(/\.$/, ''), verb = /^[A-Za-z]+(ed|en)\b/.test(nt), tagNote = !prep.cleave && PROT_NOTE.test(nt) && !PROT_NOT.test(nt);
     if (pool) t += ` Fractions ${pool.replace(/^Pool\s*/, '')}${vol} were pooled${nt && !tagNote ? (verb ? ` and ${lc(nt)}` : ` (next: ${nt})`) : ''}.`;
@@ -7745,7 +7748,7 @@ function methodsText(){
   }
   if (opt.secStds) { const multiSec = steps.filter(isSec).length > 1;
     sumRows().forEach(x => { if (!x.secMw || !isSec(x.r) || !isFinite(x.secMw.ve) || !isFinite(x.secMw.mw)) return; const cal = secCalFor(x.r), fit = secFit(cal); if (!fit || !fit.mw) return; const u = (cal && cal.unit) || xUnit(x.r), kav = fit.useKav ? fit.X(x.secMw.ve) : null, mono = secMonoFor(x.r);
-      R.push(`On SEC${multiSec ? ` (${stepTitle(x.r)})` : ''}, the pooled peak eluted at Ve = ${fmt(x.secMw.ve, 2)} ${u}${kav != null && isFinite(kav) ? ` (Kav = ${fmt(kav, 2)})` : ''}, corresponding to an apparent mass of ${x.secMw.extrap ? '~' : ''}${kdaRound(x.secMw.mw)} kDa${mono > 0 ? ` (${fmt(x.secMw.mw/mono, 1)}× the ${kdaRound(mono)} kDa monomer)` : ''}${x.secMw.extrap ? ' (extrapolated outside the calibrated standard range)' : ''}.${mono > 0 ? ' The apparent mass assumes a globular shape, so the oligomeric state needs SEC-MALS or AUC to confirm.' : ''}`); }); }
+      R.push(`On SEC${multiSec ? ` (${stepTitle(x.r)})` : ''}, the pooled peak eluted at ${secVeTxt(x.secMw.ve, u, x.r)}${kav != null && isFinite(kav) ? ` (Kav = ${fmt(kav, 2)})` : ''}, corresponding to an apparent mass of ${x.secMw.extrap ? '~' : ''}${kdaRound(x.secMw.mw)} kDa${mono > 0 ? ` (${fmt(x.secMw.mw/mono, 1)}× the ${kdaRound(mono)} kDa monomer)` : ''}${x.secMw.extrap ? ' (extrapolated outside the calibrated standard range)' : ''}.${mono > 0 ? ' The apparent mass assumes a globular shape, so the oligomeric state needs SEC-MALS or AUC to confirm.' : ''}`); }); }
   if (prep.on) { const fc = numOr(prep.finConc, null), fv = numOr(prep.finVol, null), ra = v(prep.finRatio), cL = numOr(prep.cultureL, 0), cG = numOr(prep.pellet, 0);
     if (fc !== null && fc >= 0 && fv !== null && fv >= 0) R.push(`The final sample was ${fmtAuto(fc)} mg/mL in ${fmtAuto(fv)} mL, ${sig2(fc*fv)} mg${cL > 0 ? ` or ${sig2(fc*fv/cL)} mg per L of culture` : ''}${cG > 0 ? (cL > 0 ? ` (${sig2(fc*fv/cG)} mg per g of wet cell pellet)` : ` or ${sig2(fc*fv/cG)} mg per g of wet cell pellet`) : ''}${ra ? `, with an A260/A280 of ${ra}` : ''}.`);
     else if (ra) R.push(`The final sample had an A260/A280 of ${ra}.`);
