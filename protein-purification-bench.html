@@ -6965,12 +6965,14 @@ function gbCassette(gb){
   const near = (re, lo, hi, d) => gb.feats.filter(f => f !== main && re(f) && d(f) >= lo && d(f) <= hi).sort((p, q) => d(p) - d(q))[0] || null;
   const prom = near(f => f.type === 'promoter' || /promoter/i.test(f.label), -30, 500, up), lacO = near(f => /lac ?o|operator/i.test(f.label) || (f.type === 'protein_bind' && /lac/i.test(f.label)), -30, 300, up);
   const rbs = near(f => f.type === 'RBS' || /\brbs\b|ribosom|shine/i.test(f.label), -5, 80, up), term = near(f => f.type === 'terminator' || /terminator/i.test(f.label), -30, 600, down);
-  const res = gb.feats.filter(f => f.type === 'CDS' && RES_RE.test(f.qtxt || f.label)).map(f => resName(f.qtxt || f.label)), ori = gb.feats.filter(f => (f.type === 'rep_origin' || /\bori\b/i.test(f.label)) && !/f1|m13/i.test(f.label)).map(f => f.label.replace(/\s*(ori(gin)?( of replication)?)$/i, '').trim());
+  const res = gb.feats.filter(f => f.type === 'CDS' && RES_RE.test(f.qtxt || f.label)).map(f => resName(f.qtxt || f.label)), ori = gb.feats.filter(f => (f.type === 'rep_origin' || /\bori\b/i.test(f.label)) && !/f1|m13/i.test(f.label)).map(f => { const o = f.label.replace(/\s*(ori(gin)?( of replication)?)$/i, '').trim(); /* a sentence-length note is not an origin name (#2021) */ return o.split(/\s+/).length > 3 || o.length > 24 || /[,;]/.test(o) ? (/\b(pBR322|ColE1|pUC|p15A|pSC101|RSF1030|CloDF13|R6K)\b/i.exec(o) || ['ori'])[0] : o; });
   const modP = x => main.wrap ? ((x % gb.len) + gb.len) % gb.len : x;
   const mLen = modP(main.b - main.a);
   const inRange = f => { if (!main.wrap) return f.a >= main.a - 3 && f.b <= main.b + 3; const s = modP(f.a - main.a), e = modP(f.b - main.a); return (s <= mLen + 3 || s >= gb.len - 3) && (e <= mLen + 3 || e >= gb.len - 3); };
   const inner = gb.feats.filter(f => f !== main && inRange(f) && modP(f.b - f.a) < 0.9*mLen).map(f => ({label: f.label, a: Math.floor((main.rev ? modP(main.b - f.b) : modP(f.a - main.a))/3) + 1, b: Math.ceil(((main.rev ? modP(main.b - f.a) : modP(f.b - main.a)) + 1)/3)}));
-  const promName = prom ? prom.label.replace(/[\s_\\-]*promoter$/i, '').replace(/[\s_\\-]+$/, '').trim() || 'promoter' : '';
+  /* a promoter named only by a sentence ("tac promoter for inducible expression of …") is cut to the words before "promoter", at most three (#2021) */
+  const promShort = l => { let t = String(l || ''); const pi = t.search(/\bpromoter\b/i); t = pi >= 0 ? t.slice(0, pi) : t.split(/\s+(?:for|of)\s+|,|;/)[0]; t = t.replace(/[\s_\\-]+$/, '').trim(); const w = t.split(/\s+/).filter(Boolean); return (w.length > 3 ? w.slice(-3) : w).join(' '); };
+  const promName = prom ? promShort(prom.label) || 'promoter' : '';
   return {main, tx: main.tx, prom: promName, lacO: !!lacO, rbs: !!rbs, term: !!term, res: [...new Set(res)], ori: [...new Set(ori)], inner};
 }
 /* where the tag ends and the protein begins: a protease site, else where the protein sequence starts */
