@@ -9395,7 +9395,10 @@ function uvFlatTop(xs, ys, a, b){
   if (im < 0 || i1 - i0 < 10) return false;
   let mn = Infinity; for (let i = i0; i <= i1; i++) mn = Math.min(mn, ys[i]);
   const mx = ys[im], amp = mx - mn; if (!(amp > 0)) return false;
-  const tol = Math.max(Math.abs(mx), amp) * 0.003; let p0 = im, p1 = im;
+  /* the tolerance is a share of the peak's own height above its baseline, not of the absolute signal (a 2000 mAU baseline made a 35 mAU bump
+     look flat), with a floor of half the data's smallest step so that rounding to whole mAU is not read as a plateau (#2068) */
+  let q = Infinity; for (let i = i0 + 1; i <= i1; i++) { const d = Math.abs(ys[i] - ys[i - 1]); if (d > 0 && d < q) q = d; }
+  const tol = Math.max(amp * 0.003, isFinite(q) ? q/2 : 0); let p0 = im, p1 = im;
   while (p0 > i0 && mx - ys[p0 - 1] <= tol) p0--; while (p1 < i1 && mx - ys[p1 + 1] <= tol) p1++;
   const half = mn + amp / 2; let h0 = im, h1 = im; while (h0 > i0 && ys[h0 - 1] >= half) h0--; while (h1 < i1 && ys[h1 + 1] >= half) h1++;
   const pw = xs[p1] - xs[p0], hw = xs[h1] - xs[h0];
