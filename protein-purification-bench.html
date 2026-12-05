@@ -1871,6 +1871,13 @@ button,input,select,textarea{font-family:inherit}
             <option value="single">Journal, single column (3.5 × 2.6 in, 8 pt)</option>
             <option value="onehalf">Journal, 1.5 column (5 × 3.2 in, 8 pt)</option>
             <option value="double">Journal, double column (7 × 3.4 in, 8 pt)</option>
+            <option value="nature1">Nature, single column (89 mm, 7 pt)</option>
+            <option value="nature2">Nature, double column (183 mm, 7 pt)</option>
+            <option value="cell1">Cell, single column (85 mm, 7 pt)</option>
+            <option value="cell15">Cell, 1.5 column (114 mm, 7 pt)</option>
+            <option value="cell2">Cell, full width (174 mm, 7 pt)</option>
+            <option value="acs1">ACS, single column (3.25 in, 7 pt)</option>
+            <option value="acs2">ACS, double column (7 in, 7 pt)</option>
             <option value="slide">Slide (9 × 5 in, 16 pt)</option>
             <option value="poster">Poster panel (12 × 7 in, 24 pt)</option>
             <option value="custom">Custom</option>
@@ -2091,7 +2098,10 @@ const KNOWN_DEFAULT = [
   {name:'BSA', kda:66.4, kind:'contam', on:false, ctx:'any', src:'carrier / standard'}];
 DEF.known = KNOWN_DEFAULT.map(k => Object.assign({}, k));
 const PRESETS = {single:{w:3.5,h:2.6,fs:8,lw:0.75}, onehalf:{w:5,h:3.2,fs:8,lw:0.75}, double:{w:7,h:3.4,fs:8,lw:0.75},
-  slide:{w:9,h:5,fs:16,lw:1.5}, poster:{w:12,h:7,fs:24,lw:2.25}};
+  slide:{w:9,h:5,fs:16,lw:1.5}, poster:{w:12,h:7,fs:24,lw:2.25},
+  /* journal-specific widths (#2063): Nature 89 / 183 mm with 5-7 pt text; Cell 85 / 114 / 174 mm; ACS 3.25 / 7 in. The generic presets above are kept */
+  nature1:{w:3.5,h:2.6,fs:7,lw:0.5}, nature2:{w:7.2,h:3.4,fs:7,lw:0.5}, cell1:{w:3.35,h:2.5,fs:7,lw:0.5}, cell15:{w:4.49,h:3,fs:7,lw:0.5}, cell2:{w:6.85,h:3.4,fs:7,lw:0.5},
+  acs1:{w:3.25,h:2.4,fs:7,lw:0.5}, acs2:{w:7,h:3.4,fs:7,lw:0.5}};
 const FONTS = {Arial:"Arial, Helvetica, sans-serif", Helvetica:"Helvetica, Arial, sans-serif",
   Calibri:"Calibri, Carlito, Arial, sans-serif", Times:"'Times New Roman', Times, serif"};
 const PAL = {okabe:['#1a1a1a','#D55E00','#0072B2','#009E73','#CC79A7','#E69F00','#56B4E9','#8C564B'],
