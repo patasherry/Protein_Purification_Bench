@@ -9539,6 +9539,8 @@ paper.addEventListener('click', e => {
 });
 
 /* ---------- loading ---------- */
+/* a PDF is usually the UNICORN or Empower run report, not a gel picture (#2055) */
+const PDF_MSG = 'a PDF report: this tool reads the curves themselves, so export them from UNICORN, Empower or LabSolutions as CSV or text, or save a gel as PNG, JPEG or TIFF';
 const isImage = f => !/\.(arw|asc|csv|tsv|txt|dat|xy|f(?:asta|aa|a))$/i.test(f.name) && (/^image\//.test(f.type) || /\.(tif|tiff|png|jpe?g|bmp|gif|webp)$/i.test(f.name));
 /* #1818: the TIFF libraries are pinned by Subresource Integrity, so a CDN or proxy that changes a byte gets the script refused (the LZW toast
    then explains) instead of running with access to the page. Hashes are sha384 of the npm package files, which jsDelivr's /npm/ path serves unchanged. */
@@ -9799,7 +9801,7 @@ async function addGelFiles(files){
     } else toast(msg);
   }
   if (badLzw.length) toast(`Could not open LZW-compressed TIFF ${badLzw.join(', ')} while offline. Connect to the internet once or re-save as uncompressed TIFF or PNG.`);
-  if (bad.length) toast(`Could not open ${bad.join(', ')}. Try exporting the gel as PNG or JPEG.`);
+  if (bad.length) { const pdfs = bad.filter(n => /\.pdf$/i.test(n)), rest = bad.filter(n => !/\.pdf$/i.test(n)); if (pdfs.length) toast(`Could not open ${pdfs.join(', ')} (${PDF_MSG}).`); if (rest.length) toast(`Could not open ${rest.join(', ')}. Try exporting the gel as PNG or JPEG.`); }
 }
 /* processTrace sorts a trace whose X axis goes down; say so, and tell a wholly reversed export from one that resets, without changing the source rows */
 function axisOrderDiag(parsed){
@@ -9903,7 +9905,7 @@ async function loadFiles(files){
   if (!proj && MODE === 'home') {
     const unsup = await Promise.all(files.map(isUnsupportedHomeFile));
     if (unsup.every(Boolean)) {
-      const bad = files.map(f => /\.(heic|heif|pdf|svg|dng|raw|cr2|nef)$/i.test(f.name) ? `${f.name} (a picture format this tool cannot open: export the gel as PNG, JPEG or TIFF)`
+      const bad = files.map(f => /\.pdf$/i.test(f.name) ? `${f.name} (${PDF_MSG})` : /\.(heic|heif|svg|dng|raw|cr2|nef)$/i.test(f.name) ? `${f.name} (a picture format this tool cannot open: export the gel as PNG, JPEG or TIFF)`
         : /\.(xlsx?|xlsm|ods|docx?)$/i.test(f.name) ? `${f.name} (a spreadsheet or document: save the data as CSV or tab-separated text first)`
         : `${f.name} (a legacy UNICORN 3-5 binary result: export its curves as .asc or .csv from UNICORN Evaluation)`);
       toast(`Could not read ${bad.join(', ')}. Use an ÄKTA (UNICORN) export or a text file with time and signal columns.`);
@@ -9922,7 +9924,8 @@ async function loadFiles(files){
   const added = [], newRuns = [], bad = [], lost = [];
   for (const f of data) {
     try {
-      if (/\.(heic|heif|pdf|svg|dng|raw|cr2|nef)$/i.test(f.name)) { bad.push(`${f.name} (a picture format this tool cannot open: export the gel as PNG, JPEG or TIFF)`); continue; }
+      if (/\.pdf$/i.test(f.name)) { bad.push(`${f.name} (${PDF_MSG})`); continue; }
+      if (/\.(heic|heif|svg|dng|raw|cr2|nef)$/i.test(f.name)) { bad.push(`${f.name} (a picture format this tool cannot open: export the gel as PNG, JPEG or TIFF)`); continue; }
       if (/\.(xlsx?|xlsm|ods|docx?)$/i.test(f.name)) { bad.push(`${f.name} (a spreadsheet or document: save the data as CSV or tab-separated text first)`); continue; }
       if (/\.res$/i.test(f.name)) { const head = new Uint8Array(await f.slice(0, 32).arrayBuffer()); if (head.length >= 4 && head[0] === 0x11 && head[1] === 0x47 && head[2] === 0x11 && head[3] === 0x47) { bad.push(`${f.name} (a legacy UNICORN 3-5 binary result: export its curves as .asc or .csv from UNICORN Evaluation)`); continue; } }
       if (/\.zip$/i.test(f.name)) { if (typeof DecompressionStream === 'undefined') { bad.push(`${f.name} (this browser cannot unpack it, export the run as .csv from UNICORN)`); continue; }
