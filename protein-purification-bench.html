@@ -175,6 +175,7 @@ body{background:var(--bg);color:var(--ink);font:14px/1.45 "Instrument Sans",syst
 .proj-settings summary{cursor:pointer;white-space:nowrap;color:var(--muted);min-height:24px;padding-block:3px;line-height:18px}
 .proj-settings-body{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;max-width:100%} .projname-pair,.projtheme-pair{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%} .projtheme-pair .seg label{padding:3px 8px;min-height:24px;font-size:12px}
 .np-type{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center} .np-type .hint{margin:0}
+.np-steps{grid-column:1/-1;font-size:12px} .np-steps summary{cursor:pointer;color:var(--mut);font-weight:600;user-select:none;list-style:none;display:inline-flex;align-items:center;gap:5px} .np-steps summary::-webkit-details-marker{display:none} .np-steps summary::before{content:'▸';font-size:10px;transition:transform .15s} .np-steps[open] summary::before{transform:rotate(90deg)} .np-steps-body{margin-top:8px;padding:8px 10px;background:var(--bg,#f8fafc);border:1px solid var(--line);border-radius:6px;display:flex;flex-direction:column;gap:6px} .np-steps-grp{display:flex;flex-wrap:wrap;gap:6px 14px;align-items:center} .np-steps-lbl{font-weight:600;color:var(--ink)} .np-chk{display:inline-flex;align-items:center;gap:5px;cursor:pointer;min-height:24px} .np-steps-body .hint{margin:0}
 /* Include Cloning switch (#1433): one on/off control, a real button so Space and Enter work */
 .tgl{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:13px;color:var(--ink);background:transparent;border:0;padding:2px 0;cursor:pointer}
 .tgl .tgl-t{position:relative;flex:none;width:30px;height:17px;border-radius:9px;background:var(--line2);transition:background .15s}
@@ -895,6 +896,7 @@ button,input,select,textarea{font-family:inherit}
     <label class="f">Protein<input type="text" id="npProt" placeholder="e.g. Target-A" spellcheck="false"></label>
     <button class="btn primary" type="submit">Start project</button>
     <div class="np-type" id="npType"><button type="button" id="npCloning" class="tgl" role="switch" aria-checked="false"><span class="tgl-t" aria-hidden="true"></span>Include Cloning</button><span class="hint" id="npCloningHint">Off: the project starts at the construct and expression steps.</span><span class="hint" id="npDestHint" hidden></span></div>
+    <details class="np-steps" id="npSteps"><summary>Choose steps</summary><div class="np-steps-body"><div class="np-steps-grp" role="group" aria-label="Purification plan"><span class="np-steps-lbl">Purification plan (optional)</span><label class="np-chk"><input type="checkbox" value="cleave" data-np-step="cleave">Protease cleavage</label><label class="np-chk"><input type="checkbox" value="man:column" data-np-step="man:column">Gravity column</label><label class="np-chk"><input type="checkbox" value="man:batch" data-np-step="man:batch">Batch capture</label><label class="np-chk"><input type="checkbox" value="man:precip" data-np-step="man:precip">Precipitation</label></div><p class="hint">Chromatography runs are added by dropping a file.</p></div></details>
   </form>
   <div class="home-org" id="homeOrg">
     <div class="home-toolbar" id="homeToolbar" role="toolbar" aria-label="Project organization">
@@ -6766,7 +6768,7 @@ function cleaveProtease(){ const t = String(prep.protease || '').trim(); if (t) 
   return ({sumo: 'Ulp1', tev: 'TEV', '3c': '3C', thrombin: 'thrombin', ek: 'enterokinase', xa: 'factor Xa'})[k] || ''; }
 /* the run list with the cleavage step in its place */
 function wfList(){ let list = runs.filter(r => r.inWf); const c = cleaveStep();
-  if (c) { const i = list.findIndex(r => r.id === cleaveRunId()); if (i >= 0) list = list.slice(0, i + 1).concat([c], list.slice(i + 1)); }
+  if (c) { const i = list.findIndex(r => r.id === cleaveRunId()); if (i >= 0) list = list.slice(0, i + 1).concat([c], list.slice(i + 1)); else list = list.concat([c]); }
   /* steps without a chromatogram sit after the step they follow, or before the first column */
   let head = 0, pend = manSteps();
   for (let guard = 0; pend.length && guard < 60; guard++) { const next = [];
@@ -7667,8 +7669,9 @@ function methodsText(){
   /* a step that comes from an earlier step other than the one before says so; the full branch wording is for later */
   const brTxt = r => { const f = wfFromOf(r), q = f && wfFigListRaw().find(x => x.id === f); return q ? ` (from ${stepTitle(q)})` : ''; };
   wf.forEach((r, i) => { const ttl = stepTitle(r), Lt = letterOf(r);
-    if (r.prep === 'manual') { P.push(manSentence(r, Lt, wf) + brTxt(r)); return; }
-    if (r.prep === 'cleave') { const pr = cleaveProtease(), ra = v(prep.ratio), bf = v(prep.dialBuffer), T = v(prep.clvTemp), h = v(prep.clvTime), mw = v(prep.mwco);
+    if (r.prep === 'manual') { const m = r.man || {}; if (['name', 'resin', 'buffer', 'wash', 'elution', 'vol', 'conc', 'note'].some(q => hasTxt(m[q])) || gelsFor(r).length) P.push(manSentence(r, Lt, wf) + brTxt(r)); return; }
+    if (r.prep === 'cleave') { if (![prep.protease, prep.ratio, prep.dialBuffer, prep.clvTemp, prep.clvTime, prep.mwco, prep.dialVol, prep.dialChanges].some(hasTxt) && !cleaveQuant() && !gelsFor(r).length) return;
+      const pr = cleaveProtease(), ra = v(prep.ratio), bf = v(prep.dialBuffer), T = v(prep.clvTemp), h = v(prep.clvTime), mw = v(prep.mwco);
       P.push(`Tag removal${Lt ? ` (panel ${Lt})` : ''}: the pool was ${bf ? `dialyzed${mw ? ` (${unitIf(mw, 'kDa')} MWCO)` : ''} against ${bf}` : 'dialyzed'}${pr ? ` with ${pr}${ra ? ` at ${protRatioTxt(ra)}` : ''}` : ''}${T ? ` at ${deg(T)}` : ''}${h ? (/^(overnight|o\/n)$/i.test(h) ? ' overnight' : ` for ${hrs(h)}`) : ''}.`); return; }
     const k = steps.indexOf(r) + 1, c = runCond(r), sec = isSec(r), first = !wf.slice(0, wf.indexOf(r)).some(x => !x.prep || x.prep === 'manual'), cap = poolCaption(r), ft = /flow/i.test(cap);
     const src = c.mLoad ? c.mLoad : first && prep.on && LYS_KEYS.some(q => hasTxt(prep[q])) ? 'the clarified lysate' : first ? 'the sample' : 'the pool';
@@ -9164,7 +9167,8 @@ function sumDisplay(rows){
   const prevAmt = i => { let c = par[i]; const seen = new Set(); while (c >= 0 && !seen.has(c) && !(amtAt[c] > 0)) { seen.add(c); c = par[c]; } return c >= 0 ? amtAt[c] : null; };
   const refRun = i => rows.find(x => { let c = wf.indexOf(x.r); const seen = new Set(); while (c > i && !seen.has(c)) { seen.add(c); c = par[c]; } return c === i; }) || (() => { let c = par[i]; const seen = new Set(); while (c >= 0 && !seen.has(c) && wf[c].prep) { seen.add(c); c = par[c]; } return c >= 0 ? runRow(wf[c]) : null; })() || rows[rows.length - 1];
   wf.forEach((o, i) => {
-    if (o.prep === 'manual') { const mg = manMg(o.man), v = rows.toAmt ? rows.toAmt(mg, refRun(i)) : null, last = prevAmt(i);
+    if (o.prep === 'manual') { const m = o.man || {}; if (!['name', 'resin', 'buffer', 'wash', 'elution', 'vol', 'conc', 'note'].some(q => hasTxt(m[q])) && !gelsFor(o).length) return;
+      const mg = manMg(o.man), v = rows.toAmt ? rows.toAmt(mg, refRun(i)) : null, last = prevAmt(i);
       list.push({man: o, mg, vol: numOr(o.man.vol, 0) || null, conc: numOr(o.man.conc, 0) || null, yld: v > 0 && rows.base > 0 ? 100*v/rows.base : null, stepY: v > 0 && last > 0 ? 100*v/last : null}); if (v > 0) amtAt[i] = v; return; }
     if (o.prep) return; const x = runRow(o); if (!x) return; list.push({run: x, k: rows.indexOf(x)});
     const a = rows.amtOf ? rows.amtOf(x) : null, bw = prep.on ? btwMg(x.r) : null, kp = bw && rows.toAmt ? rows.toAmt(bw.mg, x) : null;
@@ -14568,13 +14572,18 @@ function enterApp(){ $('#home').hidden = true; document.querySelector('.app').hi
 function resetWorkspace(){ rawFiles = []; runs = []; traces = []; gels = []; struct = null; ndSamples = []; assays = []; srcDiag = {}; uid = 1; ndUid = 1; prep = JSON.parse(JSON.stringify(PREP_DEF)); prep.on = true;
   QKEYS.forEach(k => { opt[k] = DEF[k]; }); customTagSeq = ''; cur = 'overlay'; marking = null; tagMode = ''; nextHidden.clear(); projUndo = null; undoStack.length = 0; clAll = false; clDoneOpen = false; tlHtml = ''; }
 const newPid = () => 'p-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-async function newProject(name, protein, include){
+async function newProject(name, protein, include, steps){
   const targetHomeFolder = MODE === 'home' && !homeShowArchive && homeCurFolder && homeCurFolder !== 'root' ? homeCurFolder : 'root';
   await leaveWorkspace(); resetWorkspace(); opt.targetName = String(protein || '').trim(); PROJ = mkProj(newPid(), name, Date.now());
   if (targetHomeFolder !== 'root') await assignProjectHomeFolder(PROJ.id, targetHomeFolder);
   initProjectDirectory(PROJ);
   prep.includeCloning = include === true || include === 'cloning'; CL();
-  MODE = 'proj'; enterApp(); applyProjUI(); renderList(); selectStep(CL().type === 'cloning' ? 'clone:setup' : 'construct'); await flushSave(true);
+  MODE = 'proj'; enterApp(); applyProjUI();
+  (Array.isArray(steps) ? steps : []).forEach(w => {
+    if (w === 'cleave') { prep.cleave = true; gels.forEach(g => { g._prepA = null; }); }
+    else if (typeof w === 'string' && w.startsWith('man:')) addMan(w.slice(4));
+  });
+  renderList(); selectStep(CL().type === 'cloning' ? 'clone:setup' : 'construct'); await flushSave(true);
 }
 let opening = 0;
 async function openStoredProject(id){
@@ -14596,7 +14605,10 @@ const npSw = on => { const b = $('#npCloning'); b.setAttribute('aria-checked', o
   $('#npCloningHint').textContent = on ? 'On: the project starts with the cloning workflow.' : 'Off: the project starts at the construct and expression steps.'; };
 $('#npCloning').addEventListener('click', () => npSw($('#npCloning').getAttribute('aria-checked') !== 'true'));
 $('#newProj').addEventListener('submit', e => { e.preventDefault(); const on = $('#npCloning').getAttribute('aria-checked') === 'true';
-  newProject($('#npName').value, $('#npProt').value, on); $('#npName').value = ''; $('#npProt').value = ''; npSw(false); });
+  const steps = [...document.querySelectorAll('#npSteps input[data-np-step]:checked')].map(el => el.dataset.npStep);
+  newProject($('#npName').value, $('#npProt').value, on, steps); $('#npName').value = ''; $('#npProt').value = ''; npSw(false);
+  document.querySelectorAll('#npSteps input[data-np-step]').forEach(el => { el.checked = false; });
+  if ($('#npSteps')) $('#npSteps').open = false; });
 function enterQuickFromHome(){
   MODE = 'quick'; enterApp();
   if (QUICK) { ({runs, traces, gels, struct, ndSamples, assays, prep} = QUICK); assays = Array.isArray(assays) ? assays : []; QKEYS.forEach(k => { opt[k] = QUICK.o[k]; }); customTagSeq = QUICK.customTagSeq || ''; cur = QUICK.cur; QUICK = null; }
