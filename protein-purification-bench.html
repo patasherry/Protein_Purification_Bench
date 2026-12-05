@@ -11916,7 +11916,10 @@ function hanesWoolfInit(pts){
   return [maxY*1.2, xs.length ? xs[xs.length >> 1] : 1];
 }
 /* Nonlinear kinetics regression via Levenberg-Marquardt (MM, Hill, Substrate Inhibition) with Hanes-Woolf init, SE, R2, RMSE, AICc */
+/* why a kinetics fit was refused, shown on the assay card in place of the fit (#2045) */
+const assayFitWhy = new WeakMap();
 function fitAssayKinetics(assayOrPoints, fitOpts){
+  if (assayOrPoints && typeof assayOrPoints === 'object' && !Array.isArray(assayOrPoints)) assayFitWhy.delete(assayOrPoints);
   let pts = [], cfg = Object.assign({}, ASSAY_FIT_DEF, fitOpts || {}), vUnit = String((fitOpts && fitOpts.vUnit) || '').trim(), sUnit = String((fitOpts && (fitOpts.sUnit || fitOpts.concUnit)) || '').trim();
   if (Array.isArray(assayOrPoints)) {
     pts = assayOrPoints.flatMap(p => {
@@ -11959,11 +11962,13 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
     });
   }
   const cleanPts = pts.filter(p => p && isFinite(p.x) && isFinite(p.y) && p.x >= 0);
+  /* plate readers export a falling signal (NADH consumed in a coupled assay) as negative slopes: when most rates are negative, fit their size and say so (#2045) */
+  let flipNote = ''; if (cleanPts.length && cleanPts.filter(q => q.y < 0).length > cleanPts.length/2) { cleanPts.forEach(q => { q.y = -q.y; }); flipNote = 'Rates are negative (signal falling, e.g. NADH consumed), so |rate| was fitted.'; }
   const modelName = cfg.model === 'hill' ? 'hill' : cfg.model === 'subInhib' ? 'subInhib' : 'mm';
   const pDim = modelName === 'mm' ? 2 : 3, n = cleanPts.length;
   const distinctS = new Set(cleanPts.map(q => q.x)).size;
   if (n < pDim || distinctS < pDim) return null;
-  const warn = n === pDim ? '0 degrees of freedom (exact interpolation; add substrate concentrations or replicates)' : '';
+  const warn = [n === pDim ? '0 degrees of freedom (exact interpolation; add substrate concentrations or replicates)' : '', flipNote].filter(Boolean).join(' ');
   let sdByX = null, medSd = null;
   if (cfg.weight === 'sd') {
     const grp = new Map();
@@ -12042,6 +12047,11 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
   let sstW = 0;
   for (let i = 0; i < n; i++) sstW += ws[i]*(cleanPts[i].y - yBarW)**2;
   const r2 = sstW > 0 ? 1 - ssrW/sstW : null, rmse = n > pDim ? Math.sqrt(rss/(n - pDim)) : null;
+  /* a Km far beyond the highest [S], or a fit worse than a flat line, is not a result: refuse it with the reason instead of printing it (#2045) */
+  if (!(bestP[1] <= 1e3*maxX) || (r2 != null && r2 < 0)) {
+    if (assayOrPoints && typeof assayOrPoints === 'object' && !Array.isArray(assayOrPoints)) assayFitWhy.set(assayOrPoints, `No fit: ${r2 != null && r2 < 0 ? `the curve fits worse than a flat line (R² ${fmt(r2, 2)})` : 'Km runs far beyond the highest substrate concentration'}. Check the sign and units of the rates, and that [S] reaches saturation.`);
+    return null;
+  }
   /* Burnham & Anderson (2002) weighted Gaussian log-likelihood AIC/AICc with k = p + 1 (parameters plus residual variance σ²) */
   const sumLogW = ws.reduce((s, w) => s + Math.log(w), 0), k = pDim + 1;
   const aic = ssrW > 0 ? n*Math.log(ssrW/n) - sumLogW + 2*k : null;
@@ -12189,8 +12199,8 @@ function parseAssayText(text, modeHint){
 }
 const assayProtoOpen = new Set(), assayBlankOpen = new Set();
 let activeAssayId = '';
-function fitSummaryHtml(f){
-  if (!f) return `<div class="assay-fit muted">Insufficient points for fit</div>`;
+function fitSummaryHtml(f, a){
+  if (!f) { const why = a && assayFitWhy.get(a); return why ? `<div class="assay-fit"><span class="af-warn warnc">${esc(why)}</span></div>` : `<div class="assay-fit muted">Insufficient points for fit</div>`; }
   const kLbl = f.model === 'hill' ? 'K₀.₅' : 'Km';
   return `<div class="assay-fit" data-model="${esc(f.model)}"><span class="af-vmax">Vmax ${fmt(f.Vmax, 4)}${f.seVmax != null ? ` ± ${fmt(f.seVmax, 4)}` : ''}</span> <span class="af-km">${kLbl} ${fmt(f.Km, 6)}${f.seKm != null ? ` ± ${fmt(f.seKm, 6)}` : ''}${f.sUnit ? ` ${concUnitTxt(f.sUnit)}` : ''}</span>` +
     (f.hillN != null ? ` <span class="af-hill">n ${fmt(f.hillN, 4)}${f.seHillN != null ? ` ± ${fmt(f.seHillN, 4)}` : ''}</span>` : '') +
@@ -12206,7 +12216,7 @@ function updateAssayLive(card, a){
   if (!card || !a) return;
   const c = assayCalc(a); if (!c) return;
   if (c.mode === 'kinetics') {
-    const fb = card.querySelector('.assay-fit-wrap'); if (fb) fb.innerHTML = fitSummaryHtml(c.fit);
+    const fb = card.querySelector('.assay-fit-wrap'); if (fb) fb.innerHTML = fitSummaryHtml(c.fit, a);
     c.entries.forEach(({rate: r}, i) => {
       const tr = card.querySelector(`tr[data-entry-idx="${i}"]`); if (!tr) return;
       const vEl = tr.querySelector('.ar-val'), sEl = tr.querySelector('.ar-sd');
@@ -12305,7 +12315,7 @@ function renderAssays(){
         `<label class="f">Weight<select data-af="weight"><option value="none"${fCfg.weight !== 'sd' ? ' selected' : ''}>Unweighted</option><option value="sd"${fCfg.weight === 'sd' ? ' selected' : ''}>1/SD²</option></select></label></div>`;
       const tbl = `<div class="tablewrap"><table class="assay-tbl"><tr><th>[S] (${esc(concUnitTxt(assayConcUnit(a)))})</th><th>Replicates</th><th>Unit</th><th>DF</th><th>Series</th><th>Rate</th><th>SD</th><th></th></tr>` +
         c.entries.map(({entry: e, rate: r}, ei) => `<tr data-entry-idx="${ei}"><td><input type="number" step="any" min="0" data-ek="conc" value="${esc(e.conc ?? '')}" aria-label="Substrate concentration"></td><td><input type="text" data-ek="rawVals" value="${esc(rawStr(e.rawVals))}" aria-label="Replicates"></td><td><input type="text" data-ek="rawUnit" value="${esc(e.rawUnit || 'dA/min')}" aria-label="Raw unit"></td><td><input type="number" step="any" min="0" data-ek="dil" value="${esc(e.dil ?? 1)}" aria-label="Dilution"></td><td><input type="text" data-ek="series" value="${esc(e.series || '')}" aria-label="Series"></td><td class="ar-val">${r ? (r.uPerMl != null ? `${fmt(r.uPerMl, 2)} U/mL` : `${fmt(r.rate, 2)} ${esc(r.rawUnit)}`) : 'n.d.'}</td><td class="ar-sd">${r && (r.sdUPerMl ?? r.sdRate) != null ? fmt(r.sdUPerMl ?? r.sdRate, 2) : ''}</td><td><button type="button" class="xbtn" data-entry-del="${ei}" aria-label="Remove row">×</button></td></tr>`).join('') + `</table></div>`;
-      return `<div class="assay-card" data-assay-id="${esc(a.id)}" data-assay-mode="kinetics">${headHtml}${dispHtml}${protoHtml}${blanksHtml}${fitCtrl}<div class="assay-fit-wrap">${fitSummaryHtml(c.fit)}</div>${tbl}<div class="btns"><button type="button" class="btn mini quiet" data-entry-add="${esc(a.id)}">+ Add row</button></div></div>`;
+      return `<div class="assay-card" data-assay-id="${esc(a.id)}" data-assay-mode="kinetics">${headHtml}${dispHtml}${protoHtml}${blanksHtml}${fitCtrl}<div class="assay-fit-wrap">${fitSummaryHtml(c.fit, a)}</div>${tbl}<div class="btns"><button type="button" class="btn mini quiet" data-entry-add="${esc(a.id)}">+ Add row</button></div></div>`;
     }
     if (c.mode === 'fractions') {
       const tbl = `<div class="tablewrap"><table class="assay-tbl"><tr><th>Fraction</th><th>Replicates</th><th>DF</th><th>Vol (mL)</th><th>Rate</th><th>SD</th><th></th></tr>` +
