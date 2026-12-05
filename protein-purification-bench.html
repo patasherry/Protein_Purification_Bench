@@ -6971,7 +6971,7 @@ function gbCassette(gb){
   const inRange = f => { if (!main.wrap) return f.a >= main.a - 3 && f.b <= main.b + 3; const s = modP(f.a - main.a), e = modP(f.b - main.a); return (s <= mLen + 3 || s >= gb.len - 3) && (e <= mLen + 3 || e >= gb.len - 3); };
   const inner = gb.feats.filter(f => f !== main && inRange(f) && modP(f.b - f.a) < 0.9*mLen).map(f => ({label: f.label, a: Math.floor((main.rev ? modP(main.b - f.b) : modP(f.a - main.a))/3) + 1, b: Math.ceil(((main.rev ? modP(main.b - f.a) : modP(f.b - main.a)) + 1)/3)}));
   /* a promoter named only by a sentence ("tac promoter for inducible expression of …") is cut to the words before "promoter", at most three (#2021) */
-  const promShort = l => { let t = String(l || ''); const pi = t.search(/\bpromoter\b/i); t = pi >= 0 ? t.slice(0, pi) : t.split(/\s+(?:for|of)\s+|,|;/)[0]; t = t.replace(/[\s_\\-]+$/, '').trim(); const w = t.split(/\s+/).filter(Boolean); return (w.length > 3 ? w.slice(-3) : w).join(' '); };
+  const promShort = l => { let t = String(l || ''); const pi = t.search(/promoter/i); t = pi >= 0 ? t.slice(0, pi) : t.split(/\s+(?:for|of)\s+|,|;/)[0]; t = t.replace(/[\s_\\-]+$/, '').trim(); const w = t.split(/\s+/).filter(Boolean); return (w.length > 3 ? w.slice(-3) : w).join(' '); };
   const promName = prom ? promShort(prom.label) || 'promoter' : '';
   return {main, tx: main.tx, prom: promName, lacO: !!lacO, rbs: !!rbs, term: !!term, res: [...new Set(res)], ori: [...new Set(ori)], inner};
 }
