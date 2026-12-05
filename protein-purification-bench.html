@@ -3737,7 +3737,7 @@ function buildAssaySVG(assay, ov){
   const titleH = !ov.nest && o.runTitle && assay.name ? fs*1.45 : 0;
   const numX = mode === 'kinetics' || (mode === 'fractions' && linkedRun && pts.some(q => q.x != null)) || (mode === 'profile' && pts.length > 1 && pts.every(q => q.x != null && isFinite(q.x)));
   const prot = assay.protocol || {};
-  const cUnit = (assay.entries && assay.entries[0] && assay.entries[0].concUnit) || (assay.kinetics && assay.kinetics.unit) || 'mM';
+  const cUnit = concUnitTxt(assayConcUnit(assay));
   const xlab = mode === 'kinetics' ? (prot.substrate && String(prot.substrate).length <= 18 ? `${prot.substrate} (${cUnit})` : `[S] (${cUnit})`)
     : mode === 'fractions' ? (linkedRun ? runXLabel(linkedRun) : 'Fraction')
     : mode === 'profile' ? ((assay.entries && assay.entries[0] && ({pH: 'pH', temp: 'Temperature (°C)', substrate: 'Substrate', additive: 'Condition'})[assay.entries[0].group]) || 'Condition')
@@ -7728,7 +7728,7 @@ function assayMethodsParts(lc, v){
     const entries = Array.isArray(a.entries) ? a.entries : [];
     const maxRep = Math.max(0, ...(entries.length ? entries.map(e => Array.isArray(e && e.rawVals) ? e.rawVals.length : 0) : [Array.isArray(a.replicates) ? a.replicates.length : 0]));
     const usesDa = entries.length ? entries.some(e => (e && e.rawUnit || 'dA/min') === 'dA/min') : (Array.isArray(a.replicates) && a.replicates.length && (!a.rawUnit || a.rawUnit === 'dA/min'));
-    const cUnit = (entries[0] && entries[0].concUnit) || (a.kinetics && a.kinetics.unit) || 'mM';
+    const cUnit = concUnitTxt(assayConcUnit(a));
     let subPart = '';
     if (mode === 'kinetics') {
       const concs = entries.map(e => assayNum(e && (e.conc ?? e.x))).filter(x => x != null && x >= 0).sort((x, y) => x - y);
@@ -11086,6 +11086,11 @@ function assayNormConcUnit(u){
   const s = String(u || '').trim().replace(/[µμ]/g, 'u').replace(/\s+/g, '');
   return /^M$/.test(s) ? 'M' : /^mM$/i.test(s) ? 'mM' : /^uM$/i.test(s) ? 'uM' : /^nM$/i.test(s) ? 'nM' : /^pM$/i.test(s) ? 'pM' : '';
 }
+/* the substrate concentration unit of a kinetics assay, and how it is written (#2042: µM data used to be reported as mM) */
+const assayConcUnit = a => (a && a.entries && a.entries[0] && a.entries[0].concUnit) || (a && a.kinetics && a.kinetics.unit) || 'mM';
+const concUnitTxt = u => String(u || 'mM').trim() || 'mM';
+/* a header such as "Substrate (uM)" or "[S] (µM)" names the unit; with none, mM as before */
+const concUnitFromHeader = h => { const m = String(h || '').match(/\(\s*([pnuµμm]?)M\s*\)/); return m ? ({'': 'M', m: 'mM', u: 'uM', 'µ': 'µM', 'μ': 'µM', n: 'nM', p: 'pM'})[m[1]] : null; };
 function assayExtractNum(item, assay){
   if (typeof item === 'number') return isFinite(item) ? item : null;
   if (typeof item === 'string') return numOr(item, null);
@@ -12053,7 +12058,7 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
   }
   return {model: modelName, Vmax: bestP[0], Km: bestP[1], hillN: modelName === 'hill' ? bestP[2] : null, Ki: modelName === 'subInhib' ? bestP[2] : null,
     seVmax: se[0], seKm: se[1], seHillN: modelName === 'hill' ? se[2] : null, seKi: modelName === 'subInhib' ? se[2] : null,
-    kcat, seKcat, kcatKm, seKcatKm, n, p: pDim, rss, wrss: ssrW, r2, rmse, aic, aicc, warn, predict: x => evalF(bestP, x)};
+    kcat, seKcat, kcatKm, seKcatKm, n, p: pDim, rss, wrss: ssrW, r2, rmse, aic, aicc, warn, sUnit: sUnit || 'mM', predict: x => evalF(bestP, x)};
 }
 function assayCalc(a){
   if (!a || typeof a !== 'object') return null;
@@ -12122,7 +12127,7 @@ function parseAssayText(text, modeHint){
   const cProtM = hasHeader ? col(/^(total\s*prot|prot.*mg|protein\s*\(mg\))/i) : -1;
   const cSd = hasHeader ? col(/^(sd|std|stdev|se|sem)$/i) : -1;
   const cUnit = hasHeader ? col(/^(unit|raw\s*unit|rate\s*unit)$/i) : -1;
-  const mode = modeHint || (cConc >= 0 ? 'kinetics' : cFrac >= 0 ? 'fractions' : cGroup >= 0 ? 'profile' : 'steps');
+  const mode = modeHint || (cConc >= 0 ? 'kinetics' : cFrac >= 0 ? 'fractions' : cGroup >= 0 ? 'profile' : 'steps'), sConcUnit = (cConc >= 0 && concUnitFromHeader(head[cConc])) || 'mM';
   const cLabel = mode === 'fractions' ? (cFrac >= 0 ? cFrac : cStep >= 0 ? cStep : 0)
     : mode === 'kinetics' ? (cConc >= 0 ? cConc : 0)
     : (cStep >= 0 ? cStep : cFrac >= 0 ? cFrac : 0);
@@ -12149,7 +12154,7 @@ function parseAssayText(text, modeHint){
       const series = cSeries >= 0 ? String(r[cSeries] || '').trim() : '';
       const key = `${conc}|${series}|${dil ?? ''}|${rawUnit}`;
       if (kinMap.has(key)) { kinMap.get(key).rawVals.push(...vals); }
-      else { const e = {conc, concUnit: 'mM', rawVals: vals, rawUnit, dil: dil ?? 1, series}; kinMap.set(key, e); entries.push(e); }
+      else { const e = {conc, concUnit: sConcUnit, rawVals: vals, rawUnit, dil: dil ?? 1, series}; kinMap.set(key, e); entries.push(e); }
       return;
     }
     if (mode === 'fractions') {
@@ -12183,7 +12188,7 @@ let activeAssayId = '';
 function fitSummaryHtml(f){
   if (!f) return `<div class="assay-fit muted">Insufficient points for fit</div>`;
   const kLbl = f.model === 'hill' ? 'K₀.₅' : 'Km';
-  return `<div class="assay-fit" data-model="${esc(f.model)}"><span class="af-vmax">Vmax ${fmt(f.Vmax, 4)}${f.seVmax != null ? ` ± ${fmt(f.seVmax, 4)}` : ''}</span> <span class="af-km">${kLbl} ${fmt(f.Km, 6)}${f.seKm != null ? ` ± ${fmt(f.seKm, 6)}` : ''}</span>` +
+  return `<div class="assay-fit" data-model="${esc(f.model)}"><span class="af-vmax">Vmax ${fmt(f.Vmax, 4)}${f.seVmax != null ? ` ± ${fmt(f.seVmax, 4)}` : ''}</span> <span class="af-km">${kLbl} ${fmt(f.Km, 6)}${f.seKm != null ? ` ± ${fmt(f.seKm, 6)}` : ''}${f.sUnit ? ` ${concUnitTxt(f.sUnit)}` : ''}</span>` +
     (f.hillN != null ? ` <span class="af-hill">n ${fmt(f.hillN, 4)}${f.seHillN != null ? ` ± ${fmt(f.seHillN, 4)}` : ''}</span>` : '') +
     (f.Ki != null ? ` <span class="af-ki">Ki ${fmt(f.Ki, 4)}${f.seKi != null ? ` ± ${fmt(f.seKi, 4)}` : ''}</span>` : '') +
     (f.kcat != null ? ` <span class="af-kcat">kcat ${fmt(f.kcat, 2)} s⁻¹</span>` : '') +
@@ -12291,9 +12296,10 @@ function renderAssays(){
       `<button type="button" class="xbtn" data-assay-del="${esc(a.id)}" aria-label="Delete assay">×</button></div>`;
     if (c.mode === 'kinetics') {
       const fitCtrl = `<div class="row"><label class="f">Model<select data-af="model"><option value="mm"${fCfg.model === 'mm' ? ' selected' : ''}>Michaelis-Menten</option><option value="hill"${fCfg.model === 'hill' ? ' selected' : ''}>Hill</option><option value="subInhib"${fCfg.model === 'subInhib' ? ' selected' : ''}>Substrate inhibition</option></select></label>` +
+        `<label class="f">[S] unit<select data-sunit="1" aria-label="Substrate concentration unit">${['M', 'mM', 'µM', 'nM', 'pM'].map(u => `<option value="${u}"${assayNormConcUnit(assayConcUnit(a)) === assayNormConcUnit(u) ? ' selected' : ''}>${u}</option>`).join('')}</select></label>` +
         `<label class="f">[E] (µM)<input type="number" step="any" min="0" data-af="enzConc_uM" value="${esc(fCfg.enzConc_uM ?? '')}"></label><label class="f">Sites<input type="number" step="any" min="1" data-af="activeSitesPerMol" value="${esc(fCfg.activeSitesPerMol ?? 1)}"></label>` +
         `<label class="f">Weight<select data-af="weight"><option value="none"${fCfg.weight !== 'sd' ? ' selected' : ''}>Unweighted</option><option value="sd"${fCfg.weight === 'sd' ? ' selected' : ''}>1/SD²</option></select></label></div>`;
-      const tbl = `<div class="tablewrap"><table class="assay-tbl"><tr><th>[S]</th><th>Replicates</th><th>Unit</th><th>DF</th><th>Series</th><th>Rate</th><th>SD</th><th></th></tr>` +
+      const tbl = `<div class="tablewrap"><table class="assay-tbl"><tr><th>[S] (${esc(concUnitTxt(assayConcUnit(a)))})</th><th>Replicates</th><th>Unit</th><th>DF</th><th>Series</th><th>Rate</th><th>SD</th><th></th></tr>` +
         c.entries.map(({entry: e, rate: r}, ei) => `<tr data-entry-idx="${ei}"><td><input type="number" step="any" min="0" data-ek="conc" value="${esc(e.conc ?? '')}" aria-label="Substrate concentration"></td><td><input type="text" data-ek="rawVals" value="${esc(rawStr(e.rawVals))}" aria-label="Replicates"></td><td><input type="text" data-ek="rawUnit" value="${esc(e.rawUnit || 'dA/min')}" aria-label="Raw unit"></td><td><input type="number" step="any" min="0" data-ek="dil" value="${esc(e.dil ?? 1)}" aria-label="Dilution"></td><td><input type="text" data-ek="series" value="${esc(e.series || '')}" aria-label="Series"></td><td class="ar-val">${r ? (r.uPerMl != null ? `${fmt(r.uPerMl, 2)} U/mL` : `${fmt(r.rate, 2)} ${esc(r.rawUnit)}`) : 'n.d.'}</td><td class="ar-sd">${r && (r.sdUPerMl ?? r.sdRate) != null ? fmt(r.sdUPerMl ?? r.sdRate, 2) : ''}</td><td><button type="button" class="xbtn" data-entry-del="${ei}" aria-label="Remove row">×</button></td></tr>`).join('') + `</table></div>`;
       return `<div class="assay-card" data-assay-id="${esc(a.id)}" data-assay-mode="kinetics">${headHtml}${dispHtml}${protoHtml}${blanksHtml}${fitCtrl}<div class="assay-fit-wrap">${fitSummaryHtml(c.fit)}</div>${tbl}<div class="btns"><button type="button" class="btn mini quiet" data-entry-add="${esc(a.id)}">+ Add row</button></div></div>`;
     }
@@ -12407,7 +12413,8 @@ $('#assayCalcList').addEventListener('change', e => {
   } else if (t.dataset.ak) {
     a[t.dataset.ak] = t.value;
     if (t.dataset.ak === 'mode') { a._modeTouched = true; a.display = Object.assign({}, ASSAY_DISPLAY_DEF, a.display || {}, {placement: t.value === 'fractions' ? 'track' : 'panel'}); }
-  } else if (t.dataset.af) a.fit[t.dataset.af] = t.value;
+  } else if (t.dataset.sunit) { (a.entries || []).forEach(en => { if (en) en.concUnit = t.value; }); if (a.kinetics) a.kinetics.unit = t.value; }
+  else if (t.dataset.af) a.fit[t.dataset.af] = t.value;
   else if (t.dataset.ek) {
     const row = t.closest('[data-entry-idx]'), ei = row ? +row.dataset.entryIdx : -1;
     if (ei >= 0 && a.entries[ei]) a.entries[ei][t.dataset.ek] = t.value;
@@ -12434,7 +12441,7 @@ $('#assayCalcList').addEventListener('click', e => {
   const addE = e.target.closest('[data-entry-add]');
   if (addE) {
     const a = assays.find(x => x.id === addE.dataset.entryAdd); if (!a) return;
-    if (a.mode === 'kinetics') a.entries.push({conc: null, concUnit: 'mM', rawVals: [], rawUnit: 'dA/min', dil: 1, series: ''});
+    if (a.mode === 'kinetics') a.entries.push({conc: null, concUnit: assayConcUnit(a), rawVals: [], rawUnit: 'dA/min', dil: 1, series: ''});
     else if (a.mode === 'fractions') a.entries.push({fracLabel: '', rawVals: [], dil: 1, volMl: null, excluded: false});
     else if (a.mode === 'profile') a.entries.push({group: 'pH', xLabel: '', xNum: null, series: '', rawVals: [], rawSd: null});
     else a.entries.push({stepRef: '', name: `Step ${a.entries.length + 1}`, rawVals: [], rawUnit: 'dA/min', dil: 1, volMl: null, protMgMl: null, protSource: 'auto'});
