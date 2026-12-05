@@ -2447,7 +2447,7 @@ function parseText(text, fname){
   const isHeader = fs => fs.length >= 2 && fs.length <= ncol + 1 && fs.filter(f => f && isNaN(toNum(f,dc))).length >= Math.min(2, fs.length);
   let names = null, above = null, j = run.start - 1;
   for (; j >= Math.max(0, run.start-4); j--) { if (!lines[j].trim()) continue; const fs = splitFields(lines[j], d).map(clean); if (isHeader(fs)) { names = fs; break; } }
-  if (names) for (let k = j-1; k >= Math.max(0, j-2); k--) { if (!lines[k].trim()) continue; const fs = splitFields(lines[k], d).map(clean); if (fs.length === names.length && fs.some(f => f && isNaN(toNum(f,dc)))) above = fs; break; }
+  if (names) for (let k = j-1; k >= Math.max(0, j-2); k--) { if (!lines[k].trim()) continue; const fs = splitFields(lines[k], d).map(clean); /* a two-row header has names only: a key-value line such as "Intensity Multiplier,0.001" is metadata, not part of the axis titles (#2016) */ if (fs.length === names.length && fs.some(f => f) && fs.every(f => !f || isNaN(toNum(f,dc)))) above = fs; break; }
   if (above) { let carry = ''; names = names.map((n,c) => { if (above[c]) carry = above[c]; return carry && carry !== n ? carry + ' ' + n : n; }); }
   const cols = []; for (let c=0;c<ncol;c++) cols.push((names && names[c]) || ('Column ' + (c+1)));
   let xc = 0, yc = 1;
