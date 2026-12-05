@@ -7561,7 +7561,13 @@ function guessFrac(r){ const segs = fracSegments(r, uvOf(r).xs[uvOf(r).xs.length
   if (segs.length < 3) return '';
   const med = segs[segs.length >> 1], min = segs[0], max = segs[segs.length - 1];
   if (max - min <= 0.1 * med) return `${fmtAuto(med)} ${xUnit(r)}`;
-  return `${fmtAuto(min)} to ${fmtAuto(max)} ${xUnit(r)}`; }
+  /* a fraction cut short where the method changed size is smaller than every size that repeats: leave it out of the range, so one 0.12 mL
+     stub does not make "0.12 to 0.75 mL" (#2053) */
+  const cnt = new Map(); segs.forEach(w => { const k = +w.toPrecision(2); cnt.set(k, (cnt.get(k) || 0) + 1); });
+  const rep = [...cnt].filter(([, n]) => n >= 2).map(([k]) => k), r0 = rep.length ? Math.min(...rep) : null, kept = r0 != null ? segs.filter(w => +w.toPrecision(2) >= r0) : segs;
+  const lo = kept[0], hi = kept[kept.length - 1];
+  if (hi - lo <= 0.1 * med) return `${fmtAuto(lo)} ${xUnit(r)}`;
+  return `${fmtAuto(lo)} to ${fmtAuto(hi)} ${xUnit(r)}`; }
 /* each field: what the user typed, else what the file says */
 function runCond(r){
   const v = k => String(r[k] == null ? (k === 'mPh' && r.mPH != null ? r.mPH : (k === 'mBufA' && r.bufA != null ? r.bufA : (k === 'mBufB' && r.bufB != null ? r.bufB : (k === 'mCol' && r.col != null ? r.col : '')))) : r[k]).trim(), au = {mCol: guessColumn(r), mCV: (c => c ? String(+(+c).toPrecision(3)) : '')(guessCV(r)), mFlow: r.flowAuto ? fmt(r.flowAuto, r.flowAuto < 1 ? 2 : 1) : '', mTemp: '', mGrad: guessGradient(r), mFrac: guessFrac(r), mPh: ''};
