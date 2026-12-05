@@ -13399,6 +13399,8 @@ async function importAsProject(rawData, fname){
 /* ---------- projects: a project per purification, saved with the page (db + assets) or in this browser ---------- */
 let PROJ = null, MODE = 'quick', curStep = 'construct';
 const STORE = {mode: 'pending', db: null, assets: null, uid: null, idb: null, ready: null};
+/* projects deleted from a Home card, still recoverable with Undo: id -> timer (#2056) */
+const pendingProjDel = new Map();
 function idbOpen(){ return new Promise((res, rej) => { if (!window.indexedDB) return rej(new Error('no idb')); const q = indexedDB.open('hfb-projects', 2);
   q.onupgradeneeded = () => {
     if (!q.result.objectStoreNames.contains('projects')) q.result.createObjectStore('projects', {keyPath: 'id'});
@@ -13977,7 +13979,7 @@ function paintHome(){
   const upBtn = $('#homeGoUp'); if (upBtn) upBtn.disabled = !homeShowArchive && homeCurFolder === 'root';
   const restBtn = $('#homeRestore'), archBtn = $('#homeArchive');
   if (restBtn) restBtn.hidden = !homeShowArchive;
-  if (archBtn) archBtn.setAttribute('aria-pressed', homeShowArchive ? 'true' : 'false');
+  if (archBtn) { archBtn.setAttribute('aria-pressed', homeShowArchive ? 'true' : 'false'); archBtn.textContent = homeShowArchive ? 'Back to projects' : 'Archive'; }
   const destHint = $('#npDestHint');
   if (destHint) {
     if (!homeShowArchive && homeCurFolder !== 'root') {
@@ -14097,7 +14099,7 @@ async function renderHome(){
     : 'This view cannot keep projects. Open a project, then choose Export project to save your work.';
   let list = []; try { list = await storeList(); } catch (e) { if (my === homeSeq && el) el.innerHTML = '<p class="empty-p">Could not load your projects. Reload the page to try again.</p>'; return; }
   if (my !== homeSeq) return;
-  homeProjects = list;
+  homeProjects = list.filter(x => !pendingProjDel.has(x.id));
   paintHome();
 }
 function homeOpenFolder(fid){
@@ -14264,7 +14266,9 @@ $('#projList').addEventListener('click', async e => {
   }
   const del = e.target.closest('[data-pdel]');
   if (del) { e.stopPropagation(); const id = del.dataset.pdel; if (delArm !== id || Date.now() - delAt < 600) { if (delArm !== id) { delArm = id; delAt = Date.now(); } del.textContent = 'Delete? Click again'; setTimeout(() => { if (delArm === id) { delArm = ''; renderHome(); } }, 4000); return; }
-    delArm = ''; try { await storeDelete(id); toast('Project deleted'); } catch (err) { toast('Could not delete the project'); } renderHome(); return; }
+    /* the record is kept until the Undo toast has had its time, then deleted for good (#2056) */
+    delArm = ''; const tm = setTimeout(async () => { pendingProjDel.delete(id); try { await storeDelete(id); } catch (err) { toast('Could not delete the project'); } renderHome(); }, 15000);
+    pendingProjDel.set(id, tm); toast('Project deleted', {label: 'Undo', fn: () => { clearTimeout(pendingProjDel.get(id)); pendingProjDel.delete(id); renderHome(); }}); renderHome(); return; }
   const fop = e.target.closest('[data-fopen]');
   if (fop) { e.stopPropagation(); homeOpenFolder(fop.dataset.fopen); return; }
   const fc = e.target.closest('[data-fid]');
