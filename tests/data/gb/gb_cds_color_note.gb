@@ -1,0 +1,12 @@
+LOCUS       pCOLOR                 300 bp    DNA     circular SYN 01-JAN-2025
+DEFINITION  Synthetic vector, CDS named only by a SnapGene colour note (#2020).
+FEATURES             Location/Qualifiers
+     CDS             101..193
+                     /note="color: #993366"
+ORIGIN
+        1 gctaaagaca attacataac atacacgtca gcacgaaact tgttggccca gtgtgaatcg
+       61 cttaagggtt aagtaagtgt gacgcatacg cctttacttg atgaaaaccg cgtatattgc
+      121 gaaacagcgt cagattagct ttgtgaaaag cgattttagc cgtcagctgg aagaacgtct
+      181 gggcctgatt taactgctgt gtccacccca tcggactggc atttttatta cactcagaaa
+      241 cagaactcgg gtaattttga caggtcacgc agaggcgcgc cctcctgaag tgcgtggaca
+//
