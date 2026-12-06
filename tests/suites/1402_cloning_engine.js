@@ -471,7 +471,9 @@ const {open, H, suite, fs, path, DATA} = require('../lib/harness');
       };
 
       // Switch keyboard handling (click/Space/Enter without submitting form)
-      T.check('switch/labelled-and-no-radios', await sw.count() === 1 && await p.locator('#newProj input[type=radio]').count() === 0 && (await sw.innerText()).trim() === 'Include Cloning' && await sw.getAttribute('role') === 'switch');
+      /* the switch is labelled Cloning and sits in the Choose steps menu (Patrick, 2026-12-06); older copies showed it on the form */
+      if (!(await sw.isVisible()) && await p.locator('#npSteps > summary').count()) { await p.click('#npSteps > summary'); await h.wait(150); }
+      T.check('switch/labelled-and-no-radios', await sw.count() === 1 && await p.locator('#newProj input[type=radio]').count() === 0 && (await sw.innerText()).trim() === 'Cloning' && await sw.getAttribute('role') === 'switch');
       await sw.click(); await h.wait(100);
       await sw.focus(); await p.keyboard.press('Space'); await h.wait(100);
       T.check('switch/space-toggles-off', await sw.getAttribute('aria-checked') === 'false');
