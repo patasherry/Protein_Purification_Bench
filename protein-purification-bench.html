@@ -890,7 +890,7 @@ button,input,select,textarea{font-family:inherit}
 <section class="home" id="home" hidden aria-labelledby="homeTitle">
   <div class="home-intro">
     <h2 id="homeTitle">Purification Projects</h2>
-    <p>Scientific workspace for protein purification data, chromatography, and gel figures.</p>
+    <p>Chromatograms, gels, yields and Methods text for each purification.</p>
     <p class="hint app-version" id="appVersion"></p>
   </div>
   <form class="newproj" id="newProj" autocomplete="off">
@@ -978,7 +978,7 @@ button,input,select,textarea{font-family:inherit}
   <p class="home-where" id="homeWhere"></p>
   <div class="home-alt">
     <button class="btn" id="homeImport" type="button">Open project (.json)</button>
-    <button class="btn" id="homeQuick" type="button">Make a quick figure with example data</button><button class="btn" id="homeExample" type="button" title="A full purification project with invented data: construct, expression, three runs, a gel and NanoDrop readings">Open an example project</button>
+    <button class="btn" id="homeQuick" type="button" title="A quick figure from example data or your own files, without a project">Try example data</button><button class="btn" id="homeExample" type="button" title="A full purification project with invented data: construct, expression, three runs, a gel and NanoDrop readings">Example project</button>
   </div>
 </section>
 
@@ -14113,7 +14113,7 @@ function paintHome(){
   if (!el) return;
   const {visFolders, visProjs} = homeVisItems(projs);
   if (!visFolders.length && !visProjs.length) {
-    el.innerHTML = `<p class="empty-p">${homeShowArchive ? 'No archived folders or projects.' : homeSearchTerm ? 'No folders or projects match your search.' : (!projs.length && !HOME_ORG.folders.length) ? 'No projects yet. Start one above when you transform your construct, or click New Folder to create folders.' : 'This folder is empty. Drag projects here, use Move on selected projects, or click New Folder or New Project.'}</p>`;
+    el.innerHTML = `<p class="empty-p">${homeShowArchive ? 'No archived folders or projects.' : homeSearchTerm ? 'No folders or projects match your search.' : (!projs.length && !HOME_ORG.folders.length) ? 'No projects yet. Name one above and click Start project.' : 'Empty folder. Drag projects here, or select some and click Move.'}</p>`;
     return;
   }
   const headerHtml = HOME_ORG.view === 'list'
@@ -14171,9 +14171,9 @@ async function renderHome(){
   await storeInit();
   await ensureHomeOrg();
   if (my !== homeSeq) return;
-  $('#homeWhere').textContent = STORE.mode === 'cloud' ? 'Projects are saved with this page, so they open wherever you are signed in. Run data and gel images are uploaded with them, and only people you share the page with can open it.'
-    : STORE.mode === 'local' ? 'Projects are saved in this browser. Open a project, then choose Export project to move one to another computer or keep a copy.'
-    : 'This view cannot keep projects. Open a project, then choose Export project to save your work.';
+  $('#homeWhere').textContent = STORE.mode === 'cloud' ? 'Saved with this page, run data and gel images included. Only people you share the page with can open them.'
+    : STORE.mode === 'local' ? 'Saved in this browser. Open a project, then choose Export project to back it up or move it.'
+    : 'This view cannot save projects. Open a project, then choose Export project to keep your work.';
   let list = []; try { list = await storeList(); } catch (e) { if (my === homeSeq && el) el.innerHTML = '<p class="empty-p">Could not load your projects. Reload the page to try again.</p>'; return; }
   if (my !== homeSeq) return;
   homeProjects = list.filter(x => !pendingProjDel.has(x.id));
@@ -18101,7 +18101,7 @@ async function openExampleProject(){
   renderList(); syncControls(); render(); selectStep('figure'); await flushSave(true);
   { const tb = $('#toast'); if (tb) tb.replaceChildren(); }
   if (innerWidth < 700) { const pp = $('#paper'); if (pp) pp.scrollIntoView({block: 'start'}); }
-  toast('Example project opened. Every value in it is invented, so look round, change anything, or delete it from All projects.');
+  toast('Example project opened. Every value is invented, so change anything or delete it from All projects.');
 }
 
 if (location.hash === '#selftest') window.__PPB = window.__HFB = {DET, opt, gels, gelBands, detectBands, laneProfile, autoLadder, autoCrop, applyAutoCrop, laneTrack, gridTrack, fracIdx, shadeSet, laneTarget, suggestPool, runs: () => runs, calib, getG: () => G, tags: g => g.tags, tagOf, processGel, autoContrast, render, curGel: () => curGel(), LADDERS, NKAT_PER_U, assays: () => assays, assayResolveProtein, assayCalcRate, assayCalcSpecific, assayCalcTable, fitKineticsLM, assayComputeAll, peakMass, peakMasses, estimatePeakMass, estimatePeakMasses};
