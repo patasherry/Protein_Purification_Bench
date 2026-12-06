@@ -8,7 +8,7 @@ Double-click `protein-purification-bench.html` to open it in any web browser (or
 
 ### 1. Quick figure from one chromatogram
 
-Click **"Quick figure"** on the home screen. Drop a CSV, TSV, TXT, or UNICORN 7 `.zip` file from the ÄKTA or HPLC (or paste two columns from Excel). Drag across the chart to integrate a peak, or click **"Detect peaks"** under Peak integration. Copy the SVG or save a PNG at journal column widths.
+Click **"Try example data"** on the home screen. Drop a CSV, TSV, TXT, or UNICORN 7 `.zip` file from the ÄKTA or HPLC (or paste two columns from Excel). Drag across the chart to integrate a peak, or click **"Detect peaks"** under Peak integration. Copy the SVG or save a PNG at journal column widths.
 
 To look around everything the app does before using your own files, click **"Example project"** on the home screen. It opens a full purification project built from invented data: a His6-SUMO construct, expression and lysis, IMAC, SUMO protease cleavage, reverse IMAC and size exclusion runs, one SDS-PAGE gel whose lanes are those fractions, NanoDrop readings and the final sample, with the workflow figure, summary and Methods text filled in. It is saved like any project, so change anything, or delete it from **All projects**.
 

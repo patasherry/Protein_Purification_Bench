@@ -976,7 +976,7 @@ button,input,select,textarea{font-family:inherit}
   <p class="home-where" id="homeWhere"></p>
   <div class="home-alt">
     <button class="btn" id="homeImport" type="button">Open project (.json)</button>
-    <button class="btn" id="homeQuick" type="button" title="A figure from your own files or example data, without a project">Quick figure</button><button class="btn" id="homeExample" type="button" title="A full purification project with invented data: construct, expression, three runs, a gel and NanoDrop readings">Example project</button>
+    <button class="btn" id="homeQuick" type="button" title="A quick figure from example data or your own files, without a project">Try example data</button><button class="btn" id="homeExample" type="button" title="A full purification project with invented data: construct, expression, three runs, a gel and NanoDrop readings">Example project</button>
   </div>
 </section>
 
@@ -18092,7 +18092,7 @@ async function openExampleProject(){
   renderList(); syncControls(); render(); selectStep('figure'); await flushSave(true);
   { const tb = $('#toast'); if (tb) tb.replaceChildren(); }
   if (innerWidth < 700) { const pp = $('#paper'); if (pp) pp.scrollIntoView({block: 'start'}); }
-  toast('Example project: every value is invented. Change anything, or delete it from All projects.');
+  toast('Example project opened. Every value is invented, so change anything or delete it from All projects.');
 }
 
 if (location.hash === '#selftest') window.__PPB = window.__HFB = {DET, opt, gels, gelBands, detectBands, laneProfile, autoLadder, autoCrop, applyAutoCrop, laneTrack, gridTrack, fracIdx, shadeSet, laneTarget, suggestPool, runs: () => runs, calib, getG: () => G, tags: g => g.tags, tagOf, processGel, autoContrast, render, curGel: () => curGel(), LADDERS, NKAT_PER_U, assays: () => assays, assayResolveProtein, assayCalcRate, assayCalcSpecific, assayCalcTable, fitKineticsLM, assayComputeAll, peakMass, peakMasses, estimatePeakMass, estimatePeakMasses};
