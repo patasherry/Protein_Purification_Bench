@@ -611,6 +611,7 @@ input[list]::-webkit-calendar-picker-indicator{display:none!important}
 #pdbCode::placeholder{text-transform:none}
 details.koff #knownList,details.koff #knownList + .btns{opacity:.5}
 #pdbCode{text-transform:uppercase;letter-spacing:.04em}
+#pdbLoad{display:flex;gap:6px;min-width:0} #pdbLoad .joined{flex:1}
 .ndlist{display:grid;border:1px solid var(--line);border-radius:var(--r);background:var(--field);overflow:hidden}
 .ndg + .ndg{border-top:1px solid var(--line2)}
 .ndg-h{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 8px;align-items:center;padding:8px 10px;background:var(--soft)}
@@ -1051,7 +1052,7 @@ button,input,select,textarea{font-family:inherit}
       </div>
       <p class="hint warnc" id="epsWarn" hidden></p>
       <p class="subhead">3D structure (optional)</p>
-      <label class="f" title="3D structure (optional): load a PDB entry or .cif/.pdb file">PDB entry<span class="joined"><input type="text" id="pdbCode" maxlength="4" placeholder="e.g. 3PFN" autocomplete="off" spellcheck="false" aria-label="PDB code"><button type="button" class="btn" id="pdbGet">Load</button></span></label>
+      <label class="f" title="3D structure (optional): load a PDB entry or predicted model file">PDB entry or predicted model<span id="pdbLoad"><span class="joined"><input type="text" id="pdbCode" maxlength="4" placeholder="e.g. 3PFN" autocomplete="off" spellcheck="false" aria-label="PDB code"><button type="button" class="btn" id="pdbGet">Load</button></span><button type="button" class="btn" id="pdbFileBtn">Load structure file</button></span></label>
       <input type="file" id="pdbFile" accept=".cif,.mmcif,.pdb,.ent" hidden>
       <p class="hint" id="pdbStatus"></p>
       <div class="tagseg" id="protView" style="grid-template-columns:1fr 1fr" role="group" aria-label="Figure view" hidden><button type="button" class="tagbtn" data-pview="construct" aria-pressed="false">Construct diagram</button><button type="button" class="tagbtn" data-pview="struct" aria-pressed="true">3D structure</button></div>
@@ -1060,7 +1061,7 @@ button,input,select,textarea{font-family:inherit}
       <label class="f" id="protEntWrap" hidden>Chain to use for the sequence<select id="protEnt"></select></label>
       <p class="hint" id="auInfo"></p>
       <p class="hint">Mass is the average mass of the chain. pI uses the Bjellqvist pK values, the same as ExPASy ProtParam. A280 of a 1 mg/mL solution assumes all cysteines reduced (5500 per Trp, 1490 per Tyr). The asymmetric unit mass adds every entity in the deposited model except water.</p>
-      <p class="hint">If this view cannot reach the PDB, download the entry's .cif file from rcsb.org and drop it here or anywhere on the page.</p>
+      <p class="hint">Load a PDB entry or a predicted model from AlphaFold DB, ColabFold, or AlphaFold 3 as a .cif or .pdb file. You can also drop a structure file anywhere on the page.</p>
     </section>
 
 
@@ -10368,6 +10369,7 @@ async function loadPdb(raw){
 }
 async function loadStructFile(f){ try { setStruct(parseStructure(await f.text(), f.name)); pdbStatus(''); } catch (e) { toast(`Could not read a structure from ${f.name}`); } }
 $('#pdbGet').addEventListener('click', () => loadPdb($('#pdbCode').value));
+$('#pdbFileBtn').addEventListener('click', () => $('#pdbFile').click());
 $('#pdbCode').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); loadPdb(e.target.value); } });
 $('#pdbStatus').addEventListener('click', e => { if (e.target.id === 'pdbPick') $('#pdbFile').click(); });
 $('#pdbFile').addEventListener('change', e => { const f = e.target.files[0]; e.target.value = ''; if (f) loadStructFile(f); });

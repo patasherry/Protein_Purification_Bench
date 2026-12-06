@@ -104,8 +104,23 @@ const inspectExportSvg = (p, svg) => svg ? p.evaluate(raw => {
     const tcInitVis = (await p.locator('#projTitleCard').count()) > 0 && await p.locator('#projTitleCard').isVisible();
     T.check('title_card.hidden_without_structure', !tcInitVis, 'title card should be hidden before loading structure');
 
-    /* 2. Load synthetic 2-chain mmCIF via #pdbFile on Construct step */
+    /* 2. The visible file control opens the existing structure picker and names predicted-model sources. */
     await h.step('construct');
+    const fileButton = p.locator('#pdbFileBtn');
+    const structureControls = await p.evaluate(() => {
+      const button = document.querySelector('#pdbFileBtn');
+      const label = button && button.closest('label');
+      const hints = [...document.querySelectorAll('#protPanel .hint')].map(el => el.innerText.replace(/\s+/g, ' ').trim());
+      return {visible: !!(button && button.offsetParent), label: label ? label.innerText.replace(/\s+/g, ' ').trim() : '', hint: hints.find(t => /AlphaFold DB/.test(t)) || ''};
+    });
+    T.check('structure_file_control.visible_and_predicted_models_named', !!(structureControls.visible && /PDB entry or predicted model/.test(structureControls.label) && /AlphaFold DB, ColabFold, or AlphaFold 3/.test(structureControls.hint)), JSON.stringify(structureControls));
+    const [chooser] = await Promise.all([
+      p.waitForEvent('filechooser'),
+      fileButton.click()
+    ]);
+    T.check('structure_file_control.opens_existing_picker', await chooser.element().evaluate(el => el.id === 'pdbFile'), await chooser.element().evaluate(el => el.id));
+
+    /* Load synthetic 2-chain mmCIF via the existing #pdbFile input. */
     await p.setInputFiles('#pdbFile', cifPath);
     await h.wait(500);
 
