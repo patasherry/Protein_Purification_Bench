@@ -14,7 +14,10 @@ const SEL = {panel: '#panel', gelFile: '#gelFile', layout: k => `label[for="wf-$
 /* conc was 1500 until 2026-11-13. The settings search bar (#panelSearch, added in #1213) sits above every step and costs 42 px.
    Every other step had the room. Concentrate had 23 px, so it read 1519 with nothing new on the step itself (#1417).
    1545 is the old budget plus that bar, so anything further added to this step still trips it. */
-const BUDGET = {1400: {construct: 2480, transform: 1760, expr: 2300, lysis: 1700, imac: 2300, conc: 1600, sec: 2300, final: 1900, figure: 1700},
+/* construct (1400) was 2480 until 2026-12-05. #2125 lets Construct be skipped like Transformation, Expression and Lysis, which gives
+   its step sheet the same Skip this step row they already have (border, padding and one button: 29 px, read 2509 on CI). 2520 is the
+   measured height plus 11 px, so anything further added to this step still trips it. The 390 budget had the room. */
+const BUDGET = {1400: {construct: 2520, transform: 1760, expr: 2300, lysis: 1700, imac: 2300, conc: 1600, sec: 2300, final: 1900, figure: 1700},
                  390: {construct: 2400, transform: 1700, expr: 2300, lysis: 1700, imac: 2300, conc: 1500, sec: 2300, final: 1900, figure: 1700}};
 const OPT_HEADINGS = ['Window', 'Processing', 'Axes', 'Figure style', 'Peak integration', 'Size exclusion (SEC)', 'Peak labels'];
 const shotName = (w, step, theme) => path.join(SHOTS, `${w}_${step}${theme === 'dark' ? '_dark' : ''}.png`);
