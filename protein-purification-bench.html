@@ -901,7 +901,7 @@ button,input,select,textarea{font-family:inherit}
     <div class="np-type" id="npType"><button type="button" id="npCloning" class="tgl" role="switch" aria-checked="false"><span class="tgl-t" aria-hidden="true"></span>Include Cloning</button><span class="hint" id="npCloningHint">Off: the project starts at the construct and expression steps.</span><span class="hint" id="npDestHint" hidden></span></div>
     <details class="np-steps" id="npSteps"><summary>Choose steps <span class="hint" id="npStepsHint">All steps</span></summary>
       <div class="np-steps-g" role="group" aria-label="Steps this project starts with"><label><input type="checkbox" id="npSt-construct" data-npstep="construct" checked>Construct</label><label><input type="checkbox" id="npSt-transform" data-npstep="transform" checked>Transformation</label><label><input type="checkbox" id="npSt-expr" data-npstep="expr" checked>Expression</label><label><input type="checkbox" id="npSt-lysis" data-npstep="lysis" checked>Lysis</label></div>
-      <p class="hint">A step left unticked starts skipped: it is left out of the figure and methods, and <b>Include this step</b> on its sheet brings it back.</p></details>
+      <p class="hint">A step left unticked starts skipped: it is left out of the figure and methods, and <b>Include this step</b> on its sheet brings it back. Your choice is kept for the next new project. <button type="button" class="linkbtn" id="npStepsReset">Reset to all steps</button></p></details>
   </form>
   <div class="home-org" id="homeOrg">
     <div class="home-toolbar" id="homeToolbar" role="toolbar" aria-label="Project organization">
@@ -2062,7 +2062,7 @@ if (!(window.claude && typeof window.claude.use === 'function')) { try { const m
   m.content = "connect-src 'self' blob: data: https://files.rcsb.org; img-src 'self' data: blob:; object-src 'none'; base-uri 'none'; form-action 'none'";
   document.head.appendChild(m); } catch (e) {} }
 const $ = s => document.querySelector(s);
-const DEF = {pdbCode:'', protSeq:'', protSrc:'', tagSeq:'', tagPos:'N', mode:'overlay', stack:60, flip:false, xmin:'', xmax:'', ymin:'', ymax:'',
+const DEF = {npSkip:[], npClone:false, pdbCode:'', protSeq:'', protSrc:'', tagSeq:'', tagPos:'N', mode:'overlay', stack:60, flip:false, xmin:'', xmax:'', ymin:'', ymax:'',
   baseline:'none', smooth:0, normalize:false,
   showPeaks:true, peakRot:false, peakDec:2, prom:5, peakColor:'trace', peakMax:8,
   xlabel:'Retention time (min)', ylabel:'Absorbance (mAU)', showY:true, frame:false, ticksOut:true,
@@ -13397,9 +13397,11 @@ let projUndo = null, failedGels = []; const isApp = a => a === 'HPLC Figure Benc
 function cleanProject(d){ const m = migrateProject(d); Object.assign(d, m); return m._skipped || 0; }
 function hydrateProjectOpt(dopt, inPrepSwitch){
   if (dopt) {
+    /* the remembered Choose steps of the new-project form (#2127) belong to this browser, not to the project being opened */
+    const myNp = {npSkip: Array.isArray(opt.npSkip) ? opt.npSkip.slice() : [], npClone: !!opt.npClone};
     const myCals = secCals().slice(), myKnown = Array.isArray(opt.known) ? opt.known.slice() : null, myQ = Array.isArray(opt.myQuick) ? opt.myQuick.slice() : [], myQDel = Array.isArray(opt.myQuickDel) ? opt.myQuickDel.slice() : [], myPW = opt.panelW, myPH = opt.panelHidden;
     Object.assign(opt, JSON.parse(JSON.stringify(DEF)), clonePlain(dopt));
-    opt.panelW = clampPanelW(myPW); opt.panelHidden = !!myPH;
+    opt.panelW = clampPanelW(myPW); opt.panelHidden = !!myPH; Object.assign(opt, myNp);
     { const pq = Array.isArray(opt.myQuick) ? opt.myQuick : [], del = new Set([...(myQDel || []), ...(Array.isArray(opt.myQuickDel) ? opt.myQuickDel : [])]); opt.myQuickDel = [...del]; opt.myQuick = myQ.concat(pq.filter(q => !myQ.some(m => m.id === q.id))).filter(q => !del.has(q.id)); }
     const pc = secCals(); opt.secCals = pc.concat(myCals.filter(c => !pc.some(x => x.id === c.id)));
     opt.known = mergeKnown(myKnown, dopt.known); tidyLists(); tidyOpt(dopt, true);
@@ -14610,8 +14612,13 @@ $('#npCloning').addEventListener('click', () => npSw($('#npCloning').getAttribut
 const npBoxes = () => [...document.querySelectorAll('#npSteps [data-npstep]')];
 const npStepsHint = () => { const off = npBoxes().filter(b => !b.checked).map(b => PREP_NAME[b.dataset.npstep]); $('#npStepsHint').textContent = off.length ? `Leaving out ${off.join(', ')}` : 'All steps'; };
 $('#npSteps').addEventListener('change', npStepsHint);
+/* the last choice is the next project's default (#2127): kept in opt (npSkip, npClone), so it survives a reload */
+const npSet = (skip, clone) => { const sk = Array.isArray(skip) ? skip : []; npBoxes().forEach(b => { b.checked = !sk.includes(b.dataset.npstep); }); npSw(!!clone); npStepsHint(); };
+$('#npStepsReset').addEventListener('click', () => { opt.npSkip = []; saveOpt(); npSet([], $('#npCloning').getAttribute('aria-checked') === 'true'); });
+npSet(opt.npSkip, opt.npClone);
 $('#newProj').addEventListener('submit', e => { e.preventDefault(); const on = $('#npCloning').getAttribute('aria-checked') === 'true', skip = npBoxes().filter(b => !b.checked).map(b => b.dataset.npstep);
-  newProject($('#npName').value, $('#npProt').value, on, skip); $('#npName').value = ''; $('#npProt').value = ''; npSw(false); npBoxes().forEach(b => { b.checked = true; }); npStepsHint(); });
+  opt.npSkip = skip; opt.npClone = on; saveOpt();
+  newProject($('#npName').value, $('#npProt').value, on, skip); $('#npName').value = ''; $('#npProt').value = ''; npSet(skip, on); });
 function enterQuickFromHome(){
   MODE = 'quick'; enterApp();
   if (QUICK) { ({runs, traces, gels, struct, ndSamples, assays, prep} = QUICK); assays = Array.isArray(assays) ? assays : []; QKEYS.forEach(k => { opt[k] = QUICK.o[k]; }); customTagSeq = QUICK.customTagSeq || ''; cur = QUICK.cur; QUICK = null; }
