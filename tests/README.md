@@ -69,6 +69,7 @@ After running tests, read the output of `node failures.js`, not the full logs.
 | `1647_project_directory.js` | Project Directory | Project directory, preparations, file explorer, and attachments management. |
 | `1661`–`1666_*_subcategories.js` | Panel Subcategories | Collapsible subcategory organization across construct/protein, upstream steps, run cards, SDS-PAGE/agarose gels, and workflow summary panels. |
 | `1673_home_folders.js` | Home Folders | Home screen folder organization, filtering, and project grouping. |
+| `2080_step_picker.js` | Step Picker | Choosing which upstream steps a project uses: skipping Construct, Transformation, Expression or Lysis leaves its panel and Methods text out without changing any number. |
 
 ## Usability Scopes (`tests/ux/`)
 
