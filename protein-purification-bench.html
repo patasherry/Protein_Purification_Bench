@@ -6732,6 +6732,8 @@ const hasTxt = v => String(v == null ? '' : v).trim() !== '';
 const TR_KEYS = ['trPlasmid', 'trMethod', 'trSel', 'trCol', 'trStock'], EXPR_KEYS = ['strain', 'medium', 'cultureL', 'od', 'inducer', 'temp', 'time', 'pellet', 'exStarter', 'exHarvest', 'exStore'], LYS_KEYS = ['lysMethod', 'lysBuffer', 'clarify', 'lysVol', 'lysAdd', 'lysSet'], FIN_KEYS = ['finConc', 'finVol', 'finRatio', 'finBuffer', 'store', 'qcPurity', 'qcMass', 'qcActivity'];
 /* the steps before the first column, as stand-ins for runs so the workflow lays them out the same way */
 const skipped = k => !!(prep.skip && prep.skip[k]);
+/* the upstream steps that can be skipped (left out of the figure and methods, nothing deleted); Construct joined them in #2125 */
+const SKIPPABLE = ['construct', 'transform', 'expr', 'lysis'];
 /* a dragged upstream panel's offset (SVG units), kept in prep.wfOff[k] */
 const wfPos = k => { const o = (prep.wfOff || {})[k] || {}; return {wfDx: numOr(o.dx, 0), wfDy: numOr(o.dy, 0)}; };
 const hasWfStruct = () => !!(struct && Array.isArray(struct.chains) && struct.chains.length && prep.structPanel);
@@ -6744,7 +6746,7 @@ function prepSteps(){
   const lanes = id => gels.some(g => lanesFor(g, id).length), ks = [];
   /* with only a protein sequence, nothing is added until the user enters a plasmid, conditions, or expression lanes */
   const engaged = !!prep.gb || hasTxt(prep.name) || hasTxt(prep.backbone) || TR_KEYS.concat(EXPR_KEYS, LYS_KEYS).some(k => hasTxt(prep[k])) || lanes('expr') || lanes('lysis');
-  if (prep.construct && engaged && (prep.gb || cleanSeq(opt.protSeq))) ks.push('construct');
+  if (prep.construct && !skipped('construct') && engaged && (prep.gb || cleanSeq(opt.protSeq))) ks.push('construct');
   if (prep.transform && !skipped('transform') && (TR_KEYS.some(k => hasTxt(prep[k])) || hasTxt(prep.strain) || !!(prep.stepMeta && prep.stepMeta.transform && prep.stepMeta.transform.date))) ks.push('transform');
   if (prep.expr && !skipped('expr') && (EXPR_KEYS.some(k => hasTxt(prep[k])) || lanes('expr'))) ks.push('expr');
   if (prep.lysis && !skipped('lysis') && (LYS_KEYS.some(k => hasTxt(prep[k])) || lanes('lysis'))) ks.push('lysis');
@@ -7641,7 +7643,7 @@ function methodsText(){
   const lc = t => !t ? t : /^[A-Z][A-Z0-9]|^[A-Z][a-z]+[A-Z]/.test(t) ? t : t.replace(/^./, c => c.toLowerCase());
   const art = t => /^[aeiouäÄ]/i.test(t) || /^[FHLMNRSX][A-Z0-9]/.test(t) ? 'an' : 'a', deg = t => unitIf(t, '°C'), hrs = t => unitIf(t, 'h');
   const steps = runs.filter(r => r.inWf), pre = prepSteps(), letterOf = r => opt.wfLetters ? String.fromCharCode(65 + pre.concat(wfFigList()).indexOf(r)) : '';
-  if (cm && prep.on && (prep.gb || hasTxt(prep.name) || EXPR_KEYS.some(k => hasTxt(prep[k])))) P.push(`${cm.tn} (${fmt(cm.mTag, 1)} kDa)${cm.name ? ` was encoded in ${cm.name}${cm.backbone ? `, a ${cm.backbone} derivative` : ''}${cm.res.length ? ` carrying ${cm.res.join(' and ')} resistance` : ''}` : ''}.${cm.cut ? ` A ${cm.cut.name} site separates the tag from ${cm.pn} (${fmt(cm.mProt, 1)} kDa, ${cm.protSeq.length} residues after cleavage).` : ''}`);
+  if (cm && prep.on && !skipped('construct') && (prep.gb || hasTxt(prep.name) || EXPR_KEYS.some(k => hasTxt(prep[k])))) P.push(`${cm.tn} (${fmt(cm.mTag, 1)} kDa)${cm.name ? ` was encoded in ${cm.name}${cm.backbone ? `, a ${cm.backbone} derivative` : ''}${cm.res.length ? ` carrying ${cm.res.join(' and ')} resistance` : ''}` : ''}.${cm.cut ? ` A ${cm.cut.name} site separates the tag from ${cm.pn} (${fmt(cm.mProt, 1)} kDa, ${cm.protSeq.length} residues after cleavage).` : ''}`);
   { const clm = clMethodsText(); if (clm) P.push(clm); }
   if (PROJ && prep.on && !skipped('transform') && !['trPlasmid', 'trMethod', 'trSel', 'trCol', 'trStock'].some(k => hasTxt(prep[k]))) P.push('Transformation: [not entered].');
   if (PROJ && prep.on && !skipped('expr') && !EXPR_KEYS.some(k => hasTxt(prep[k]))) P.push('Expression: [not entered].');
@@ -17328,7 +17330,7 @@ function stepList(){
   const trWarn = trc.length ? `${trc.length} panel title${trc.length === 1 ? '' : 's'} cut off` : '';
   /* name what is missing, at most four on the row so it stays short; the full list is in the tooltip */
   L.push({k: 'figure', t: 'Figure and methods', done: hasWf && !gaps && !trWarn, warn: trWarn, gn: gn.length ? `Missing: ${gn.length > 4 ? `${gn.slice(0, 3).join(', ')} and ${gn.length - 3} more` : gn.join(', ')}` : '', gt: [trWarn, gn.length ? `Still to fill in: ${gn.join(', ')}` : ''].filter(Boolean).join(' · '), s: gaps ? `${gaps} detail${gaps === 1 ? '' : 's'} still needed for Methods text${trWarn ? ` (${trWarn})` : ''}` : trWarn || (hasWf ? 'Workflow figure, summary, methods text' : 'Builds after you add a purification step.')});
-  L.forEach(x => { if (['transform', 'expr', 'lysis'].includes(x.k) && skipped(x.k)) Object.assign(x, {done: false, warn: '', skip: true, s: 'Skipped, left out of the figure and methods'}); });
+  L.forEach(x => { if (SKIPPABLE.includes(x.k) && skipped(x.k)) Object.assign(x, {done: false, warn: '', skip: true, s: 'Skipped, left out of the figure and methods'}); });
   return L;
 }
 const STEP_LANE = k => k === 'expr' || k === 'lysis' || k === 'cleave' ? k : k.startsWith('run:') || k.startsWith('man:') ? k.slice(4) : null;
@@ -17396,7 +17398,7 @@ function renderStepSheet(L){
   const canMove = (it && (kind === 'man' || !it.prep)) || bi >= 0, up = kind === 'btw' ? bi > 0 : canMove && (kind === 'man' ? wi > 0 : wcol.indexOf(rr) > 0), dn = kind === 'btw' ? bi >= 0 && bi < wcol.length - 1 : canMove && (kind === 'man' ? wi < L2.length - 1 : wcol.indexOf(rr) < wcol.length - 1);
   const rmT = {run: 'Remove this column', man: 'Remove this step', cleave: 'Remove cleavage', btw: 'Remove this step'}[kind];
   const ah = onGel ? '' : (canMove ? `<button type="button" class="btn" data-move="-1"${up ? '' : ' disabled'}>Move up</button><button type="button" class="btn" data-move="1"${dn ? '' : ' disabled'}>Move down</button>` : '')
-    + (['transform', 'expr', 'lysis'].includes(kind) ? `<span class="sp"></span><button type="button" class="btn quiet" data-skip="1">${skipped(kind) ? 'Include this step' : 'Skip this step'}</button>` : '')
+    + (SKIPPABLE.includes(kind) ? `<span class="sp"></span><button type="button" class="btn quiet" data-skip="1">${skipped(kind) ? 'Include this step' : 'Skip this step'}</button>` : '')
     + (rmT ? `<span class="sp"></span><button type="button" class="btn danger${rmArm === k ? ' armed' : ''}" data-remove="1">${rmArm === k ? 'Remove? Click again' : rmT}</button>` : '');
   const ae = $('#ssActs'); if (ae._h !== ah) { ae._h = ah; ae.innerHTML = ah; } ae.hidden = !ah;
   renderQuick(onGel || (clStg && clStg.skip) ? '' : kind);
