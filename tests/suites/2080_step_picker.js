@@ -1,6 +1,7 @@
 // 2080 step picker (#2124): choosing which upstream steps a project uses. Part 1 (#2125): Construct can be skipped like
 // Transformation, Expression and Lysis, which leaves its panel and Methods sentence out while the sequence is still used.
-// Part 2 (#2126): Choose steps on the new-project form starts unticked steps skipped. UI and DOM only.
+// Part 2 (#2126): Choose steps on the new-project form starts unticked steps skipped.
+// Part 3 (#2127): the last choice is the next project's default, across a reload; the example project ignores it. UI and DOM only.
 const {open, H, suite, src} = require('../lib/harness');
 
 (async () => {
@@ -75,6 +76,40 @@ const {open, H, suite, src} = require('../lib/harness');
     const tl2 = await h.timeline();
     T.check('all_ticked_skips_nothing', has && !tl2.some(x => x.s === SKIP_TXT) && (await p.$eval('#tl li.cur [data-step]', e => e.dataset.step)) === 'construct', tl2.filter(x => x.s === SKIP_TXT).map(x => x.k).join(','));
     T.check('choose_steps_all_no_errors', !errs.length, errs.join(' | '));
+    await close();
+  });
+
+  await T.t('choose_steps_remembered', async () => {
+    const {p, errs, close} = await open(), h = H(p);
+    const toHome = async () => { if (!(await p.isVisible('#npName'))) { await p.click('#homeBtn'); } await p.waitForSelector('#npName', {state: 'visible', timeout: 8000}); };
+    const boxes = () => p.$$eval('#npSteps [data-npstep]', bs => Object.fromEntries(bs.map(b => [b.dataset.npstep, b.checked]))).catch(() => ({}));
+    const has = await chooseSteps(p, ['construct']);
+    await h.newProject('Step picker remembered 1');
+    await toHome(); await p.reload(); await h.wait(900); await toHome();
+    const b1 = await boxes(), hint = has ? (await p.textContent('#npStepsHint')).trim() : '';
+    T.check('choice_kept_after_reload', has && b1.construct === false && b1.transform === true && b1.expr === true && b1.lysis === true && hint === 'Leaving out Construct', `${JSON.stringify(b1)} hint "${hint}"`);
+    await h.newProject('Step picker remembered 2');
+    const r2 = await row(h, 'construct');
+    T.check('next_project_uses_kept_choice', has && r2.s === SKIP_TXT, `construct "${r2.s}"`);
+
+    await toHome(); await p.click('#homeExample');
+    await p.waitForFunction(() => document.body.classList.contains('proj') && !!document.querySelector('#tl [data-step="construct"]'), null, {timeout: 20000});
+    await h.wait(400);
+    const rx = await row(h, 'construct');
+    T.check('example_project_ignores_kept_choice', has && !!rx.s && rx.s !== SKIP_TXT, `example construct "${rx.s}"`);
+
+    await toHome(); const rb = await p.$('#npStepsReset');
+    if (rb) { if (!(await p.$eval('#npSteps', e => e.open))) await p.click('#npSteps > summary'); await rb.click(); await h.wait(150); }
+    await p.reload(); await h.wait(900); await toHome();
+    const b2 = await boxes();
+    T.check('reset_to_all_steps_is_kept', !!rb && Object.keys(b2).length === 4 && Object.values(b2).every(Boolean), JSON.stringify(b2));
+    /* a project saved while Construct was left out keeps that in its own settings; opening it must not bring the old choice back */
+    await p.locator('[data-pid]', {hasText: 'Step picker remembered 1'}).first().click();
+    await p.waitForFunction(() => document.body.classList.contains('proj') && !!document.querySelector('#tl .tl-i'), null, {timeout: 15000}); await h.wait(600);
+    await toHome(); await p.reload(); await h.wait(900); await toHome();
+    const b3 = await boxes();
+    T.check('opening_a_project_keeps_the_latest_choice', !!rb && Object.keys(b3).length === 4 && Object.values(b3).every(Boolean), JSON.stringify(b3));
+    T.check('remembered_no_errors', !errs.length, errs.join(' | '));
     await close();
   });
 
