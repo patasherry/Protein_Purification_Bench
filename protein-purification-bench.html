@@ -170,7 +170,7 @@ body{background:var(--bg);color:var(--ink);font:14px/1.45 "Instrument Sans",syst
 .home-where{margin:0;color:var(--muted);font-size:12.5px}
 .home-alt{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
 .projbar{display:flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;flex:1 1 260px}
-.projbar .pb-sep{color:var(--line2);font-size:18px} .projbar .pb-lab{color:var(--muted);font-size:12.5px;white-space:nowrap}
+.projbar .pb-sep{color:var(--line2);font-size:18px} .projbar.own-line > .pb-sep:first-child{display:none} .projbar .pb-lab{color:var(--muted);font-size:12.5px;white-space:nowrap}
 .proj-settings{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
 .proj-settings summary{cursor:pointer;white-space:nowrap;color:var(--muted);min-height:24px;padding-block:3px;line-height:18px}
 .proj-settings-body{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;max-width:100%} .projname-pair,.projtheme-pair{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%} .projtheme-pair .seg label{padding:3px 8px;min-height:24px;font-size:12px}
@@ -14617,6 +14617,11 @@ function applyProjUI(){
   $('#stepsPanel').hidden = !inP; $('#stepSheet').hidden = !inP; $('#stepFoot').hidden = !inP;
   if (inP) { const n = $('#projName'); if (n !== document.activeElement) n.value = PROJ.name; syncCloneType(); clHtml = ''; clPickTpl = false; renderProjDirBar(); } document.body.classList.toggle('proj', inP); renderRaw();
 }
+/* the project bar opens with a "/" after the app name; when the bar wraps under the name (a phone, a narrow window) that
+   slash would start a line on its own, so it is hidden while the bar sits on a line of its own */
+{ const bar = $('#projBar'), hd = bar.closest('header'), h1 = hd.querySelector('h1');
+  const chk = () => { if (bar.hidden) return; const own = bar.getBoundingClientRect().top >= h1.getBoundingClientRect().bottom - 1; if (bar.classList.contains('own-line') !== own) bar.classList.toggle('own-line', own); };
+  addEventListener('resize', chk); if (window.ResizeObserver) new ResizeObserver(chk).observe(hd); new MutationObserver(chk).observe(bar, {attributes: true, attributeFilter: ['hidden']}); }
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && PROJ) { writePending(); flushSave(); } });
 
 /* ---------- projects: directory, folders, preparations, explorer and file attachments ---------- */
