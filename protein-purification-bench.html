@@ -532,7 +532,7 @@ label.f.condmissing>input{border-color:var(--warn)}
 .methods[open]{display:grid;gap:6px}
 .methods textarea{width:100%;box-sizing:border-box;font:inherit;font-size:12px;line-height:1.45;resize:vertical}
 .cardopts input.tiny{width:4.2em;padding:2px 5px;font-size:12px;margin-left:4px;min-height:24px}
-.cardopts input[data-k="path"]{width:7.5em}
+.cardopts input[data-k="path"]{width:9em}
 .nextbar{display:flex;flex-wrap:nowrap;align-items:center;justify-content:space-between;gap:6px 10px;font-size:13px;color:var(--ink);background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:6px 6px 6px 12px}
 .nextbar .btns{align-items:center;gap:4px}
 .xclose{font:inherit;font-size:16px;line-height:1;width:26px;height:26px;border:0;border-radius:6px;background:transparent;color:var(--muted);cursor:pointer}
@@ -992,7 +992,7 @@ button,input,select,textarea{font-family:inherit}
       <p class="hint ss-what" id="ssWhat"></p>
       <div class="ss-quick" id="ssQuick" hidden></div>
       <div class="ss-gels" id="ssGels"></div>
-      <div class="ss-from" id="ssFromBox" hidden><p class="subhead">Parallel branch (optional)</p><label class="f">Comes from<select id="ssFrom"></select></label><label class="f">Which fraction or pool<input type="text" id="ssFromNote" placeholder="For example Fractions B5–B8"></label></div>
+      <div class="ss-from" id="ssFromBox" hidden><p class="subhead">Parallel branch (optional)</p><label class="f">Comes from<select id="ssFrom"></select></label><label class="f">Which fraction or pool<input type="text" id="ssFromNote" placeholder="e.g. B5–B8"></label></div>
     </section>
     <section class="grp stepfoot" id="stepFoot" hidden>
       <label class="f">Notebook notes<textarea id="ssNotes" rows="2" placeholder="Anything to remember about this step"></textarea></label>
@@ -8298,7 +8298,7 @@ const runFolds = new WeakMap(), traceFolds = new WeakMap(), MORE_COND_KEYS = ['m
       ${segs.length ? '' : '<!--'}<label class="f">Pooled fractions<span class="joined"><input type="text" id="sh${r.id}" data-k="shade" value="${esc(r.shade)}" placeholder="${isPlate(r) ? 'e.g. E6-F9, plate 2: #2A1' : 'e.g. T3-T6'}"${isPlate(r) ? ' title="Plate 1 wells by name (E6-F9). Another plate with # and its number: #2A1-#2A6"' : ''}><button type="button" class="btn" data-act="suggest" title="Pick the fractions under the main peak. You can edit the result.">Suggest fractions</button></span></label>${segs.length ? '' : '-->'}
       ${segs.length && r.inWf ? (pr0 => (ms => ms.src !== 'card' ? (pr0 && pr0.measured ? `<p class="hint">${sig2(pr0.mg)} mg after concentrating (${fmt(pr0.conc, 2)} mg/mL × ${fmtAuto(pr0.measVol)} mL, from ${fmt(pr0.vol, 1)} ${xUnit(r)}; edit on Concentrated step).</p>` : '') : `<div class="row"><label class="f" title="Your NanoDrop reading. If you concentrated the pool first, this is the reading of the concentrated protein">NanoDrop (mg/mL)<input type="number" step="any" min="0" id="pc${r.id}" data-k="poolConc" value="${esc(ms.src === 'card' || (ms.src === 'btw' && !ms.nd) ? ms.c : '')}" placeholder="${ms.nd ? `${fmt(ms.nd.m, 2)}, from NanoDrop file` : 'mg/mL'}"></label><label class="f" title="The volume the reading was taken in. After concentrating, the volume left in the concentrator. Empty means the pool volume from the fractions">Volume after concentrating (mL)<input type="number" step="any" min="0" id="pv${r.id}" data-k="poolFinalVol" value="${esc((ms.src === 'card' || ms.src === 'btw') && ms.v > 0 ? ms.v : '')}" placeholder="${pr0 && xUnit(r) === 'mL' && pr0.vol > 0 ? `not concentrated: ${fmt(pr0.vol, 1)}` : 'pool volume'}"></label></div>${pr0 && pr0.measured ? `<p class="hint">Measured ${sig2(pr0.mg)} mg (${fmtAuto(pr0.conc)} mg/mL × ${fmtAuto(pr0.measVol)} mL${pr0.concentrated ? `, from ${fmt(pr0.vol, 1)} ${xUnit(r)}` : ''})${pr0.mgArea > 0 ? `, ${fmt(100*pr0.mg/pr0.mgArea, 0)}% of ${sig2(pr0.mgArea)} mg UV area` : ''} — pooled peaks scaled to match.${pr0.src === 'nd' ? ' (Final NanoDrop)' : ''}</p>` : ''}`)(poolMeas(r)))(poolRows(r)) : ''}
       ${uvSel}
-      ${segs.length > 12 ? `<div class="row"><label class="f">Show<select id="cr${r.id}" data-k="crop" title="Crop the chromatogram to the fractions that matter. A window dragged on the plot still wins"><option value="">All fractions</option><option value="peaks"${r.crop === 'peaks' ? ' selected' : ''}>Fractions around the peaks</option><option value="pool"${r.crop === 'pool' ? ' selected' : ''}>Fractions around the pool</option></select></label>${secAxField}</div>` : secAxField}
+      ${segs.length > 12 ? `<div class="row"><label class="f">Show<select id="cr${r.id}" data-k="crop" title="Crop the chromatogram to the fractions that matter. A window dragged on the plot still wins"><option value="">All fractions</option><option value="peaks"${r.crop === 'peaks' ? ' selected' : ''}>Near peaks</option><option value="pool"${r.crop === 'pool' ? ' selected' : ''}>Near pool</option></select></label>${secAxField}</div>` : secAxField}
       <div class="cardopts">
         ${PROJ ? '' : wfOpt}${secOpt}${hasDual260 ? `<label class="eye" title="Draw the 260 nm curve as a 0.65 pt dashed secondary trace while keeping the primary UV curve on 280 nm for Beer–Lambert mass"><input type="checkbox" id="s260${r.id}" data-k="show260" ${r.show260 ? 'checked' : ''}>Overlay 260 nm</label>` : ''}
         <label class="eye" title="UV flow cell path of the instrument this run was on (ÄKTA usually 2 mm, HPLC often 10 mm). Used for mg from the A280 area">UV path (mm)<input type="number" step="any" min="0.1" id="up${r.id}" data-k="path" value="${esc(r.path ?? '')}" placeholder="assumed: ${esc(String(effPathMm()))}" class="tiny autoval" title="Not in the file. ÄKTA monitors are usually 2 mm, HPLC flow cells often 10 mm"></label>
@@ -17413,7 +17413,7 @@ function wfFromCycle(selfId, candId){ if (!candId) return false; const L = wfFig
   return false; }
 function syncFrom(k){ const box = $('#ssFromBox'), o = k && ['run', 'man', 'btw'].includes(k.split(':')[0]) ? wfStepObj(k) : null; if (!o) { box.hidden = true; return; }
   const id = wfStepId(k), raw = wfFigListRaw(), i = raw.findIndex(x => x.id === id); box.hidden = i < 1; if (box.hidden) return;
-  const sel = $('#ssFrom'), oh = '<option value="">The step before (default)</option>' + raw.slice(0, i).map(x => `<option value="${esc(x.id)}">${esc(stepTitle(x))}</option>`).join('');
+  const sel = $('#ssFrom'), oh = '<option value="">Previous step</option>' + raw.slice(0, i).map(x => `<option value="${esc(x.id)}">${esc(stepTitle(x))}</option>`).join('');
   if (sel._h !== oh) { sel._h = oh; sel.innerHTML = oh; }
   const cur = wfFromOf(raw[i]); sel.value = raw.slice(0, i).some(x => x.id === cur) ? cur : '';
   const ni = $('#ssFromNote'); if (ni !== document.activeElement) ni.value = o.wfFromNote || ''; }
