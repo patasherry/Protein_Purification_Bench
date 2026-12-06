@@ -2,7 +2,8 @@
 // Transformation, Expression and Lysis, which leaves its panel and Methods sentence out while the sequence is still used.
 // Part 2 (#2126): Choose steps on the new-project form starts unticked steps skipped.
 // Part 3 (#2127): the last choice is the next project's default, across a reload; the example project ignores it.
-// Part 4 (#2128): purification steps without a chromatogram, and protease cleavage, can be added from the form. UI and DOM only.
+// Part 4 (#2128): purification steps without a chromatogram, and protease cleavage, can be added from the form.
+// Part 5 (#2129): Steps in this project changes which upstream steps are included, in step with each step's own button. UI and DOM only.
 const {open, H, suite, src} = require('../lib/harness');
 
 (async () => {
@@ -135,6 +136,32 @@ const {open, H, suite, src} = require('../lib/harness');
     const after = has ? await p.$$eval('#npSteps [data-npadd]', bs => bs.every(b => !b.checked)) : false;
     T.check('add_boxes_cleared_after_start', after);
     T.check('adds_no_errors', !errs.length, errs.join(' | '));
+    await close();
+  });
+
+  await T.t('steps_in_this_project', async () => {
+    const {p, errs, close} = await open(), h = H(p);
+    await h.newProject('Step picker in project');
+    const menu = await p.$('#stepsPick'), box = k => p.$(`#stepsPick [data-pickstep="${k}"]`);
+    const openMenu = async () => { if (menu && (await p.$('#stepsPickBtn')) && !(await p.isVisible('#stepsPick'))) { await p.click('#stepsPickBtn'); await h.wait(150); } };
+    const closed = menu ? !(await p.isVisible('#stepsPick')) : false;
+    await openMenu();
+    const vis = !!menu && await p.isVisible('#stepsPick [data-pickstep="lysis"]');
+    const all = vis ? await p.$$eval('#stepsPick [data-pickstep]', bs => bs.length === 4 && bs.every(b => b.checked)) : false;
+    /* closed until asked for, and opening it does not fold the Steps section */
+    T.check('steps_menu_in_project', closed && vis && all && (await p.getAttribute('#stepsPickBtn', 'aria-expanded')) === 'true' && !(await p.$eval('#stepsPanel', e => e.classList.contains('collapsed'))));
+    if (vis) { await (await box('lysis')).click(); await h.wait(400); }
+    T.check('menu_untick_skips_step', vis && (await row(h, 'lysis')).s === SKIP_TXT, `lysis "${(await row(h, 'lysis')).s}"`);
+    await openMenu();
+    T.check('menu_shows_skipped_step_unticked', vis && !(await (await box('lysis')).isChecked()) && (await (await box('expr')).isChecked()));
+    /* the step's own button and the menu stay in step */
+    await h.step('lysis'); const sb = await skipBtn(p), lbl = sb ? (await sb.textContent()).trim() : '';
+    T.check('step_button_agrees_with_menu', vis && lbl === 'Include this step', `button "${lbl}"`);
+    if (sb && lbl === 'Include this step') { await sb.click(); await h.wait(400); }
+    T.check('step_button_reticks_menu', vis && (await (await box('lysis')).isChecked()) && (await row(h, 'lysis')).s !== SKIP_TXT, `lysis "${(await row(h, 'lysis')).s}"`);
+    if (vis) { await openMenu(); await (await box('construct')).click(); await h.wait(400); await (await box('construct')).click(); await h.wait(400); }
+    T.check('menu_tick_includes_again', vis && (await row(h, 'construct')).s !== SKIP_TXT && (await (await box('construct')).isChecked()), `construct "${(await row(h, 'construct')).s}"`);
+    T.check('steps_menu_no_errors', !errs.length, errs.join(' | '));
     await close();
   });
 
