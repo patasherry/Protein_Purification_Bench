@@ -901,7 +901,8 @@ button,input,select,textarea{font-family:inherit}
     <div class="np-type" id="npType"><button type="button" id="npCloning" class="tgl" role="switch" aria-checked="false"><span class="tgl-t" aria-hidden="true"></span>Include Cloning</button><span class="hint" id="npCloningHint">Off: the project starts at the construct and expression steps.</span><span class="hint" id="npDestHint" hidden></span></div>
     <details class="np-steps" id="npSteps"><summary>Choose steps <span class="hint" id="npStepsHint">All steps</span></summary>
       <div class="np-steps-g" role="group" aria-label="Steps this project starts with"><label><input type="checkbox" id="npSt-construct" data-npstep="construct" checked>Construct</label><label><input type="checkbox" id="npSt-transform" data-npstep="transform" checked>Transformation</label><label><input type="checkbox" id="npSt-expr" data-npstep="expr" checked>Expression</label><label><input type="checkbox" id="npSt-lysis" data-npstep="lysis" checked>Lysis</label></div>
-      <p class="hint">A step left unticked starts skipped: it is left out of the figure and methods, and <b>Include this step</b> on its sheet brings it back. Your choice is kept for the next new project. <button type="button" class="linkbtn" id="npStepsReset">Reset to all steps</button></p></details>
+      <div class="np-steps-g" role="group" aria-label="Purification steps to add now (optional)"><span class="hint">Add now (optional):</span><label><input type="checkbox" id="npAdd-column" data-npadd="man:column">Gravity or spin column</label><label><input type="checkbox" id="npAdd-batch" data-npadd="man:batch">Batch binding</label><label><input type="checkbox" id="npAdd-precip" data-npadd="man:precip">Precipitation</label><label><input type="checkbox" id="npAdd-cleave" data-npadd="cleave">Protease cleavage</label></div>
+      <p class="hint">A step left unticked starts skipped: it is left out of the figure and methods, and <b>Include this step</b> on its sheet brings it back. Your choice is kept for the next new project. Steps added now are the same as steps added later with <b>Add a step</b>, in the order shown, and protease cleavage appears after the first column you load. <button type="button" class="linkbtn" id="npStepsReset">Reset to all steps</button></p></details>
   </form>
   <div class="home-org" id="homeOrg">
     <div class="home-toolbar" id="homeToolbar" role="toolbar" aria-label="Project organization">
@@ -14580,13 +14581,15 @@ function resetWorkspace(){ rawFiles = []; runs = []; traces = []; gels = []; str
   QKEYS.forEach(k => { opt[k] = DEF[k]; }); customTagSeq = ''; cur = 'overlay'; marking = null; tagMode = ''; nextHidden.clear(); projUndo = null; undoStack.length = 0; clAll = false; clDoneOpen = false; tlHtml = ''; }
 const newPid = () => 'p-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 /* skip: the upstream steps to start skipped (#2126), from Choose steps. None skipped writes no prep.skip, as before */
-async function newProject(name, protein, include, skip){
+/* adds: purification steps to add at the start (#2128), 'man:<kind>' or 'cleave', exactly as Add a step would add them */
+async function newProject(name, protein, include, skip, adds){
   const targetHomeFolder = MODE === 'home' && !homeShowArchive && homeCurFolder && homeCurFolder !== 'root' ? homeCurFolder : 'root';
   await leaveWorkspace(); resetWorkspace(); opt.targetName = String(protein || '').trim(); PROJ = mkProj(newPid(), name, Date.now());
   if (targetHomeFolder !== 'root') await assignProjectHomeFolder(PROJ.id, targetHomeFolder);
   initProjectDirectory(PROJ);
   prep.includeCloning = include === true || include === 'cloning'; CL();
   const sk = [].concat(skip || []).filter(k => SKIPPABLE.includes(k)); if (sk.length) prep.skip = Object.fromEntries(sk.map(k => [k, true]));
+  const ad = [].concat(adds || []); ad.forEach(w => { if (w === 'cleave') prep.cleave = true; else if (/^man:/.test(w) && MAN_KINDS[w.slice(4)]) pushMan(w.slice(4)); });
   MODE = 'proj'; enterApp(); applyProjUI(); renderList(); selectStep(CL().type === 'cloning' ? 'clone:setup' : (stepList().find(x => !x.skip && !x.add) || {k: 'construct'}).k); await flushSave(true);
 }
 let opening = 0;
@@ -14610,15 +14613,17 @@ const npSw = on => { const b = $('#npCloning'); b.setAttribute('aria-checked', o
 $('#npCloning').addEventListener('click', () => npSw($('#npCloning').getAttribute('aria-checked') !== 'true'));
 /* Choose steps (#2126): an unticked box starts that step skipped */
 const npBoxes = () => [...document.querySelectorAll('#npSteps [data-npstep]')];
-const npStepsHint = () => { const off = npBoxes().filter(b => !b.checked).map(b => PREP_NAME[b.dataset.npstep]); $('#npStepsHint').textContent = off.length ? `Leaving out ${off.join(', ')}` : 'All steps'; };
+const npAdds = () => [...document.querySelectorAll('#npSteps [data-npadd]')];
+const npStepsHint = () => { const off = npBoxes().filter(b => !b.checked).map(b => PREP_NAME[b.dataset.npstep]), on = npAdds().filter(b => b.checked).map(b => b.parentElement.textContent.trim());
+  $('#npStepsHint').textContent = [off.length ? `Leaving out ${off.join(', ')}` : 'All steps', on.length ? `adding ${on.join(', ')}` : ''].filter(Boolean).join(', '); };
 $('#npSteps').addEventListener('change', npStepsHint);
 /* the last choice is the next project's default (#2127): kept in opt (npSkip, npClone), so it survives a reload */
 const npSet = (skip, clone) => { const sk = Array.isArray(skip) ? skip : []; npBoxes().forEach(b => { b.checked = !sk.includes(b.dataset.npstep); }); npSw(!!clone); npStepsHint(); };
 $('#npStepsReset').addEventListener('click', () => { opt.npSkip = []; saveOpt(); npSet([], $('#npCloning').getAttribute('aria-checked') === 'true'); });
 npSet(opt.npSkip, opt.npClone);
-$('#newProj').addEventListener('submit', e => { e.preventDefault(); const on = $('#npCloning').getAttribute('aria-checked') === 'true', skip = npBoxes().filter(b => !b.checked).map(b => b.dataset.npstep);
+$('#newProj').addEventListener('submit', e => { e.preventDefault(); const on = $('#npCloning').getAttribute('aria-checked') === 'true', skip = npBoxes().filter(b => !b.checked).map(b => b.dataset.npstep), adds = npAdds().filter(b => b.checked).map(b => b.dataset.npadd);
   opt.npSkip = skip; opt.npClone = on; saveOpt();
-  newProject($('#npName').value, $('#npProt').value, on, skip); $('#npName').value = ''; $('#npProt').value = ''; npSet(skip, on); });
+  newProject($('#npName').value, $('#npProt').value, on, skip, adds); $('#npName').value = ''; $('#npProt').value = ''; npAdds().forEach(b => { b.checked = false; }); npSet(skip, on); });
 function enterQuickFromHome(){
   MODE = 'quick'; enterApp();
   if (QUICK) { ({runs, traces, gels, struct, ndSamples, assays, prep} = QUICK); assays = Array.isArray(assays) ? assays : []; QKEYS.forEach(k => { opt[k] = QUICK.o[k]; }); customTagSeq = QUICK.customTagSeq || ''; cur = QUICK.cur; QUICK = null; }
@@ -17387,8 +17392,9 @@ function addRowHtml(){ /* ADD_OPTS() starts with ['run', 'Column run with a chro
   const btn = `<div class="tl-add"><button type="button" class="btn${addOpen ? ' quiet' : wfList().length ? '' : ' primary'}" data-addmenu="1" aria-expanded="${addOpen}">${addOpen ? 'Cancel' : 'Add run'}</button></div>`;
   return btn + (addOpen ? `<div class="tl-menu" role="group" aria-label="Kind of step"><p class="tl-tip">Tip: you can also drag and drop ÄKTA, HPLC, NanoDrop or gel files anywhere on the page.</p>${ADD_OPTS().map(([k, t, d]) => `<button type="button" data-addstep="${k}"><b>${esc(t)}</b><span>${esc(d)}</span></button>`).join('')}</div>` : ''); }
 /* a new step without a chromatogram goes after the last step */
-function addMan(kind){ const L = wfList(), last = L[L.length - 1], id = nextUid('m');
-  prep.manual = (prep.manual || []).concat([{id, kind, name: '', after: last ? last.id : ''}]); gels.forEach(g => { g._prepA = null; }); selectStep('man:' + id); }
+function pushMan(kind){ const L = wfList(), last = L[L.length - 1], id = nextUid('m');
+  prep.manual = (prep.manual || []).concat([{id, kind, name: '', after: last ? last.id : ''}]); gels.forEach(g => { g._prepA = null; }); return id; }
+function addMan(kind){ selectStep('man:' + pushMan(kind)); }
 function renderSteps(){
   if (!PROJ) return; const L = stepList(), key = curStep, fp = clFoldPlan(L, key), act = L.filter(s => !s.add), sp = $('#stepsProg');
   if (sp) sp.textContent = `${act.filter(s => s.done && !s.warn).length} of ${act.length} steps done`;
