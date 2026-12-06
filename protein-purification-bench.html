@@ -174,7 +174,7 @@ body{background:var(--bg);color:var(--ink);font:14px/1.45 "Instrument Sans",syst
 .proj-settings{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;font-size:12.5px;color:var(--muted)}
 .proj-settings summary{cursor:pointer;white-space:nowrap;color:var(--muted);min-height:24px;padding-block:3px;line-height:18px}
 .proj-settings-body{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;max-width:100%} .projname-pair,.projtheme-pair{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%} .projtheme-pair .seg label{padding:3px 8px;min-height:24px;font-size:12px}
-.np-type{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center} .np-type .hint{margin:0}
+.np-type{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center} .np-type .hint{margin:0} .np-type:not(:has(> :not([hidden]))){display:none} .np-clone{align-items:center;gap:4px 12px} .np-clone .hint{margin:0}
 /* Choose steps on the new-project form (#2126): the upstream steps a project starts with */
 .np-steps{grid-column:1/-1;font-size:13px;color:var(--ink)} .np-steps > summary{cursor:pointer;display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-height:28px;user-select:none;font-weight:500}
 .np-steps > summary::-webkit-details-marker{display:none} .np-steps > summary::before{content:'\25B8';color:var(--muted);font-size:11px} .np-steps[open] > summary::before{content:'\25BE'}
@@ -874,8 +874,8 @@ button,input,select,textarea{font-family:inherit}
       <summary id="projSettingsSum">Project settings</summary>
       <div class="proj-settings-body">
         <span class="projname-pair"><label for="projName" class="pb-lab">Project name</label><input type="text" id="projName" name="projName" class="projname" aria-label="Project name" placeholder="Project name" spellcheck="false"></span>
-        <button type="button" id="projType" class="tgl projtype clone-toggle" role="switch" aria-checked="false" title="Whether this project includes cloning. Switching it off hides the cloning steps and keeps every record."><span class="tgl-t" aria-hidden="true"></span>Include Cloning</button>
-        <button type="button" class="btn quiet" id="projCloneRestore" hidden title="Restore the archived cloning stages to the active workflow">Restore Cloning Workflow</button>
+        <button type="button" id="projType" class="tgl projtype clone-toggle" role="switch" aria-checked="false" title="Whether this project includes cloning. Switching it off hides the cloning steps and keeps every record."><span class="tgl-t" aria-hidden="true"></span>Cloning</button>
+        <button type="button" class="btn quiet" id="projCloneRestore" hidden title="Restore the archived cloning stages to the active workflow">Restore cloning</button>
         <span class="projtheme-pair"><span class="pb-lab">Appearance</span><span class="seg" role="radiogroup" aria-label="Appearance"><input type="radio" name="projUiTheme" id="pt-auto" value="auto" data-opt="uiTheme"><label for="pt-auto">System</label><input type="radio" name="projUiTheme" id="pt-light" value="light" data-opt="uiTheme"><label for="pt-light">Light</label><input type="radio" name="projUiTheme" id="pt-dark" value="dark" data-opt="uiTheme"><label for="pt-dark">Dark</label></span></span>
       </div>
     </details>
@@ -902,11 +902,12 @@ button,input,select,textarea{font-family:inherit}
     <label class="f">Project name<input type="text" id="npName" required placeholder="e.g. Target-A, prep 1" spellcheck="false"></label>
     <label class="f">Protein<input type="text" id="npProt" placeholder="e.g. Target-A" spellcheck="false"></label>
     <button class="btn primary" type="submit">Start project</button>
-    <div class="np-type" id="npType"><button type="button" id="npCloning" class="tgl" role="switch" aria-checked="false"><span class="tgl-t" aria-hidden="true"></span>Include Cloning</button><span class="hint" id="npCloningHint">Off: the project starts at the construct and expression steps.</span><span class="hint" id="npDestHint" hidden></span></div>
+    <div class="np-type" id="npType"><span class="hint" id="npDestHint" hidden></span></div>
     <details class="np-steps" id="npSteps"><summary>Choose steps <span class="hint" id="npStepsHint">All steps</span></summary>
+      <div class="np-steps-g np-clone"><button type="button" id="npCloning" class="tgl" role="switch" aria-checked="false" aria-describedby="npCloningHint"><span class="tgl-t" aria-hidden="true"></span>Cloning</button><span class="hint" id="npCloningHint">Off: starts at Construct</span></div>
       <div class="np-steps-g" role="group" aria-label="Steps this project starts with"><label><input type="checkbox" id="npSt-construct" data-npstep="construct" checked>Construct</label><label><input type="checkbox" id="npSt-transform" data-npstep="transform" checked>Transformation</label><label><input type="checkbox" id="npSt-expr" data-npstep="expr" checked>Expression</label><label><input type="checkbox" id="npSt-lysis" data-npstep="lysis" checked>Lysis</label></div>
       <div class="np-steps-g" role="group" aria-label="Purification steps to add now (optional)"><span class="hint">Add now (optional):</span><label><input type="checkbox" id="npAdd-column" data-npadd="man:column">Gravity or spin column</label><label><input type="checkbox" id="npAdd-batch" data-npadd="man:batch">Batch binding</label><label><input type="checkbox" id="npAdd-precip" data-npadd="man:precip">Precipitation</label><label><input type="checkbox" id="npAdd-cleave" data-npadd="cleave">Protease cleavage</label></div>
-      <p class="hint">A step left unticked starts skipped: it is left out of the figure and methods, and <b>Include this step</b> on its sheet brings it back. Your choice is kept for the next new project. Steps added now are the same as steps added later with <b>Add a step</b>, in the order shown, and protease cleavage appears after the first column you load. <button type="button" class="linkbtn" id="npStepsReset">Reset to all steps</button></p></details>
+      <p class="hint">Unticked steps start skipped, out of the figure and methods. <b>Include this step</b> on a step's sheet brings it back. Added steps join in this order, with cleavage after the first column. These choices are kept for your next project. <button type="button" class="linkbtn" id="npStepsReset">Reset to all steps</button></p></details>
   </form>
   <div class="home-org" id="homeOrg">
     <div class="home-toolbar" id="homeToolbar" role="toolbar" aria-label="Project organization">
@@ -14615,13 +14616,13 @@ async function openStoredProject(id){
   catch (e) { if (my !== opening) return; console.warn('open failed', e); toast('Could not open that project'); showHome(); }
 }
 const npSw = on => { const b = $('#npCloning'); b.setAttribute('aria-checked', on ? 'true' : 'false');
-  $('#npCloningHint').textContent = on ? 'On: the project starts with the cloning workflow.' : 'Off: the project starts at the construct and expression steps.'; };
+  $('#npCloningHint').textContent = on ? 'On: starts with the cloning stages' : 'Off: starts at Construct'; if ($('#npStepsHint')) npStepsHint(); };
 $('#npCloning').addEventListener('click', () => npSw($('#npCloning').getAttribute('aria-checked') !== 'true'));
 /* Choose steps (#2126): an unticked box starts that step skipped */
 const npBoxes = () => [...document.querySelectorAll('#npSteps [data-npstep]')];
 const npAdds = () => [...document.querySelectorAll('#npSteps [data-npadd]')];
 const npStepsHint = () => { const off = npBoxes().filter(b => !b.checked).map(b => PREP_NAME[b.dataset.npstep]), on = npAdds().filter(b => b.checked).map(b => b.parentElement.textContent.trim());
-  $('#npStepsHint').textContent = [off.length ? `Leaving out ${off.join(', ')}` : 'All steps', on.length ? `adding ${on.join(', ')}` : ''].filter(Boolean).join(', '); };
+  $('#npStepsHint').textContent = [$('#npCloning').getAttribute('aria-checked') === 'true' ? 'Cloning' : '', off.length ? `Leaving out ${off.join(', ')}` : 'All steps', on.length ? `adding ${on.join(', ')}` : ''].filter(Boolean).join(', '); };
 $('#npSteps').addEventListener('change', npStepsHint);
 /* the last choice is the next project's default (#2127): kept in opt (npSkip, npClone), so it survives a reload */
 const npSet = (skip, clone) => { const sk = Array.isArray(skip) ? skip : []; npBoxes().forEach(b => { b.checked = !sk.includes(b.dataset.npstep); }); npSw(!!clone); npStepsHint(); };
@@ -16623,7 +16624,7 @@ function clMethodsText(){
   const sents = [intro, pcrSent, asmSent, hostSent, seqSent].filter(Boolean);
   return sents.join(' ');
 }
-const clTypeSel = () => `<div class="cl-type"><button type="button" class="tgl" role="switch" data-ctype="1" aria-checked="${prep.includeCloning ? 'true' : 'false'}"><span class="tgl-t" aria-hidden="true"></span>Include Cloning</button></div>`;
+const clTypeSel = () => `<div class="cl-type"><button type="button" class="tgl" role="switch" data-ctype="1" aria-checked="${prep.includeCloning ? 'true' : 'false'}"><span class="tgl-t" aria-hidden="true"></span>Cloning</button></div>`;
 function agEvenLanes(L){ const n = Math.max(1, L.length), gap = Math.min(.02, .45 / n); L.forEach((l, i) => { l.x = i / n + gap / 2; l.w = 1 / n - gap; }); }
 function agNormalizeLanes(g){ const L = g.lanes || (g.lanes = []); if (!L.length) return L;
   if (!L.every(l => isFinite(+l.x) && isFinite(+l.w) && +l.w > 0)) { agEvenLanes(L); return L; }

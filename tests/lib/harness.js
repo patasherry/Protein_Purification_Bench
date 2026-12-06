@@ -60,12 +60,13 @@ const loadMark = p => p.evaluate(() => [...document.querySelectorAll('.toast, #t
 const loaded = async (p, before) => { await until(p, b => ([...document.querySelectorAll('.toast, #toast')].map(x => x.textContent).join('|') + '#' + document.querySelectorAll('#tl .tl-i, #list .trace').length) !== b, before, 1900); await p.waitForTimeout(300); };
 const H = p => ({
   wait: ms => p.waitForTimeout(ms),
-  /* the new-project form has an Include Cloning switch (#1433), off by default, so every suite written before it keeps
+  /* the new-project form has a Cloning switch (#1433), off by default, so every suite written before it keeps
      starting the project it always started; pass 'cloning' to switch it on. Older copies asked with two radio buttons
      (#1402), and compare.js runs these suites on main too, so both forms are handled. */
   newProject: async (name, type) => { await p.fill('#npName', name);
     const sw = await p.$('#npCloning');
-    if (sw) { if ((await sw.getAttribute('aria-checked') === 'true') !== (type === 'cloning')) await sw.click(); }
+    /* the Cloning switch sits in the Choose steps menu; older copies show it on the form, so open the menu only when it hides the switch */
+    if (sw && (await sw.getAttribute('aria-checked') === 'true') !== (type === 'cloning')) { if (!(await sw.isVisible())) { const sm = await p.$('#npSteps > summary'); if (sm) await sm.click(); } await sw.click(); }
     else { const r = await p.$(type === 'cloning' ? '#npTypeC' : '#npTypeE'); if (r) await r.check(); }
     await p.click('#newProj button[type=submit]'); await until(p, () => document.body.classList.contains('proj') && !!document.querySelector('#tl .tl-i'), null, 550); await p.waitForTimeout(150); },
   /* the Cloning group folds its stages (#1436): a stage not in view is reached through "Show all stages", as a person would */
