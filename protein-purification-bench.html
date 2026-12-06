@@ -176,7 +176,7 @@ body{background:var(--bg);color:var(--ink);font:14px/1.45 "Instrument Sans",syst
 .proj-settings-body{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;max-width:100%}
 /* Project settings opens as a menu under its summary, so the header keeps its height instead of growing a row */
 .proj-settings{position:relative} .proj-settings[open] > .proj-settings-body{position:absolute;top:calc(100% + 6px);left:0;z-index:40;display:grid;gap:10px;justify-items:start;width:max-content;max-width:min(340px,calc(100vw - 32px));padding:12px 14px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.14)}
-.proj-settings[open] .projname-pair{display:grid;gap:4px;width:100%} .proj-settings[open] .projname-pair .projname{width:100%;min-width:220px} .projname-pair,.projtheme-pair{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%} .projtheme-pair .seg label{padding:3px 8px;min-height:24px;font-size:12px}
+.proj-settings[open] .projname-pair{width:100%} .proj-settings[open] .projname-pair .projname{flex:1;min-width:150px} .projname-pair,.projtheme-pair{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%} .projtheme-pair .seg label{padding:3px 8px;min-height:24px;font-size:12px}
 .np-type{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center} .np-type .hint{margin:0}
 /* Include Cloning switch (#1433): one on/off control, a real button so Space and Enter work */
 .tgl{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:13px;color:var(--ink);background:transparent;border:0;padding:2px 0;cursor:pointer}
@@ -14628,8 +14628,9 @@ function applyProjUI(){
   const chk = () => { if (bar.hidden) return; const own = bar.getBoundingClientRect().top >= h1.getBoundingClientRect().bottom - 1; if (bar.classList.contains('own-line') !== own) bar.classList.toggle('own-line', own); };
   addEventListener('resize', chk); if (window.ResizeObserver) new ResizeObserver(chk).observe(hd); new MutationObserver(chk).observe(bar, {attributes: true, attributeFilter: ['hidden']}); }
 addEventListener('visibilitychange', () => { if (document.visibilityState === 'hidden' && PROJ) { writePending(); flushSave(); } });
-/* Project settings is a menu: a click elsewhere or Escape closes it */
-document.addEventListener('pointerdown', e => { const d = $('#projSettings'); if (d && d.open && !d.contains(e.target) && !e.target.closest('.modal, [role=dialog]')) d.open = false; });
+/* Project settings is a menu: a click in the page below it, or Escape, closes it. Header buttons (Export project and the
+   rest) and dialogs leave it open, so a change made from the menu can be saved or confirmed without reopening it */
+document.addEventListener('pointerdown', e => { const d = $('#projSettings'); if (d && d.open && !d.contains(e.target) && e.target.closest('.app') && !e.target.closest('dialog, .modal, [role=dialog], .toast')) d.open = false; });
 document.addEventListener('keydown', e => { const d = $('#projSettings'); if (e.key === 'Escape' && d && d.open && d.contains(document.activeElement)) { d.open = false; d.querySelector('summary').focus(); } });
 /* keep the menu inside the window on a phone: shift it left by however much it would run past the right edge */
 { const d = $('#projSettings'), b = d && d.querySelector('.proj-settings-body'); if (d && b) d.addEventListener('toggle', () => { b.style.left = ''; if (!d.open) return; const r = b.getBoundingClientRect(), over = r.right - (innerWidth - 16); if (over > 0) b.style.left = `${Math.max(-r.left + 16, -over)}px`; }); }
