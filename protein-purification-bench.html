@@ -179,6 +179,10 @@ body{background:var(--bg);color:var(--ink);font:14px/1.45 "Instrument Sans",syst
 .np-steps{grid-column:1/-1;font-size:13px;color:var(--ink)} .np-steps > summary{cursor:pointer;display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-height:28px;user-select:none;font-weight:500}
 .np-steps > summary::-webkit-details-marker{display:none} .np-steps > summary::before{content:'\25B8';color:var(--muted);font-size:11px} .np-steps[open] > summary::before{content:'\25BE'}
 .np-steps > summary .hint{margin:0;font-weight:400} .np-steps-g{display:flex;flex-wrap:wrap;gap:4px 16px;padding:4px 0 2px} .np-steps-g label{display:inline-flex;align-items:center;gap:6px;min-height:28px;cursor:pointer}
+.steps-pick{margin:0 0 8px} .steps-pick > .hint{margin:2px 0 0}
+/* Steps in this project (#2129) sits in the Steps heading, so it costs no height until opened */
+#stepsPanel > h2 .steps-pick-btn{margin-left:auto;flex:none;font-size:12px;font-weight:400;font-variant-caps:normal;letter-spacing:0;text-transform:none;white-space:nowrap}
+#panel > #stepsPanel > h2[role="button"]::after{margin-left:8px} .grp.collapsed > h2 .steps-pick-btn{display:none}
 /* Include Cloning switch (#1433): one on/off control, a real button so Space and Enter work */
 .tgl{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:13px;color:var(--ink);background:transparent;border:0;padding:2px 0;cursor:pointer}
 .tgl .tgl-t{position:relative;flex:none;width:30px;height:17px;border-radius:9px;background:var(--line2);transition:background .15s}
@@ -993,6 +997,8 @@ button,input,select,textarea{font-family:inherit}
     <div class="psearch"><div class="psearch-row"><input type="search" id="panelSearch" placeholder="Search settings/data/files" aria-label="Search settings" autocomplete="off"><button type="button" class="icon panel-tog" id="panelToggle" aria-controls="panel" aria-expanded="true" aria-label="Collapse side menu" title="Collapse side menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M6 2.5v11"/><path class="pt-arr" d="M10.5 6 8.5 8l2 2"/></svg></button></div><p class="hint" id="searchEmpty" hidden>No matching settings, traces or readings.</p></div>
     <section class="grp steps" id="stepsPanel" hidden>
       <h2>Steps<span class="steps-prog" id="stepsProg"></span></h2>
+      <div class="np-steps steps-pick" id="stepsPick" hidden><div class="np-steps-g" role="group" aria-label="Upstream steps in this project"><label><input type="checkbox" data-pickstep="construct">Construct</label><label><input type="checkbox" data-pickstep="transform">Transformation</label><label><input type="checkbox" data-pickstep="expr">Expression</label><label><input type="checkbox" data-pickstep="lysis">Lysis</label></div>
+        <p class="hint">A step switched off is skipped: left out of the figure and methods, with nothing deleted.</p></div>
       <ol class="tl" id="tl"></ol>
     </section>
     <section class="grp stepsheet" id="stepSheet" hidden>
@@ -17397,6 +17403,7 @@ function pushMan(kind){ const L = wfList(), last = L[L.length - 1], id = nextUid
 function addMan(kind){ selectStep('man:' + pushMan(kind)); }
 function renderSteps(){
   if (!PROJ) return; const L = stepList(), key = curStep, fp = clFoldPlan(L, key), act = L.filter(s => !s.add), sp = $('#stepsProg');
+  document.querySelectorAll('#stepsPick [data-pickstep]').forEach(b => { b.checked = !skipped(b.dataset.pickstep); });
   if (sp) sp.textContent = `${act.filter(s => s.done && !s.warn).length} of ${act.length} steps done`;
   const fold = s => !fp ? '' : s.k === 'clone:setup' && !clAll && fp.done ? `<li class="tl-fold"><button type="button" data-cldone="1" aria-expanded="${clDoneOpen}">${clDoneOpen ? 'Hide' : 'Show'} ${fp.done} done</button></li>`
     : s.k === fp.last ? `<li class="tl-fold"><button type="button" data-clall="${clAll ? 0 : 1}">${clAll ? 'Fold stages' : `Show all stages (${fp.all})`}</button></li>` : '';
@@ -17582,9 +17589,16 @@ function moveStep(k, d){ const kind = k.split(':')[0], id = k.slice(4);
     /* take the step out, hand its followers on, then put it one place up or down */
     relinkAfter(id); const keep = prep.manual; prep.manual = keep.filter(x => x !== m); const Lx = wfList(); prep.manual = keep;
     const ni = Math.max(0, Math.min(Lx.length, i + d)); m.after = ni > 0 ? Lx[ni - 1].id : ''; if (!m.after) prep.manual = [m].concat(prep.manual.filter(x => x !== m)); render(); } }
+/* skip or include an upstream step: the step sheet's button and Steps in this project (#2129) both come here */
+function setSkip(k, on){ if (!SKIPPABLE.includes(k)) return; prep.skip = Object.assign({}, prep.skip, {[k]: !!on}); gels.forEach(g => { g._prepA = null; }); render(); }
+/* the button goes into the Steps heading here, after the collapsible sections have read the heading's text for their remembered state */
+{ const b = document.createElement('button'); b.type = 'button'; b.className = 'linkbtn steps-pick-btn'; b.id = 'stepsPickBtn'; b.textContent = 'Steps in this project'; b.setAttribute('aria-controls', 'stepsPick'); b.setAttribute('aria-expanded', 'false');
+  $('#stepsProg').after(b); b.addEventListener('keydown', e => e.stopPropagation());
+  b.addEventListener('click', e => { e.stopPropagation(); const pk = $('#stepsPick'); pk.hidden = !pk.hidden; b.setAttribute('aria-expanded', String(!pk.hidden)); }); }
+$('#stepsPick').addEventListener('change', e => { const b = e.target.closest('[data-pickstep]'); if (b) setSkip(b.dataset.pickstep, !b.checked); });
 $('#ssActs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; const k = curStep;
   if (b.dataset.move) { moveStep(k, +b.dataset.move); return; }
-  if (b.dataset.skip) { prep.skip = Object.assign({}, prep.skip, {[k]: !skipped(k)}); gels.forEach(g => { g._prepA = null; }); render(); return; }
+  if (b.dataset.skip) { setSkip(k, !skipped(k)); return; }
   if (b.dataset.remove) { if (rmArm !== k || Date.now() - rmAt < 600) { if (rmArm !== k) { rmArm = k; rmAt = Date.now(); setTimeout(() => { if (rmArm === k) { rmArm = ''; render(); } }, 4000); } render(); return; }
     rmArm = ''; removeStep(k); } });
 /* the fields of a step without a chromatogram */
