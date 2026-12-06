@@ -1,7 +1,8 @@
 // 2080 step picker (#2124): choosing which upstream steps a project uses. Part 1 (#2125): Construct can be skipped like
 // Transformation, Expression and Lysis, which leaves its panel and Methods sentence out while the sequence is still used.
 // Part 2 (#2126): Choose steps on the new-project form starts unticked steps skipped.
-// Part 3 (#2127): the last choice is the next project's default, across a reload; the example project ignores it. UI and DOM only.
+// Part 3 (#2127): the last choice is the next project's default, across a reload; the example project ignores it.
+// Part 4 (#2128): purification steps without a chromatogram, and protease cleavage, can be added from the form. UI and DOM only.
 const {open, H, suite, src} = require('../lib/harness');
 
 (async () => {
@@ -110,6 +111,30 @@ const {open, H, suite, src} = require('../lib/harness');
     const b3 = await boxes();
     T.check('opening_a_project_keeps_the_latest_choice', !!rb && Object.keys(b3).length === 4 && Object.values(b3).every(Boolean), JSON.stringify(b3));
     T.check('remembered_no_errors', !errs.length, errs.join(' | '));
+    await close();
+  });
+
+  await T.t('choose_steps_adds_purification_steps', async () => {
+    const {p, errs, close} = await open(), h = H(p);
+    const has = await chooseSteps(p, []), boxes = has ? await p.$$('#npSteps [data-npadd]') : [];
+    T.check('add_boxes_unticked_by_default', boxes.length === 4 && (await Promise.all(boxes.map(b => b.isChecked()))).every(x => !x), `${boxes.length} boxes`);
+    for (const id of ['#npAdd-column', '#npAdd-precip', '#npAdd-cleave']) if (await p.$(id)) await p.click(id);
+    const hint = has ? (await p.textContent('#npStepsHint')).trim() : '';
+    T.check('hint_names_added_steps', hint === 'All steps, adding Gravity or spin column, Precipitation, Protease cleavage', `hint "${hint}"`);
+    await h.newProject('Step picker adds');
+    const man = (await h.timeline()).filter(x => /^man:/.test(x.k));
+    T.check('added_steps_in_order', man.length === 2 && man[0].t === 'Gravity column' && man[1].t === 'Precipitation', man.map(x => x.t).join(', '));
+    /* cleavage sits after a column, as when it is added with Add a step: it appears once the first column is loaded */
+    await h.addRun(src('his'));
+    const ks = (await h.timeline()).map(x => x.k), ri = ks.findIndex(k => /^run:/.test(k)), ci = ks.indexOf('cleave');
+    T.check('cleavage_follows_first_column', ri >= 0 && ci === ri + 1, ks.join(' / '));
+    if (man[0]) { await h.step(man[0].k); for (let i = 0; i < 2; i++) { const rm = await p.$('#ssActs [data-remove]'); if (rm) { await rm.click(); await h.wait(700); } } }
+    const left = (await h.timeline()).filter(x => /^man:/.test(x.k)).map(x => x.t);
+    T.check('removing_one_leaves_the_other', man.length === 2 && left.length === 1 && left[0] === 'Precipitation', left.join(', '));
+    await p.click('#homeBtn'); await p.waitForSelector('#npName', {state: 'visible', timeout: 8000});
+    const after = has ? await p.$$eval('#npSteps [data-npadd]', bs => bs.every(b => !b.checked)) : false;
+    T.check('add_boxes_cleared_after_start', after);
+    T.check('adds_no_errors', !errs.length, errs.join(' | '));
     await close();
   });
 
