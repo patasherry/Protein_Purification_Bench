@@ -5056,8 +5056,16 @@ function gelLaneAuto(g, laneIdx){
   }
   return {autoFracMl: autoFracMl > 0 ? autoFracMl : null, concMgMl: concMgMl > 0 ? concMgMl : null, protSeq};
 }
+/* the auto key reads every lane's volume and concentration, which costs protein masses and peak areas. gelBands() builds it on
+   every call, and a single render calls gelBands() for every band of every layout it tries, so during one render each gel's key
+   is worked out once (keyed on the lanes and their assignments, in case those change mid-render) and reused */
+let RENDER_ID = 0, RENDERING = 0;
 function gelAutoKey(g){
   if (!g) return '';
+  if (RENDERING) { const lk = gelLabels(g).join('\u0001') + '|' + JSON.stringify(g.assign || []); if (g._ak && g._ak.r === RENDER_ID && g._ak.lk === lk) return g._ak.v; const v = gelAutoKeyCalc(g); g._ak = {r: RENDER_ID, lk, v}; return v; }
+  return gelAutoKeyCalc(g);
+}
+function gelAutoKeyCalc(g){
   return gelLabels(g).map((_, i) => {
     if (laneAssign(g, i) === 'marker') return '';
     const a = gelLaneAuto(g, i);
@@ -8074,7 +8082,8 @@ function stepStatus(g){
   { const ko = $('#knownOpts'), kc = $('#o-knownCount'), d = document.querySelector('details[data-sub="gknown"]'); if (ko) ko.hidden = !opt.knownOn; if (kc) kc.closest('label').hidden = !opt.knownOn; if (d) d.classList.toggle('koff', !opt.knownOn); }
   syncGelLoadStatus(g);
 }
-function render(){
+function render(){ RENDER_ID++; RENDERING++; try { return renderPass(); } finally { RENDERING--; } }
+function renderPass(){
   { const qn = document.getElementById('quickNote'); if (qn) qn.hidden = !quickHasWork(); }
   document.body.classList.toggle('secstds', !!opt.secStds);
   gels.forEach(ensureLadder);
