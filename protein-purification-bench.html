@@ -175,6 +175,10 @@ body{background:var(--bg);color:var(--ink);font:14px/1.45 "Instrument Sans",syst
 .proj-settings summary{cursor:pointer;white-space:nowrap;color:var(--muted);min-height:24px;padding-block:3px;line-height:18px}
 .proj-settings-body{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;max-width:100%} .projname-pair,.projtheme-pair{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%} .projtheme-pair .seg label{padding:3px 8px;min-height:24px;font-size:12px}
 .np-type{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center} .np-type .hint{margin:0}
+/* Choose steps on the new-project form (#2126): the upstream steps a project starts with */
+.np-steps{grid-column:1/-1;font-size:13px;color:var(--ink)} .np-steps > summary{cursor:pointer;display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-height:28px;user-select:none;font-weight:500}
+.np-steps > summary::-webkit-details-marker{display:none} .np-steps > summary::before{content:'\25B8';color:var(--muted);font-size:11px} .np-steps[open] > summary::before{content:'\25BE'}
+.np-steps > summary .hint{margin:0;font-weight:400} .np-steps-g{display:flex;flex-wrap:wrap;gap:4px 16px;padding:4px 0 2px} .np-steps-g label{display:inline-flex;align-items:center;gap:6px;min-height:28px;cursor:pointer}
 /* Include Cloning switch (#1433): one on/off control, a real button so Space and Enter work */
 .tgl{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:13px;color:var(--ink);background:transparent;border:0;padding:2px 0;cursor:pointer}
 .tgl .tgl-t{position:relative;flex:none;width:30px;height:17px;border-radius:9px;background:var(--line2);transition:background .15s}
@@ -895,6 +899,9 @@ button,input,select,textarea{font-family:inherit}
     <label class="f">Protein<input type="text" id="npProt" placeholder="e.g. Target-A" spellcheck="false"></label>
     <button class="btn primary" type="submit">Start project</button>
     <div class="np-type" id="npType"><button type="button" id="npCloning" class="tgl" role="switch" aria-checked="false"><span class="tgl-t" aria-hidden="true"></span>Include Cloning</button><span class="hint" id="npCloningHint">Off: the project starts at the construct and expression steps.</span><span class="hint" id="npDestHint" hidden></span></div>
+    <details class="np-steps" id="npSteps"><summary>Choose steps <span class="hint" id="npStepsHint">All steps</span></summary>
+      <div class="np-steps-g" role="group" aria-label="Steps this project starts with"><label><input type="checkbox" id="npSt-construct" data-npstep="construct" checked>Construct</label><label><input type="checkbox" id="npSt-transform" data-npstep="transform" checked>Transformation</label><label><input type="checkbox" id="npSt-expr" data-npstep="expr" checked>Expression</label><label><input type="checkbox" id="npSt-lysis" data-npstep="lysis" checked>Lysis</label></div>
+      <p class="hint">A step left unticked starts skipped: it is left out of the figure and methods, and <b>Include this step</b> on its sheet brings it back.</p></details>
   </form>
   <div class="home-org" id="homeOrg">
     <div class="home-toolbar" id="homeToolbar" role="toolbar" aria-label="Project organization">
@@ -14570,13 +14577,15 @@ function enterApp(){ $('#home').hidden = true; document.querySelector('.app').hi
 function resetWorkspace(){ rawFiles = []; runs = []; traces = []; gels = []; struct = null; ndSamples = []; assays = []; srcDiag = {}; uid = 1; ndUid = 1; prep = JSON.parse(JSON.stringify(PREP_DEF)); prep.on = true;
   QKEYS.forEach(k => { opt[k] = DEF[k]; }); customTagSeq = ''; cur = 'overlay'; marking = null; tagMode = ''; nextHidden.clear(); projUndo = null; undoStack.length = 0; clAll = false; clDoneOpen = false; tlHtml = ''; }
 const newPid = () => 'p-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
-async function newProject(name, protein, include){
+/* skip: the upstream steps to start skipped (#2126), from Choose steps. None skipped writes no prep.skip, as before */
+async function newProject(name, protein, include, skip){
   const targetHomeFolder = MODE === 'home' && !homeShowArchive && homeCurFolder && homeCurFolder !== 'root' ? homeCurFolder : 'root';
   await leaveWorkspace(); resetWorkspace(); opt.targetName = String(protein || '').trim(); PROJ = mkProj(newPid(), name, Date.now());
   if (targetHomeFolder !== 'root') await assignProjectHomeFolder(PROJ.id, targetHomeFolder);
   initProjectDirectory(PROJ);
   prep.includeCloning = include === true || include === 'cloning'; CL();
-  MODE = 'proj'; enterApp(); applyProjUI(); renderList(); selectStep(CL().type === 'cloning' ? 'clone:setup' : 'construct'); await flushSave(true);
+  const sk = [].concat(skip || []).filter(k => SKIPPABLE.includes(k)); if (sk.length) prep.skip = Object.fromEntries(sk.map(k => [k, true]));
+  MODE = 'proj'; enterApp(); applyProjUI(); renderList(); selectStep(CL().type === 'cloning' ? 'clone:setup' : (stepList().find(x => !x.skip && !x.add) || {k: 'construct'}).k); await flushSave(true);
 }
 let opening = 0;
 async function openStoredProject(id){
@@ -14597,8 +14606,12 @@ async function openStoredProject(id){
 const npSw = on => { const b = $('#npCloning'); b.setAttribute('aria-checked', on ? 'true' : 'false');
   $('#npCloningHint').textContent = on ? 'On: the project starts with the cloning workflow.' : 'Off: the project starts at the construct and expression steps.'; };
 $('#npCloning').addEventListener('click', () => npSw($('#npCloning').getAttribute('aria-checked') !== 'true'));
-$('#newProj').addEventListener('submit', e => { e.preventDefault(); const on = $('#npCloning').getAttribute('aria-checked') === 'true';
-  newProject($('#npName').value, $('#npProt').value, on); $('#npName').value = ''; $('#npProt').value = ''; npSw(false); });
+/* Choose steps (#2126): an unticked box starts that step skipped */
+const npBoxes = () => [...document.querySelectorAll('#npSteps [data-npstep]')];
+const npStepsHint = () => { const off = npBoxes().filter(b => !b.checked).map(b => PREP_NAME[b.dataset.npstep]); $('#npStepsHint').textContent = off.length ? `Leaving out ${off.join(', ')}` : 'All steps'; };
+$('#npSteps').addEventListener('change', npStepsHint);
+$('#newProj').addEventListener('submit', e => { e.preventDefault(); const on = $('#npCloning').getAttribute('aria-checked') === 'true', skip = npBoxes().filter(b => !b.checked).map(b => b.dataset.npstep);
+  newProject($('#npName').value, $('#npProt').value, on, skip); $('#npName').value = ''; $('#npProt').value = ''; npSw(false); npBoxes().forEach(b => { b.checked = true; }); npStepsHint(); });
 function enterQuickFromHome(){
   MODE = 'quick'; enterApp();
   if (QUICK) { ({runs, traces, gels, struct, ndSamples, assays, prep} = QUICK); assays = Array.isArray(assays) ? assays : []; QKEYS.forEach(k => { opt[k] = QUICK.o[k]; }); customTagSeq = QUICK.customTagSeq || ''; cur = QUICK.cur; QUICK = null; }
