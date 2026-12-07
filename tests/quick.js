@@ -30,7 +30,7 @@ const MAP = [
   [/^the step timeline/, ['31_wf_full', '44_panel_more', '21_methods', '18_hplc_load', '1402_cloning_engine', '2080_step_picker', '2081_cloning_in_options']],
   [/^export$/, ['01_name', '50_export', '47_export_project', '54_toasts', '66_toast_place']],
   [/^(helpers|example data)/, ['20_science', '05_quick', '67_example_project', '76_home_wording']],
-  [/^markup and styles$/, ['58_touch_targets']]
+  [/^markup and styles$/, ['58_touch_targets', '80_home_grid_no_dash']]
 ];
 const all = fs.readdirSync(path.join(__dirname, 'suites')).filter(f => f.endsWith('.js')).map(f => f.replace(/\.js$/, ''));
 const pick = new Set(['00_preflight', '00_smoke']), why = [];
