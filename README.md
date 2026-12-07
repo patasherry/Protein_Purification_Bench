@@ -26,6 +26,7 @@ To look around everything the app does before using your own files, click **"Ope
     *   *Where to find it:* Active across the entire web application interface. Dark mode triggers automatically when your system or browser is set to dark theme.
     *   *Tip:* The iOS styling and dark theme apply strictly to the web application shell and controls; the figure preview and exported SVGs/PNGs always keep publication styling (the figure font you choose, Arial by default, a white background and the standard palettes) so exports remain journal-ready.
 
+*   **Lane profiles:** Under the bands table of a gel, **Lane profiles** plots a lane as a curve, with the background that was taken off and the bands that were found, so a purity value can be checked by eye. Select several lanes to overlay them. The plot saves as SVG.
 *   **Which row is which peak:** On an ÄKTA run, point at a row of the peak table to outline its range on the chromatogram, or point at an integrated peak to mark its row. The outline is on screen only and never in a saved figure.
 
 ### 2. A full purification project
