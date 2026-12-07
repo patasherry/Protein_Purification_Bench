@@ -13441,7 +13441,7 @@ async function openProject(rawData, name, noUndo){
   const data = migrateProject(rawData), skipped = data._skipped || 0;
   nextHidden.clear();
   projUndo = !noUndo && (runs.length || gels.length || traces.some(t => !t.ex) || assays.length) ? projectData() : null;
-  uid = 1; ndUid = 1;
+  uid = 1; ndUid = 1; undoStack.length = 0; /* what Ctrl+Z could undo belonged to the work this replaces (#2172) */
   const ng = []; failedGels = [];
   for (const sg of data.gels || []) { try { const img = new Image(); await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = sg.image; });
       const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d').drawImage(img, 0, 0);
@@ -14843,7 +14843,7 @@ async function switchActivePrep(prepId){
   const target = PROJ.directory.preparations.find(x => x.id === prepId);
   if (!target) return;
   PROJ.directory.activePrepId = prepId;
-  wfSel = null; marking = null; tagMode = ''; nextHidden.clear(); projUndo = null;
+  wfSel = null; marking = null; tagMode = ''; nextHidden.clear(); projUndo = null; undoStack.length = 0;
   clAll = false; clDoneOpen = false; tlHtml = '';
   if (target.data) {
     const d = migrateProject(Object.assign({app: 'HPLC Figure Bench'}, target.data));
