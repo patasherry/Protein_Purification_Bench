@@ -19,6 +19,7 @@ const MAP = [
   [/^figure: zoom inset/, ['43_zoom_inset']],
   [/^(figure:|figures$)/, ['42_figures', '19_assays', '50_export']],
   [/^(gels$|auto crop|gel densitometry|band tags)/, ['25_gels', '1664_gel_and_moreopts_subcategories', '73_render_speed', '89_lane_profiles']],
+  [/^projects: a project/, ['95_project_backups']],
   [/^(composite|editing the workflow figure)/, ['24_workflow_branches', '31_wf_full', '41_workflow_drag_hint', '84_copy_table', '45_yield_semantic', '49_step_glyphs', '1666_workflow_summary_subcategories', '68_panel_title_fit']],
   [/^(upstream steps|construct and expression|protein:)/, ['12_genbank', '22_protein', '32_project_ux', '49_step_glyphs', '1402_cloning_engine', '1661_construct_protein_subcategories', '1662_upstream_steps_subcategories', '38_charge_guard', '61_formats', '68_struct_figure']],
   [/^(run conditions|quick fill)/, ['21_methods', '32_project_ux', '23_provenance', '1663_run_card_subcategories', '38_charge_guard', '70_field_values_fit']],
@@ -28,7 +29,6 @@ const MAP = [
   [/^projects/, ['01_name', '78_header_project_name', '81_undo_scope', '32_project_ux', '47_export_project', '30_robust', '45_yield_semantic', '25_gels', '19_assays', '1647_project_directory', '1673_home_folders', '53_storage_errors', '56_cloud_error', '59_project_naming', '72_header_slash', '75_explorer_fit', '77_project_settings_menu']],
   [/^(cloning workflow|agarose)/, ['1402_cloning_engine', '29_agarose', '1665_agarose_gel_subcategories']],
   [/^the step timeline/, ['31_wf_full', '44_panel_more', '21_methods', '18_hplc_load', '1402_cloning_engine', '2080_step_picker', '82_redo', '2081_cloning_in_options']],
-  [/^projects: a project/, ['95_project_backups']],
   [/^export$/, ['01_name', '50_export', '47_export_project', '54_toasts', '66_toast_place']],
   [/^(helpers|example data)/, ['20_science', '05_quick', '67_example_project', '76_home_wording']],
   [/^markup and styles$/, ['58_touch_targets', '80_home_grid_no_dash']]
