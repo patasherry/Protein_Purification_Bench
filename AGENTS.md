@@ -102,7 +102,7 @@ Two pull requests were lost to not having this. #1378 carried the correct app fi
 
 **Rules for the suite:**
 
-- Tests drive the app only through its UI and DOM, never internal functions, never through `window.__HFB` or `window.__PPB`.
+- Tests drive the app only through its UI and DOM, never internal functions, never through `window.__HFB` or `window.__PPB`. One exception (Patrick, 2026-12-07, #2196): `91_math_truth` may call calculation functions through `tests/lib/math.js`. It adds to the UI check a numerical fix needs and does not replace it.
 - All test data is synthetic. Never add real lab files to `tests/`. Inputs that were first real files are mapped to synthetic stand-ins in `tests/lib/harness.js`.
 - Keep every existing check. Do not delete, weaken or comment out a check to make a change pass. If a check is wrong, say why in the PR.
 - User-visible numerical fixes require minimal main-failing evidence: add one UI-level synthetic case that fails on main and passes on the branch. Assert the displayed value with an appropriate tolerance or exact text when rounding is contractual, allowing domain-specific tests to define the expected semantics.

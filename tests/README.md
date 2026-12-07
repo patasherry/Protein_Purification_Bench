@@ -92,7 +92,7 @@ For writing new automated tests or UI interaction scripts, consult [docs/AGENT_T
 
 ## Rules for the suites
 
-- Drive the app only through its UI and DOM, never its internal functions.
+- Drive the app only through its UI and DOM, never its internal functions. One exception: `91_math_truth` calls calculation functions through `lib/math.js`, to check the peak and kinetics math on hundreds of simulated cases with known answers in seconds.
 - Element selectors live in `lib/harness.js` (or a `SEL` block at the top of a suite).
 - Every check has a stable ID and a descriptive comment. A thrown error registers as a failed check rather than crashing the suite.
 - User-visible numerical fixes require minimal main-failing evidence: add one UI-level synthetic case that fails on main and passes on the branch. Assert the displayed value with an appropriate tolerance or exact text when rounding is contractual, allowing domain-specific tests to define the expected semantics.
