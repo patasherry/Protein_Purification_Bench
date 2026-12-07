@@ -177,7 +177,7 @@ body{background:var(--bg);color:var(--ink);font:14px/1.45 "Instrument Sans",syst
 .proj-settings summary{cursor:pointer;white-space:nowrap;color:var(--muted);min-height:24px;padding-block:3px;line-height:18px}
 .proj-settings-body{display:inline-flex;flex-wrap:wrap;align-items:center;gap:8px;min-width:0;max-width:100%}
 /* Project settings opens as a menu under its summary, so the header keeps its height instead of growing a row */
-.proj-settings{position:relative} .proj-settings[open] > .proj-settings-body{position:absolute;top:calc(100% + 6px);left:0;z-index:40;display:grid;gap:10px;justify-items:start;width:max-content;max-width:min(340px,calc(100vw - 32px));padding:12px 14px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.14)}
+.proj-settings .ps-name{display:inline-block;max-width:26ch;overflow:hidden;text-overflow:ellipsis;vertical-align:bottom;font-size:14px;font-weight:600;color:var(--ink)} .proj-settings .ps-gear{margin-left:5px;vertical-align:-2px} .proj-settings{position:relative} .proj-settings[open] > .proj-settings-body{position:absolute;top:calc(100% + 6px);left:0;z-index:40;display:grid;gap:10px;justify-items:start;width:max-content;max-width:min(340px,calc(100vw - 32px));padding:12px 14px;background:var(--card);color:var(--ink);border:1px solid var(--line);border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.14)}
 .proj-settings[open] .projname-pair{width:100%} .proj-settings[open] .projname-pair .projname{flex:1;min-width:150px} .projname-pair,.projtheme-pair{display:inline-flex;align-items:center;gap:8px;min-width:0;max-width:100%} .projtheme-pair .seg label{padding:3px 8px;min-height:24px;font-size:12px}
 .np-type{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center} .np-type .hint{margin:0} .np-type:not(:has(> :not([hidden]))){display:none} .np-clone{align-items:center;gap:4px 12px} .np-clone .hint{margin:0}
 /* Choose steps on the new-project form (#2126): the upstream steps a project starts with */
@@ -879,7 +879,7 @@ button,input,select,textarea{font-family:inherit}
     </div>
     <span class="pb-sep" aria-hidden="true">/</span>
     <details class="proj-settings" id="projSettings">
-      <summary id="projSettingsSum">Project settings</summary>
+      <summary id="projSettingsSum" title="Project settings: name, Cloning, appearance"><span class="ps-name" id="projSettingsName">Project settings</span><svg class="ps-gear" width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.5v2.2M10 15.3v2.2M2.5 10h2.2M15.3 10h2.2M4.7 4.7l1.6 1.6M13.7 13.7l1.6 1.6M4.7 15.3l1.6-1.6M13.7 6.3l1.6-1.6"/></svg></summary>
       <div class="proj-settings-body">
         <span class="projname-pair"><label for="projName" class="pb-lab">Project name</label><input type="text" id="projName" name="projName" class="projname" aria-label="Project name" placeholder="Project name" spellcheck="false"></span>
         <button type="button" id="projType" class="tgl projtype clone-toggle" role="switch" aria-checked="false" title="Whether this project includes cloning. Switching it off hides the cloning steps and keeps every record."><span class="tgl-t" aria-hidden="true"></span>Cloning</button>
@@ -14660,12 +14660,14 @@ $('#homeBtn').addEventListener('click', showHome);
 $('#quickSave').addEventListener('click', async () => { stripBlobIds(); traces = traces.filter(t => !t.ex); QUICK = null;
   const nm = (runs[0] && shortRunName(runs[0])) || (gels[0] && gels[0].name) || 'Untitled project'; PROJ = mkProj(newPid(), nm, Date.now()); initProjectDirectory(PROJ); prep.on = true; MODE = 'proj';
   applyProjUI(); renderList(); selectStep(runs.length ? 'run:' + runs[0].id : 'construct'); await flushSave(true); toast('Saved as a project. Rename it at the top.'); });
-$('#projName').addEventListener('input', e => { if (!PROJ) return; PROJ.name = e.target.value; if (PROJ.directory && Array.isArray(PROJ.directory.folders)) { const rf = PROJ.directory.folders.find(f => f.id === 'root'); if (rf) rf.name = PROJ.name || 'Project'; } queueSave(); });
+/* the project's name heads the Project settings menu, so the header always says which project is open */
+function syncProjSum(){ const s = $('#projSettingsName'); if (!s || !PROJ) return; const n = (PROJ.name || '').trim() || 'Untitled project'; if (s.textContent !== n) s.textContent = n; s.parentElement.setAttribute('aria-label', `${n}, project settings`); }
+$('#projName').addEventListener('input', e => { if (!PROJ) return; PROJ.name = e.target.value; syncProjSum(); if (PROJ.directory && Array.isArray(PROJ.directory.folders)) { const rf = PROJ.directory.folders.find(f => f.id === 'root'); if (rf) rf.name = PROJ.name || 'Project'; } queueSave(); });
 function applyProjUI(){
   const inP = !!PROJ; $('#projBar').hidden = !inP; $('#homeBtn').hidden = MODE === 'home'; $('#quickSave').hidden = MODE !== 'quick';
   $('#projOpen').hidden = MODE === 'home'; $('#projSave').hidden = MODE === 'home';
   $('#stepsPanel').hidden = !inP; $('#stepSheet').hidden = !inP; $('#stepFoot').hidden = !inP;
-  if (inP) { const n = $('#projName'); if (n !== document.activeElement) n.value = PROJ.name; syncCloneType(); clHtml = ''; clPickTpl = false; renderProjDirBar(); } document.body.classList.toggle('proj', inP); renderRaw();
+  if (inP) { const n = $('#projName'); if (n !== document.activeElement) n.value = PROJ.name; syncProjSum(); syncCloneType(); clHtml = ''; clPickTpl = false; renderProjDirBar(); } document.body.classList.toggle('proj', inP); renderRaw();
 }
 /* the project bar opens with a "/" after the app name; when the bar wraps under the name (a phone, a narrow window) that
    slash would start a line on its own, so it is hidden while the bar sits on a line of its own */
@@ -15055,7 +15057,7 @@ function renameDirItem(type, id, newName){
   let it;
   if (type === 'folder') {
     it = PROJ.directory.folders.find(x => x.id === id);
-    if (it && id === 'root') { PROJ.name = nm; const pn = $('#projName'); if (pn && pn !== document.activeElement) pn.value = nm; }
+    if (it && id === 'root') { PROJ.name = nm; const pn = $('#projName'); if (pn && pn !== document.activeElement) pn.value = nm; syncProjSum(); }
   } else if (type === 'prep') {
     it = PROJ.directory.preparations.find(x => x.id === id);
   } else if (type === 'file') {
