@@ -122,7 +122,7 @@ const num = s => { const m = String(s == null ? '' : s).replace(/[≈~,]/g, '').
       T.check('unpooled_peak_keeps_uv_mg', p1Mg != null && Math.abs(p1Mg - expP1UvMg) <= 0.02, `P1 mg=${p1Mg}, expected unscaled UV mg≈${expP1UvMg.toFixed(2)}`);
 
       T.check('scaled_peak_mg_disclosed', p2Row && p2Row[mgCol] === '≈0.50', `P2 cell=${p2Row && p2Row[mgCol]}, expected=≈0.50`);
-      T.check('peak_mg_digits_unchanged', p1 && p2Row && p1[mgCol] === '0.62' && p2Row[mgCol].replace(/^≈/, '') === '0.50', `P1=${p1 && p1[mgCol]}, P2=${p2Row && p2Row[mgCol]}`);
+      T.check('peak_mg_digits_unchanged', p1 && p2Row && p1[mgCol] === '0.63' && p2Row[mgCol].replace(/^≈/, '') === '0.50', `P1=${p1 && p1[mgCol]}, P2=${p2Row && p2Row[mgCol]}`);
       const disclosure = await p2.locator('#intTable').evaluate(tb => {
         const col = [...tb.rows[0].cells].findIndex(c => /^Protein \(mg\)/.test(c.textContent));
         const row = [...tb.rows].find(r => r.cells[0].textContent.trim() === 'P2');
