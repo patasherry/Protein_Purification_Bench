@@ -25,6 +25,8 @@ To look around everything the app does before using your own files, click **"Ope
     *   *Where to find it:* Active across the entire web application interface. Dark mode triggers automatically when your system or browser is set to dark theme.
     *   *Tip:* The iOS styling and dark theme apply strictly to the web application shell and controls; the figure preview and exported SVGs/PNGs always keep publication styling (the figure font you choose, Arial by default, a white background and the standard palettes) so exports remain journal-ready.
 
+*   **Which row is which peak:** On an ÄKTA run, point at a row of the peak table to outline its range on the chromatogram, or point at an integrated peak to mark its row. The outline is on screen only and never in a saved figure.
+
 ### 2. A full purification project
 
 From the home screen, enter a project name and click **"Start project"**. Use the **Steps** timeline on the left to record each stage of your prep: construct, transformation, expression, lysis, every chromatography column, concentration/NanoDrop checks, protease cleavage/dialysis, any gravity or batch steps without a chromatogram, and the final sample. For each column run, type fraction names (such as `T3-T6`, `T5#2` for a wrapped rack, or `A1-A6` for 96-well plates) or click **Suggest** to mark the pool. Drop in gel images and NanoDrop exports as you go. The workflow figure, purification summary table, and Methods text update automatically.

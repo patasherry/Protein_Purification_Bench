@@ -611,6 +611,10 @@ input[list]::-webkit-calendar-picker-indicator{display:none!important}
 .itab td:first-child,.itab th:first-child{text-align:left}
 .itab input{width:5.6em;padding:2px 5px;font-size:12px;text-align:right;min-height:24px}
 .itab tr.pool td{font-weight:600}
+.itab tbody tr.pk-on td{background:var(--hover);box-shadow:inset 0 2px 0 var(--accent),inset 0 -2px 0 var(--accent)}
+.peakhi{position:absolute;pointer-events:none;border-left:2px solid #0b5cad;border-right:2px solid #0b5cad;background:rgba(11,92,173,.12);z-index:5}
+.peakhi[hidden]{display:none}
+@media print{.peakhi{display:none!important}.itab tbody tr.pk-on td{box-shadow:none}}
 .delta-badge{display:inline-block;font-size:11px;border:1px solid var(--line2);border-radius:999px;padding:1px 6px;color:var(--muted);background:var(--soft);margin-left:4px;vertical-align:middle;font-variant-numeric:tabular-nums}
 .delta-badge.amber,.delta-badge.warn{border-color:var(--warn);color:#6e4400;background:rgba(138,90,0,.12);font-weight:600}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .delta-badge.amber,:root:not([data-theme="light"]) .delta-badge.warn{color:var(--warn);background:rgba(226,180,92,.12)}}
@@ -9573,6 +9577,26 @@ $('#intCsv').addEventListener('click', () => {
   if (!csv) return toast('No integrated regions or pools yet');
   saveFile('peak_integration.csv', csv);
 });
+/* the peak table and the run chart point at each other (#2174): a row outlines its range on the chart, a range on the chart marks its row.
+   The outline lies over the preview like the drag box, so it is never part of a saved figure */
+const peakHi = document.createElement('div'); peakHi.className = 'peakhi'; peakHi.id = 'peakHi'; peakHi.hidden = true; wrap.appendChild(peakHi);
+function rowRange(tr){ const r = tr && curRun(); if (!r) return null; if (tr.classList.contains('pool')) { const p = poolRows(r); return p ? {a: p.a, b: p.b} : null; }
+  const el = tr.querySelector('[data-ri]'), g = el && (r.integ || [])[+el.dataset.ri]; return g ? {a: Math.min(g.a, g.b), b: Math.max(g.a, g.b)} : null; }
+function peakMark(tr, q){ document.querySelectorAll('#intTable tr.pk-on').forEach(x => x.classList.remove('pk-on')); peakHi.hidden = true;
+  const svg = paper.querySelector('svg'), c = chartAt(); if (!tr || !q || !svg || !c || !c.run) return;
+  tr.classList.add('pk-on'); const g = c.g, X = v => g.L + (Math.max(g.xlo, Math.min(g.xhi, v)) - g.xlo)/(g.xhi - g.xlo)*(g.R - g.L);
+  if (q.b <= g.xlo || q.a >= g.xhi) return;
+  const m = svg.getScreenCTM(), wr = wrap.getBoundingClientRect(), a = new DOMPoint(c.ox + X(q.a), c.oy + g.T).matrixTransform(m), b = new DOMPoint(c.ox + X(q.b), c.oy + g.B).matrixTransform(m);
+  Object.assign(peakHi.style, {left: (a.x - wr.left) + 'px', top: (a.y - wr.top) + 'px', width: Math.max(2, b.x - a.x) + 'px', height: (b.y - a.y) + 'px'}); peakHi.hidden = false; }
+const peakOff = () => peakMark(null);
+['mouseover', 'focusin'].forEach(ev => $('#intTable').addEventListener(ev, e => { const tr = e.target.closest('tr'); peakMark(tr, rowRange(tr)); }));
+['mouseleave', 'focusout'].forEach(ev => $('#intTable').addEventListener(ev, peakOff));
+paper.addEventListener('mousemove', e => { const c = chartAt(), p = c && c.run && !drag && svgPoint(e); if (!p) return peakOff();
+  const g = c.g, lx = p.x - c.ox, ly = p.y - c.oy; if (lx < g.L || lx > g.R || ly < g.T || ly > g.B || (e.target.closest && e.target.closest('.zoom-inset'))) return peakOff();
+  const x = g.xlo + (lx - g.L)/(g.R - g.L)*(g.xhi - g.xlo); let best = null, bq = null;
+  document.querySelectorAll('#intTable tr').forEach(tr => { const q = tr.classList.contains('pool') ? null : rowRange(tr); if (q && x >= q.a && x <= q.b && (!bq || q.b - q.a < bq.b - bq.a)) { best = tr; bq = q; } });
+  if (best !== document.querySelector('#intTable tr.pk-on')) peakMark(best, bq); });
+paper.addEventListener('mouseleave', peakOff); new MutationObserver(peakOff).observe(paper, {childList: true});
 paper.addEventListener('mouseleave', () => { $('#readout').textContent = ''; });
 paper.addEventListener('click', e => {
   if (e.target.id === 'paperPick') { $('#file').click(); return; }
