@@ -132,8 +132,8 @@ function parseZip(buffer) {
     const intBtn = p.locator('#intCsv');
     const label = (await intBtn.textContent())?.trim();
     const ariaLabel = await intBtn.getAttribute('aria-label');
-    T.check('export.csv_peak.label', label === 'Save table CSV', `button text is "${label}"`);
-    T.check('export.csv_peak.aria_label', ariaLabel === 'Save table CSV', `aria-label is "${ariaLabel}"`);
+    T.check('export.csv_peak.label', label === 'Save table (CSV)', `button text is "${label}"`);
+    T.check('export.csv_peak.aria_label', ariaLabel === 'Save table (CSV)', `aria-label is "${ariaLabel}"`);
     const integ = await download('#intCsv');
     T.check('export.csv_peak.download', !!integ, 'Peak/Integration CSV downloaded');
     if (integ) {
