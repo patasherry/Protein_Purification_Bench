@@ -398,7 +398,7 @@ body.proj #panel[data-cal="1"] > #secPanel{display:grid!important}
 body.proj.searching #panel > .optsec:not([hidden]):not(.srchmiss),body.proj.searching #list .trace:not(.srchmiss){display:grid!important}
 .psearch{padding:4px 10px 0;order:-2}.psearch-row{display:flex;align-items:center;gap:6px}.psearch input{flex:1;min-width:0;width:100%;box-sizing:border-box}.psearch #searchEmpty{padding:8px 2px 2px}
 .panel-tog{width:32px;height:32px;flex:none;border-color:var(--line2);background:var(--field);color:var(--muted);border-radius:var(--r-s)}
-@media (min-width:881px){#panel.is-collapsed{overflow:hidden;padding:0}#panel.is-collapsed > :not(.psearch),#panel.is-collapsed #panelSearch,#panel.is-collapsed #searchEmpty{display:none!important}#panel.is-collapsed .psearch{padding:4px}#panel.is-collapsed .psearch-row{justify-content:center}#panel.is-collapsed .panel-tog .pt-arr{transform:scaleX(-1);transform-origin:9.5px 8px}}
+@media (min-width:881px){#panel.is-collapsed{overflow:hidden;padding:0}#panel.is-collapsed > :not(.psearch),#panel.is-collapsed #panelSearch,#panel.is-collapsed #keysBtn,#panel.is-collapsed #searchEmpty{display:none!important}#panel.is-collapsed .psearch{padding:4px}#panel.is-collapsed .psearch-row{justify-content:center}#panel.is-collapsed .panel-tog .pt-arr{transform:scaleX(-1);transform-origin:9.5px 8px}}
 .srchmiss{display:none!important}
 details.more{border-top:1px dashed var(--line);padding-top:8px}
 details.more > summary{cursor:pointer;font-size:12px;color:var(--muted)}
@@ -905,7 +905,6 @@ button,input,select,textarea{font-family:inherit}
     <button class="btn ghost" id="homeBtn" type="button" hidden>All projects</button>
     <button class="btn ghost" id="quickSave" type="button" hidden title="Turn what is loaded into a project that saves as you go">Save as project</button>
     <span class="hint" id="quickNote" hidden>Quick figures are not saved. Use Save as project to keep this work.</span>
-    <button class="btn ghost" id="keysBtn" type="button" title="Keyboard shortcuts (?)" aria-haspopup="dialog">Shortcuts</button>
     <button class="btn ghost" id="projOpen" type="button" title="Open a project file saved from this tool">Open project (.json)</button>
     <button class="btn ghost" id="projSave" type="button" title="Save runs, traces, gels, labels, marks and settings in one file, so you can change a figure later">Export project</button>
     <input type="file" id="projFile" accept=".json,application/json" hidden>
@@ -916,7 +915,7 @@ button,input,select,textarea{font-family:inherit}
   <h3 id="keysTitle">Keyboard shortcuts</h3>
   <table class="keys-tab"><tbody>
   <tr><th colspan="2">Anywhere</th></tr>
-  <tr><td><kbd>?</kbd></td><td>Open this list</td></tr><tr><td><kbd>Ctrl+Z or Cmd+Z</kbd></td><td>Undo peak regions, gel bands, panel moves and zoom windows</td></tr>
+  <tr><td><kbd>?</kbd></td><td>Open this list</td></tr><tr><td><kbd>Ctrl+Z or Cmd+Z</kbd></td><td>Undo peak regions, gel bands, panel moves and zoom windows</td></tr><tr><td><kbd>Ctrl+Y or Shift+Cmd+Z</kbd></td><td>Redo</td></tr>
   <tr><th colspan="2">Chromatogram</th></tr>
   <tr><td><kbd>Drag</kbd></td><td>Integrate a region (ÄKTA run)</td></tr><tr><td><kbd>Shift+drag</kbd></td><td>Set the zoom window</td></tr><tr><td><kbd>Shift+drag a corner</kbd></td><td>Resize the zoom inset freely</td></tr>
   <tr><th colspan="2">Workflow figure, with a panel selected</th></tr>
@@ -1029,7 +1028,7 @@ button,input,select,textarea{font-family:inherit}
 <div class="app">
   <aside class="panel" id="panel">
     <div class="proj-title-card" id="projTitleCard" role="region" aria-label="Target protein structure" hidden></div>
-    <div class="psearch"><div class="psearch-row"><input type="search" id="panelSearch" placeholder="Search settings/data/files" aria-label="Search settings" autocomplete="off"><button type="button" class="icon panel-tog" id="panelToggle" aria-controls="panel" aria-expanded="true" aria-label="Collapse side menu" title="Collapse side menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M6 2.5v11"/><path class="pt-arr" d="M10.5 6 8.5 8l2 2"/></svg></button></div><p class="hint" id="searchEmpty" hidden>No matching settings, traces or readings.</p></div>
+    <div class="psearch"><div class="psearch-row"><input type="search" id="panelSearch" placeholder="Search settings/data/files" aria-label="Search settings" autocomplete="off"><button type="button" class="icon panel-tog" id="keysBtn" aria-haspopup="dialog" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button><button type="button" class="icon panel-tog" id="panelToggle" aria-controls="panel" aria-expanded="true" aria-label="Collapse side menu" title="Collapse side menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M6 2.5v11"/><path class="pt-arr" d="M10.5 6 8.5 8l2 2"/></svg></button></div><p class="hint" id="searchEmpty" hidden>No matching settings, traces or readings.</p></div>
     <section class="grp steps" id="stepsPanel" hidden>
       <h2>Steps<span class="steps-prog" id="stepsProg"></span></h2>
       <div class="np-steps steps-pick" id="stepsPick" hidden><div class="np-steps-g" role="group" aria-label="Upstream steps in this project"><label><input type="checkbox" data-pickstep="construct">Construct</label><label><input type="checkbox" data-pickstep="transform">Transformation</label><label><input type="checkbox" data-pickstep="expr">Expression</label><label><input type="checkbox" data-pickstep="lysis">Lysis</label></div>
@@ -8720,7 +8719,7 @@ function onOpt(e){
 }
 $('#panel').addEventListener('input', onOpt);
 ['#homeSettingsModal', '#projSettings'].forEach(s => { const e = $(s); if (e) { e.addEventListener('input', onOpt); e.addEventListener('change', onOpt); } });
-/* the list of shortcuts: the Shortcuts button, or ? anywhere but in a field (#2177) */
+/* the list of shortcuts: the ? button by the settings search, or the ? key anywhere but in a field (#2177) */
 $('#keysBtn').addEventListener('click', () => $('#keysModal').showModal());
 $('#keysClose').addEventListener('click', () => $('#keysModal').close());
 document.addEventListener('keydown', e => { if (e.key !== '?' || e.ctrlKey || e.metaKey || e.altKey || isFormFocus(document.activeElement) || document.querySelector('dialog[open]')) return; e.preventDefault(); $('#keysModal').showModal(); });
@@ -13812,7 +13811,7 @@ function applyPending(P, meta){ let pd = null; try { pd = JSON.parse(localStorag
   if (Array.isArray(pd.assays)) { assays = pd.assays.filter(a => a && typeof a === 'object' && !Array.isArray(a)); syncUid(); const seenA = new Set(); assays = assays.map(a => { const na = makeAssay(a); if (seenA.has(na.id)) na.id = 'a' + (uid++); seenA.add(na.id); return na; }); }
   P.editSeq = (P.editSeq || 0) + 1; return true; }
 ['input', 'change'].forEach(t => document.addEventListener(t, e => { if (PROJ && e.target && e.target.closest && e.target.closest('.app, #projBar')) PROJ.editSeq = (PROJ.editSeq || 0) + 1; }, true));
-document.addEventListener('click', e => { if (PROJ && e.target && e.target.closest && e.target.closest('.app button, #projBar button') && !e.target.closest('#tl [data-step], #figtabs, #panelToggle')) PROJ.editSeq = (PROJ.editSeq || 0) + 1; }, true);
+document.addEventListener('click', e => { if (PROJ && e.target && e.target.closest && e.target.closest('.app button, #projBar button') && !e.target.closest('#tl [data-step], #figtabs, #panelToggle, #keysBtn')) PROJ.editSeq = (PROJ.editSeq || 0) + 1; }, true);
 addEventListener('pagehide', () => { writePending(); if (PROJ) flushSave(); });
 /* Quick mode keeps nothing: data the user loaded (not the built-in example) is lost on close or reload, so warn first (#2051) */
 function quickHasWork(){ return MODE === 'quick' && (runs.length > 0 || gels.length > 0 || traces.some(t => !t.ex)); }

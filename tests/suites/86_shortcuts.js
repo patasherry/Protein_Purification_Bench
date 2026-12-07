@@ -1,4 +1,4 @@
-// 86 shortcuts (#2177): ? or the Shortcuts button opens the list of keys, and typing ? in a field still types it.
+// 86 shortcuts (#2177): the ? key or button opens the list of keys, and typing ? in a field still types it.
 // Synthetic data. UI and DOM only.
 const {open, H, suite, src} = require('../lib/harness');
 (async () => {
@@ -16,7 +16,7 @@ const {open, H, suite, src} = require('../lib/harness');
     await h.newProject('Keys'); await p.click('#keysBtn', {timeout: 3000}); await h.wait(200); T.check('button_opens_in_a_project', await shown());
     await p.click('#keysClose'); await h.wait(200); T.check('done_closes', !(await shown()));
   });
-  await T.t('phone', async () => { const m = await open({width: 390, height: 800}); try { await m.p.click('#keysBtn', {timeout: 3000}); await m.p.waitForTimeout(200);
+  await T.t('phone', async () => { const m = await open({width: 390, height: 800}); try { await H(m.p).newProject('Phone keys'); await m.p.click('#keysBtn', {timeout: 3000}); await m.p.waitForTimeout(200);
     const b = await m.p.$eval('#keysModal', e => { const r = e.getBoundingClientRect(); return {l: r.left, r: r.right, s: e.scrollWidth - e.clientWidth}; });
     T.check('phone_fits', b.l >= 0 && b.r <= 390 && b.s <= 1 && !(await H(m.p).hScroll()), JSON.stringify(b)); } finally { await m.close(); } });
   T.check('no_page_errors', !errs.length, errs.join(' | '));
