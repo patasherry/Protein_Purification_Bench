@@ -521,6 +521,11 @@ body:not(.proj) #panel[data-kind="struct"] > #protPanel,body:not(.proj) #panel[d
 .btngroup{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
 .readout{position:absolute;top:10px;right:10px;font-size:11.5px;color:var(--paper-ink);background:var(--paper);border:1px solid var(--paper-edge);border-radius:6px;padding:2px 8px;pointer-events:none;box-shadow:0 1px 2px rgba(21,26,40,.08);z-index:10}
 .readout:empty{display:none}
+.undogrp{display:flex;gap:4px;margin-right:auto;order:1}
+.canvas-foot .undogrp .mini{min-width:30px;min-height:30px;font-size:16px;line-height:1;padding:0}
+.undogrp .mini:disabled{opacity:.4;cursor:default}
+.canvas-foot .export{order:2}
+@media print{.undogrp{display:none!important}}
 .cardopts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:8px}
 /* an input and its button read as one control */
 .joined{display:flex;min-width:0}
@@ -2018,6 +2023,7 @@ button,input,select,textarea{font-family:inherit}
     </dialog>
     <div class="canvas-foot">
       <div class="spec"><span id="spec"></span><span id="spec2"></span></div>
+      <span class="undogrp" role="group" aria-label="Undo and redo"><button type="button" class="mini" id="undoBtn" aria-label="Undo" title="Nothing to undo" disabled>↶</button><button type="button" class="mini" id="redoBtn" aria-label="Redo" title="Nothing to redo" disabled>↷</button></span>
       <div class="btns export">
         <span class="btngroup" id="svgGroup" role="group" aria-label="SVG"><button class="btn" id="copySvg" type="button">Copy SVG</button><button class="btn primary" id="saveSvg" type="button">Save SVG</button></span>
         <span class="joined"><button class="btn" id="savePng" type="button">Save PNG</button><select id="o-dpi" data-opt="dpi" data-type="num" aria-label="PNG resolution">
@@ -2165,14 +2171,21 @@ function saveOpt(){ try { localStorage.setItem('hplc-fig-opt', JSON.stringify(op
 applyUiTheme();
 
 let wfSel = null, wfSelKey = '', gelMovedAt = 0;
-const undoStack = [];
+const undoStack = [], redoStack = [];
+/* redo (#2173): an undo entry's now() keeps the state it is about to replace, as a function that puts it back. A redo entry is only
+   good for the work it was made in, which is told by the prep object: opening other work replaces it */
+function doUndo(){ const u = undoStack.pop(); if (!u) return; const fn = u.now && u.now(); u.fn(); if (fn) redoStack.push({label: u.label, fn, u, ctx: prep}); else redoStack.length = 0; syncUndo(); toast('Undid ' + u.label); }
+function doRedo(){ const r = redoStack.pop(); if (!r || r.ctx !== prep) { redoStack.length = 0; syncUndo(); return; } r.u.at = 0; undoStack.push(r.u); r.fn(); syncUndo(); toast('Redid ' + r.label); }
+function syncUndo(){ if (redoStack.length && redoStack[redoStack.length - 1].ctx !== prep) redoStack.length = 0; [['#undoBtn', undoStack, 'Undo', 'Ctrl+Z'], ['#redoBtn', redoStack, 'Redo', 'Ctrl+Y']].forEach(([id, st, w, k]) => { const b = $(id), t = st[st.length - 1]; b.disabled = !t; b.title = t ? `${w} ${t.label} (${k})` : `Nothing to ${w.toLowerCase()}`; }); }
 const isFormFocus = el => !!(el && el.closest && (el.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]') || el.isContentEditable));
 function pushUndo(entry){
   if (!entry || typeof entry.fn !== 'function') return;
+  redoStack.length = 0;
   const now = Date.now(), top = undoStack[undoStack.length - 1];
   if (entry.key && top && top.key === entry.key && now - (top.at || 0) < 1200) { top.at = now; return; }
   if (undoStack.length >= 25) undoStack.shift();
-  undoStack.push({label: entry.label || 'change', fn: entry.fn, key: entry.key || '', bandSnap: entry.bandSnap || '', at: now});
+  undoStack.push({label: entry.label || 'change', fn: entry.fn, now: entry.now, key: entry.key || '', bandSnap: entry.bandSnap || '', at: now});
+  syncUndo();
 }
 let rawFiles = [];
 let traces = [], runs = [], gels = [], uid = 1, G = null, cur = 'overlay', marking = null, tagMode = '', srcDiag = {}, customTagSeq = opt.tagPreset === 'custom' ? (opt.tagSeq || '') : '';
@@ -5524,9 +5537,9 @@ function bandSnap(g){
   pushUndo({label: 'gel band edit', bandSnap: snap, fn: () => {
     if (g.bandHist && g.bandHist.length && g.bandHist[g.bandHist.length - 1] === snap) g.bandHist.pop();
     const o = JSON.parse(snap); g.edits = o.edits; g.tags = o.tags; g._bands = null; render();
-  }});
+  }, now: () => { const s = JSON.stringify({edits: g.edits || {added: [], removed: []}, tags: g.tags || []}); return () => { (g.bandHist || (g.bandHist = [])).push(snap); const o = JSON.parse(s); g.edits = o.edits; g.tags = o.tags; g._bands = null; render(); }; }});
 }
-function bandUndo(g){ const h = g.bandHist && g.bandHist.pop(); if (!h) return false; if (undoStack.length && undoStack[undoStack.length - 1].bandSnap === h) undoStack.pop(); const o = JSON.parse(h); g.edits = o.edits; g.tags = o.tags; g._bands = null; return true; }
+function bandUndo(g){ const h = g.bandHist && g.bandHist.pop(); if (!h) return false; redoStack.length = 0; if (undoStack.length && undoStack[undoStack.length - 1].bandSnap === h) undoStack.pop(); const o = JSON.parse(h); g.edits = o.edits; g.tags = o.tags; g._bands = null; return true; }
 function bandHalf(g, b){ const h = g.pix ? g.pix.h : 1; return Math.max(0.006, 0.6*(b.hr - b.hl + 1)/2/h)*(g.crop.b - g.crop.t); }
 /* remove one band: a hand-added band drops its own entry, a detected one is remembered as removed. Marks on that band in this
    lane go too, and a gel-wide mark is blocked here so it cannot jump to the neighbouring band */
@@ -8108,6 +8121,7 @@ function stepStatus(g){
 }
 function render(){ RENDER_ID++; RENDERING++; try { return renderPass(); } finally { RENDERING--; } }
 function renderPass(){
+  syncUndo();
   { const qn = document.getElementById('quickNote'); if (qn) qn.hidden = !quickHasWork(); }
   document.body.classList.toggle('secstds', !!opt.secStds);
   gels.forEach(ensureLadder);
@@ -8877,6 +8891,8 @@ function wfSet(it, f, v){ if (f === 'off') { const dx = Math.round(v.dx*100)/100
   else if (it.kind === 'assay') { if (f === 'title') it.a.name = v; else if (f === 'w') it.a.wfW = v; }
   else if (it.kind === 'prep') { if (f === 'title') prep.titles = Object.assign({}, prep.titles, {[it.k]: v}); else if (f === 'w') { if (it.k === 'struct') prep.structWfW = v; else prep.wfW = Object.assign({}, prep.wfW, {[it.k]: v}); } }
   gels.forEach(g => { g._prepA = null; }); render(); if (it.kind === 'run') { const sn = document.getElementById('sn' + it.r.id); if (sn && f === 'title' && sn !== document.activeElement) sn.value = v; } }
+/* where a panel is now, for redo */
+const wfOffNow = id => () => { const a = wfItem(id); if (!a) return null; const dx = a.ox, dy = a.oy; return () => { const b = wfItem(id); if (b) wfSet(b, 'off', {dx, dy}); }; };
 function renderWfTool(){
   const tool = $('#wfTool'), box = $('#wfSelBox'), f = curFig(), svg = paper.querySelector('svg'), q = G && G.pos && wfSel ? G.pos.find(x => x.id === wfSel) : null, it = q ? wfItem(wfSel) : null;
   if (!PROJ || !f || f.kind !== 'workflow' || !svg || !q || !it) { tool.hidden = box.hidden = true; if (!q) wfSelKey = ''; return; }
@@ -8904,7 +8920,7 @@ $('#wfTool').addEventListener('input', e => { const it = wfItem(wfSel); if (!it)
 $('#wfTool').addEventListener('keydown', e => { if (e.key === 'Escape' || (e.key === 'Enter' && e.target.tagName === 'INPUT')) { wfSel = null; renderWfTool(); } });
 $('#wfTool').addEventListener('click', e => { const b = e.target.closest('[data-wf]'); if (!b) return; const it = wfItem(wfSel); if (!it) return; const [f, d] = b.dataset.wf.split(':');
   if (f === 'close') { wfSel = null; renderWfTool(); return; }
-  if (f === 'reset') { if (it.ox || it.oy) { const id = wfSel, ox = it.ox, oy = it.oy; pushUndo({label: 'panel reset', fn: () => { const curIt = wfItem(id) || it; wfSet(curIt, 'off', {dx: ox, dy: oy}); }}); } wfSet(it, 'off', {dx: 0, dy: 0}); return; }
+  if (f === 'reset') { if (it.ox || it.oy) { const id = wfSel, ox = it.ox, oy = it.oy; pushUndo({label: 'panel reset', now: wfOffNow(id), fn: () => { const curIt = wfItem(id) || it; wfSet(curIt, 'off', {dx: ox, dy: oy}); }}); } wfSet(it, 'off', {dx: 0, dy: 0}); return; }
   if (f === 'edit') { const k = it.step; wfSel = null; renderWfTool(); selectStep(k); return; }
   const cur0 = f === 'w' ? it.w : it.gz; wfSet(it, f, Math.round(Math.min(f === 'w' ? 3 : 3, Math.max(f === 'w' ? 0.4 : 0.3, cur0 + 0.15*(+d)))*100)/100); });
 paper.addEventListener('click', e => { if (!PROJ || !G || !G.pos || Date.now() - gelMovedAt < 350) return; const f = curFig(); if (!f || f.kind !== 'workflow') return;
@@ -8958,7 +8974,8 @@ window.addEventListener('pointermove', e => {
   if (!d.moved && Math.hypot(dx, dy) > 0.5) {
     d.moved = true;
     const zObj = d.zObj, snapL = d.snapL, snapVals = d.snapVals, lab = d.action === 'move' ? 'zoom inset move' : 'zoom inset resize';
-    pushUndo({label: lab, fn: () => {
+    pushUndo({label: lab, now: () => { const l = zObj.zoomInsetLayout && JSON.stringify(zObj.zoomInsetLayout), v = {X: zObj.zoomInsetX, Y: zObj.zoomInsetY, W: zObj.zoomInsetW, H: zObj.zoomInsetH};
+      return () => { if (l) zObj.zoomInsetLayout = JSON.parse(l); else delete zObj.zoomInsetLayout; ['X', 'Y', 'W', 'H'].forEach(k => { zObj['zoomInset' + k] = v[k]; }); render(); saveOpt(); }; }, fn: () => {
       if (snapL) zObj.zoomInsetLayout = JSON.parse(JSON.stringify(snapL)); else delete zObj.zoomInsetLayout;
       ['X', 'Y', 'W', 'H'].forEach(k => { zObj['zoomInset' + k] = snapVals[k]; });
       render(); saveOpt();
@@ -9084,7 +9101,7 @@ window.addEventListener('pointermove', e => {
     if (Math.hypot(e.clientX - d.cx, e.clientY - d.cy) < 4) { wfDragCursor(e); return; }
     d.on = true;
     const id = d.id, ox = d.ox, oy = d.oy, it0 = d.it;
-    pushUndo({label: 'panel move', fn: () => { const curIt = wfItem(id) || it0; wfSet(curIt, 'off', {dx: ox, dy: oy}); }});
+    pushUndo({label: 'panel move', now: wfOffNow(id), fn: () => { const curIt = wfItem(id) || it0; wfSet(curIt, 'off', {dx: ox, dy: oy}); }});
   }
   wfDragCursor(e);
   const o = {dx: Math.max(d.minX, d.ox + (e.clientX - d.cx)*d.k), dy: Math.max(d.minY, d.oy + (e.clientY - d.cy)*d.k)}; gelMovedAt = Date.now();
@@ -9114,7 +9131,7 @@ window.addEventListener('pointerup', () => {
   const a = inv(Math.min(d.x0, d.x1)), b = inv(Math.max(d.x0, d.x1));
   if (d.zoom) {
     const ro = d.c.run || opt, prevA = ro.zoomWinA, prevB = ro.zoomWinB;
-    pushUndo({label: 'zoom window', fn: () => { ro.zoomWinA = prevA; ro.zoomWinB = prevB; syncControls(); render(); }});
+    pushUndo({label: 'zoom window', now: () => { const za = ro.zoomWinA, zb = ro.zoomWinB; return () => { ro.zoomWinA = za; ro.zoomWinB = zb; syncControls(); render(); }; }, fn: () => { ro.zoomWinA = prevA; ro.zoomWinB = prevB; syncControls(); render(); }});
     ro.zoomWinA = a; ro.zoomWinB = b; syncControls();
   } else if (d.c.run) {
     snapRunInteg(d.c.run, 'add peak region');
@@ -9523,16 +9540,19 @@ function renderIntTable(run){
     const mb = $('#intMore'); mb.hidden = !extra.some(Boolean) && !tb.querySelector('.xrow'); mb.textContent = tb.classList.contains('all') ? 'Fewer columns' : `${extra.filter(Boolean).length} more columns`; }
 }
 $('#intMore').addEventListener('click', () => { $('#intTable').classList.toggle('all'); render(); });
+/* the regions or peaks as they are now, for redo */
+const integNow = r => () => { const s = JSON.stringify(r.integ || []); return () => { r.integ = JSON.parse(s); render(); }; };
+const peaksNow = L => () => { const s = L.map(t => JSON.stringify(t.peaks || [])); return () => { L.forEach((t, i) => { t.peaks = JSON.parse(s[i]); }); renderList(); render(); }; };
 function snapRunInteg(r, label){
   if (!r) return;
   const prev = JSON.parse(JSON.stringify(r.integ || []));
-  pushUndo({label, fn: () => { r.integ = JSON.parse(JSON.stringify(prev)); render(); }});
+  pushUndo({label, now: integNow(r), fn: () => { r.integ = JSON.parse(JSON.stringify(prev)); render(); }});
 }
 $('#intTable').addEventListener('change', e => { const el = e.target; if (el.dataset.ri === undefined) return; const r = curRun(); if (!r) return;
   const reg = r.integ[+el.dataset.ri]; if (reg && isFinite(+el.value)) { snapRunInteg(r, 'peak region edit'); reg[el.dataset.rk] = +el.value; reg.auto = false; } render(); });
 $('#intTable').addEventListener('click', e => { const b = e.target.closest('[data-rdel]'); if (!b) return; const r = curRun(); if (!r) return; snapRunInteg(r, 'remove peak region'); r.integ.splice(+b.dataset.rdel, 1); render(); });
-$('#intAuto').addEventListener('click', () => { const r = curRun(); if (!r) { if (cur === 'overlay') { const prev = traces.map(t => ({t, peaks: JSON.parse(JSON.stringify(t.peaks || []))})); traces.filter(t => t.visible).forEach(detectPeaks); pushUndo({label: 'peak detection', fn: () => { prev.forEach(x => { x.t.peaks = JSON.parse(JSON.stringify(x.peaks)); }); renderList(); render(); }}); renderList(); render(); } return; } const prev = JSON.parse(JSON.stringify(r.integ || [])); const n = autoIntegrate(r); if (JSON.stringify(r.integ || []) !== JSON.stringify(prev)) pushUndo({label: 'peak detection', fn: () => { r.integ = JSON.parse(JSON.stringify(prev)); render(); }}); render(); toast(n ? `Found ${n} peak${n > 1 ? 's' : ''}. Adjust start and end in the table if needed.` : 'No peaks above the detection prominence'); });
-$('#intClear').addEventListener('click', () => { const r = curRun(); if (!r) { if (cur === 'overlay') { const vis = traces.filter(t => t.visible && t.peaks && t.peaks.length); if (vis.length) { const prev = vis.map(t => ({t, peaks: JSON.parse(JSON.stringify(t.peaks))})); pushUndo({label: 'clear peaks', fn: () => { prev.forEach(x => { x.t.peaks = JSON.parse(JSON.stringify(x.peaks)); }); renderList(); render(); }}); } traces.filter(t => t.visible).forEach(t => { t.peaks = []; }); renderList(); render(); } return; } if ((r.integ || []).length) snapRunInteg(r, 'clear regions'); r.integ = []; render(); });
+$('#intAuto').addEventListener('click', () => { const r = curRun(); if (!r) { if (cur === 'overlay') { const prev = traces.map(t => ({t, peaks: JSON.parse(JSON.stringify(t.peaks || []))})); traces.filter(t => t.visible).forEach(detectPeaks); pushUndo({label: 'peak detection', now: peaksNow(prev.map(x => x.t)), fn: () => { prev.forEach(x => { x.t.peaks = JSON.parse(JSON.stringify(x.peaks)); }); renderList(); render(); }}); renderList(); render(); } return; } const prev = JSON.parse(JSON.stringify(r.integ || [])); const n = autoIntegrate(r); if (JSON.stringify(r.integ || []) !== JSON.stringify(prev)) pushUndo({label: 'peak detection', now: integNow(r), fn: () => { r.integ = JSON.parse(JSON.stringify(prev)); render(); }}); render(); toast(n ? `Found ${n} peak${n > 1 ? 's' : ''}. Adjust start and end in the table if needed.` : 'No peaks above the detection prominence'); });
+$('#intClear').addEventListener('click', () => { const r = curRun(); if (!r) { if (cur === 'overlay') { const vis = traces.filter(t => t.visible && t.peaks && t.peaks.length); if (vis.length) { const prev = vis.map(t => ({t, peaks: JSON.parse(JSON.stringify(t.peaks))})); pushUndo({label: 'clear peaks', now: peaksNow(vis), fn: () => { prev.forEach(x => { x.t.peaks = JSON.parse(JSON.stringify(x.peaks)); }); renderList(); render(); }}); } traces.filter(t => t.visible).forEach(t => { t.peaks = []; }); renderList(); render(); } return; } if ((r.integ || []).length) snapRunInteg(r, 'clear regions'); r.integ = []; render(); });
 function buildIntCsvString(){
   const clean = typeof cleanSeq === 'function' ? cleanSeq : s => String(s || '').replace(/^>.*$/gm, '').toUpperCase().replace(/[^A-Z]/g, '');
   const hasSeq = !!(clean(opt.protSeq) || clean(opt.tagSeq)), man = manEps();
@@ -17683,15 +17703,20 @@ $('#tl').addEventListener('keydown', e => {
   const nb = [...$('#tl').querySelectorAll('.tl-i[data-step]')].find(b => b.dataset.step === nextKey);
   if (nb) nb.focus();
 });
+$('#undoBtn').addEventListener('click', doUndo); $('#redoBtn').addEventListener('click', doRedo);
 window.addEventListener('keydown', e => {
   const ae = document.activeElement;
   if (isFormFocus(ae)) return;
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'z' || e.key === 'Z')) {
     if (!undoStack.length) return;
     e.preventDefault();
-    const u = undoStack.pop();
-    u.fn();
-    toast('Undid ' + u.label);
+    doUndo();
+    return;
+  }
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && (/^z$/i.test(e.key) ? e.shiftKey : /^y$/i.test(e.key) && !e.shiftKey)) {
+    if (!redoStack.length) return;
+    e.preventDefault();
+    doRedo();
     return;
   }
   if (PROJ && wfSel && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -17702,7 +17727,7 @@ window.addEventListener('keydown', e => {
     const it = wfItem(wfSel); if (!it) return;
     e.preventDefault();
     const id = wfSel, ox = it.ox, oy = it.oy;
-    pushUndo({label: 'panel nudge', key: 'nudge:' + id, fn: () => { const curIt = wfItem(id) || it; wfSet(curIt, 'off', {dx: ox, dy: oy}); }});
+    pushUndo({label: 'panel nudge', now: wfOffNow(id), key: 'nudge:' + id, fn: () => { const curIt = wfItem(id) || it; wfSet(curIt, 'off', {dx: ox, dy: oy}); }});
     wfSet(it, 'off', {dx: ox + d[0], dy: oy + d[1]});
   }
 });
