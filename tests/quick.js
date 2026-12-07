@@ -16,6 +16,7 @@ const MAP = [
   [/^(parsing|UNICORN|traces and runs|loading)/, ['10_data_truth', '11_unicorn_zip', '17_cross_format', '18_hplc_load', '61_formats']],
   [/^(runs: windows|peak integration)/, ['14_peaks', '20_science', '45_yield_semantic', '71_table_save_labels', '83_peak_link']],
   [/^(size exclusion|SEC panel)/, ['15_import_sec', '26_sec_calibration', '27_sec_mass_calculation', '28_sec_figure']],
+  [/^(size exclusion|markup and styles)/, ['94_tailing_fit']],
   [/^figure: zoom inset/, ['43_zoom_inset']],
   [/^(figure:|figures$)/, ['42_figures', '19_assays', '50_export']],
   [/^(gels$|auto crop|gel densitometry|band tags)/, ['25_gels', '1664_gel_and_moreopts_subcategories', '73_render_speed', '89_lane_profiles']],

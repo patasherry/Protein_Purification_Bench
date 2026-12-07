@@ -1505,6 +1505,7 @@ button,input,select,textarea{font-family:inherit}
       <label class="f">Peak areas from
         <select id="o-intMethod" data-opt="intMethod">
           <option value="gauss">Gaussian fit (resolves overlapping peaks)</option>
+          <option value="tail">Tailing fit (overlapping peaks with tails)</option>
           <option value="trap">The trace between boundaries</option>
         </select>
       </label>
@@ -3402,6 +3403,36 @@ function fitGaussians(xs, ys, p, lo, hi, smin){
   }
   return {p, sse: cur, model: x => model(p, x)};
 }
+/* a peak that tails: an exponentially modified Gaussian (Grushka 1972; Kalambet et al. 2011, J. Chemometrics 25:352), q = [area, mu, s, tau].
+   erfcx(z) = exp(z²)·erfc(z) keeps it from overflowing when the tail is short; the rational form is accurate to about 1e-7 */
+const erfcxPos = z => { const t = 1/(1 + 0.5*z); return t*Math.exp(-1.26551223 + t*(1.00002368 + t*(0.37409196 + t*(0.09678418 + t*(-0.18628806 + t*(0.27886807 + t*(-1.13520398 + t*(1.48851587 + t*(-0.82215223 + t*0.17087277))))))))); };
+const emg = (x, A, mu, s, tau) => { const d = (x - mu)/s, z = (s/tau - d)/Math.SQRT2, g = Math.exp(-0.5*d*d);
+  return z >= 0 ? A/(2*tau)*g*erfcxPos(z) : A/(2*tau)*(2*Math.exp(0.5*(s/tau)**2 - (x - mu)/tau) - g*erfcxPos(-z)); };
+/* least-squares fit of a sum of tailing peaks, with numerical slopes. null when it does not settle, so the caller keeps the Gaussian fit */
+function fitTails(xs, ys, p, lo, hi, smin){
+  p = p.slice(); const n = p.length, m = xs.length, smax = hi - lo, tmin = smin*0.1, model = (q, x) => { let v = 0; for (let k = 0; k < n; k += 4) v += emg(x, q[k], q[k+1], q[k+2], q[k+3]); return v; };
+  const sse = q => { let t = 0; for (let i = 0; i < m; i++) { const e = ys[i] - model(q, xs[i]); t += e*e; } return t; };
+  const clamp = q => { for (let k = 0; k < n; k += 4) { q[k] = Math.max(0, q[k]); q[k+1] = Math.min(hi, Math.max(lo, q[k+1])); q[k+2] = Math.min(smax, Math.max(smin, q[k+2])); q[k+3] = Math.min(smax, Math.max(tmin, q[k+3])); } return q; };
+  let lam = 1e-3, cur = sse(clamp(p));
+  for (let it = 0; it < 120; it++) {
+    const A = Array.from({length: n}, () => new Float64Array(n)), g = new Float64Array(n), J = new Float64Array(n), h = p.map((v, k) => Math.max(Math.abs(v), k % 4 ? smin : 1e-6)*1e-5);
+    for (let i = 0; i < m; i++) { const x = xs[i]; let f = 0;
+      for (let k = 0; k < n; k += 4) { const q = [p[k], p[k+1], p[k+2], p[k+3]], f0 = emg(x, ...q); f += f0; for (let j = 0; j < 4; j++) { const u = q.slice(); u[j] += h[k+j]; J[k+j] = (emg(x, ...u) - f0)/h[k+j]; } }
+      const e = ys[i] - f; for (let a = 0; a < n; a++) { g[a] += J[a]*e; for (let b = a; b < n; b++) A[a][b] += J[a]*J[b]; } }
+    for (let a = 0; a < n; a++) for (let b = 0; b < a; b++) A[a][b] = A[b][a];
+    let ok = false;
+    for (let tries = 0; tries < 10 && !ok; tries++) {
+      const M = A.map((row, a) => { const q = Array.from(row); q[a] += lam*(row[a] || 1e-12); q.push(g[a]); return q; });
+      for (let c = 0; c < n; c++) { let v = c; for (let q = c + 1; q < n; q++) if (Math.abs(M[q][c]) > Math.abs(M[v][c])) v = q; [M[c], M[v]] = [M[v], M[c]]; const d = M[c][c] || 1e-12; for (let q = c + 1; q < n; q++) { const f = M[q][c]/d; if (f) for (let k = c; k <= n; k++) M[q][k] -= f*M[c][k]; } }
+      const dl = new Float64Array(n); for (let q = n - 1; q >= 0; q--) { let t = M[q][n]; for (let k = q + 1; k < n; k++) t -= M[q][k]*dl[k]; dl[q] = t/(M[q][q] || 1e-12); }
+      const pn = clamp(p.map((v, k) => v + dl[k])), e = sse(pn);
+      if (isFinite(e) && e < cur) { const rel = (cur - e)/(cur || 1); p = pn; cur = e; lam = Math.max(1e-9, lam/3); ok = true; if (rel < 1e-9) it = 1e9; } else lam *= 4; }
+    if (!ok) break;
+  }
+  /* a width or tail that ran to the size of the whole region is not a peak */
+  for (let k = 0; k < n; k += 4) if (!(p[k] >= 0) || p[k+2] > 0.95*smax || p[k+3] > 0.95*smax) return null;
+  return {p, sse: cur, model: x => model(p, x)};
+}
 /* Regions that touch or overlap are fit together: one baseline across the whole group, one Gaussian per region */
 function gaussRows(uv, regs){
   const {xs, ys} = uv, out = []; if (!regs.length || xs.length < 8) return out;
@@ -3424,6 +3455,17 @@ function gaussRows(uv, regs){
       return {h, mu: fx[im], s: Math.max(dx*2, (fx[rr] - fx[l])/2.3548), reg: r}; }).filter(Boolean);
     if (!init.length) return;
     const fit = fitGaussians(fx, fy, init.flatMap(g => [g.h, g.mu, g.s]), xa, xb, dx*1.5);
+    if (opt.intMethod === 'tail') {
+      /* start from the Gaussian fit, with part of each width moved into the tail; keep the Gaussian when the tailing fit is no better or does not settle */
+      const gz = init.map((g, j) => ({H: fit.p[3*j], mu: fit.p[3*j+1], s: fit.p[3*j+2]})), tf = fitTails(fx, fy, gz.flatMap(q => [q.H*q.s*Math.sqrt(2*Math.PI), q.mu - 0.4*q.s, q.s*0.8, q.s*0.5]), xa, xb, dx*1.5);
+      if (tf && tf.sse < fit.sse) {
+        const m0 = fy.reduce((t, v) => t + v, 0)/fy.length, st0 = fy.reduce((t, v) => t + (v - m0)*(v - m0), 0), cl = {a: xa, b: xb, base, model: tf.model, key: xa.toFixed(4) + ':' + xb.toFixed(4)};
+        init.forEach((g, j) => { const [A, mu, sg, tau] = tf.p.slice(4*j, 4*j + 4), shape = x => emg(x, A, mu, sg, tau), a0 = mu - 4*sg, b0 = mu + 4*sg + 8*tau; let ax = mu, H = -1;
+          for (let k = 0; k <= 600; k++) { const x = mu - 2*sg + (4*sg + 2*tau)*k/600, v = shape(x); if (v > H) { H = v; ax = x; } }
+          out.push({reg: g.reg, a: Math.min(g.reg.a, g.reg.b), b: Math.max(g.reg.a, g.reg.b), gauss: {H, mu, s: sg, tau, shape, lo: a0, hi: b0}, base, cl, area: A, apex: ax, apexY: base(ax) + H, height: H, fwhm: null, r2: st0 > 0 ? 1 - tf.sse/st0 : null}); });
+        return;
+      }
+    }
     const mean = fy.reduce((t, v) => t + v, 0)/fy.length, sst = fy.reduce((t, v) => t + (v - mean)*(v - mean), 0), r2v = sst > 0 ? 1 - fit.sse/sst : null;
     const cl = {a: xa, b: xb, base, model: fit.model, key: xa.toFixed(4) + ':' + xb.toFixed(4)};
     init.forEach((g, j) => { const H = fit.p[3*j], mu = fit.p[3*j+1], sg = fit.p[3*j+2];
@@ -3437,7 +3479,7 @@ const procFull = run => { const cv = uvOf(run), k = `${opt.smooth}|${opt.baselin
 const windowXY = (q, lo, hi) => { const i0 = lowerBound(q.xs, lo); let i1 = q.xs.length; while (i1 > i0 && q.xs[i1-1] > hi) i1--; return {xs: q.xs.slice(i0, i1), ys: q.ys.slice(i0, i1)}; };
 /* the Gaussian fit depends only on the trace, the regions and the baseline rule, so a workflow that draws a run several times per update fits it once (#769) */
 let gaussMemo = new WeakMap();
-const gaussRowsMemo = (uv, regs) => { const k = `${opt.intBase}|${uv.xs.length}|${uv.xs[0]}|${uv.xs[uv.xs.length-1]}|${regs.map(r => r.a + ':' + r.b).join(',')}`; let m = gaussMemo.get(uv.ys);
+const gaussRowsMemo = (uv, regs) => { const k = `${opt.intMethod}|${opt.intBase}|${uv.xs.length}|${uv.xs[0]}|${uv.xs[uv.xs.length-1]}|${regs.map(r => r.a + ':' + r.b).join(',')}`; let m = gaussMemo.get(uv.ys);
   if (!m || m.k !== k || m.xs !== uv.xs) { m = {k, xs: uv.xs, rows: gaussRows(uv, regs).map(r => Object.assign({}, r, {reg: regs.indexOf(r.reg)}))}; gaussMemo.set(uv.ys, m); }
   return m.rows.map(r => Object.assign({}, r, {reg: regs[r.reg]})); };
 /* peak areas read the recorded trace, like pool areas: the figure's smoothing and baseline change the picture only; integration has its own baseline (opt.intBase) */
@@ -3445,7 +3487,7 @@ function integRows(run){
   const uv = uvOf(run);
   let rows = [];
   const regs = (run.integ || []).slice().sort((p, q) => p.a - q.a);
-  if (opt.intMethod === 'gauss') rows = gaussRowsMemo(uv, regs);
+  if (opt.intMethod === 'gauss' || opt.intMethod === 'tail') rows = gaussRowsMemo(uv, regs);
   else regs.forEach(reg => { const r = integrateRegion(uv.xs, uv.ys, reg.a, reg.b, opt.intBase); if (r) rows.push(Object.assign(r, {reg})); });
   const shapeBases = new Map();
   if (regs.length && uv.xs.length >= 4) {
@@ -4688,8 +4730,8 @@ function buildRunPlainSVG(run, ov){
     s.push(`<g clip-path="url(#${idp}plot-area)">`);
     const doneCl = new Set();
     iRows.forEach(rw => { if (!rw.gauss) return;
-      const {H, mu, s: sg} = rw.gauss, ga = Math.max(xlo, rw.cl.a, mu - 4*sg), gb = Math.min(xhi, rw.cl.b, mu + 4*sg); if (!(gb > ga)) return;
-      let top = '', bot = ''; for (let j=0;j<=120;j++){ const xx = ga + (gb - ga)*j/120, d = (xx - mu)/sg; top += (j ? 'L' : 'M') + r2(px(xx)) + ' ' + r2(py(rw.base(xx) + H*Math.exp(-0.5*d*d) + intShift(xx))); }
+      const {H, mu, s: sg} = rw.gauss, shp = rw.gauss.shape, ga = Math.max(xlo, rw.cl.a, shp ? rw.gauss.lo : mu - 4*sg), gb = Math.min(xhi, rw.cl.b, shp ? rw.gauss.hi : mu + 4*sg); if (!(gb > ga)) return;
+      let top = '', bot = ''; for (let j=0;j<=120;j++){ const xx = ga + (gb - ga)*j/120, d = (xx - mu)/sg; top += (j ? 'L' : 'M') + r2(px(xx)) + ' ' + r2(py(rw.base(xx) + (shp ? shp(xx) : H*Math.exp(-0.5*d*d)) + intShift(xx))); }
       for (let j=120;j>=0;j-=20){ const xx = ga + (gb - ga)*j/120; bot += 'L' + r2(px(xx)) + ' ' + r2(py(rw.base(xx) + intShift(xx))); }
       s.push(`<path d="${top}${bot}Z" fill="${uvCol}" fill-opacity="0.18" stroke="${uvCol}" stroke-width="0.5" stroke-dasharray="2 1.5"/>`);
       if (!doneCl.has(rw.cl.key)) { doneCl.add(rw.cl.key); const c = rw.cl, ca = Math.max(xlo, c.a), cb = Math.min(xhi, c.b); let d = '';
@@ -9567,7 +9609,7 @@ function uvFlatTop(xs, ys, a, b){
 }
 function renderIntTable(run){
   const cl = $('#intClear'); if (cl) cl.textContent = 'Clear regions';
-  const rows = integRows(run), pool = poolRows(run), man = manEps(), E = ndEpsFor(run.id), hasEps = (man > 0 && man <= 100) || (!(man > 100) && !!(E && E.e > 0)), hasMg = (!massWhy(run) && hasEps) || !!(pool && pool.measured), gs = opt.intMethod === 'gauss', u = xUnit(run);
+  const rows = integRows(run), pool = poolRows(run), man = manEps(), E = ndEpsFor(run.id), hasEps = (man > 0 && man <= 100) || (!(man > 100) && !!(E && E.e > 0)), hasMg = (!massWhy(run) && hasEps) || !!(pool && pool.measured), gs = opt.intMethod === 'gauss' || opt.intMethod === 'tail', tailed = opt.intMethod === 'tail', u = xUnit(run);
   const clean = typeof cleanSeq === 'function' ? cleanSeq : s => String(s || '').replace(/^>.*$/gm, '').toUpperCase().replace(/[^A-Z]/g, '');
   const hasSeq = !!(clean(opt.protSeq) || clean(opt.tagSeq)), hasTheo = !massWhy(run) && hasSeq && !!theoFormFor(run) && (u !== 'min' || uvFlow(run) > 0);
   const sec = isSec(run), fit = sec ? secFit(secCalFor(run)) : null, hasKav = !!(fit && fit.useKav), hasMw = !!(fit && fit.mw), hasOl = hasMw && secMonoFor(run) > 0;
@@ -9575,14 +9617,14 @@ function renderIntTable(run){
   const dual = dualUvCurves(run), rat = !!dual;
   const ratAt = r => peakRatio260(dual, r);
   const cols = 13 + (rat ? 1 : 0) + (hasMg ? 1 : 0) + (hasTheo ? 1 : 0) + (gs ? 1 : 0) + (hasKav ? 1 : 0) + (hasMw ? 1 : 0) + (hasOl ? 1 : 0);
-  const head = `<tr><th>Region</th><th>Start (${u})</th><th>End (${u})</th><th>${sec ? (u === 'min' ? 'Elution time' : 'Ve') : gs ? 'Center' : 'Apex'} (${u})</th>${hasKav ? '<th title="(Ve − V0)/(Vt − V0)">Kav</th>' : ''}${hasMw ? '<th>Apparent mass (kDa)</th>' : ''}${hasOl ? '<th title="Apparent MW divided by the monomer mass. SEC sizes are typically good to 10 to 20%, and shape shifts them, so treat this as a guide to the oligomer state">× monomer</th>' : ''}<th>Height (mAU)</th><th>FWHM (${u})</th><th>Area (mAU·${u})</th><th>% of regions</th>${hasMg ? '<th>Protein (mg)</th>' : ''}${hasTheo ? '<th title="Theoretical mass from Beer-Lambert: flow × area × MW / (ε × path)">Theo. mass</th>' : ''}${rat ? '<th title="Ratio of absorbance at 260 and 280 nm at the peak. Around 0.57 for pure protein, higher when nucleic acid or bound nucleotide is present">A₂₆₀/A₂₈₀</th>' : ''}<th title="Cytiva UNICORN peak asymmetry at 10% height (As = b₀.₁₀ / a₀.₁₀)">As</th><th title="USP &lt;621&gt; / Ph. Eur. 2.2.46 tailing factor at 5% height (Tf = (a₀.₀₅ + b₀.₀₅) / 2a₀.₀₅)">Tf</th><th title="Half-height theoretical plates (N = 5.545 × (tR / FWHM)²)">Plates</th><th title="Half-height resolution from previous peak (Rs = 1.177 × ΔtR / (FWHM₁ + FWHM₂))">Rs</th>${gs ? '<th>Fit R²</th>' : ''}<th></th></tr>`;
+  const head = `<tr><th>Region</th><th>Start (${u})</th><th>End (${u})</th><th>${sec ? (u === 'min' ? 'Elution time' : 'Ve') : gs && !tailed ? 'Center' : 'Apex'} (${u})</th>${hasKav ? '<th title="(Ve − V0)/(Vt − V0)">Kav</th>' : ''}${hasMw ? '<th>Apparent mass (kDa)</th>' : ''}${hasOl ? '<th title="Apparent MW divided by the monomer mass. SEC sizes are typically good to 10 to 20%, and shape shifts them, so treat this as a guide to the oligomer state">× monomer</th>' : ''}<th>Height (mAU)</th><th>FWHM (${u})</th><th>Area (mAU·${u})</th><th>% of regions</th>${hasMg ? '<th>Protein (mg)</th>' : ''}${hasTheo ? '<th title="Theoretical mass from Beer-Lambert: flow × area × MW / (ε × path)">Theo. mass</th>' : ''}${rat ? '<th title="Ratio of absorbance at 260 and 280 nm at the peak. Around 0.57 for pure protein, higher when nucleic acid or bound nucleotide is present">A₂₆₀/A₂₈₀</th>' : ''}<th title="Cytiva UNICORN peak asymmetry at 10% height (As = b₀.₁₀ / a₀.₁₀)">As</th><th title="USP &lt;621&gt; / Ph. Eur. 2.2.46 tailing factor at 5% height (Tf = (a₀.₀₅ + b₀.₀₅) / 2a₀.₀₅)">Tf</th><th title="Half-height theoretical plates (N = 5.545 × (tR / FWHM)²)">Plates</th><th title="Half-height resolution from previous peak (Rs = 1.177 × ΔtR / (FWHM₁ + FWHM₂))">Rs</th>${gs ? '<th>Fit R²</th>' : ''}<th></th></tr>`;
   const uvF = uvOf(run), flats = [];
   const body = rows.map((r, k) => { const ri = run.integ.indexOf(r.reg), si = r.sec || {}, flat = !!uvF && uvFlatTop(uvF.xs, uvF.ys, r.a, r.b); if (flat) flats.push(r.name);
     const bp = si.byproduct, bpPct = bp ? Math.round((bp.exp - bp.kda)/bp.kda*100) : 0;
     const bpTag = bp ? ` <span class="badge sec-bp bp-${bp.kind}" title="${esc(`${bp.detail}: apparent ${fmt(bp.exp, 1)} kDa vs theoretical ${fmt(bp.kda, 1)} kDa (${bpPct >= 0 ? '+' : '−'}${Math.abs(bpPct)}%, within ±15%)`)}">${esc(bp.label)} · theo. ${esc(kdaText(bp.kda))} kDa</span>` : '';
     const mwCell = si.void ? (si.nearVoid ? '≈V₀ (excluded)' : 'void') : si.mw == null ? '' : `${si.extrap ? '~' : ''}${kdaRound(si.mw)}${bpTag}`, olCell = si.void || si.ratio == null ? '' : si.olig ? `${fmt(si.ratio, 1)}×` : `${fmt(si.ratio, 1)}× (below monomer)`;
     const tiny = r.gauss && rows.reduce((t, q) => t + Math.max(0, q.area || 0), 0)*0.01 > (r.area || 0);
-    const lowR2 = gs && r.r2 != null && r.r2 < 0.96;
+    const lowR2 = gs && !(r.gauss && r.gauss.shape) && r.r2 != null && r.r2 < 0.96;
     return `<tr${tiny ? ' class="xrow" title="A fitted component with under 1% of the area"' : si.extrap ? ' title="Outside the range of your standards, so the size is an extrapolation"' : ''}><td><span class="sw" style="background:${esc(run.color)};opacity:.45"></span>${r.name}</td>
       <td><input type="number" step="0.01" id="ia${k}" data-ri="${ri}" data-rk="a" value="${esc(fmt(r.a, 2))}" aria-label="${r.name} start"></td>
       <td><input type="number" step="0.01" id="ib${k}" data-ri="${ri}" data-rk="b" value="${esc(fmt(r.b, 2))}" aria-label="${r.name} end"></td>
@@ -9595,8 +9637,9 @@ function renderIntTable(run){
   const mgWhy = (hasEps || man > 100) && !hasMg ? massWhy(run) : '', mgNote = mgWhy ? `<tr><td colspan="${cols}" class="empty-row">No protein mg: ${esc(mgWhy)}.</td></tr>` : hasEps && !massWhy(run) && pathAssumed(run) ? `<tr><td colspan="${cols}" class="empty-row">Protein mg use an assumed UV path of ${esc(fmtAuto(effPathMm()))} mm. Enter the real path on the run card.</td></tr>` : '';
   const scaleNote = hasMg && rows.some(r => r.scaled && r.mg != null) ? `<tr><td colspan="${cols}" class="empty-row">≈ Peak masses overlapping the pool are rescaled using the pool NanoDrop mass (concentration × measured volume), including any loss during concentration.</td></tr>` : '';
   const bpNote = hasMw && rows.some(r => r.sec && r.sec.byproduct) ? `<tr><td colspan="${cols}" class="empty-row">Post-cleavage SEC peaks within ±15% of expected cleavage byproducts (cleaved tag, protease, or uncut precursor) are annotated alongside their theoretical mass.</td></tr>` : '';
-  const skewNote = gs && rows.some(r => r.r2 != null && r.r2 < 0.96) ? `<tr><td colspan="${cols}" class="empty-row warnc">Gaussian fit R² &lt; 0.96: fitted peak center shifts from the empirical apex on skewed or tailed peaks; switch Peak areas from to trapezoid for empirical apex values.</td></tr>` : '';
-  $('#intTable').innerHTML = head + (body + pr || `<tr><td colspan="${cols}" class="empty-row">No regions yet. Drag across the chromatogram, or click Detect peaks.</td></tr>`) + note + mgNote + scaleNote + bpNote + skewNote + (flats.length ? `<tr><td colspan="${cols}" class="hint flatnote">${esc(flats.join(', '))}: flat top, so the UV detector was probably saturated. Area and mass are lower bounds (shown with ≥).</td></tr>` : '');
+  const tailNote = tailed && rows.some(r => r.gauss && !r.gauss.shape) ? `<tr><td colspan="${cols}" class="empty-row">${esc(rows.filter(r => r.gauss && !r.gauss.shape).map(r => r.name).join(', '))}: the tailing fit was no better or did not settle, so this is the Gaussian fit.</td></tr>` : '';
+  const skewNote = gs && !tailed && rows.some(r => r.r2 != null && r.r2 < 0.96) ? `<tr><td colspan="${cols}" class="empty-row warnc">Gaussian fit R² &lt; 0.96: fitted peak center shifts from the empirical apex on skewed or tailed peaks; switch Peak areas from to trapezoid for empirical apex values.</td></tr>` : '';
+  $('#intTable').innerHTML = head + (body + pr || `<tr><td colspan="${cols}" class="empty-row">No regions yet. Drag across the chromatogram, or click Detect peaks.</td></tr>`) + note + mgNote + scaleNote + bpNote + tailNote + skewNote + (flats.length ? `<tr><td colspan="${cols}" class="hint flatnote">${esc(flats.join(', '))}: flat top, so the UV detector was probably saturated. Area and mass are lower bounds (shown with ≥).</td></tr>` : '');
   /* FWHM, suitability metrics and fit quality wait behind More columns; A260/A280 stays visible */
   { const tb = $('#intTable'), hd = [...(tb.rows[0] || {cells: []}).cells].map(c => c.textContent), extra = hd.map(t => /^(FWHM\b|Fit R|Height\b|As$|Tf$|Plates$|Rs$)/.test(t));
     [...tb.rows].forEach(r => { if (r.cells.length !== hd.length) return; [...r.cells].forEach((c, i) => c.classList.toggle('xc', !!extra[i])); });
@@ -9628,7 +9671,7 @@ function buildIntCsvString(){
   const lines = [cols.join(',')];
   runs.forEach(r => { const u = xUnit(r), cal = isSec(r) ? secCalFor(r) : null, p = poolRows(r), E = ndEpsFor(r.id), hasEps = (man > 0 && man <= 100) || (!(man > 100) && !!(E && E.e > 0)), hasMg = (!massWhy(r) && hasEps) || !!(p && p.measured), hasTheo = hasTheoRun(r), dual = dualUvCurves(r);
     integRows(r).forEach(x => { const si = x.sec || {}, mg = hasMg ? x.mg : null, tm = hasTheo ? x.theoMass : null, bp = si.byproduct;
-      const row = [q(r.name), x.name, x.a.toFixed(3), x.b.toFixed(3), x.apex.toFixed(3), u, x.height.toFixed(2), x.area.toFixed(3), x.pct == null ? '' : x.pct.toFixed(2), mg == null ? '' : mg.toFixed(4), opt.intBase === 'zero' ? 'zero' : 'valley to valley', x.gauss ? 'Gaussian fit' : 'trapezoid', x.fwhm == null ? '' : x.fwhm.toFixed(3), x.r2 == null ? '' : x.r2.toFixed(4),
+      const row = [q(r.name), x.name, x.a.toFixed(3), x.b.toFixed(3), x.apex.toFixed(3), u, x.height.toFixed(2), x.area.toFixed(3), x.pct == null ? '' : x.pct.toFixed(2), mg == null ? '' : mg.toFixed(4), opt.intBase === 'zero' ? 'zero' : 'valley to valley', x.gauss ? (x.gauss.shape ? 'Tailing fit' : 'Gaussian fit') : 'trapezoid', x.fwhm == null ? '' : x.fwhm.toFixed(3), x.r2 == null ? '' : x.r2.toFixed(4),
         cal ? q(cal.name) : '', si.kav == null ? '' : si.kav.toFixed(4), si.void ? (si.nearVoid ? 'near void (excluded)' : 'void') : si.mw == null ? '' : (si.extrap ? '~' : '') + si.mw.toFixed(1), si.ratio == null ? '' : si.ratio.toFixed(2), mg == null ? '' : x.scaled ? 'NanoDrop-scaled' : 'Beer-Lambert'];
       if (anyTheo) row.push(tm == null ? '' : fmt(tm, 1));
       if (anyBp) row.push(bp ? q(`${bp.label} (theo. ${kdaText(bp.kda)} kDa)`) : '');
@@ -13162,7 +13205,7 @@ function grpStatus(){
   set('Processing', [opt.baseline === 'none' ? 'as recorded' : opt.baseline === 'min' ? 'zeroed' : 'drift removed', +opt.smooth ? `smoothed ${opt.smooth} pt` : 'no smoothing'].join(', '));
   set('Axes', [opt.frame ? 'full frame' : 'open axes', opt.ticksOut ? 'ticks out' : 'ticks in'].join(', '));
   set('Figure style', `${numOr(opt.w, 3.5)} × ${numOr(opt.h, 2.6)} in, ${numOr(opt.fs, 8)} pt ${opt.font}`);
-  set('Peak integration', opt.intMethod === 'gauss' ? 'Gaussian fit' : 'trapezoid');
+  set('Peak integration', opt.intMethod === 'gauss' ? 'Gaussian fit' : opt.intMethod === 'tail' ? 'tailing fit' : 'trapezoid');
   set('Window', 'auto unless set');
   set('Peak labels', opt.showPeaks ? 'shown' : 'hidden');
   { const F = protForms(); set('Protein', F.length ? `${fmt(F[0].mass/1000, 1)} kDa, pI ${fmt(F[0].pi, 1)}${struct ? ', ' + struct.code : ''}` : struct ? struct.code : 'no sequence yet'); }

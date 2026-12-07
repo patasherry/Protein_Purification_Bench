@@ -12,6 +12,7 @@
 *   **UV Path Length:** Read automatically from UNICORN 7 `.zip` archives when present; otherwise defaults to `2 mm` (standard ÄKTA pure/start flow cell) and is noted as assumed unless set on the run card (e.g., `10 mm` for HPLC).
 *   **Integration Scope:** Peak and pool areas always integrate the raw recorded trace over the full run using the selected integration baseline (**Valley to valley** or **Zero (0 mAU)**), with peaks resolved either by multi-Gaussian deconvolution (default) or boundary trapezoids. Display smoothing, figure baseline drift removal, and plot zooming change only the drawn curve, never the integrated areas or mg yields.
 *   **Pool Volume Calculation:** Sums pooled fraction segments from start to end markers, capping the final fraction at the logged end of fractionation (or one median fraction width) and capping fractions before tube-number gaps exceeding $1.5\times$ the median width.
+*   **Tailing Fit:** An optional third choice under **Peak areas from**. Each peak is an exponentially modified Gaussian (Grushka 1972), fitted by least squares with its neighbors on one baseline, and its area is the fitted area including the tail. Where it fits no better than the Gaussian, or does not settle, the Gaussian result is kept and the table says so. The Gaussian fit stays the default.
 
 ## Gel measurements
 
