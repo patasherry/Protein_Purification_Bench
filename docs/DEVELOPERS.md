@@ -3,6 +3,7 @@
 ## Storage and Backups
 
 *   **Browser Storage:** Saves figure preferences, SEC calibrations, and custom contaminant lists in `localStorage` (`hplc-fig-opt`), and saves projects automatically in `IndexedDB` (`hfb-projects`).
+*   **Automatic backups:** Each project saved in the browser keeps dated backups in a second `IndexedDB` database (`hfb-backups`): up to 3 from today, 1 for each earlier day, 10 in all. **Restore a backup** in the project's menu lists them. They do not replace an exported file, because clearing the browser's data removes both.
 *   **Host Integration:** Uses cloud database and asset storage when hosted in an environment providing `window.claude`.
 *   **Project Backups:** Export and import complete projects as `.json` files via **"Export project"** and **"Open project (.json)"** (in the header and on the home screen; dropping instrument data or gel images directly on the home screen opens Quick-Figure mode automatically).
 
