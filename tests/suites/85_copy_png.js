@@ -9,6 +9,7 @@ const {open, H, suite, src} = require('../lib/harness');
   const size = () => p.evaluate(async () => { const it = (await navigator.clipboard.read())[0]; if (!it.types.includes('image/png')) return null; const b = await createImageBitmap(await it.getType('image/png')); return [b.width, b.height]; });
   await T.t('copy', async () => {
     await h.newProject('Copy PNG'); await h.addRun(src('his')); await p.click('#intAuto'); await h.wait(500);
+    T.check('button_is_on_screen', await p.isVisible('#copyPng'));
     const spec = /([\d.]+) × ([\d.]+) in/.exec(await p.textContent('#spec'));
     for (const dpi of ['300', '600']) { await p.selectOption('#o-dpi', dpi); await p.click('#copyPng', {timeout: 3000}); await h.wait(2000); const s = await size();
       T.check('picture_' + dpi, !!s && Math.abs(s[0] - spec[1]*dpi) <= 0.006*dpi && Math.abs(s[1] - spec[2]*dpi) <= 0.006*dpi, JSON.stringify({s, spec: spec.slice(1)})); }
