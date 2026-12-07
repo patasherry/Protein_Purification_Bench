@@ -902,7 +902,7 @@ button,input,select,textarea{font-family:inherit}
 
 <section class="home" id="home" hidden aria-labelledby="homeTitle">
   <div class="home-intro">
-    <h2 id="homeTitle">Purification Projects</h2>
+    <h2 id="homeTitle">Purification projects</h2>
     <p>Chromatograms, gels, yields and Methods text for each purification.</p>
     <p class="hint app-version" id="appVersion"></p>
   </div>
@@ -920,8 +920,8 @@ button,input,select,textarea{font-family:inherit}
   <div class="home-org" id="homeOrg">
     <div class="home-toolbar" id="homeToolbar" role="toolbar" aria-label="Project organization">
       <div class="home-tb-acts">
-        <button type="button" class="btn" id="homeNewProj">New Project</button>
-        <button type="button" class="btn" id="homeNewFolder">New Folder</button>
+        <button type="button" class="btn" id="homeNewProj">New project</button>
+        <button type="button" class="btn" id="homeNewFolder">New folder</button>
         <button type="button" class="btn" id="homeMove">Move</button>
         <button type="button" class="btn" id="homeRename">Rename</button>
         <button type="button" class="btn" id="homeArchive" aria-pressed="false">Archive</button>
@@ -932,11 +932,11 @@ button,input,select,textarea{font-family:inherit}
         <input type="search" id="homeSearch" class="home-search" placeholder="Search projects and folders…" aria-label="Search">
         <label class="home-sort-wrap" for="homeSort"><span>Sort</span>
           <select id="homeSort" aria-label="Sort">
-            <option value="updated-desc">Updated (Newest)</option>
-            <option value="updated-asc">Updated (Oldest)</option>
+            <option value="updated-desc">Updated (newest)</option>
+            <option value="updated-asc">Updated (oldest)</option>
             <option value="name-asc">Name (A–Z)</option>
             <option value="name-desc">Name (Z–A)</option>
-            <option value="created-desc">Created (Newest)</option>
+            <option value="created-desc">Created (newest)</option>
           </select>
         </label>
         <div class="home-view-seg" role="group" aria-label="List or Grid View">
@@ -963,7 +963,7 @@ button,input,select,textarea{font-family:inherit}
   </div>
   <dialog class="dir-modal" id="homeSettingsModal" aria-labelledby="homeSettingsTitle">
     <div class="dir-modal-box">
-      <h3 id="homeSettingsTitle">Application Settings</h3>
+      <h3 id="homeSettingsTitle">Application settings</h3>
       <p id="homeSettingsDesc" class="hint"></p>
       <div class="f"><span>Appearance</span><div class="seg" role="radiogroup" aria-label="Appearance"><input type="radio" name="homeUiTheme" id="ht-auto" value="auto" data-opt="uiTheme"><label for="ht-auto">System</label><input type="radio" name="homeUiTheme" id="ht-light" value="light" data-opt="uiTheme"><label for="ht-light">Light</label><input type="radio" name="homeUiTheme" id="ht-dark" value="dark" data-opt="uiTheme"><label for="ht-dark">Dark</label></div></div>
       <label class="f">Storage location<input type="text" id="homeSettingsStorage" readonly class="dir-input"></label>
@@ -974,7 +974,7 @@ button,input,select,textarea{font-family:inherit}
   </dialog>
   <dialog class="dir-modal" id="homePromptModal" aria-labelledby="homePromptTitle">
     <form id="homePromptForm" method="dialog" class="dir-modal-box">
-      <h3 id="homePromptTitle">New Folder</h3>
+      <h3 id="homePromptTitle">New folder</h3>
       <label class="f"><span id="homePromptLabel">Name</span><input type="text" id="homePromptInput" class="dir-input" required autocomplete="off" spellcheck="false"></label>
       <label class="f" id="homePromptParentWrap">Parent folder<select id="homePromptParent" class="dir-select"></select></label>
       <div class="dir-modal-acts">
@@ -1967,8 +1967,8 @@ button,input,select,textarea{font-family:inherit}
               <select id="dirSort" class="dir-sort">
                 <option value="name-asc">Name (A–Z)</option>
                 <option value="name-desc">Name (Z–A)</option>
-                <option value="date-desc">Modified (Newest)</option>
-                <option value="date-asc">Modified (Oldest)</option>
+                <option value="date-desc">Modified (newest)</option>
+                <option value="date-asc">Modified (oldest)</option>
                 <option value="type">Type</option>
               </select>
             </span>
@@ -1998,7 +1998,7 @@ button,input,select,textarea{font-family:inherit}
     </dialog>
     <dialog class="dir-modal" id="dirPromptModal" aria-labelledby="dirPromptTitle">
       <form id="dirPromptForm" method="dialog" class="dir-modal-box">
-        <h3 id="dirPromptTitle">New Item</h3>
+        <h3 id="dirPromptTitle">New item</h3>
         <input type="text" id="dirPromptInput" class="dir-input" required autocomplete="off" spellcheck="false">
         <div class="dir-modal-acts">
           <button type="submit" class="btn primary" id="dirPromptConfirm">OK</button>
@@ -14217,7 +14217,7 @@ function homeOpenFolder(fid){
   paintHome();
 }
 function createHomeFolder(name, parentId){
-  const nm = String(name || '').trim() || 'New Folder';
+  const nm = String(name || '').trim() || 'New folder';
   const pid = parentId && parentId !== 'root' && homeFolderById(parentId) ? parentId : 'root';
   const f = {id: 'hf-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7), name: nm, parentId: pid, created: Date.now(), updated: Date.now(), archived: false, archivedAt: 0, archivedWith: ''};
   HOME_ORG.folders.push(f);
@@ -14431,9 +14431,9 @@ $('#homeNewProj').addEventListener('click', () => {
 $('#homeNewFolder').addEventListener('click', async () => {
   await ensureHomeOrg();
   homePromptAct = {action: 'new-folder'};
-  $('#homePromptTitle').textContent = 'New Folder';
+  $('#homePromptTitle').textContent = 'New folder';
   $('#homePromptLabel').textContent = 'Folder name';
-  $('#homePromptInput').value = 'New Folder';
+  $('#homePromptInput').value = 'New folder';
   $('#homePromptParentWrap').hidden = false;
   populateHomeFolderSelect($('#homePromptParent'), [], homeShowArchive ? 'root' : homeCurFolder);
   $('#homePromptModal').showModal();
@@ -14914,7 +14914,7 @@ function isFolderDescendant(folderId, potentialAncestorId){
 
 function createDirFolder(name, parentId){
   if (!PROJ || !PROJ.directory) return;
-  const nm = String(name || '').trim() || 'New Folder';
+  const nm = String(name || '').trim() || 'New folder';
   const pid = parentId || dirCurrentFolder || 'root';
   const f = {
     id: 'f-' + newBlobId().slice(2),
@@ -15676,7 +15676,7 @@ $('#dirContent').addEventListener('click', async e => {
 $('#dirNewFolder').addEventListener('click', () => {
   dirPromptAction = { action: 'new-folder' };
   $('#dirPromptTitle').textContent = 'New folder';
-  $('#dirPromptInput').value = 'New Folder';
+  $('#dirPromptInput').value = 'New folder';
   $('#dirPromptModal').showModal();
   $('#dirPromptInput').select();
 });
