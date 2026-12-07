@@ -840,6 +840,12 @@ button,input,select,textarea{font-family:inherit}
 .dir-drag-over{outline:2px dashed var(--accent)!important;background:var(--soft)!important}
 .dir-badge{font-size:10px;padding:1px 5px;border-radius:10px;background:var(--accent);color:var(--accent-ink);margin-left:4px}
 .dir-statusbar{display:flex;justify-content:space-between;align-items:center;padding:6px 12px;background:var(--card);border-top:1px solid var(--line);font-size:11px;color:var(--muted)}
+.keys-tab{border-collapse:collapse;font-size:13px}
+.keys-tab th{text-align:left;font-weight:600;padding:10px 0 4px}
+.keys-tab td{padding:4px 16px 4px 0;vertical-align:top}
+.keys-tab td:first-child{white-space:nowrap}
+.keys-tab kbd{font:inherit;font-size:12px;border:1px solid var(--line2);border-radius:5px;padding:1px 6px;background:var(--field)}
+@media (max-width:560px){.keys-tab td:first-child{white-space:normal}}
 .dir-modal-box{padding:16px;min-width:300px;display:flex;flex-direction:column;gap:12px}
 .dir-modal-acts{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
 .dir-input,.dir-select{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font-size:13px}
@@ -894,12 +900,27 @@ button,input,select,textarea{font-family:inherit}
     <button class="btn ghost" id="homeBtn" type="button" hidden>All projects</button>
     <button class="btn ghost" id="quickSave" type="button" hidden title="Turn what is loaded into a project that saves as you go">Save as project</button>
     <span class="hint" id="quickNote" hidden>Quick figures are not saved. Use Save as project to keep this work.</span>
+    <button class="btn ghost" id="keysBtn" type="button" title="Keyboard shortcuts (?)" aria-haspopup="dialog">Shortcuts</button>
     <button class="btn ghost" id="projOpen" type="button" title="Open a project file saved from this tool">Open project (.json)</button>
     <button class="btn ghost" id="projSave" type="button" title="Save runs, traces, gels, labels, marks and settings in one file, so you can change a figure later">Export project</button>
     <input type="file" id="projFile" accept=".json,application/json" hidden>
   </div>
 </header>
 
+<dialog class="dir-modal" id="keysModal" aria-labelledby="keysTitle"><div class="dir-modal-box">
+  <h3 id="keysTitle">Keyboard shortcuts</h3>
+  <table class="keys-tab"><tbody>
+  <tr><th colspan="2">Anywhere</th></tr>
+  <tr><td><kbd>?</kbd></td><td>Open this list</td></tr><tr><td><kbd>Ctrl+Z or Cmd+Z</kbd></td><td>Undo peak regions, gel bands, panel moves and zoom windows</td></tr>
+  <tr><th colspan="2">Chromatogram</th></tr>
+  <tr><td><kbd>Drag</kbd></td><td>Integrate a region (ÄKTA run)</td></tr><tr><td><kbd>Shift+drag</kbd></td><td>Set the zoom window</td></tr><tr><td><kbd>Shift+drag a corner</kbd></td><td>Resize the zoom inset freely</td></tr>
+  <tr><th colspan="2">Workflow figure, with a panel selected</th></tr>
+  <tr><td><kbd>Arrow keys</kbd></td><td>Move the panel</td></tr><tr><td><kbd>Shift+arrow keys</kbd></td><td>Move it five times as far</td></tr><tr><td><kbd>Esc or Enter</kbd></td><td>Close the panel toolbar, from one of its fields</td></tr>
+  <tr><th colspan="2">Lists</th></tr>
+  <tr><td><kbd>Arrow keys, Home, End</kbd></td><td>Move through the steps or the figure tabs</td></tr><tr><td><kbd>Ctrl+click or Cmd+click</kbd></td><td>Select several projects on the home screen</td></tr><tr><td><kbd>Delete</kbd></td><td>Remove the selected gel band in the bands table</td></tr>
+  </tbody></table>
+  <div class="dir-modal-acts"><button type="button" class="btn primary" id="keysClose">Done</button></div>
+</div></dialog>
 <section class="home" id="home" hidden aria-labelledby="homeTitle">
   <div class="home-intro">
     <h2 id="homeTitle">Purification projects</h2>
@@ -8685,6 +8706,10 @@ function onOpt(e){
 }
 $('#panel').addEventListener('input', onOpt);
 ['#homeSettingsModal', '#projSettings'].forEach(s => { const e = $(s); if (e) { e.addEventListener('input', onOpt); e.addEventListener('change', onOpt); } });
+/* the list of shortcuts: the Shortcuts button, or ? anywhere but in a field (#2177) */
+$('#keysBtn').addEventListener('click', () => $('#keysModal').showModal());
+$('#keysClose').addEventListener('click', () => $('#keysModal').close());
+document.addEventListener('keydown', e => { if (e.key !== '?' || e.ctrlKey || e.metaKey || e.altKey || isFormFocus(document.activeElement) || document.querySelector('dialog[open]')) return; e.preventDefault(); $('#keysModal').showModal(); });
 /* static guidance folds into one Tips line per section, live status lines stay visible */
 document.querySelectorAll('#panel .grp, #panel details.sub, #bandPanel, #sumPanel').forEach(box => {
   const ps = [...box.querySelectorAll(':scope > p.hint')].filter(p => !p.id || p.id === 'sec-intro'); if (!ps.length) return;
