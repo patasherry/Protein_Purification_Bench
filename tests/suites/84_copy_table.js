@@ -9,7 +9,8 @@ const {open, H, suite, src} = require('../lib/harness');
   const clip = () => p.evaluate(async () => { const it = (await navigator.clipboard.read())[0], g = async t => it.types.includes(t) ? (await it.getType(t)).text() : ''; return {tsv: await g('text/plain'), html: await g('text/html')}; });
   const copy = async id => { await p.click(`[data-copytable=${id}]`, {timeout: 3000}); await h.wait(400); const c = await clip(); return Object.assign(c, {rows: c.tsv.split(/\r?\n/).map(r => r.split('\t'))}); };
   await T.t('peaks', async () => {
-    await h.newProject('Copy table'); await h.addRun(src('his')); await p.click('#intAuto'); await h.wait(500); await h.suggest();
+    await h.newProject('Copy table'); await h.addRun(src('his')); await p.click('#intAuto'); await h.wait(500);
+    T.check('button_is_on_screen', await p.isVisible('[data-copytable=intTable]')); await h.suggest();
     const c = await copy('intTable'), v = await p.$$eval('#intTable [data-ri]', e => e.map(x => x.value));
     T.check('peak_header', c.rows[0].join('|') === 'Region|Start (mL)|End (mL)|Center (mL)|Area (mAU·mL)|% of regions', JSON.stringify(c.rows));
     T.check('peak_row_has_field_values', c.rows[1][0] === 'P1' && c.rows[1][1] === v[0] && c.rows[1][2] === v[1] && c.rows[1][5] === '100.0', JSON.stringify(c.rows));
