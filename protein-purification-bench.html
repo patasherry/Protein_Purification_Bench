@@ -2025,6 +2025,7 @@ button,input,select,textarea{font-family:inherit}
           <option value="600">600 dpi</option>
           <option value="1200">1200 dpi</option>
         </select></span>
+        <button class="btn" id="copyPng" type="button" title="Copy the figure as a picture, to paste into slides, Word or a message">Copy PNG</button>
         <button class="btn" id="saveAll" type="button" hidden>Save all (ZIP)</button>
         <button class="btn" id="savePassportSvg" type="button" hidden>Export QC Passport</button>
       </div>
@@ -17921,6 +17922,15 @@ $('#copySvg').addEventListener('click', () => {
   const cf = curFig(), svg = svgForFile(buildFig(cf).svg, cf); if (!svg) return toast('Nothing to copy yet');
   const fallback = () => { const ta = document.createElement('textarea'); ta.value = svg; document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch(e) {} ta.remove(); toast(ok ? 'SVG copied' : 'Copy was blocked by the browser'); };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(svg).then(() => toast('SVG copied'), fallback); else fallback();
+});
+/* the picture itself, for programs that would paste Copy SVG as code (#2176). ClipboardItem is given the promise, because Safari
+   only allows a copy started inside the click */
+$('#copyPng').addEventListener('click', async () => {
+  const f = curFig(), {svg, geo} = buildFig(f); if (!svg) return toast('Nothing to copy yet');
+  if (!navigator.clipboard || !navigator.clipboard.write || !window.ClipboardItem) return toast('Cannot copy a picture in this browser. Use Save PNG.');
+  const dpi = +opt.dpi || 600;
+  try { await navigator.clipboard.write([new ClipboardItem({'image/png': toPng(svg, geo, dpi)})]); toast(`PNG copied (${dpi} dpi)`); }
+  catch (e) { toast('Could not copy the picture. Use Save PNG.'); }
 });
 /* each message is its own pill at the bottom of the window, newest last, gone after a few seconds */
 /* #1929 with #923: toasts sit at the bottom of the window, but step up above the Peak integration heading when it is down there,
