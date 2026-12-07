@@ -2084,6 +2084,7 @@ button,input,select,textarea{font-family:inherit}
       <div class="intp-head"><strong>Peak integration</strong>
         <div class="btns"><button type="button" class="mini" id="intAuto">Detect peaks</button><button type="button" class="mini" id="intClear">Clear regions</button><button type="button" class="mini" id="intMore" hidden></button><button type="button" class="mini" data-copytable="intTable">Copy table</button><button type="button" class="mini" id="intCsv" aria-label="Save table (CSV)">Save table (CSV)</button></div></div>
       <div class="tablewrap"><table class="itab mono" id="intTable"></table></div>
+      <div id="ucCheck" hidden></div>
     </div>
   </main>
 </div>
@@ -2762,7 +2763,7 @@ async function parseUnicornZip(buf, fname){
     const inner = fn ? await zipGet(m, cx.slice(0, cx.lastIndexOf('/') + 1) + fn) || await zipGet(m, fn) : null; if (!inner) { if (kind !== 'uvpath') lost.push({nm, kind}); continue; } const im = zipList(inner), type = async n => new TextDecoder().decode(await zipGet(im, n) || new Uint8Array()), xs = netFloats(await zipGet(im, 'CoordinateData.Volumes'), await type('CoordinateData.VolumesDataType')), ys = netFloats(await zipGet(im, 'CoordinateData.Amplitudes'), await type('CoordinateData.AmplitudesDataType'));
     const n = Math.min(xs.length, ys.length); if (n < (kind === 'uvpath' ? 1 : 2)) { if (kind !== 'uvpath') lost.push({nm, kind}); continue; }
     if (kind === 'uv' && !uvInfo) { const ui = c.querySelector('CurveUVInfo'); if (ui && (parseFloat(kid(ui, 'UVPathLength')) > 0 || parseFloat(kid(ui, 'NominalUVPathLength')) > 0)) uvInfo = ui; }
-    curves.push({name: nm, xu: kid(c, 'VolumeUnit') || 'ml', yu, kind, xs: xs.slice(0, n).map(v => Math.round(v*1e5)/1e5), ys: ys.slice(0, n), ev: []}); }
+    curves.push({name: nm, num: kid(c, 'CurveNumber').trim(), xu: kid(c, 'VolumeUnit') || 'ml', yu, kind, xs: xs.slice(0, n).map(v => Math.round(v*1e5)/1e5), ys: ys.slice(0, n), ev: []}); }
   const pathCurveMm = uvPathMm(curves);
   if (uvInfo) { const norm = /^true$/i.test(kid(uvInfo, 'IsUVValuesNormalizedToNominalUVPathLength').trim()), nom = parseFloat(kid(uvInfo, 'NominalUVPathLength')), rawP = parseFloat(kid(uvInfo, 'UVPathLength')), pUnit = kid(uvInfo, 'UVPathLengthUnit').trim();
     let effP = norm && nom > 0 ? nom : rawP, physP = rawP > 0 ? rawP : NaN;
@@ -2774,7 +2775,19 @@ async function parseUnicornZip(buf, fname){
   if (!ak) return uvLost ? {bad: `its UV curve (${uvLost.nm}) has no readable data points`} : {bad: 'has no usable UV traces'};
   if (lost.length) ak.lost = lost.map(c => c.nm);
   if (normNote) ak.normNote = normNote;
+  const uc = unicornPeaks(doc, curves, kid); if (uc.length) ak.ucPeaks = uc;
   return ak; }
+/* the peaks UNICORN integrated itself (#2197), kept only to compare with the app's areas. Volumes may count from the injection while the curve counts from
+   the start of the method, or the other way round, so of the three readings the one whose peak tops sit highest on the trace is used */
+function unicornPeaks(doc, curves, kid){
+  const out = [], inj = ((curves.find(c => c.kind === 'inj') || {ev: []}).ev[0] || {}).x || 0, num = (el, t) => { const v = kid(el, t).trim(); return v === '' ? NaN : +v; };
+  for (const tb of doc.querySelectorAll('PeakTables > PeakTable')) { const n = tb.querySelector('DataCurve > CurveNumber'), cv = n && curves.find(c => c.kind === 'uv' && c.num === n.textContent.trim()); if (!cv || !/^ml$/i.test(cv.xu)) continue;
+    const hu = tb.querySelector('PeakUnit > HeightUnit'), k = /^au$/i.test(((hu && hu.textContent) || cv.yu).trim()) ? 1000 : 1;
+    const P = [...tb.querySelectorAll('Peaks > Peak')].map(e => ({uv: cv.name, name: kid(e, 'Name').trim(), a: num(e, 'StartPeakRetention'), b: num(e, 'EndPeakRetention'), x: num(e, 'MaxPeakRetention'), area: num(e, 'Area')*k})).filter(q => q.b > q.a && q.area > 0); if (!P.length) continue;
+    const at = x => { const i = lowerBound(cv.xs, x); return x < cv.xs[0] || i >= cv.xs.length ? -1e9 : cv.ys[i]; }, score = d => P.reduce((t, q) => t + at((isFinite(q.x) ? q.x : (q.a + q.b)/2) + d), 0), d = [0, inj, -inj].reduce((m, v) => score(v) > score(m) ? v : m, 0);
+    P.forEach(q => out.push({uv: q.uv, name: q.name, a: q.a + d, b: q.b + d, area: q.area})); }
+  return out;
+}
 
 /* ---------- traces and runs ---------- */
 function getSourceDiag(src){
@@ -3149,6 +3162,7 @@ function applyInjShift(r){
   if (r.fracEnd != null && isFinite(+r.fracEnd)) r.fracEnd = +r.fracEnd - d;
   r.fracs = (r.fracs || []).map(e => ({x: e.x - d, label: e.label})).filter(e => !want || e.x >= 0 || !/^waste$/i.test(e.label));
   r.phases = (r.phases || []).map(e => ({x: e.x - d, label: e.label}));
+  if (Array.isArray(r.ucPeaks)) r.ucPeaks = r.ucPeaks.map(q => Object.assign({}, q, {a: q.a - d, b: q.b - d}));
   r.integ = (r.integ || []).map(g => Object.assign({}, g, {a: g.a - d, b: g.b - d}));
   ['xmin', 'xmax'].forEach(k => { if (r[k] !== '' && r[k] != null && isFinite(+r[k])) r[k] = +(+r[k] - d).toFixed(4); });
   r.injShift = want || null;
@@ -8231,7 +8245,7 @@ function renderPass(){
     el.textContent = cp ? `Looking for cleaved ${fmt(cp.P, 1)} kDa, uncleaved ${fmt(cp.P + cp.T, 1)} kDa and free ${cp.tagName} ${fmt(cp.T, 1)} kDa (±${numOr(opt.knownTol, 7)}%). Tags often run off their calculated size, so adjust the tag size to what you see on your gels.` : 'Enter the protein size, or mark its band as the target, and the expected sizes appear here.'; }
   $('#sumPanel').hidden = kind !== 'workflow' || (!runs.some(r => r.inWf && (poolRows(r) || ndForRun(r))) && !hasAssaySummaryData() && !hasFracYieldData()); if (kind === 'workflow') renderSumTable();
   const ovPeaks = kind === 'overlay' && traces.some(t => t.visible && t.peaks && t.peaks.length);
-  const ip = $('#intPanel'); ip.hidden = kind !== 'run' && !ovPeaks; if (kind === 'run' && f) renderIntTable(f.run); else if (ovPeaks) renderOverlayPeakTable();
+  const ip = $('#intPanel'); ip.hidden = kind !== 'run' && !ovPeaks; if (kind === 'run' && f) renderIntTable(f.run); else { renderUcCheck(null); if (ovPeaks) renderOverlayPeakTable(); }
   $('#bandPanel').hidden = kind !== 'gel'; if (kind === 'gel' && f) renderBandTable(f.gel);
   updatePrompt();
   fitPreview(); if (wfSel) renderWfTool();
@@ -9565,7 +9579,16 @@ function uvFlatTop(xs, ys, a, b){
   const pw = xs[p1] - xs[p0], hw = xs[h1] - xs[h0];
   return p1 - p0 + 1 >= 5 && hw > 0 && pw / hw >= 0.25;
 }
+/* UNICORN's own areas beside the app's, over the same volumes (#2197). Display only: nothing else reads them */
+function renderUcCheck(run){
+  const box = $('#ucCheck'); if (!box) return; const uv = run && uvOf(run), L = run && Array.isArray(run.ucPeaks) ? run.ucPeaks.filter(q => q && q.uv === uv.name && q.b > q.a && q.area > 0) : [];
+  const rows = L.map((q, i) => { const g = integrateRegion(uv.xs, uv.ys, q.a, q.b, opt.intBase); return g ? {n: q.name || 'Peak ' + (i + 1), a: q.a, b: q.b, uc: q.area, app: g.area, d: 100*(g.area - q.area)/q.area} : null; }).filter(Boolean);
+  box.hidden = !rows.length; if (!rows.length) { box.innerHTML = ''; return; }
+  const bad = rows.filter(x => Math.abs(x.d) > 5);
+  box.innerHTML = `<div class="tablewrap"><table class="itab mono" id="ucTable"><tr><th>UNICORN peak</th><th>Start (mL)</th><th>End (mL)</th><th>UNICORN area (mAU·mL)</th><th>Area here</th><th>Difference</th></tr>${rows.map(x => `<tr><td>${esc(x.n)}</td><td>${fmt(x.a, 2)}</td><td>${fmt(x.b, 2)}</td><td>${fmtAuto(x.uc)}</td><td>${fmtAuto(x.app)}</td><td${Math.abs(x.d) > 5 ? ' class="warnc"' : ''}>${x.d > 0 ? '+' : x.d < 0 ? '−' : ''}${fmt(Math.abs(x.d), 1)}%</td></tr>`).join('')}</table></div><p class="hint">${bad.length ? `${bad.length === 1 ? 'One area differs' : `${bad.length} areas differ`} from UNICORN by more than 5%. ` : 'These areas agree with UNICORN to within 5%. '}Both cover the volumes UNICORN used, as the trace above a baseline. UNICORN may draw its baseline differently.</p>`;
+}
 function renderIntTable(run){
+  renderUcCheck(run);
   const cl = $('#intClear'); if (cl) cl.textContent = 'Clear regions';
   const rows = integRows(run), pool = poolRows(run), man = manEps(), E = ndEpsFor(run.id), hasEps = (man > 0 && man <= 100) || (!(man > 100) && !!(E && E.e > 0)), hasMg = (!massWhy(run) && hasEps) || !!(pool && pool.measured), gs = opt.intMethod === 'gauss', u = xUnit(run);
   const clean = typeof cleanSeq === 'function' ? cleanSeq : s => String(s || '').replace(/^>.*$/gm, '').toUpperCase().replace(/[^A-Z]/g, '');
