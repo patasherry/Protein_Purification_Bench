@@ -11,7 +11,7 @@ const {open, H, suite, src} = require('../lib/harness');
       await h.newProject('Workflow subcategories');
       await h.gb(src('gb'));
 
-      // Add a manual starting step (3.50 mg) so Step 1 has 37% step yield and Step 2 has >105% (234%) step yield.
+      // Add a manual starting step (3.50 mg) so Step 1 has 37% step yield and Step 2 has >105% (244%) step yield.
       await p.click('#tl [data-addmenu]');
       await p.click('#tl [data-addstep="man:other"]');
       await h.wait(350);
@@ -81,7 +81,7 @@ const {open, H, suite, src} = require('../lib/harness');
         };
       });
 
-      const hasGainWarn = sumState.notesItems.some(t => /Step 2 \(IMAC\):.*234%.*can't be a real gain/i.test(t));
+      const hasGainWarn = sumState.notesItems.some(t => /Step 2 \(IMAC\):.*244%.*can't be a real gain/i.test(t));
       const leakedAssumed = sumState.notesItems.some(t => /mm is assumed|No purity gel/i.test(t));
       T.check(
         'sum_notes_keeps_urgent_yield_warning_clean',

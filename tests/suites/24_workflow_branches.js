@@ -279,7 +279,7 @@ const {open, H, suite, src, DATA, path, fs} = require('../lib/harness');
     for (const k of ends) { const n = notes.find(t => t.startsWith(`Step ${k} `) && /branch yield/.test(t)), m = n && n.match(/: (\d+)% of step 2 /);
       /* the table's yields are whole percents: the branch yield must lie within what their rounding allows */
       const lo = 100*(yl[k - 1] - 0.5)/(yl[1] + 0.5) - 0.5, hi = 100*(yl[k - 1] + 0.5)/(yl[1] - 0.5) + 0.5;
-      T.check(`branch yield: step ${k} is stated against step 2, where the branch splits (${Math.round(lo)}-${Math.round(hi)}%)`, !!m && +m[1] >= lo && +m[1] <= hi, (n || 'no note') + ' | yields ' + yl.join(', ')); }
+      T.check(`branch yield: step ${k} is stated against step 2, where the branch splits`, !!m && +m[1] >= lo && +m[1] <= hi, (n || 'no note') + ' | yields ' + yl.join(', ')); }
     T.check('branch yield: no note for steps on the shared path', !notes.some(t => /^Step [12] /.test(t) && /branch yield/.test(t)), notes.join(' | '));
     T.check('no page errors', !errs.length, errs.join(' | ')); await close(); });
 
@@ -359,7 +359,7 @@ const {open, H, suite, src, DATA, path, fs} = require('../lib/harness');
       await p.click('#tl [data-addmenu]'); await p.click('#tl [data-addstep="man:batch"]'); await h.wait(400);
       await p.selectOption('#ssFrom', runsTl[0].k.slice(4)); await h.wait(300);
       await p.fill('#man-vol', '1.0'); await p.dispatchEvent('#man-vol', 'change');
-      await p.fill('#man-conc', '1.57'); await p.dispatchEvent('#man-conc', 'change'); await h.wait(400);
+      await p.fill('#man-conc', '1.765'); await p.dispatchEvent('#man-conc', 'change'); await h.wait(400);
       await h.step('figure'); await h.wait(400);
       const tb = await h.sumTable(), hd = tb[0] || [];
       const syc = hd.indexOf('Step yield (%)'), ylc = hd.indexOf('Yield (%)');

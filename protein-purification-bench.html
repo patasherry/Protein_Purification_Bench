@@ -9190,13 +9190,14 @@ function sumRows(){
   const wf = prep.on ? wfList() : runs.filter(r => r.inWf), hasBranches = wf.some(x => x.wfFrom);
   if (!hasBranches) {
     let cumSplit = 1, prevSplitF = 1;
-    out.forEach(x => { const a = amt(x); x.cumSplit = cumSplit; x.prevSplitF = prevSplitF; x.yld = base > 0 && a > 0 ? 100*a/base : null; x.stepY = prev > 0 && a > 0 ? 100*a/prev : null; x.fromKept = !!x.stepY && prevKept; x.loadedAmt = prevKept ? prev : null; const sf = stepSplitF(x.r); if (a > 0) { const k = kept(x); prev = k > 0 ? k : a; prevKept = k > 0; prevSplitF = prevKept ? 1 : sf; } cumSplit *= sf; });
+    /* 100*(a/base), not 100*a/base: the second can round to just over 100 for the step that is the base, and call it unverified (#2186) */
+    out.forEach(x => { const a = amt(x); x.cumSplit = cumSplit; x.prevSplitF = prevSplitF; x.yld = base > 0 && a > 0 ? 100*(a/base) : null; x.stepY = prev > 0 && a > 0 ? 100*a/prev : null; x.fromKept = !!x.stepY && prevKept; x.loadedAmt = prevKept ? prev : null; const sf = stepSplitF(x.r); if (a > 0) { const k = kept(x); prev = k > 0 ? k : a; prevKept = k > 0; prevSplitF = prevKept ? 1 : sf; } cumSplit *= sf; });
   } else {
     const par = wfParents(wf), prevMap = new Map();
     const splitAlong = wi => { let f = 1, cur = wi > 0 ? par[wi] : -1; const seen = new Set(); while (cur >= 0 && !seen.has(cur)) { seen.add(cur); if (!wf[cur].prep) f *= stepSplitF(wf[cur]); cur = par[cur]; } return f; };
     if (prev > 0) prevMap.set('start', {amt: prev, kept: prevKept, splitF: 1});
     out.forEach(x => {
-      const a = amt(x); x.yld = base > 0 && a > 0 ? 100*a/base : null;
+      const a = amt(x); x.yld = base > 0 && a > 0 ? 100*(a/base) : null;
       const wi = wf.indexOf(x.r), pi = wi > 0 ? par[wi] : -1;
       x.cumSplit = splitAlong(wi);
       let pInfo = null;
@@ -9224,10 +9225,10 @@ function sumDisplay(rows){
   const refRun = i => rows.find(x => { let c = wf.indexOf(x.r); const seen = new Set(); while (c > i && !seen.has(c)) { seen.add(c); c = par[c]; } return c === i; }) || (() => { let c = par[i]; const seen = new Set(); while (c >= 0 && !seen.has(c) && wf[c].prep) { seen.add(c); c = par[c]; } return c >= 0 ? runRow(wf[c]) : null; })() || rows[rows.length - 1];
   wf.forEach((o, i) => {
     if (o.prep === 'manual') { const mg = manMg(o.man), v = rows.toAmt ? rows.toAmt(mg, refRun(i)) : null, last = prevAmt(i);
-      list.push({man: o, mg, vol: numOr(o.man.vol, 0) || null, conc: numOr(o.man.conc, 0) || null, yld: v > 0 && rows.base > 0 ? 100*v/rows.base : null, stepY: v > 0 && last > 0 ? 100*v/last : null}); if (v > 0) amtAt[i] = v; return; }
+      list.push({man: o, mg, vol: numOr(o.man.vol, 0) || null, conc: numOr(o.man.conc, 0) || null, yld: v > 0 && rows.base > 0 ? 100*(v/rows.base) : null, stepY: v > 0 && last > 0 ? 100*v/last : null}); if (v > 0) amtAt[i] = v; return; }
     if (o.prep) return; const x = runRow(o); if (!x) return; list.push({run: x, k: rows.indexOf(x)});
     const a = rows.amtOf ? rows.amtOf(x) : null, bw = prep.on ? btwMg(x.r) : null, kp = bw && rows.toAmt ? rows.toAmt(bw.mg, x) : null;
-    if (prep.on && btwOf(x.r)) { const b = prep.btw[x.r.id] || {}, ms = poolMeas(x.r); list.push({conc: x, name: ncObj(x.r).name, mg: bw ? bw.mg : null, vol: volMl(numOr(b.vOut, 0), x.r) || (ms.poolFallback ? ms.vMl : null), mgml: ms.c || null, sd: ms.nd ? ms.nd.sd : null, n: ms.nd ? ms.nd.n : null, yld: kp > 0 && rows.base > 0 ? 100*kp/rows.base : null, stepY: kp > 0 && a > 0 ? 100*kp/a : null}); }
+    if (prep.on && btwOf(x.r)) { const b = prep.btw[x.r.id] || {}, ms = poolMeas(x.r); list.push({conc: x, name: ncObj(x.r).name, mg: bw ? bw.mg : null, vol: volMl(numOr(b.vOut, 0), x.r) || (ms.poolFallback ? ms.vMl : null), mgml: ms.c || null, sd: ms.nd ? ms.nd.sd : null, n: ms.nd ? ms.nd.n : null, yld: kp > 0 && rows.base > 0 ? 100*(kp/rows.base) : null, stepY: kp > 0 && a > 0 ? 100*kp/a : null}); }
     if (kp > 0) amtAt[i] = kp; else if (a > 0) amtAt[i] = a; });
   return list; }
 function enrichAssayStepsWithWorkflow(a){
