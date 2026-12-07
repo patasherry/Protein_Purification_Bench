@@ -10,7 +10,7 @@ const git = (...a) => { const r = spawnSync('git', ['-C', repo, ...a], {encoding
 /* section name (as in the app's `---------- name ----------` markers) -> suites. First match wins per rule, all matching rules add up.
    Coarse on purpose: a wrong guess costs a few minutes here, and the full run on the PR catches what this misses. */
 const MAP = [
-  [/^markup and styles$/, ['01_name', '40_visual', '44_panel_more', '31_wf_full', '1664_gel_and_moreopts_subcategories', '51_readme_labels', '52_csp', '55_version']],
+  [/^markup and styles$/, ['01_name', '40_visual', '44_panel_more', '31_wf_full', '1664_gel_and_moreopts_subcategories', '51_readme_labels', '52_csp', '55_version', '69_heading_status_caps']],
   [/^markup and styles$/, ['57_mobile_preview']],
   [/^markup and styles$/, ['62_menu_fits', '65_menu_resize', '63_menu_one_scroll', '64_preview_fits']],
   [/^(parsing|UNICORN|traces and runs|loading)/, ['10_data_truth', '11_unicorn_zip', '17_cross_format', '18_hplc_load', '61_formats']],
@@ -18,14 +18,14 @@ const MAP = [
   [/^(size exclusion|SEC panel)/, ['15_import_sec', '26_sec_calibration', '27_sec_mass_calculation', '28_sec_figure']],
   [/^figure: zoom inset/, ['43_zoom_inset']],
   [/^(figure:|figures$)/, ['42_figures', '19_assays', '50_export']],
-  [/^(gels$|auto crop|gel densitometry|band tags)/, ['25_gels', '1664_gel_and_moreopts_subcategories']],
+  [/^(gels$|auto crop|gel densitometry|band tags)/, ['25_gels', '1664_gel_and_moreopts_subcategories', '73_render_speed']],
   [/^(composite|editing the workflow figure)/, ['24_workflow_branches', '31_wf_full', '41_workflow_drag_hint', '45_yield_semantic', '49_step_glyphs', '1666_workflow_summary_subcategories', '68_panel_title_fit']],
   [/^(upstream steps|construct and expression|protein:)/, ['12_genbank', '22_protein', '32_project_ux', '49_step_glyphs', '1402_cloning_engine', '1661_construct_protein_subcategories', '1662_upstream_steps_subcategories', '38_charge_guard', '61_formats', '68_struct_figure']],
-  [/^(run conditions|quick fill)/, ['21_methods', '32_project_ux', '23_provenance', '1663_run_card_subcategories', '38_charge_guard']],
+  [/^(run conditions|quick fill)/, ['21_methods', '32_project_ux', '23_provenance', '1663_run_card_subcategories', '38_charge_guard', '70_field_values_fit']],
   [/^NanoDrop/, ['16_nanodrop']],
   [/^activity assays/, ['19_assays', '21_methods']],
-  [/^(UI$|collapsible panel|More options|what to do next|home$)/, ['05_quick', '44_panel_more', '48_empty_start', '31_wf_full', '1664_gel_and_moreopts_subcategories', '1673_home_folders', '65_menu_resize', '64_preview_fits', '2080_step_picker']],
-  [/^projects/, ['01_name', '32_project_ux', '47_export_project', '30_robust', '45_yield_semantic', '25_gels', '19_assays', '1647_project_directory', '1673_home_folders', '53_storage_errors', '56_cloud_error', '59_project_naming']],
+  [/^(UI$|collapsible panel|More options|what to do next|home$)/, ['05_quick', '44_panel_more', '48_empty_start', '31_wf_full', '1664_gel_and_moreopts_subcategories', '1673_home_folders', '65_menu_resize', '64_preview_fits', '2080_step_picker', '74_home_list']],
+  [/^projects/, ['01_name', '32_project_ux', '47_export_project', '30_robust', '45_yield_semantic', '25_gels', '19_assays', '1647_project_directory', '1673_home_folders', '53_storage_errors', '56_cloud_error', '59_project_naming', '72_header_slash', '75_explorer_fit', '77_project_settings_menu']],
   [/^(cloning workflow|agarose)/, ['1402_cloning_engine', '29_agarose', '1665_agarose_gel_subcategories']],
   [/^the step timeline/, ['31_wf_full', '44_panel_more', '21_methods', '18_hplc_load', '1402_cloning_engine', '2080_step_picker']],
   [/^export$/, ['01_name', '50_export', '47_export_project', '54_toasts', '66_toast_place']],
