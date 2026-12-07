@@ -12,6 +12,7 @@
 *   **UV Path Length:** Read automatically from UNICORN 7 `.zip` archives when present; otherwise defaults to `2 mm` (standard ÄKTA pure/start flow cell) and is noted as assumed unless set on the run card (e.g., `10 mm` for HPLC).
 *   **Integration Scope:** Peak and pool areas always integrate the raw recorded trace over the full run using the selected integration baseline (**Valley to valley** or **Zero (0 mAU)**), with peaks resolved either by multi-Gaussian deconvolution (default) or boundary trapezoids. For pools and Gaussian-fit peaks, the valley-to-valley line ends, on each side, at the lowest point reached going outward before the trace rises by more than 0.3% of its range above that point. Display smoothing, figure baseline drift removal, and plot zooming change only the drawn curve, never the integrated areas or mg yields.
 *   **Pool Volume Calculation:** Sums pooled fraction segments from start to end markers, capping the final fraction at the logged end of fractionation (or one median fraction width) and capping fractions before tube-number gaps exceeding $1.5\times$ the median width.
+*   **HPLC Overlay Peaks:** Peaks whose valley stays above 10% of the smaller one share one baseline and are split by a drop line at the valley. **Peak table baseline** under Peak labels can switch this to valley to valley or zero.
 
 ## Gel measurements
 
