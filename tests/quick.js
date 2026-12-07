@@ -16,7 +16,7 @@ const MAP = [
   [/^(parsing|UNICORN|traces and runs|loading)/, ['10_data_truth', '11_unicorn_zip', '17_cross_format', '18_hplc_load', '61_formats']],
   [/^(runs: windows|peak integration)/, ['14_peaks', '20_science', '45_yield_semantic', '71_table_save_labels', '83_peak_link']],
   [/^(size exclusion|SEC panel)/, ['15_import_sec', '26_sec_calibration', '27_sec_mass_calculation', '28_sec_figure']],
-  [/^figure: zoom inset/, ['43_zoom_inset']],
+  [/^figure: zoom inset/, ['43_zoom_inset', '87_readout']],
   [/^(figure:|figures$)/, ['42_figures', '19_assays', '50_export']],
   [/^(gels$|auto crop|gel densitometry|band tags)/, ['25_gels', '1664_gel_and_moreopts_subcategories', '73_render_speed', '89_lane_profiles']],
   [/^(composite|editing the workflow figure)/, ['24_workflow_branches', '31_wf_full', '41_workflow_drag_hint', '84_copy_table', '45_yield_semantic', '49_step_glyphs', '1666_workflow_summary_subcategories', '68_panel_title_fit']],
