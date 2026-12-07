@@ -1854,6 +1854,13 @@ button,input,select,textarea{font-family:inherit}
           </select>
         </label>
         <label class="f">Max per trace<input type="number" id="o-peakMax" data-opt="peakMax" min="1" step="1"></label>
+        <label class="f">Peak table baseline
+          <select id="o-ovIntBase" data-opt="ovIntBase">
+            <option value="drop">Drop lines between overlapping peaks</option>
+            <option value="line">Valley to valley</option>
+            <option value="zero">Zero (0 mAU)</option>
+          </select>
+        </label>
       </div>
       <div class="btns">
         <button class="btn" id="detectAll" type="button">Detect peaks</button>
@@ -2098,7 +2105,7 @@ const DEF = {npSkip:[], npClone:false, pdbCode:'', protSeq:'', protSrc:'', tagSe
   /* ndA340Warn: 0.1 AU turbidity threshold (Thermo Scientific NanoDrop User Guide / Technical Bulletin T042; A340 > 0.1 indicates scattering from aggregates/particles) */
   secStds:false, targetName:'', taggedName:'', targetArrow:false, tagCounts:true, gelPos:'below', gelAlign:'center', gelScale:100, laneMark:'fill', gelView:'focus', ndNorm:'raw', ndFrom:240, ndCorr:true, ndFig:'conc', ndA340Warn:0.1, gelSpan:2.5, gelFocusKda:'', gelGap:0, gelSide:60, runGel:true, connectors:true, linkFrom:'axis', laneColors:true, laneAlpha:0.55,
   rxlabel:'Volume (mL)', rylabel:'Absorbance (mAU)', y2grad:'Buffer B (%)', y2cond:'Conductivity (mS/cm)',
-  secCals: null, secMono:'', secAutoMono:true, secLabel:'mw', secMarks:'void', ovPeakText:'x', ovSecCal:'',
+  secCals: null, secMono:'', secAutoMono:true, secLabel:'mw', secMarks:'void', ovPeakText:'x', ovSecCal:'', ovIntBase:'drop',
   intMethod:'gauss', poolStyle:'band', poolColor:'#E69F00', poolAlpha:0.3, intBase:'line', intLabel:'num', intProm:5, intFill:true, eps:'', extinction:'', epsMode:'auto', cysOx:false, path:2,
   wfLayout:'row', wfYield:false, runCond:'short', wfTitle:'step', wfFit:true, noGelSlot:false, wfW:7.2, wfH:2.2, wfPad:'', wfGelH:1.3, wfLetters:true, wfGels:true, wfGelFull:false, wfFull:false, wfArrows:true, gelFrame:true, ladder:'biorad',
   zoomMode:false, zoomInset:false, zoomInsetPos:'tr', zoomInsetSize:0.4, zoomInsetW:0, zoomInsetH:0, zoomInsetX:null, zoomInsetY:null, zoomWinA:'', zoomWinB:'',
@@ -9482,16 +9489,25 @@ function overlayPeakRows(){
     if (!pks.length) return;
     const items = pks.map(q => Object.assign(q, {im: peakApex(pt.xs, pt.ys, q.xx)}));
     const bound = (im, dir, stop) => { let j = im, m = im; for (;;) { const nj = j + dir; if (nj < 0 || nj >= pt.xs.length || (stop !== undefined && (dir < 0 ? nj <= stop : nj >= stop))) break; j = nj; if (pt.ys[j] <= pt.ys[m]) m = j; else if (pt.ys[im] - pt.ys[m] > 0 && pt.ys[j] - pt.ys[m] > 0.03 * (pt.ys[im] - pt.ys[m])) break; } return m; };
-    const tRows = items.map((it, k) => {
+    const tSpan = items.map((it, k) => {
       let l = bound(it.im, -1, k > 0 ? items[k - 1].im : undefined), r = bound(it.im, 1, k < items.length - 1 ? items[k + 1].im : undefined);
       if (k > 0) { let v = items[k - 1].im; for (let j = items[k - 1].im; j <= it.im; j++) if (pt.ys[j] < pt.ys[v]) v = j; if (l < v) l = v; }
       if (k < items.length - 1) { let v = it.im; for (let j = it.im; j <= items[k + 1].im; j++) if (pt.ys[j] < pt.ys[v]) v = j; if (r > v) r = v; }
-      const reg = r > l ? integrateRegion(pt.xs, pt.ys, pt.xs[l], pt.xs[r], opt.intBase) : null;
-      const area = reg ? Math.max(0, reg.area) : 0, height = reg ? reg.height : pt.ys[it.im];
+      return {l, r};
+    });
+    /* peaks that overlap (the valley between them stays above 10% of the smaller one) share one baseline under both, with a drop line at the valley: a line
+       drawn up to the valley would cut away most of both areas. Peaks that come back down to the baseline keep their own */
+    const line = (l, r) => x => pt.ys[l] + (pt.ys[r] - pt.ys[l])*(x - pt.xs[l])/((pt.xs[r] - pt.xs[l]) || 1), above = (i, f) => pt.ys[i] - f(pt.xs[i]);
+    const groups = []; tSpan.forEach((s, k) => { const g = groups[groups.length - 1], q = k > 0 ? tSpan[k - 1] : null, f = g && q.r === s.l ? line(g.l, s.r) : null;
+      if (f && above(s.l, f) > 0.1*Math.min(above(items[k - 1].im, f), above(items[k].im, f))) { g.r = s.r; g.n++; } else groups.push({l: s.l, r: s.r, n: 1}); s.g = groups[groups.length - 1]; });
+    const tRows = items.map((it, k) => {
+      const {l, r, g} = tSpan[k]; let reg = r > l ? integrateRegion(pt.xs, pt.ys, pt.xs[l], pt.xs[r], opt.ovIntBase === 'zero' ? 'zero' : 'line') : null;
+      if (reg && g.n > 1 && opt.ovIntBase === 'drop') { const f = line(g.l, g.r), q = clipXY(pt.xs, pt.ys, pt.xs[l], pt.xs[r]); reg = {area: trapArea(q.xs, q.ys, f), height: above(it.im, f)}; }
+      const area = reg && reg.area >= 0 ? reg.area : null /* below its baseline: no number, not 0 */, height = reg ? reg.height : pt.ys[it.im];
       return {trace: t, peak: it.pk.label || ('P' + (k + 1)), rt: fmt(pt.xs[it.im], dec), height, area, show: inWin(it.xx)};
     });
-    const tot = tRows.reduce((s, q) => s + q.area, 0);
-    tRows.forEach(q => { q.pct = tot > 0 ? 100 * q.area / tot : null; const show = q.show; delete q.show; if (show) out.push(q); });
+    const tot = tRows.reduce((s, q) => s + (q.area || 0), 0);
+    tRows.forEach(q => { q.pct = tot > 0 && q.area != null ? 100 * q.area / tot : null; const show = q.show; delete q.show; if (show) out.push(q); });
   });
   return out;
 }
@@ -9499,7 +9515,7 @@ function renderOverlayPeakTable(){
   const rows = overlayPeakRows(), tb = $('#intTable'), mb = $('#intMore'), cl = $('#intClear');
   tb.classList.remove('all'); mb.hidden = true; if (cl) cl.textContent = 'Clear peaks';
   const head = '<tr><th>Trace</th><th>Peak</th><th>RT</th><th>Height</th><th>Area</th><th>% Area</th></tr>';
-  const body = rows.map(r => `<tr><td><span class="sw" style="background:${esc(r.trace.color)}"></span>${esc(r.trace.name)}</td><td>${esc(r.peak)}</td><td>${r.rt}</td><td>${fmtAuto(r.height)}</td><td>${fmtAuto(r.area)}</td><td>${r.pct == null ? '—' : fmt(r.pct, 1)}</td></tr>`).join('');
+  const body = rows.map(r => `<tr><td><span class="sw" style="background:${esc(r.trace.color)}"></span>${esc(r.trace.name)}</td><td>${esc(r.peak)}</td><td>${r.rt}</td><td>${fmtAuto(r.height)}</td><td>${r.area == null ? '<span title="The trace lies below this peak\'s baseline. Try another Peak table baseline under Peak labels">—</span>' : fmtAuto(r.area)}</td><td>${r.pct == null ? '—' : fmt(r.pct, 1)}</td></tr>`).join('');
   tb.innerHTML = head + (body || '<tr><td colspan="6" class="empty-row">No peaks in the visible window.</td></tr>');
 }
 /* a flat-topped peak (#1815): the UV detector clipped, so the area and the mass from it are lower bounds. The top counts as flat when
@@ -9604,7 +9620,7 @@ $('#intCsv').addEventListener('click', () => {
   if (cur === 'overlay' && !runs.length) {
     const q = csvQuote, ovRows = overlayPeakRows();
     if (!ovRows.length) return toast('No peaks in the visible window');
-    const csv = ['Trace,Peak,RT,Height,Area,% Area'].concat(ovRows.map(r => [q(r.trace.name), q(r.peak), r.rt, r.height.toFixed(2), r.area.toFixed(3), r.pct == null ? '' : r.pct.toFixed(2)].join(','))).join('\r\n');
+    const csv = ['Trace,Peak,RT,Height,Area,% Area'].concat(ovRows.map(r => [q(r.trace.name), q(r.peak), r.rt, r.height.toFixed(2), r.area == null ? '' : r.area.toFixed(3), r.pct == null ? '' : r.pct.toFixed(2)].join(','))).join('\r\n');
     return saveFile('peak_integration.csv', csv);
   }
   const csv = buildIntCsvString();
@@ -13186,7 +13202,7 @@ $('#nextHide').addEventListener('click', () => { const k = $('#nextBar').dataset
 const SCHEMA_VERSION = 1;
 /* the build a figure or project came from (#1844): shown on Home and written into every saved and exported project as appVersion,
    so results made before a scientific fix can be told apart. Calendar version; bump it when a change to reported numbers merges. */
-const APP_VERSION = '2026.12.05';
+const APP_VERSION = '2026.12.07';
 { const v = document.getElementById('appVersion'); if (v) v.textContent = 'Version ' + APP_VERSION; }
 const plain = o => { const out = {}; Object.keys(o).forEach(k => { if (k[0] === '_' || typeof o[k] === 'function') return; if ((k === 'injX' || k === 'injShift' || k === 'pathFromFile' || k === 'shift' || k === 'poolConc' || k === 'poolFinalVol' || k === 'ndFinalVol') && !Object.prototype.hasOwnProperty.call(o, k)) return; out[k] = o[k]; }); return out; };
 function clonePlain(v){
