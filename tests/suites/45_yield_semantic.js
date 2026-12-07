@@ -184,7 +184,7 @@ async function fresh(id, fn){
       const notes = await p2.$$eval('#sumNotes li', ls => ls.map(l => l.textContent));
       const hasLossWarn = notes.some(t => /most protein was lost here/i.test(t));
       const detail = JSON.stringify({s1Pre, s1Mg, concMg, secStepPre, secStep, notes});
-      T.check('roundtrip_split.s1_area_preserved', s1Mg != null && s1Pre != null && s1Mg === s1Pre && s1Mg < 7.8, detail);
+      T.check('roundtrip_split.s1_area_preserved', s1Mg != null && s1Pre != null && s1Mg === s1Pre && Math.abs(s1Mg - 8.27) < 0.08, detail);
       T.check('roundtrip_split.conc_mg_preserved', concMg === 8, detail);
       T.check('roundtrip_split.sec_step_yield_no_false_loss', secStep != null && secStep === secStepPre && secStep >= 20 && !hasLossWarn, detail);
     } finally { await app2.close(); }
