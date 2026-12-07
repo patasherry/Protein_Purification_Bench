@@ -8675,6 +8675,24 @@ function saneNum(el, v, key){
   const lo = el.min !== '' ? +el.min : -Infinity, hi = Math.min(el.max !== '' ? +el.max : Infinity, SANE_MAX[key] != null ? SANE_MAX[key] : Infinity);
   return Math.min(hi, Math.max(lo, v));
 }
+/* settings read from a project file or this browser (#2202): a value of the wrong type, below zero or absurdly large, or not among its control's choices goes
+   back to the default. The app itself can set a size a little past a control's limits (by dragging), so those limits are not applied. Unknown settings are kept, for a file from a newer version. Returns the names of the settings put back */
+function checkOpt(o){
+  const bad = [], num = v => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && isFinite(+v);
+  Object.keys(DEF).forEach(k => { if (!(k in o)) return; const v = o[k], d = DEF[k], els = [...document.querySelectorAll(`[data-opt="${k}"]`)], el = els[0], blank = v === '' || v == null;
+    if (v === d || (d !== null && typeof d === 'object') || (blank && (d === '' || d === null))) return;
+    const pick = els.flatMap(e => e.tagName === 'SELECT' ? [...e.options].map(q => q.value) : e.type === 'radio' ? [e.value] : []); let ok = true;
+    if (pick.length) ok = pick.includes(String(v));
+    else if (typeof d === 'boolean') ok = typeof v === 'boolean' || v === 0 || v === 1;
+    else if (typeof d === 'number' || (el && el.type === 'number')) { ok = blank ? v === '' : num(v); if (ok && !blank && el && !RANGE.includes(k)) ok = !(el.min !== '' && +el.min >= 0 && (+v < 0 || (+el.min > 0 && +v === 0))) && !(SANE_MAX[k] != null && +v > SANE_MAX[k]); }
+    else if (el && el.type === 'color') ok = /^#[0-9a-f]{6}$/i.test(v);
+    else if (typeof d === 'string') ok = typeof v === 'string' || typeof v === 'number';
+    if (ok) return;
+    o[k] = d; const l = el && el.closest('label'); bad.push((l ? [...l.childNodes].filter(n => n.nodeType === 3).map(n => n.textContent).join(' ').replace(/\s+/g, ' ').trim() : '') || k); });
+  return bad;
+}
+const saneOptMsg = bad => bad.length ? `${bad.length === 1 ? 'A saved setting was' : `${bad.length} saved settings were`} not usable and ${bad.length === 1 ? 'is' : 'are'} back to the default: ${bad.slice(0, 6).join(', ')}${bad.length > 6 ? ' and more' : ''}` : '';
+checkOpt(opt);
 document.addEventListener('change', e => { const el = e.target; if (!el || el.type !== 'number' || el.value === '') return; const key = el.dataset.opt || el.dataset.gel || el.dataset.k || el.dataset.gprep || el.dataset.glk; if (!key) return;
   const v = saneNum(el, +el.value, key); if (v !== null && v !== +el.value) el.value = v; }, true);
 function onOpt(e){
@@ -13529,7 +13547,8 @@ function hydrateProjectOpt(dopt, inPrepSwitch){
     /* the remembered Choose steps of the new-project form (#2127) belong to this browser, not to the project being opened */
     const myNp = {npSkip: Array.isArray(opt.npSkip) ? opt.npSkip.slice() : [], npClone: !!opt.npClone};
     const myCals = secCals().slice(), myKnown = Array.isArray(opt.known) ? opt.known.slice() : null, myQ = Array.isArray(opt.myQuick) ? opt.myQuick.slice() : [], myQDel = Array.isArray(opt.myQuickDel) ? opt.myQuickDel.slice() : [], myPW = opt.panelW, myPH = opt.panelHidden;
-    Object.assign(opt, JSON.parse(JSON.stringify(DEF)), clonePlain(dopt));
+    const inOpt = clonePlain(dopt), badOpt = checkOpt(inOpt); if (badOpt.length && !inPrepSwitch) toast(saneOptMsg(badOpt));
+    Object.assign(opt, JSON.parse(JSON.stringify(DEF)), inOpt);
     opt.panelW = clampPanelW(myPW); opt.panelHidden = !!myPH; Object.assign(opt, myNp);
     { const pq = Array.isArray(opt.myQuick) ? opt.myQuick : [], del = new Set([...(myQDel || []), ...(Array.isArray(opt.myQuickDel) ? opt.myQuickDel : [])]); opt.myQuickDel = [...del]; opt.myQuick = myQ.concat(pq.filter(q => !myQ.some(m => m.id === q.id))).filter(q => !del.has(q.id)); }
     const pc = secCals(); opt.secCals = pc.concat(myCals.filter(c => !pc.some(x => x.id === c.id)));
@@ -13541,6 +13560,7 @@ function hydrateProjectOpt(dopt, inPrepSwitch){
 }
 async function openProject(rawData, name, noUndo){
   if (!rawData || !isApp(rawData.app) || (rawData.runs !== undefined && !Array.isArray(rawData.runs))) { toast(`${name || 'That file'} is not a project saved by this tool`); return; }
+  if (+rawData.schemaVersion > SCHEMA_VERSION) toast(`${name || 'This project'} was made by a newer version of this app. Saving it here may lose parts of it`);
   const data = migrateProject(rawData), skipped = data._skipped || 0;
   nextHidden.clear();
   projUndo = !noUndo && (runs.length || gels.length || traces.some(t => !t.ex) || assays.length) ? projectData() : null;
