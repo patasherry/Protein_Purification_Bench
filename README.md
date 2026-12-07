@@ -137,7 +137,7 @@ Not built yet: calculators (primer dilution, molar ratios, recipe scaling), gene
 **Outputs:**
 *   **Figures:** SVG (clipboard or file), PNG (300, 600, or 1200 dpi), or a combined ZIP archive (**"Save all (ZIP)"**) of all figures and CSV tables, including aligned chromatogram fraction-activity tracks/overlays, OD₆₀₀ growth curves and spectra, and standalone or workflow activity panels.
 *   **Figure size presets:** generic journal single-column (3.5 in), 1.5-column (5 in) and double-column (7 in) widths at 8 pt, plus Nature (89 / 183 mm), Cell (85 / 114 / 174 mm) and ACS (3.25 / 7 in) column widths at 7 pt, a slide and a poster panel.
-*   **Tables & Text:** Purification summary CSV (with total activity, specific activity, purification fold, split-adjusted activity yield, and apparent k<sub>cat</sub> when assays are recorded), OD₆₀₀ growth monitoring CSV, peak integration CSV, gel band densitometry CSV, and generated STRENDA-aligned Methods and Results text.
+*   **Tables & Text:** **Copy table** on the summary, bands and peak tables copies what is on screen for Excel or Word. Purification summary CSV (with total activity, specific activity, purification fold, split-adjusted activity yield, and apparent k<sub>cat</sub> when assays are recorded), OD₆₀₀ growth monitoring CSV, peak integration CSV, gel band densitometry CSV, and generated STRENDA-aligned Methods and Results text.
 *   **Project Backups:** Single-file `.json` project exports containing all runs, traces, cropped/original gels, NanoDrop readings, activity assays, structures, steps, figure settings, and the Project Explorer folder hierarchy, protein preparations, and uploaded Explorer attachments (up to 5 MB each).
 
 **Uploaded files:**

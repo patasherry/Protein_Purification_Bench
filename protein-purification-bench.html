@@ -2032,7 +2032,7 @@ button,input,select,textarea{font-family:inherit}
     </section>
     <div class="intp" id="sumPanel" hidden>
       <div class="intp-head"><strong>Purification summary</strong>
-        <div class="btns"><button type="button" class="mini" id="sumMore" hidden></button><button type="button" class="mini" id="sumCsv">Save table (CSV)</button></div></div>
+        <div class="btns"><button type="button" class="mini" id="sumMore" hidden></button><button type="button" class="mini" data-copytable="sumTable">Copy table</button><button type="button" class="mini" id="sumCsv">Save table (CSV)</button></div></div>
       <div class="tablewrap"><table class="itab" id="sumTable"></table></div>
       <p class="hint" id="sumBasis"></p>
       <div id="fracYieldBox" hidden>
@@ -2051,7 +2051,7 @@ button,input,select,textarea{font-family:inherit}
     <script type="application/json" id="qcPassportData"></script>
     <div class="intp" id="bandPanel" hidden>
       <div class="intp-head"><strong>Bands and estimated sizes</strong>
-        <div class="btns"><button type="button" class="mini" id="bandCsv">Save table (CSV)</button></div></div>
+        <div class="btns"><button type="button" class="mini" data-copytable="bandTable">Copy table</button><button type="button" class="mini" id="bandCsv">Save table (CSV)</button></div></div>
       <div class="tablewrap"><table class="itab mono" id="bandTable"></table></div>
       <p class="hint" id="bandDarkHint" hidden>Dark background: check <label for="g-invert"><strong>Invert</strong></label> under Crop and contrast.</p>
       <p class="hint">Click a band chip to cycle it through unmarked, untagged target, tagged form and contaminant for that lane only. × (or Delete) removes the band. Dashed chips were added by hand.</p>
@@ -2060,7 +2060,7 @@ button,input,select,textarea{font-family:inherit}
     </div>
     <div class="intp" id="intPanel" hidden>
       <div class="intp-head"><strong>Peak integration</strong>
-        <div class="btns"><button type="button" class="mini" id="intAuto">Detect peaks</button><button type="button" class="mini" id="intClear">Clear regions</button><button type="button" class="mini" id="intMore" hidden></button><button type="button" class="mini" id="intCsv" aria-label="Save table (CSV)">Save table (CSV)</button></div></div>
+        <div class="btns"><button type="button" class="mini" id="intAuto">Detect peaks</button><button type="button" class="mini" id="intClear">Clear regions</button><button type="button" class="mini" id="intMore" hidden></button><button type="button" class="mini" data-copytable="intTable">Copy table</button><button type="button" class="mini" id="intCsv" aria-label="Save table (CSV)">Save table (CSV)</button></div></div>
       <div class="tablewrap"><table class="itab mono" id="intTable"></table></div>
     </div>
   </main>
@@ -9424,6 +9424,19 @@ function buildSumCsvString(){
   return body.length ? [hdr].concat(body).join('\r\n') : '';
 }
 $('#sumCsv').addEventListener('click', () => { const csv = buildSumCsvString(); if (!csv) return toast('Set pooled fractions first'); saveFile('purification_summary.csv', csv); });
+/* Copy table (#2175): the table as it is on screen, as tab-separated text for Excel and as a table for Word. Notes that span the
+   table, hidden columns, buttons and the unnamed column of remove buttons are left out */
+function tableCells(tb){ const n = tb.rows[0] ? tb.rows[0].cells.length : 0, on = c => getComputedStyle(c).display !== 'none', named = i => !!tb.rows[0].cells[i].textContent.trim();
+  const txt = c => { const f = c.querySelector('input, select'); if (f) return f.tagName === 'SELECT' ? ((f.selectedOptions[0] || {}).textContent || '').trim() : f.value.trim();
+    const k = c.cloneNode(true); k.querySelectorAll('button, .bx').forEach(x => x.remove()); const ch = [...k.querySelectorAll('.bchip')]; return (ch.length ? ch.map(x => x.textContent.trim()).join(', ') : k.textContent).replace(/\s+/g, ' ').trim(); };
+  return [...tb.rows].filter(r => on(r) && r.cells.length === n).map(r => [...r.cells].filter((c, i) => named(i) && on(c)).map(txt)); }
+document.querySelectorAll('[data-copytable]').forEach(b => b.addEventListener('click', async () => {
+  const rows = tableCells($('#' + b.dataset.copytable)); if (rows.length < 2) return toast('Nothing to copy yet');
+  const tsv = rows.map(r => r.join('\t')).join('\n'), html = '<table>' + rows.map((r, i) => '<tr>' + r.map(v => i ? `<td>${esc(v)}</td>` : `<th>${esc(v)}</th>`).join('') + '</tr>').join('') + '</table>';
+  const ok = () => toast('Table copied');
+  try { await navigator.clipboard.write([new ClipboardItem({'text/plain': new Blob([tsv], {type: 'text/plain'}), 'text/html': new Blob([html], {type: 'text/html'})})]); return ok(); } catch (e) {}
+  const ta = document.createElement('textarea'); ta.value = tsv; document.body.appendChild(ta); ta.select(); let done = false; try { done = document.execCommand('copy'); } catch (e) {} ta.remove();
+  if (done) ok(); else toast('Not copied: the browser blocked it. Use Save table (CSV).'); }));
 /* integration table */
 function dualUvCurves(run){
   if (!run || !Array.isArray(run.uvs)) return null;
