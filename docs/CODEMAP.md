@@ -43,13 +43,13 @@
 | 13068–13126 | `what to do next: one suggestion above the figure, with a button that takes you there` | Guided workflow suggestion bar above figures with actionable next-step buttons |
 | 13127–13499 | `projects: everything in one JSON file` | Exporting workspace state to `.json` files and importing project files |
 | 13500–13911 | `projects: a project per purification, saved with the page (db + assets) or in this browser` | IndexedDB (`hfb-projects`) and cloud persistence for multi-project management and asset blob storage |
-| 13912–14682 | `home` | Home screen workspace project list and project creation/opening UI |
-| 14683–15775 | `projects: directory, folders, preparations, explorer and file attachments` | The project Explorer: folders, preparations, archive and permanent delete, attached files |
-| 15776–17333 | `cloning workflow: stages, attempts and lineage` | The cloning engine: stage kinds and templates as data (`CL_KIND`, `CL_TPL`), attempts, flags, lineage and the `#clonePanel` |
-| 17334–17495 | `the step timeline` | Step-by-step purification timeline editor and step metadata sheet |
-| 17496–17807 | `quick fill: standard biochemistry procedures, one click per step; every field stays editable` | Preset procedures that fill a step's fields in one click |
-| 17808–17953 | `export` | Exporting figures to High-DPI PNG, SVG, and bundled ZIP archives |
-| 17954–18168 | `example data` | Built-in demo chromatogram curves and gel images for instant testing |
+| 13912–14684 | `home` | Home screen workspace project list and project creation/opening UI |
+| 14685–15777 | `projects: directory, folders, preparations, explorer and file attachments` | The project Explorer: folders, preparations, archive and permanent delete, attached files |
+| 15778–17335 | `cloning workflow: stages, attempts and lineage` | The cloning engine: stage kinds and templates as data (`CL_KIND`, `CL_TPL`), attempts, flags, lineage and the `#clonePanel` |
+| 17336–17497 | `the step timeline` | Step-by-step purification timeline editor and step metadata sheet |
+| 17498–17809 | `quick fill: standard biochemistry procedures, one click per step; every field stays editable` | Preset procedures that fill a step's fields in one click |
+| 17810–17955 | `export` | Exporting figures to High-DPI PNG, SVG, and bundled ZIP archives |
+| 17956–18170 | `example data` | Built-in demo chromatogram curves and gel images for instant testing |
 
 ---
 
@@ -281,8 +281,8 @@ Saved `.json` files or IndexedDB records:
 | `wfSet` | Line 8872 | Updates panel properties (title, arrow note, width, gel zoom, drag offsets `wfDx`/`wfDy`) | Panel item, field, value |
 | `renderWfTool` | Line 8880 | Positions and renders floating panel editor toolbar (`#wfTool`) and selection box (`#wfSelBox`) | Active selection `wfSel` |
 | `constructModel` | Line 7082 | Generates translated protein sequence model from genetic construct cassette | `prep.gb`, `opt.protSeq` |
-| `stepList` | Line 17354 | Builds ordered list of purification steps across workflow pipeline | `runs`, `gels`, `prep` |
-| `applyQuick` | Line 17580 | Applies lab protocol template (`LABQ`) to populate workflow steps and conditions | Quick template ID |
+| `stepList` | Line 17356 | Builds ordered list of purification steps across workflow pipeline | `runs`, `gels`, `prep` |
+| `applyQuick` | Line 17582 | Applies lab protocol template (`LABQ`) to populate workflow steps and conditions | Quick template ID |
 | `manSentence` | Line 7563 | Formats written methods sentence for a manual workflow step | Step object |
 | `btwSentence` | Line 7556 | Formats written methods sentence for inter-step transfers | Transfer object |
 | `ndForm` | Line 12722 | Determines active protein form and extinction coefficient for NanoDrop sample | Run / sample object |
@@ -313,7 +313,7 @@ Saved `.json` files or IndexedDB records:
 | `storeDelete` | Line 13831 | Deletes project record from IndexedDB or Cloud database store | Project ID |
 | `render` | Line 8109 | Master UI render routine updating figures and active panels | Global app state |
 | `buildWorkflow` | Line 6625 | Generates multi-panel composite figure SVG (runs + gel lanes + yield line) | `runs`, `gels`, `prep` |
-| `buildStepFig` | Line 17768 | Generates step timeline diagram SVG | `stepList()` |
+| `buildStepFig` | Line 17770 | Generates step timeline diagram SVG | `stepList()` |
 | `buildConcFig` | Line 12831 | Generates NanoDrop $A_{280}$ concentration bar chart SVG | `ndSamples` |
 | `buildNDSVG` | Line 12834 | Generates full NanoDrop panel SVG (spectra or bar chart) | `ndSamples` |
 | `buildPrepSVG` | Line 7146 | Generates construct / expression / lysis panel SVG diagram | `prep` state |
@@ -321,16 +321,16 @@ Saved `.json` files or IndexedDB records:
 | `renderList` | Line 8307 | Renders sidebar list of loaded runs, gels, and traces | `runs`, `gels`, `traces` |
 | `syncControls` | Line 8594 | Synchronizes HTML input controls with `opt` settings state | `opt` object |
 | `renderHome` | Line 14192 | Renders home screen project workspace cards list | `storeList()` |
-| `renderSteps` | Line 17432 | Renders step timeline HTML controls and SVG diagram | `stepList()` |
-| `renderStepSheet` | Line 17443 | Renders step detail editor sheet in UI | Selected step |
+| `renderSteps` | Line 17434 | Renders step timeline HTML controls and SVG diagram | `stepList()` |
+| `renderStepSheet` | Line 17445 | Renders step detail editor sheet in UI | Selected step |
 | `renderND` | Line 12775 | Renders NanoDrop data table, stats, and spectrum SVG | `ndSamples` |
 | `renderSec` | Line 12889 | Renders SEC calibration standards panel and curve SVG | `secCals`, `runs` |
 | `renderPrep` | Line 10576 | Renders construct / expression panel HTML controls and SVG | `prep` state |
 | `renderNext` | Line 13121 | Renders next suggested action banner above figure | `nextStep()` |
-| `downloads` | Line 17810 | Triggers browser file download of SVG, PNG, or JSON | Content blob, filename |
-| `toPng` | Line 17858 | Renders SVG string onto HTML canvas and exports High-DPI PNG | SVG string, DPI/scale |
-| `zip` | Line 17878 | Creates ZIP archive containing exported figure files | Files map |
-| `saveFile` | Line 17813 | Triggers browser file download for text or binary content | Filename, content |
+| `downloads` | Line 17812 | Triggers browser file download of SVG, PNG, or JSON | Content blob, filename |
+| `toPng` | Line 17860 | Renders SVG string onto HTML canvas and exports High-DPI PNG | SVG string, DPI/scale |
+| `zip` | Line 17880 | Creates ZIP archive containing exported figure files | Files map |
+| `saveFile` | Line 17815 | Triggers browser file download for text or binary content | Filename, content |
 
 ---
 
@@ -356,9 +356,9 @@ Saved `.json` files or IndexedDB records:
 | **Modify gel band auto-detection** | `detectBands` (Line 5379), `autoCrop` (Line 5182), `autoLadder` (Line 5864) | Adjust sensitivity thresholds or peak picking in `gel densitometry` section |
 | **Modify lane purity calculation** | `lanePurity` (Line 5680), `renderBandTable` (Line 8713) | Adjust band background subtraction or total intensity normalization in `band tags and purity` |
 | **Add a new NanoDrop file format** | `parseNanoDrop` (Line 12632), `looksNanoDrop` (Line 12598), `addNanoDrop` (Line 12693) | Add header recognition and row parsing under `NanoDrop: protein A280 readings` |
-| **Modify step timeline / templates** | `LABQ` (Line 17500), `applyQuick` (Line 17580), `stepList` (Line 17354) | Edit protocol step templates in `quick fill` section |
+| **Modify step timeline / templates** | `LABQ` (Line 17502), `applyQuick` (Line 17582), `stepList` (Line 17356) | Edit protocol step templates in `quick fill` section |
 | **Add field to project export JSON** | `projectData` (Line 13400), `openProject` (Line 13439), `packCloud` (Line 13588), `unpackCloud` (Line 13714) | Update export serializer and import deserializer under `projects` |
-| **Modify figure SVG export (PNG/ZIP)** | `toPng` (Line 17858), `zip` (Line 17878), `downloads` (Line 17810), `saveFile` (Line 17813) | Update canvas rendering, resolution scaling, or archive creation in `export` section |
+| **Modify figure SVG export (PNG/ZIP)** | `toPng` (Line 17860), `zip` (Line 17880), `downloads` (Line 17812), `saveFile` (Line 17815) | Update canvas rendering, resolution scaling, or archive creation in `export` section |
 | **Modify construct / expression SVG** | `buildPrepSVG` (Line 7146), `constructSVG` (Line 7430), `ncSVG` (Line 7256) | Edit vector layout in `construct and expression panel` section |
 | **Modify IndexedDB / Cloud storage** | `storeInit` (Line 13523), `saveOne` (Line 13793), `storeLoad` (Line 13821), `storeDelete` (Line 13831) | Edit storage drivers under `projects: browser & cloud storage` section |
 | **Modify home screen project list** | `renderHome` (Line 14192), `openStoredProject` (Line 14619) | Edit workspace card rendering under `home` section |
