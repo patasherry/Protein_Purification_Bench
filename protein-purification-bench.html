@@ -521,6 +521,11 @@ body:not(.proj) #panel[data-kind="struct"] > #protPanel,body:not(.proj) #panel[d
 .btngroup{display:flex;flex-wrap:wrap;gap:8px;min-width:0}
 .readout{position:absolute;top:10px;right:10px;font-size:11.5px;color:var(--paper-ink);background:var(--paper);border:1px solid var(--paper-edge);border-radius:6px;padding:2px 8px;pointer-events:none;box-shadow:0 1px 2px rgba(21,26,40,.08);z-index:10}
 .readout:empty{display:none}
+.undogrp{display:flex;gap:4px;margin-right:auto;order:1}
+.canvas-foot .undogrp .mini{min-width:30px;min-height:30px;font-size:16px;line-height:1;padding:0}
+.undogrp .mini:disabled{opacity:.4;cursor:default}
+.canvas-foot .export{order:2}
+@media print{.undogrp{display:none!important}}
 .cardopts{display:flex;flex-wrap:wrap;align-items:center;gap:6px 14px;font-size:12px;color:var(--muted);border-top:1px solid var(--line);padding-top:8px}
 /* an input and its button read as one control */
 .joined{display:flex;min-width:0}
@@ -611,6 +616,10 @@ input[list]::-webkit-calendar-picker-indicator{display:none!important}
 .itab td:first-child,.itab th:first-child{text-align:left}
 .itab input{width:5.6em;padding:2px 5px;font-size:12px;text-align:right;min-height:24px}
 .itab tr.pool td{font-weight:600}
+.itab tbody tr.pk-on td{background:var(--hover);box-shadow:inset 0 2px 0 var(--accent),inset 0 -2px 0 var(--accent)}
+.peakhi{position:absolute;pointer-events:none;border-left:2px solid #0b5cad;border-right:2px solid #0b5cad;background:rgba(11,92,173,.12);z-index:5}
+.peakhi[hidden]{display:none}
+@media print{.peakhi{display:none!important}.itab tbody tr.pk-on td{box-shadow:none}}
 .delta-badge{display:inline-block;font-size:11px;border:1px solid var(--line2);border-radius:999px;padding:1px 6px;color:var(--muted);background:var(--soft);margin-left:4px;vertical-align:middle;font-variant-numeric:tabular-nums}
 .delta-badge.amber,.delta-badge.warn{border-color:var(--warn);color:#6e4400;background:rgba(138,90,0,.12);font-weight:600}
 @media (prefers-color-scheme: dark){:root:not([data-theme="light"]) .delta-badge.amber,:root:not([data-theme="light"]) .delta-badge.warn{color:var(--warn);background:rgba(226,180,92,.12)}}
@@ -671,6 +680,12 @@ details.koff #knownList,details.koff #knownList + .btns{opacity:.5}
 #bandTable{min-width:46em}
 #bandTable th:last-child,#bandTable td:last-child{text-align:left;white-space:normal;width:60%}
 #bandTable td{vertical-align:top;padding-block:6px}
+.lprof{margin:10px 0}
+.lprof > summary{cursor:pointer;font-size:13px;font-weight:600;min-height:28px}
+.lp-lanes{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0}
+.lp-lanes label{display:inline-flex;align-items:center;gap:6px;min-height:28px;font-size:13px}
+#lpPlot{background:#fff;border-radius:6px;overflow:hidden} #lpPlot svg{display:block;width:100%;height:auto}
+.lp-foot{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;margin-top:6px;font-size:12px}
 .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
 .xbtn{border:0;background:none;color:var(--muted);cursor:pointer;font-size:14px;line-height:1;padding:0 4px}
 .xbtn:hover{color:var(--ink)}
@@ -2018,6 +2033,7 @@ button,input,select,textarea{font-family:inherit}
     </dialog>
     <div class="canvas-foot">
       <div class="spec"><span id="spec"></span><span id="spec2"></span></div>
+      <span class="undogrp" role="group" aria-label="Undo and redo"><button type="button" class="mini" id="undoBtn" aria-label="Undo" title="Nothing to undo" disabled>↶</button><button type="button" class="mini" id="redoBtn" aria-label="Redo" title="Nothing to redo" disabled>↷</button></span>
       <div class="btns export">
         <span class="btngroup" id="svgGroup" role="group" aria-label="SVG"><button class="btn" id="copySvg" type="button">Copy SVG</button><button class="btn primary" id="saveSvg" type="button">Save SVG</button></span>
         <span class="joined"><button class="btn" id="savePng" type="button">Save PNG</button><select id="o-dpi" data-opt="dpi" data-type="num" aria-label="PNG resolution">
@@ -2025,6 +2041,7 @@ button,input,select,textarea{font-family:inherit}
           <option value="600">600 dpi</option>
           <option value="1200">1200 dpi</option>
         </select></span>
+        <button class="btn" id="copyPng" type="button" title="Copy the figure as a picture, to paste into slides, Word or a message">Copy PNG</button>
         <button class="btn" id="saveAll" type="button" hidden>Save all (ZIP)</button>
         <button class="btn" id="savePassportSvg" type="button" hidden>Export QC Passport</button>
       </div>
@@ -2032,7 +2049,7 @@ button,input,select,textarea{font-family:inherit}
     </section>
     <div class="intp" id="sumPanel" hidden>
       <div class="intp-head"><strong>Purification summary</strong>
-        <div class="btns"><button type="button" class="mini" id="sumMore" hidden></button><button type="button" class="mini" id="sumCsv">Save table (CSV)</button></div></div>
+        <div class="btns"><button type="button" class="mini" id="sumMore" hidden></button><button type="button" class="mini" data-copytable="sumTable">Copy table</button><button type="button" class="mini" id="sumCsv">Save table (CSV)</button></div></div>
       <div class="tablewrap"><table class="itab" id="sumTable"></table></div>
       <p class="hint" id="sumBasis"></p>
       <div id="fracYieldBox" hidden>
@@ -2051,8 +2068,13 @@ button,input,select,textarea{font-family:inherit}
     <script type="application/json" id="qcPassportData"></script>
     <div class="intp" id="bandPanel" hidden>
       <div class="intp-head"><strong>Bands and estimated sizes</strong>
-        <div class="btns"><button type="button" class="mini" id="bandCsv">Save table (CSV)</button></div></div>
+        <div class="btns"><button type="button" class="mini" data-copytable="bandTable">Copy table</button><button type="button" class="mini" id="bandCsv">Save table (CSV)</button></div></div>
       <div class="tablewrap"><table class="itab mono" id="bandTable"></table></div>
+      <details class="lprof" id="laneProf"><summary>Lane profiles</summary>
+        <div class="lp-lanes" id="lpLanes" role="group" aria-label="Lanes to plot"></div>
+        <div id="lpPlot"></div>
+        <div class="lp-foot"><span id="lpNote"></span><button type="button" class="mini" id="lpSave">Save plot (SVG)</button></div>
+      </details>
       <p class="hint" id="bandDarkHint" hidden>Dark background: check <label for="g-invert"><strong>Invert</strong></label> under Crop and contrast.</p>
       <p class="hint">Click a band chip to cycle it through unmarked, untagged target, tagged form and contaminant for that lane only. × (or Delete) removes the band. Dashed chips were added by hand.</p>
       <p class="hint">Sizes are interpolated between ladder bands on a log scale. % of lane is each band's share of all stain detected in that lane.</p>
@@ -2060,7 +2082,7 @@ button,input,select,textarea{font-family:inherit}
     </div>
     <div class="intp" id="intPanel" hidden>
       <div class="intp-head"><strong>Peak integration</strong>
-        <div class="btns"><button type="button" class="mini" id="intAuto">Detect peaks</button><button type="button" class="mini" id="intClear">Clear regions</button><button type="button" class="mini" id="intMore" hidden></button><button type="button" class="mini" id="intCsv" aria-label="Save table (CSV)">Save table (CSV)</button></div></div>
+        <div class="btns"><button type="button" class="mini" id="intAuto">Detect peaks</button><button type="button" class="mini" id="intClear">Clear regions</button><button type="button" class="mini" id="intMore" hidden></button><button type="button" class="mini" data-copytable="intTable">Copy table</button><button type="button" class="mini" id="intCsv" aria-label="Save table (CSV)">Save table (CSV)</button></div></div>
       <div class="tablewrap"><table class="itab mono" id="intTable"></table></div>
     </div>
   </main>
@@ -2165,14 +2187,21 @@ function saveOpt(){ try { localStorage.setItem('hplc-fig-opt', JSON.stringify(op
 applyUiTheme();
 
 let wfSel = null, wfSelKey = '', gelMovedAt = 0;
-const undoStack = [];
+const undoStack = [], redoStack = [];
+/* redo (#2173): an undo entry's now() keeps the state it is about to replace, as a function that puts it back. A redo entry is only
+   good for the work it was made in, which is told by the prep object: opening other work replaces it */
+function doUndo(){ const u = undoStack.pop(); if (!u) return; const fn = u.now && u.now(); u.fn(); if (fn) redoStack.push({label: u.label, fn, u, ctx: prep}); else redoStack.length = 0; syncUndo(); toast('Undid ' + u.label); }
+function doRedo(){ const r = redoStack.pop(); if (!r || r.ctx !== prep) { redoStack.length = 0; syncUndo(); return; } r.u.at = 0; undoStack.push(r.u); r.fn(); syncUndo(); toast('Redid ' + r.label); }
+function syncUndo(){ if (redoStack.length && redoStack[redoStack.length - 1].ctx !== prep) redoStack.length = 0; [['#undoBtn', undoStack, 'Undo', 'Ctrl+Z'], ['#redoBtn', redoStack, 'Redo', 'Ctrl+Y']].forEach(([id, st, w, k]) => { const b = $(id), t = st[st.length - 1]; b.disabled = !t; b.title = t ? `${w} ${t.label} (${k})` : `Nothing to ${w.toLowerCase()}`; }); }
 const isFormFocus = el => !!(el && el.closest && (el.closest('input, textarea, select, [contenteditable=""], [contenteditable="true"]') || el.isContentEditable));
 function pushUndo(entry){
   if (!entry || typeof entry.fn !== 'function') return;
+  redoStack.length = 0;
   const now = Date.now(), top = undoStack[undoStack.length - 1];
   if (entry.key && top && top.key === entry.key && now - (top.at || 0) < 1200) { top.at = now; return; }
   if (undoStack.length >= 25) undoStack.shift();
-  undoStack.push({label: entry.label || 'change', fn: entry.fn, key: entry.key || '', bandSnap: entry.bandSnap || '', at: now});
+  undoStack.push({label: entry.label || 'change', fn: entry.fn, now: entry.now, key: entry.key || '', bandSnap: entry.bandSnap || '', at: now});
+  syncUndo();
 }
 let rawFiles = [];
 let traces = [], runs = [], gels = [], uid = 1, G = null, cur = 'overlay', marking = null, tagMode = '', srcDiag = {}, customTagSeq = opt.tagPreset === 'custom' ? (opt.tagSeq || '') : '';
@@ -5357,7 +5386,7 @@ function laneTrack(g, i){
   for (let y = 0; y < P.h; y++) off[y] = base(y) + fit(y) - c0;
   return (g._track.lanes[i] = off);
 }
-function laneProfile(g, i){
+function laneProfile(g, i, parts){
   const P = g.pix, n = gelLabels(g).length, lw = P.w/n, tr = laneTrack(g, i), useOd = effGelSigMode(g) === 'od';
   const pr = new Float64Array(P.h), src = (useOd && P.q) ? P.q : P.d;
   for (let y=0;y<P.h;y++){ const x0 = Math.max(0, Math.floor((i + DET.laneLo)*lw + tr[y])), x1 = Math.min(P.w, Math.ceil((i + DET.laneHi)*lw + tr[y])); let t = 0; const o = y*P.w; for (let x=x0;x<x1;x++) t += src[o + x]; pr[y] = x1 > x0 ? t/(x1 - x0) : 0; }
@@ -5372,7 +5401,7 @@ function laneProfile(g, i){
   const rs = new Float64Array(P.h); for (let y=0;y<P.h;y++) rs[y] = sm[y] - bg[y];
   const med = Float64Array.from(rs).sort()[P.h >> 1] || 0;
   const sig = new Float64Array(P.h); for (let y=0;y<P.h;y++) sig[y] = Math.max(0, rs[y] - med);
-  return sig;
+  return parts ? {sm, bg: bg.map((v, y) => Math.min(sm[y], v + med)), sig} : sig;
 }
 /* robust noise level of a profile: median absolute first difference, scaled to a standard deviation */
 function profNoise(sig){ const d = []; for (let y=1;y<sig.length;y++) d.push(Math.abs(sig[y] - sig[y-1])); d.sort((a, b) => a - b); return (d[d.length >> 1] || 0)*1.4826/Math.SQRT2; }
@@ -5524,9 +5553,9 @@ function bandSnap(g){
   pushUndo({label: 'gel band edit', bandSnap: snap, fn: () => {
     if (g.bandHist && g.bandHist.length && g.bandHist[g.bandHist.length - 1] === snap) g.bandHist.pop();
     const o = JSON.parse(snap); g.edits = o.edits; g.tags = o.tags; g._bands = null; render();
-  }});
+  }, now: () => { const s = JSON.stringify({edits: g.edits || {added: [], removed: []}, tags: g.tags || []}); return () => { (g.bandHist || (g.bandHist = [])).push(snap); const o = JSON.parse(s); g.edits = o.edits; g.tags = o.tags; g._bands = null; render(); }; }});
 }
-function bandUndo(g){ const h = g.bandHist && g.bandHist.pop(); if (!h) return false; if (undoStack.length && undoStack[undoStack.length - 1].bandSnap === h) undoStack.pop(); const o = JSON.parse(h); g.edits = o.edits; g.tags = o.tags; g._bands = null; return true; }
+function bandUndo(g){ const h = g.bandHist && g.bandHist.pop(); if (!h) return false; redoStack.length = 0; if (undoStack.length && undoStack[undoStack.length - 1].bandSnap === h) undoStack.pop(); const o = JSON.parse(h); g.edits = o.edits; g.tags = o.tags; g._bands = null; return true; }
 function bandHalf(g, b){ const h = g.pix ? g.pix.h : 1; return Math.max(0.006, 0.6*(b.hr - b.hl + 1)/2/h)*(g.crop.b - g.crop.t); }
 /* remove one band: a hand-added band drops its own entry, a detected one is remembered as removed. Marks on that band in this
    lane go too, and a gel-wide mark is blocked here so it cannot jump to the neighbouring band */
@@ -8108,6 +8137,7 @@ function stepStatus(g){
 }
 function render(){ RENDER_ID++; RENDERING++; try { return renderPass(); } finally { RENDERING--; } }
 function renderPass(){
+  syncUndo();
   { const qn = document.getElementById('quickNote'); if (qn) qn.hidden = !quickHasWork(); }
   document.body.classList.toggle('secstds', !!opt.secStds);
   gels.forEach(ensureLadder);
@@ -8736,8 +8766,42 @@ function renderBandTable(g){
   const loadWarns = gelLoadWarnings(g), warnRow = loadWarns.length ? `<tr><td colspan="${cols}" class="empty-row warnc">${esc(loadWarns.join(' · '))}</td></tr>` : '';
   el.innerHTML = head + rows + fit + warnRow + (note ? `<tr><td colspan="${cols}" class="empty-row">${note}</td></tr>` : '');
   const bdh = $('#bandDarkHint'); if (bdh) bdh.hidden = !isDark;
+  renderLaneProfiles(g);
   renderRecoveryMatrix(g);
 }
+/* lane profiles (#2187): the curve behind each lane's band percentages. One lane shows the stain measured, the background taken off and the bands;
+   several overlay what is left after their backgrounds. Display only: it reads laneProfile and gelBands and changes neither */
+const lpName = l => String(l.label || '').trim() || String(l.i + 1), lpPick = new WeakMap(), lpDash = ['', '6 3', '2 2', '8 3 2 3'];
+function laneProfileSvg(g, pick, W){
+  const P = g.pix, all = gelBands(g), L = 46, R = W - 12, leg = pick.length > 1 ? pick.map(i => ({i, w: 34 + lpName(all[i]).length*7})) : []; let lx = L, ly = 14; leg.forEach(q => { if (lx + q.w > R && lx > L) { lx = L; ly += 16; } q.x = lx; q.y = ly; lx += q.w + 8; });
+  const T = leg.length ? ly + 34 : 34, H = T + 226, Bt = H - 40, one = pick.length === 1, n = P.h, X = y => r2(L + (R - L)*(y + 0.5)/n), pal = growthPalette();
+  const D = pick.map((i, k) => ({i, k, ln: all[i], q: laneProfile(g, i, true), col: pal[k % pal.length], dash: lpDash[Math.floor(k/pal.length) % lpDash.length]}));
+  const mx = Math.max(1e-6, ...D.map(d => arrMax(one ? d.q.sm : d.q.sig)))*1.06, Y = v => r2(Bt - (Bt - T)*v/mx), path = a => Array.from(a, (v, y) => (y ? 'L' : 'M') + X(y) + ' ' + Y(v)).join('');
+  const t = (x, y, s, o) => `<text x="${r2(x)}" y="${r2(y)}" font-size="11" fill="#1a1a1a" ${o || 'text-anchor="middle"'}>${esc(s)}</text>`, s = [], c = g.crop;
+  s.push(`<rect width="${W}" height="${H}" fill="#ffffff"/>`);
+  if (calib(g)) { let last = -99; g.marks.filter(m => m.kda > 0).sort((a, b) => a.y - b.y).forEach(m => { const x = X((m.y - c.t)/(c.b - c.t)*n - 0.5); if (x < L || x > R) return; s.push(`<line x1="${x}" x2="${x}" y1="${T}" y2="${Bt}" stroke="#d0d0d0" stroke-width="0.7"/>`); if (x - last > 24 && x > L + 22) { s.push(t(x, T - 6, fmtAuto(m.kda))); last = x; } }); s.push(t(L - 4, T - 6, 'kDa', 'text-anchor="start"')); }
+  leg.forEach((q, k) => { const d = D[k]; s.push(`<line x1="${r2(q.x)}" x2="${r2(q.x + 22)}" y1="${q.y - 4}" y2="${q.y - 4}" stroke="${d.col}" stroke-width="2"${d.dash ? ` stroke-dasharray="${d.dash}"` : ''}/>`, t(q.x + 27, q.y, lpName(d.ln), 'class="lp-leg" text-anchor="start"')); });
+  D.forEach(d => { if (one) { s.push(`<path d="${path(d.q.sm)}${Array.from(d.q.bg, (v, y) => [y, v]).reverse().map(([y, v]) => 'L' + X(y) + ' ' + Y(v)).join('')}Z" fill="${d.col}" fill-opacity="0.15"/>`, `<path class="lp-bg" d="${path(d.q.bg)}" fill="none" stroke="#8C564B" stroke-width="1.2" stroke-dasharray="4 3"/>`); }
+    s.push(`<path class="lp-curve" data-lane="${d.i}" d="${path(one ? d.q.sm : d.q.sig)}" fill="none" stroke="${d.col}" stroke-width="1.5"${d.dash ? ` stroke-dasharray="${d.dash}"` : ''}/>`);
+    if (one) { let last = -99; d.ln.bands.slice().sort((a, b) => a.row - b.row).forEach(b => { const x = X(b.row), y = Y(d.q.sm[b.row]); s.push(`<path class="lp-band" data-row="${b.row}" d="M${r2(x - 4)} ${r2(y - 9)}h8L${x} ${r2(y - 2)}Z" fill="#1a1a1a"/>`); if (x - last > 19) { s.push(t(Math.min(R - 12, x), y - 12 < T + 4 ? y + 14 : y - 12, fmt(b.pct, 0) + '%', y - 12 < T + 4 ? 'text-anchor="start" dx="8"' : 'text-anchor="middle"')); last = x; } }); } });
+  s.push(`<path d="M${L} ${T}V${Bt}H${R}" fill="none" stroke="#1a1a1a" stroke-width="1.2"/>`, t(L, Bt + 15, 'top of gel', 'text-anchor="start"'), t(R, Bt + 15, 'bottom', 'text-anchor="end"'), t((L + R)/2, H - 8, 'Distance run'));
+  s.push(`<text transform="translate(16 ${(T + Bt)/2}) rotate(-90)" text-anchor="middle" font-size="11" fill="#1a1a1a">Stain (arbitrary units)</text>`);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="Arial, Helvetica, sans-serif" role="img" aria-label="${esc('Stain along ' + D.map(d => 'lane ' + (d.i + 1)).join(', '))}">${s.join('')}</svg>`;
+}
+function lpLanesOf(g){ const all = gelBands(g); let p = lpPick.get(g); if (!p) { const f = all.find(l => l.bands.length) || all.find(l => !l.marker) || all[0]; lpPick.set(g, p = new Set(f ? [f.i] : [])); } return all.map(l => l.i).filter(i => p.has(i)); }
+function renderLaneProfiles(g){
+  const box = $('#laneProf'); box.hidden = !(g && g.pix); if (box.hidden || !box.open) return;
+  const pick = lpLanesOf(g), pal = growthPalette(), had = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.lp : null;
+  $('#lpLanes').innerHTML = gelBands(g).map(l => { const k = pick.indexOf(l.i); return `<label><input type="checkbox" data-lp="${l.i}"${k < 0 ? '' : ' checked'}>${k < 0 ? '' : `<svg width="22" height="8" aria-hidden="true"><line x2="22" y1="4" y2="4" stroke="${pal[k % pal.length]}" stroke-width="2.5" stroke-dasharray="${lpDash[Math.floor(k/pal.length) % lpDash.length] || 'none'}"/></svg>`}${esc(lpName(l))}</label>`; }).join('');
+  if (had != null) { const f = $(`#lpLanes [data-lp="${had}"]`); if (f) f.focus(); }
+  $('#lpPlot').innerHTML = pick.length ? laneProfileSvg(g, pick, Math.max(300, Math.round(box.clientWidth) || 640)) : '';
+  $('#lpSave').disabled = !pick.length;
+  $('#lpNote').textContent = !pick.length ? 'Select a lane to plot.' : pick.length > 1 ? 'Background taken off each lane.' : 'Solid: stain measured. Dashed: background taken off. Triangles: bands, with % of lane.';
+}
+$('#laneProf').addEventListener('toggle', () => renderLaneProfiles(curGel()));
+$('#lpLanes').addEventListener('change', e => { const g = curGel(), i = e.target.dataset.lp; if (!g || i == null) return; lpLanesOf(g); const p = lpPick.get(g); if (e.target.checked) p.add(+i); else p.delete(+i); renderLaneProfiles(g); });
+$('#lpSave').addEventListener('click', () => { const g = curGel(), pick = g ? lpLanesOf(g) : []; if (pick.length) saveFile('lane_profiles.svg', laneProfileSvg(g, pick, 640)); });
+window.addEventListener('resize', () => { if ($('#laneProf').open && !$('#bandPanel').hidden) renderLaneProfiles(curGel()); });
 document.querySelectorAll('[data-tagmode]').forEach(b => b.addEventListener('click', () => { tagMode = b.dataset.tagmode; if (tagMode) marking = null; render(); }));
 function chipAct(e){
   const ch = e.target.closest('.bchip'); if (!ch) return; const g = curGel(); if (!g) return;
@@ -8884,6 +8948,8 @@ function wfSet(it, f, v){ if (f === 'off') { const dx = Math.round(v.dx*100)/100
   else if (it.kind === 'assay') { if (f === 'title') it.a.name = v; else if (f === 'w') it.a.wfW = v; }
   else if (it.kind === 'prep') { if (f === 'title') prep.titles = Object.assign({}, prep.titles, {[it.k]: v}); else if (f === 'w') { if (it.k === 'struct') prep.structWfW = v; else prep.wfW = Object.assign({}, prep.wfW, {[it.k]: v}); } }
   gels.forEach(g => { g._prepA = null; }); render(); if (it.kind === 'run') { const sn = document.getElementById('sn' + it.r.id); if (sn && f === 'title' && sn !== document.activeElement) sn.value = v; } }
+/* where a panel is now, for redo */
+const wfOffNow = id => () => { const a = wfItem(id); if (!a) return null; const dx = a.ox, dy = a.oy; return () => { const b = wfItem(id); if (b) wfSet(b, 'off', {dx, dy}); }; };
 function renderWfTool(){
   const tool = $('#wfTool'), box = $('#wfSelBox'), f = curFig(), svg = paper.querySelector('svg'), q = G && G.pos && wfSel ? G.pos.find(x => x.id === wfSel) : null, it = q ? wfItem(wfSel) : null;
   if (!PROJ || !f || f.kind !== 'workflow' || !svg || !q || !it) { tool.hidden = box.hidden = true; if (!q) wfSelKey = ''; return; }
@@ -8911,7 +8977,7 @@ $('#wfTool').addEventListener('input', e => { const it = wfItem(wfSel); if (!it)
 $('#wfTool').addEventListener('keydown', e => { if (e.key === 'Escape' || (e.key === 'Enter' && e.target.tagName === 'INPUT')) { wfSel = null; renderWfTool(); } });
 $('#wfTool').addEventListener('click', e => { const b = e.target.closest('[data-wf]'); if (!b) return; const it = wfItem(wfSel); if (!it) return; const [f, d] = b.dataset.wf.split(':');
   if (f === 'close') { wfSel = null; renderWfTool(); return; }
-  if (f === 'reset') { if (it.ox || it.oy) { const id = wfSel, ox = it.ox, oy = it.oy; pushUndo({label: 'panel reset', fn: () => { const curIt = wfItem(id) || it; wfSet(curIt, 'off', {dx: ox, dy: oy}); }}); } wfSet(it, 'off', {dx: 0, dy: 0}); return; }
+  if (f === 'reset') { if (it.ox || it.oy) { const id = wfSel, ox = it.ox, oy = it.oy; pushUndo({label: 'panel reset', now: wfOffNow(id), fn: () => { const curIt = wfItem(id) || it; wfSet(curIt, 'off', {dx: ox, dy: oy}); }}); } wfSet(it, 'off', {dx: 0, dy: 0}); return; }
   if (f === 'edit') { const k = it.step; wfSel = null; renderWfTool(); selectStep(k); return; }
   const cur0 = f === 'w' ? it.w : it.gz; wfSet(it, f, Math.round(Math.min(f === 'w' ? 3 : 3, Math.max(f === 'w' ? 0.4 : 0.3, cur0 + 0.15*(+d)))*100)/100); });
 paper.addEventListener('click', e => { if (!PROJ || !G || !G.pos || Date.now() - gelMovedAt < 350) return; const f = curFig(); if (!f || f.kind !== 'workflow') return;
@@ -8965,7 +9031,8 @@ window.addEventListener('pointermove', e => {
   if (!d.moved && Math.hypot(dx, dy) > 0.5) {
     d.moved = true;
     const zObj = d.zObj, snapL = d.snapL, snapVals = d.snapVals, lab = d.action === 'move' ? 'zoom inset move' : 'zoom inset resize';
-    pushUndo({label: lab, fn: () => {
+    pushUndo({label: lab, now: () => { const l = zObj.zoomInsetLayout && JSON.stringify(zObj.zoomInsetLayout), v = {X: zObj.zoomInsetX, Y: zObj.zoomInsetY, W: zObj.zoomInsetW, H: zObj.zoomInsetH};
+      return () => { if (l) zObj.zoomInsetLayout = JSON.parse(l); else delete zObj.zoomInsetLayout; ['X', 'Y', 'W', 'H'].forEach(k => { zObj['zoomInset' + k] = v[k]; }); render(); saveOpt(); }; }, fn: () => {
       if (snapL) zObj.zoomInsetLayout = JSON.parse(JSON.stringify(snapL)); else delete zObj.zoomInsetLayout;
       ['X', 'Y', 'W', 'H'].forEach(k => { zObj['zoomInset' + k] = snapVals[k]; });
       render(); saveOpt();
@@ -9091,7 +9158,7 @@ window.addEventListener('pointermove', e => {
     if (Math.hypot(e.clientX - d.cx, e.clientY - d.cy) < 4) { wfDragCursor(e); return; }
     d.on = true;
     const id = d.id, ox = d.ox, oy = d.oy, it0 = d.it;
-    pushUndo({label: 'panel move', fn: () => { const curIt = wfItem(id) || it0; wfSet(curIt, 'off', {dx: ox, dy: oy}); }});
+    pushUndo({label: 'panel move', now: wfOffNow(id), fn: () => { const curIt = wfItem(id) || it0; wfSet(curIt, 'off', {dx: ox, dy: oy}); }});
   }
   wfDragCursor(e);
   const o = {dx: Math.max(d.minX, d.ox + (e.clientX - d.cx)*d.k), dy: Math.max(d.minY, d.oy + (e.clientY - d.cy)*d.k)}; gelMovedAt = Date.now();
@@ -9121,7 +9188,7 @@ window.addEventListener('pointerup', () => {
   const a = inv(Math.min(d.x0, d.x1)), b = inv(Math.max(d.x0, d.x1));
   if (d.zoom) {
     const ro = d.c.run || opt, prevA = ro.zoomWinA, prevB = ro.zoomWinB;
-    pushUndo({label: 'zoom window', fn: () => { ro.zoomWinA = prevA; ro.zoomWinB = prevB; syncControls(); render(); }});
+    pushUndo({label: 'zoom window', now: () => { const za = ro.zoomWinA, zb = ro.zoomWinB; return () => { ro.zoomWinA = za; ro.zoomWinB = zb; syncControls(); render(); }; }, fn: () => { ro.zoomWinA = prevA; ro.zoomWinB = prevB; syncControls(); render(); }});
     ro.zoomWinA = a; ro.zoomWinB = b; syncControls();
   } else if (d.c.run) {
     snapRunInteg(d.c.run, 'add peak region');
@@ -9431,6 +9498,19 @@ function buildSumCsvString(){
   return body.length ? [hdr].concat(body).join('\r\n') : '';
 }
 $('#sumCsv').addEventListener('click', () => { const csv = buildSumCsvString(); if (!csv) return toast('Set pooled fractions first'); saveFile('purification_summary.csv', csv); });
+/* Copy table (#2175): the table as it is on screen, as tab-separated text for Excel and as a table for Word. Notes that span the
+   table, hidden columns, buttons and the unnamed column of remove buttons are left out */
+function tableCells(tb){ const n = tb.rows[0] ? tb.rows[0].cells.length : 0, on = c => getComputedStyle(c).display !== 'none', named = i => !!tb.rows[0].cells[i].textContent.trim();
+  const txt = c => { const f = c.querySelector('input, select'); if (f) return f.tagName === 'SELECT' ? ((f.selectedOptions[0] || {}).textContent || '').trim() : f.value.trim();
+    const k = c.cloneNode(true); k.querySelectorAll('button, .bx').forEach(x => x.remove()); const ch = [...k.querySelectorAll('.bchip')]; return (ch.length ? ch.map(x => x.textContent.trim()).join(', ') : k.textContent).replace(/\s+/g, ' ').trim(); };
+  return [...tb.rows].filter(r => on(r) && r.cells.length === n).map(r => [...r.cells].filter((c, i) => named(i) && on(c)).map(txt)); }
+document.querySelectorAll('[data-copytable]').forEach(b => b.addEventListener('click', async () => {
+  const rows = tableCells($('#' + b.dataset.copytable)); if (rows.length < 2) return toast('Nothing to copy yet');
+  const tsv = rows.map(r => r.join('\t')).join('\n'), html = '<table>' + rows.map((r, i) => '<tr>' + r.map(v => i ? `<td>${esc(v)}</td>` : `<th>${esc(v)}</th>`).join('') + '</tr>').join('') + '</table>';
+  const ok = () => toast('Table copied');
+  try { await navigator.clipboard.write([new ClipboardItem({'text/plain': new Blob([tsv], {type: 'text/plain'}), 'text/html': new Blob([html], {type: 'text/html'})})]); return ok(); } catch (e) {}
+  const ta = document.createElement('textarea'); ta.value = tsv; document.body.appendChild(ta); ta.select(); let done = false; try { done = document.execCommand('copy'); } catch (e) {} ta.remove();
+  if (done) ok(); else toast('Not copied: the browser blocked it. Use Save table (CSV).'); }));
 /* integration table */
 function dualUvCurves(run){
   if (!run || !Array.isArray(run.uvs)) return null;
@@ -9530,16 +9610,19 @@ function renderIntTable(run){
     const mb = $('#intMore'); mb.hidden = !extra.some(Boolean) && !tb.querySelector('.xrow'); mb.textContent = tb.classList.contains('all') ? 'Fewer columns' : `${extra.filter(Boolean).length} more columns`; }
 }
 $('#intMore').addEventListener('click', () => { $('#intTable').classList.toggle('all'); render(); });
+/* the regions or peaks as they are now, for redo */
+const integNow = r => () => { const s = JSON.stringify(r.integ || []); return () => { r.integ = JSON.parse(s); render(); }; };
+const peaksNow = L => () => { const s = L.map(t => JSON.stringify(t.peaks || [])); return () => { L.forEach((t, i) => { t.peaks = JSON.parse(s[i]); }); renderList(); render(); }; };
 function snapRunInteg(r, label){
   if (!r) return;
   const prev = JSON.parse(JSON.stringify(r.integ || []));
-  pushUndo({label, fn: () => { r.integ = JSON.parse(JSON.stringify(prev)); render(); }});
+  pushUndo({label, now: integNow(r), fn: () => { r.integ = JSON.parse(JSON.stringify(prev)); render(); }});
 }
 $('#intTable').addEventListener('change', e => { const el = e.target; if (el.dataset.ri === undefined) return; const r = curRun(); if (!r) return;
   const reg = r.integ[+el.dataset.ri]; if (reg && isFinite(+el.value)) { snapRunInteg(r, 'peak region edit'); reg[el.dataset.rk] = +el.value; reg.auto = false; } render(); });
 $('#intTable').addEventListener('click', e => { const b = e.target.closest('[data-rdel]'); if (!b) return; const r = curRun(); if (!r) return; snapRunInteg(r, 'remove peak region'); r.integ.splice(+b.dataset.rdel, 1); render(); });
-$('#intAuto').addEventListener('click', () => { const r = curRun(); if (!r) { if (cur === 'overlay') { const prev = traces.map(t => ({t, peaks: JSON.parse(JSON.stringify(t.peaks || []))})); traces.filter(t => t.visible).forEach(detectPeaks); pushUndo({label: 'peak detection', fn: () => { prev.forEach(x => { x.t.peaks = JSON.parse(JSON.stringify(x.peaks)); }); renderList(); render(); }}); renderList(); render(); } return; } const prev = JSON.parse(JSON.stringify(r.integ || [])); const n = autoIntegrate(r); if (JSON.stringify(r.integ || []) !== JSON.stringify(prev)) pushUndo({label: 'peak detection', fn: () => { r.integ = JSON.parse(JSON.stringify(prev)); render(); }}); render(); toast(n ? `Found ${n} peak${n > 1 ? 's' : ''}. Adjust start and end in the table if needed.` : 'No peaks above the detection prominence'); });
-$('#intClear').addEventListener('click', () => { const r = curRun(); if (!r) { if (cur === 'overlay') { const vis = traces.filter(t => t.visible && t.peaks && t.peaks.length); if (vis.length) { const prev = vis.map(t => ({t, peaks: JSON.parse(JSON.stringify(t.peaks))})); pushUndo({label: 'clear peaks', fn: () => { prev.forEach(x => { x.t.peaks = JSON.parse(JSON.stringify(x.peaks)); }); renderList(); render(); }}); } traces.filter(t => t.visible).forEach(t => { t.peaks = []; }); renderList(); render(); } return; } if ((r.integ || []).length) snapRunInteg(r, 'clear regions'); r.integ = []; render(); });
+$('#intAuto').addEventListener('click', () => { const r = curRun(); if (!r) { if (cur === 'overlay') { const prev = traces.map(t => ({t, peaks: JSON.parse(JSON.stringify(t.peaks || []))})); traces.filter(t => t.visible).forEach(detectPeaks); pushUndo({label: 'peak detection', now: peaksNow(prev.map(x => x.t)), fn: () => { prev.forEach(x => { x.t.peaks = JSON.parse(JSON.stringify(x.peaks)); }); renderList(); render(); }}); renderList(); render(); } return; } const prev = JSON.parse(JSON.stringify(r.integ || [])); const n = autoIntegrate(r); if (JSON.stringify(r.integ || []) !== JSON.stringify(prev)) pushUndo({label: 'peak detection', now: integNow(r), fn: () => { r.integ = JSON.parse(JSON.stringify(prev)); render(); }}); render(); toast(n ? `Found ${n} peak${n > 1 ? 's' : ''}. Adjust start and end in the table if needed.` : 'No peaks above the detection prominence'); });
+$('#intClear').addEventListener('click', () => { const r = curRun(); if (!r) { if (cur === 'overlay') { const vis = traces.filter(t => t.visible && t.peaks && t.peaks.length); if (vis.length) { const prev = vis.map(t => ({t, peaks: JSON.parse(JSON.stringify(t.peaks))})); pushUndo({label: 'clear peaks', now: peaksNow(vis), fn: () => { prev.forEach(x => { x.t.peaks = JSON.parse(JSON.stringify(x.peaks)); }); renderList(); render(); }}); } traces.filter(t => t.visible).forEach(t => { t.peaks = []; }); renderList(); render(); } return; } if ((r.integ || []).length) snapRunInteg(r, 'clear regions'); r.integ = []; render(); });
 function buildIntCsvString(){
   const clean = typeof cleanSeq === 'function' ? cleanSeq : s => String(s || '').replace(/^>.*$/gm, '').toUpperCase().replace(/[^A-Z]/g, '');
   const hasSeq = !!(clean(opt.protSeq) || clean(opt.tagSeq)), man = manEps();
@@ -9580,6 +9663,26 @@ $('#intCsv').addEventListener('click', () => {
   if (!csv) return toast('No integrated regions or pools yet');
   saveFile('peak_integration.csv', csv);
 });
+/* the peak table and the run chart point at each other (#2174): a row outlines its range on the chart, a range on the chart marks its row.
+   The outline lies over the preview like the drag box, so it is never part of a saved figure */
+const peakHi = document.createElement('div'); peakHi.className = 'peakhi'; peakHi.id = 'peakHi'; peakHi.hidden = true; wrap.appendChild(peakHi);
+function rowRange(tr){ const r = tr && curRun(); if (!r) return null; if (tr.classList.contains('pool')) { const p = poolRows(r); return p ? {a: p.a, b: p.b} : null; }
+  const el = tr.querySelector('[data-ri]'), g = el && (r.integ || [])[+el.dataset.ri]; return g ? {a: Math.min(g.a, g.b), b: Math.max(g.a, g.b)} : null; }
+function peakMark(tr, q){ document.querySelectorAll('#intTable tr.pk-on').forEach(x => x.classList.remove('pk-on')); peakHi.hidden = true;
+  const svg = paper.querySelector('svg'), c = chartAt(); if (!tr || !q || !svg || !c || !c.run) return;
+  tr.classList.add('pk-on'); const g = c.g, X = v => g.L + (Math.max(g.xlo, Math.min(g.xhi, v)) - g.xlo)/(g.xhi - g.xlo)*(g.R - g.L);
+  if (q.b <= g.xlo || q.a >= g.xhi) return;
+  const m = svg.getScreenCTM(), wr = wrap.getBoundingClientRect(), a = new DOMPoint(c.ox + X(q.a), c.oy + g.T).matrixTransform(m), b = new DOMPoint(c.ox + X(q.b), c.oy + g.B).matrixTransform(m);
+  Object.assign(peakHi.style, {left: (a.x - wr.left) + 'px', top: (a.y - wr.top) + 'px', width: Math.max(2, b.x - a.x) + 'px', height: (b.y - a.y) + 'px'}); peakHi.hidden = false; }
+const peakOff = () => peakMark(null);
+['mouseover', 'focusin'].forEach(ev => $('#intTable').addEventListener(ev, e => { const tr = e.target.closest('tr'); peakMark(tr, rowRange(tr)); }));
+['mouseleave', 'focusout'].forEach(ev => $('#intTable').addEventListener(ev, peakOff));
+paper.addEventListener('mousemove', e => { const c = chartAt(), p = c && c.run && !drag && svgPoint(e); if (!p) return peakOff();
+  const g = c.g, lx = p.x - c.ox, ly = p.y - c.oy; if (lx < g.L || lx > g.R || ly < g.T || ly > g.B || (e.target.closest && e.target.closest('.zoom-inset'))) return peakOff();
+  const x = g.xlo + (lx - g.L)/(g.R - g.L)*(g.xhi - g.xlo); let best = null, bq = null;
+  document.querySelectorAll('#intTable tr').forEach(tr => { const q = tr.classList.contains('pool') ? null : rowRange(tr); if (q && x >= q.a && x <= q.b && (!bq || q.b - q.a < bq.b - bq.a)) { best = tr; bq = q; } });
+  if (best !== document.querySelector('#intTable tr.pk-on')) peakMark(best, bq); });
+paper.addEventListener('mouseleave', peakOff); new MutationObserver(peakOff).observe(paper, {childList: true});
 paper.addEventListener('mouseleave', () => { $('#readout').textContent = ''; });
 paper.addEventListener('click', e => {
   if (e.target.id === 'paperPick') { $('#file').click(); return; }
@@ -13448,7 +13551,7 @@ async function openProject(rawData, name, noUndo){
   const data = migrateProject(rawData), skipped = data._skipped || 0;
   nextHidden.clear();
   projUndo = !noUndo && (runs.length || gels.length || traces.some(t => !t.ex) || assays.length) ? projectData() : null;
-  uid = 1; ndUid = 1;
+  uid = 1; ndUid = 1; undoStack.length = 0; /* what Ctrl+Z could undo belonged to the work this replaces (#2172) */
   const ng = []; failedGels = [];
   for (const sg of data.gels || []) { try { const img = new Image(); await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = sg.image; });
       const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d').drawImage(img, 0, 0);
@@ -14850,7 +14953,7 @@ async function switchActivePrep(prepId){
   const target = PROJ.directory.preparations.find(x => x.id === prepId);
   if (!target) return;
   PROJ.directory.activePrepId = prepId;
-  wfSel = null; marking = null; tagMode = ''; nextHidden.clear(); projUndo = null;
+  wfSel = null; marking = null; tagMode = ''; nextHidden.clear(); projUndo = null; undoStack.length = 0;
   clAll = false; clDoneOpen = false; tlHtml = '';
   if (target.data) {
     const d = migrateProject(Object.assign({app: 'HPLC Figure Bench'}, target.data));
@@ -17690,15 +17793,20 @@ $('#tl').addEventListener('keydown', e => {
   const nb = [...$('#tl').querySelectorAll('.tl-i[data-step]')].find(b => b.dataset.step === nextKey);
   if (nb) nb.focus();
 });
+$('#undoBtn').addEventListener('click', doUndo); $('#redoBtn').addEventListener('click', doRedo);
 window.addEventListener('keydown', e => {
   const ae = document.activeElement;
   if (isFormFocus(ae)) return;
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'z' || e.key === 'Z')) {
     if (!undoStack.length) return;
     e.preventDefault();
-    const u = undoStack.pop();
-    u.fn();
-    toast('Undid ' + u.label);
+    doUndo();
+    return;
+  }
+  if ((e.ctrlKey || e.metaKey) && !e.altKey && (/^z$/i.test(e.key) ? e.shiftKey : /^y$/i.test(e.key) && !e.shiftKey)) {
+    if (!redoStack.length) return;
+    e.preventDefault();
+    doRedo();
     return;
   }
   if (PROJ && wfSel && !e.ctrlKey && !e.metaKey && !e.altKey) {
@@ -17709,7 +17817,7 @@ window.addEventListener('keydown', e => {
     const it = wfItem(wfSel); if (!it) return;
     e.preventDefault();
     const id = wfSel, ox = it.ox, oy = it.oy;
-    pushUndo({label: 'panel nudge', key: 'nudge:' + id, fn: () => { const curIt = wfItem(id) || it; wfSet(curIt, 'off', {dx: ox, dy: oy}); }});
+    pushUndo({label: 'panel nudge', now: wfOffNow(id), key: 'nudge:' + id, fn: () => { const curIt = wfItem(id) || it; wfSet(curIt, 'off', {dx: ox, dy: oy}); }});
     wfSet(it, 'off', {dx: ox + d[0], dy: oy + d[1]});
   }
 });
@@ -17928,6 +18036,15 @@ $('#copySvg').addEventListener('click', () => {
   const cf = curFig(), svg = svgForFile(buildFig(cf).svg, cf); if (!svg) return toast('Nothing to copy yet');
   const fallback = () => { const ta = document.createElement('textarea'); ta.value = svg; document.body.appendChild(ta); ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch(e) {} ta.remove(); toast(ok ? 'SVG copied' : 'Copy was blocked by the browser'); };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(svg).then(() => toast('SVG copied'), fallback); else fallback();
+});
+/* the picture itself, for programs that would paste Copy SVG as code (#2176). ClipboardItem is given the promise, because Safari
+   only allows a copy started inside the click */
+$('#copyPng').addEventListener('click', async () => {
+  const f = curFig(), {svg, geo} = buildFig(f); if (!svg) return toast('Nothing to copy yet');
+  if (!navigator.clipboard || !navigator.clipboard.write || !window.ClipboardItem) return toast('Cannot copy a picture in this browser. Use Save PNG.');
+  const dpi = +opt.dpi || 600;
+  try { await navigator.clipboard.write([new ClipboardItem({'image/png': toPng(svg, geo, dpi)})]); toast(`PNG copied (${dpi} dpi)`); }
+  catch (e) { toast('Could not copy the picture. Use Save PNG.'); }
 });
 /* each message is its own pill at the bottom of the window, newest last, gone after a few seconds */
 /* #1929 with #923: toasts sit at the bottom of the window, but step up above the Peak integration heading when it is down there,
