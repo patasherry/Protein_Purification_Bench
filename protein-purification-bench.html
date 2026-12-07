@@ -680,6 +680,12 @@ details.koff #knownList,details.koff #knownList + .btns{opacity:.5}
 #bandTable{min-width:46em}
 #bandTable th:last-child,#bandTable td:last-child{text-align:left;white-space:normal;width:60%}
 #bandTable td{vertical-align:top;padding-block:6px}
+.lprof{margin:10px 0}
+.lprof > summary{cursor:pointer;font-size:13px;font-weight:600;min-height:28px}
+.lp-lanes{display:flex;flex-wrap:wrap;gap:4px 14px;margin:6px 0}
+.lp-lanes label{display:inline-flex;align-items:center;gap:6px;min-height:28px;font-size:13px}
+#lpPlot{background:#fff;border-radius:6px;overflow:hidden} #lpPlot svg{display:block;width:100%;height:auto}
+.lp-foot{display:flex;flex-wrap:wrap;gap:6px 12px;align-items:center;justify-content:space-between;margin-top:6px;font-size:12px}
 .sw{display:inline-block;width:10px;height:10px;border-radius:2px;margin-right:6px;vertical-align:-1px}
 .xbtn{border:0;background:none;color:var(--muted);cursor:pointer;font-size:14px;line-height:1;padding:0 4px}
 .xbtn:hover{color:var(--ink)}
@@ -2064,6 +2070,11 @@ button,input,select,textarea{font-family:inherit}
       <div class="intp-head"><strong>Bands and estimated sizes</strong>
         <div class="btns"><button type="button" class="mini" data-copytable="bandTable">Copy table</button><button type="button" class="mini" id="bandCsv">Save table (CSV)</button></div></div>
       <div class="tablewrap"><table class="itab mono" id="bandTable"></table></div>
+      <details class="lprof" id="laneProf"><summary>Lane profiles</summary>
+        <div class="lp-lanes" id="lpLanes" role="group" aria-label="Lanes to plot"></div>
+        <div id="lpPlot"></div>
+        <div class="lp-foot"><span id="lpNote"></span><button type="button" class="mini" id="lpSave">Save plot (SVG)</button></div>
+      </details>
       <p class="hint" id="bandDarkHint" hidden>Dark background: check <label for="g-invert"><strong>Invert</strong></label> under Crop and contrast.</p>
       <p class="hint">Click a band chip to cycle it through unmarked, untagged target, tagged form and contaminant for that lane only. × (or Delete) removes the band. Dashed chips were added by hand.</p>
       <p class="hint">Sizes are interpolated between ladder bands on a log scale. % of lane is each band's share of all stain detected in that lane.</p>
@@ -5375,7 +5386,7 @@ function laneTrack(g, i){
   for (let y = 0; y < P.h; y++) off[y] = base(y) + fit(y) - c0;
   return (g._track.lanes[i] = off);
 }
-function laneProfile(g, i){
+function laneProfile(g, i, parts){
   const P = g.pix, n = gelLabels(g).length, lw = P.w/n, tr = laneTrack(g, i), useOd = effGelSigMode(g) === 'od';
   const pr = new Float64Array(P.h), src = (useOd && P.q) ? P.q : P.d;
   for (let y=0;y<P.h;y++){ const x0 = Math.max(0, Math.floor((i + DET.laneLo)*lw + tr[y])), x1 = Math.min(P.w, Math.ceil((i + DET.laneHi)*lw + tr[y])); let t = 0; const o = y*P.w; for (let x=x0;x<x1;x++) t += src[o + x]; pr[y] = x1 > x0 ? t/(x1 - x0) : 0; }
@@ -5390,7 +5401,7 @@ function laneProfile(g, i){
   const rs = new Float64Array(P.h); for (let y=0;y<P.h;y++) rs[y] = sm[y] - bg[y];
   const med = Float64Array.from(rs).sort()[P.h >> 1] || 0;
   const sig = new Float64Array(P.h); for (let y=0;y<P.h;y++) sig[y] = Math.max(0, rs[y] - med);
-  return sig;
+  return parts ? {sm, bg: bg.map((v, y) => Math.min(sm[y], v + med)), sig} : sig;
 }
 /* robust noise level of a profile: median absolute first difference, scaled to a standard deviation */
 function profNoise(sig){ const d = []; for (let y=1;y<sig.length;y++) d.push(Math.abs(sig[y] - sig[y-1])); d.sort((a, b) => a - b); return (d[d.length >> 1] || 0)*1.4826/Math.SQRT2; }
@@ -8755,8 +8766,42 @@ function renderBandTable(g){
   const loadWarns = gelLoadWarnings(g), warnRow = loadWarns.length ? `<tr><td colspan="${cols}" class="empty-row warnc">${esc(loadWarns.join(' · '))}</td></tr>` : '';
   el.innerHTML = head + rows + fit + warnRow + (note ? `<tr><td colspan="${cols}" class="empty-row">${note}</td></tr>` : '');
   const bdh = $('#bandDarkHint'); if (bdh) bdh.hidden = !isDark;
+  renderLaneProfiles(g);
   renderRecoveryMatrix(g);
 }
+/* lane profiles (#2187): the curve behind each lane's band percentages. One lane shows the stain measured, the background taken off and the bands;
+   several overlay what is left after their backgrounds. Display only: it reads laneProfile and gelBands and changes neither */
+const lpName = l => String(l.label || '').trim() || String(l.i + 1), lpPick = new WeakMap(), lpDash = ['', '6 3', '2 2', '8 3 2 3'];
+function laneProfileSvg(g, pick, W){
+  const P = g.pix, all = gelBands(g), L = 46, R = W - 12, leg = pick.length > 1 ? pick.map(i => ({i, w: 34 + lpName(all[i]).length*7})) : []; let lx = L, ly = 14; leg.forEach(q => { if (lx + q.w > R && lx > L) { lx = L; ly += 16; } q.x = lx; q.y = ly; lx += q.w + 8; });
+  const T = leg.length ? ly + 34 : 34, H = T + 226, Bt = H - 40, one = pick.length === 1, n = P.h, X = y => r2(L + (R - L)*(y + 0.5)/n), pal = growthPalette();
+  const D = pick.map((i, k) => ({i, k, ln: all[i], q: laneProfile(g, i, true), col: pal[k % pal.length], dash: lpDash[Math.floor(k/pal.length) % lpDash.length]}));
+  const mx = Math.max(1e-6, ...D.map(d => arrMax(one ? d.q.sm : d.q.sig)))*1.06, Y = v => r2(Bt - (Bt - T)*v/mx), path = a => Array.from(a, (v, y) => (y ? 'L' : 'M') + X(y) + ' ' + Y(v)).join('');
+  const t = (x, y, s, o) => `<text x="${r2(x)}" y="${r2(y)}" font-size="11" fill="#1a1a1a" ${o || 'text-anchor="middle"'}>${esc(s)}</text>`, s = [], c = g.crop;
+  s.push(`<rect width="${W}" height="${H}" fill="#ffffff"/>`);
+  if (calib(g)) { let last = -99; g.marks.filter(m => m.kda > 0).sort((a, b) => a.y - b.y).forEach(m => { const x = X((m.y - c.t)/(c.b - c.t)*n - 0.5); if (x < L || x > R) return; s.push(`<line x1="${x}" x2="${x}" y1="${T}" y2="${Bt}" stroke="#d0d0d0" stroke-width="0.7"/>`); if (x - last > 24 && x > L + 22) { s.push(t(x, T - 6, fmtAuto(m.kda))); last = x; } }); s.push(t(L - 4, T - 6, 'kDa', 'text-anchor="start"')); }
+  leg.forEach((q, k) => { const d = D[k]; s.push(`<line x1="${r2(q.x)}" x2="${r2(q.x + 22)}" y1="${q.y - 4}" y2="${q.y - 4}" stroke="${d.col}" stroke-width="2"${d.dash ? ` stroke-dasharray="${d.dash}"` : ''}/>`, t(q.x + 27, q.y, lpName(d.ln), 'class="lp-leg" text-anchor="start"')); });
+  D.forEach(d => { if (one) { s.push(`<path d="${path(d.q.sm)}${Array.from(d.q.bg, (v, y) => [y, v]).reverse().map(([y, v]) => 'L' + X(y) + ' ' + Y(v)).join('')}Z" fill="${d.col}" fill-opacity="0.15"/>`, `<path class="lp-bg" d="${path(d.q.bg)}" fill="none" stroke="#8C564B" stroke-width="1.2" stroke-dasharray="4 3"/>`); }
+    s.push(`<path class="lp-curve" data-lane="${d.i}" d="${path(one ? d.q.sm : d.q.sig)}" fill="none" stroke="${d.col}" stroke-width="1.5"${d.dash ? ` stroke-dasharray="${d.dash}"` : ''}/>`);
+    if (one) { let last = -99; d.ln.bands.slice().sort((a, b) => a.row - b.row).forEach(b => { const x = X(b.row), y = Y(d.q.sm[b.row]); s.push(`<path class="lp-band" data-row="${b.row}" d="M${r2(x - 4)} ${r2(y - 9)}h8L${x} ${r2(y - 2)}Z" fill="#1a1a1a"/>`); if (x - last > 19) { s.push(t(Math.min(R - 12, x), y - 12 < T + 4 ? y + 14 : y - 12, fmt(b.pct, 0) + '%', y - 12 < T + 4 ? 'text-anchor="start" dx="8"' : 'text-anchor="middle"')); last = x; } }); } });
+  s.push(`<path d="M${L} ${T}V${Bt}H${R}" fill="none" stroke="#1a1a1a" stroke-width="1.2"/>`, t(L, Bt + 15, 'top of gel', 'text-anchor="start"'), t(R, Bt + 15, 'bottom', 'text-anchor="end"'), t((L + R)/2, H - 8, 'Distance run'));
+  s.push(`<text transform="translate(16 ${(T + Bt)/2}) rotate(-90)" text-anchor="middle" font-size="11" fill="#1a1a1a">Stain (arbitrary units)</text>`);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${W} ${H}" width="${W}" height="${H}" font-family="Arial, Helvetica, sans-serif" role="img" aria-label="${esc('Stain along ' + D.map(d => 'lane ' + (d.i + 1)).join(', '))}">${s.join('')}</svg>`;
+}
+function lpLanesOf(g){ const all = gelBands(g); let p = lpPick.get(g); if (!p) { const f = all.find(l => l.bands.length) || all.find(l => !l.marker) || all[0]; lpPick.set(g, p = new Set(f ? [f.i] : [])); } return all.map(l => l.i).filter(i => p.has(i)); }
+function renderLaneProfiles(g){
+  const box = $('#laneProf'); box.hidden = !(g && g.pix); if (box.hidden || !box.open) return;
+  const pick = lpLanesOf(g), pal = growthPalette(), had = document.activeElement && document.activeElement.dataset ? document.activeElement.dataset.lp : null;
+  $('#lpLanes').innerHTML = gelBands(g).map(l => { const k = pick.indexOf(l.i); return `<label><input type="checkbox" data-lp="${l.i}"${k < 0 ? '' : ' checked'}>${k < 0 ? '' : `<svg width="22" height="8" aria-hidden="true"><line x2="22" y1="4" y2="4" stroke="${pal[k % pal.length]}" stroke-width="2.5" stroke-dasharray="${lpDash[Math.floor(k/pal.length) % lpDash.length] || 'none'}"/></svg>`}${esc(lpName(l))}</label>`; }).join('');
+  if (had != null) { const f = $(`#lpLanes [data-lp="${had}"]`); if (f) f.focus(); }
+  $('#lpPlot').innerHTML = pick.length ? laneProfileSvg(g, pick, Math.max(300, Math.round(box.clientWidth) || 640)) : '';
+  $('#lpSave').disabled = !pick.length;
+  $('#lpNote').textContent = !pick.length ? 'Select a lane to plot.' : pick.length > 1 ? 'Background taken off each lane.' : 'Solid: stain measured. Dashed: background taken off. Triangles: bands, with % of lane.';
+}
+$('#laneProf').addEventListener('toggle', () => renderLaneProfiles(curGel()));
+$('#lpLanes').addEventListener('change', e => { const g = curGel(), i = e.target.dataset.lp; if (!g || i == null) return; lpLanesOf(g); const p = lpPick.get(g); if (e.target.checked) p.add(+i); else p.delete(+i); renderLaneProfiles(g); });
+$('#lpSave').addEventListener('click', () => { const g = curGel(), pick = g ? lpLanesOf(g) : []; if (pick.length) saveFile('lane_profiles.svg', laneProfileSvg(g, pick, 640)); });
+window.addEventListener('resize', () => { if ($('#laneProf').open && !$('#bandPanel').hidden) renderLaneProfiles(curGel()); });
 document.querySelectorAll('[data-tagmode]').forEach(b => b.addEventListener('click', () => { tagMode = b.dataset.tagmode; if (tagMode) marking = null; render(); }));
 function chipAct(e){
   const ch = e.target.closest('.bchip'); if (!ch) return; const g = curGel(); if (!g) return;
