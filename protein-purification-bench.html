@@ -8840,6 +8840,12 @@ $('#g-undo').addEventListener('click', () => { const g = curGel(); if (!g) retur
 $('#g-clear').addEventListener('click', () => { const g = curGel(); if (!g) return; g.marksManual = true; g.ladderMsg = 'Marks cleared. Auto-detect ladder switches back to automatic.'; g.marks = []; if (marking) marking.idx = 0; render(); });
 
 /* figure clicks: peak labels, ladder marking, hover readout */
+/* what the run recorded at x (#2178): UV as recorded (before any baseline or smoothing of the picture), the fraction, and %B.
+   Interpolated between points, and left out past the end of a curve */
+function runReadout(run, x){
+  const at = cv => { if (!cv || !cv.xs || cv.xs.length < 2) return null; const X = cv.xs, k = lowerBound(X, x); if (x < X[0] || k >= X.length) return null; if (X[k] === x || k === 0) return cv.ys[k]; const f = (x - X[k-1])/((X[k] - X[k-1]) || 1); return cv.ys[k-1] + (cv.ys[k] - cv.ys[k-1])*f; };
+  const uv = run.uvs && run.uvs.length ? uvOf(run) : null, u = at(uv), b = at(run.grad), s = uv && (run.fracs || []).length ? fracSegments(run, uv.xs[uv.xs.length - 1]).find(q => x >= q.a && x < q.b) : null;
+  return [`${x.toFixed(2)} ${xUnit(run)}`, u != null && isFinite(u) ? `UV ${fmtAuto(u)} mAU` : '', s ? s.label : '', b != null && isFinite(b) ? `${fmt(b, 0)} %B` : ''].filter(Boolean).join('   '); }
 function svgPoint(e){ const svg = paper.querySelector('svg'); if (!svg || !G) return null; const m = svg.getScreenCTM(); if (!m) return null; return new DOMPoint(e.clientX, e.clientY).matrixTransform(m.inverse()); }
 function chartAt(){ if (!G || G.cal) return null; if (G.run && G.L !== undefined) return {g: G, ox: 0, oy: G.oyMain || 0, run: curRun()}; if (G.chart) return G.chart; if (G.L !== undefined) return {g: G, ox: 0, oy: G.oyMain || 0, run: null}; return null; }
 const invx = X => G.xlo + (X - G.L)/(G.R - G.L)*(G.xhi - G.xlo);
@@ -8858,6 +8864,7 @@ paper.addEventListener('mousemove', e => {
   const p = svgPoint(e); if (!p) return; const g = c.g, lx = p.x - c.ox, ly = p.y - c.oy;
   if (lx < g.L || lx > g.R || ly < g.T || ly > g.B) { ro.textContent = ''; return; }
   const xv = g.xlo + (lx - g.L)/(g.R - g.L)*(g.xhi - g.xlo), yv = g.y0 + (g.B - ly)/(g.B - g.T)*(g.y1 - g.y0);
+  if (c.run) { ro.textContent = runReadout(c.run, xv) + (drag ? '' : '   drag to integrate'); return; }
   ro.textContent = `x ${xv.toFixed(g.run ? 2 : 3)}` + (g.run || opt.mode === 'overlay' ? `   y ${fmtAuto(yv)}` : '') + (c.run ? '   drag to integrate' : '');
 });
 /* ---------- editing the workflow figure in place: click a panel for its title, arrow note, width and gel size ---------- */
