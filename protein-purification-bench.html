@@ -8470,6 +8470,7 @@ const itemOf = el => { const c = el.closest('.trace'); if (!c) return null; cons
   return k === 'run' ? runs.find(r => r.id === c.dataset.id) : k === 'gel' ? gels.find(g => g.id === c.dataset.id) : traces.find(t => t.id === +c.dataset.id); };
 list.addEventListener('input', e => {
   const el = e.target, t = itemOf(el), k = el.dataset.k; if (!t || !k) return;
+  const was = runs.includes(t) && ['shade', 'path', 'pathCell'].includes(k) ? pickOf(t, RUN_UNDO) : null;
   if (k === 'plabel') t.peaks[+el.dataset.p].label = el.value;
   else if (k === 'peaks') { const sh = +t.xshift || 0; t.peaks = parsePeaks(el.value).map(p => ({x: p.x - sh, label: p.label})); if (!opt.showPeaks && t.peaks.length) { opt.showPeaks = true; syncControls(); } }
   else if (k === 'visible' || k === 'inWf') t[k] = el.checked;
@@ -8488,6 +8489,7 @@ list.addEventListener('input', e => {
   if (k === 'crop') { t.xmin = t.xmax = ''; }
   if (k === 'name') { const tb = $('#figtabs'); tb._h = null; const sn = runs.includes(t) && document.getElementById('sn' + t.id); if (sn) sn.placeholder = opt.wfTitle === 'name' ? t.name : guessStep(t) || t.name; }
   if (k === 'runId' || k === 'inWf') { renderList(); if (document.body.classList.contains('searching') && $('#panelSearch')) $('#panelSearch').dispatchEvent(new Event('input')); }
+  if (was) recordSet(t, was, 'run:' + k + ':' + t.id, k === 'shade' ? 'pooled fractions' : 'UV path');
   render();
 });
 list.addEventListener('change', e => {
@@ -8556,7 +8558,7 @@ list.addEventListener('click', e => {
         renderList(); syncControls(); render();
       }}); }
     else if (a === 'up' && i > 0) { runs.splice(i, 1); runs.splice(i-1, 0, t); }
-    else if (a === 'suggest') { let sg = suggestPool(t); if (!sg) { toast('No clear peak in the collected fractions'); return; } if (isPlate(t)) sg = sg.split(/\s*([,;–-])\s*/).map(x => /^[,;–-]$/.test(x) ? x : plateShort(x)).join(''); t.shade = sg; toast(`Pooled ${sg} (suggested)`); }
+    else if (a === 'suggest') { let sg = suggestPool(t); if (!sg) { toast('No clear peak in the collected fractions'); return; } if (isPlate(t)) sg = sg.split(/\s*([,;–-])\s*/).map(x => /^[,;–-]$/.test(x) ? x : plateShort(x)).join(''); const was = pickOf(t, RUN_UNDO); t.shade = sg; recordSet(t, was, 'run:suggest:' + t.id, 'pooled fractions'); toast(`Pooled ${sg} (suggested)`); }
     else if (a === 'copyTrace') {
       const uv = uvOf(t); if (!uv || !uv.xs || !uv.xs.length) { toast('No UV trace to copy'); return; }
       const sh = isSec(t) && t.injX && !t.injShift ? +t.injX : 0, xu = xUnit(t), yu = uv.yu || 'mAU';
@@ -8707,7 +8709,27 @@ function saneNum(el, v, key){
 }
 document.addEventListener('change', e => { const el = e.target; if (!el || el.type !== 'number' || el.value === '') return; const key = el.dataset.opt || el.dataset.gel || el.dataset.k || el.dataset.gprep || el.dataset.glk; if (!key) return;
   const v = saneNum(el, +el.value, key); if (v !== null && v !== +el.value) el.value = v; }, true);
+/* a change to a figure or analysis setting, or to a run's pool or UV path, can be undone (#2200). It is recorded here, where every such change passes:
+   the values before it are kept, then whatever differs afterwards is what Undo puts back. Changes to one control within a moment are one step */
+const UNDO_NOT = new Set(['uiTheme', 'panelW', 'panelHidden', 'npSkip', 'npClone', 'qcPassport', 'dpi']), RUN_UNDO = ['shade', 'path', 'pathFromFile'];
+let setUndo = null;
+const pickOf = (o, ks) => Object.fromEntries(ks.map(k => [k, o[k]]));
+const ctlName = el => { const l = el.closest('label') || (el.id && document.querySelector(`label[for="${el.id}"]`)), t = el.getAttribute('aria-label') || (l ? [...l.childNodes].filter(n => n.nodeType === 3 || (n.nodeType === 1 && n !== el && !n.matches('select, input, .joined, output') && !n.querySelector('select, input'))).map(n => n.textContent).join(' ') : ''); return t.replace(/\s+/g, ' ').trim().slice(0, 40) || 'a setting'; };
+function putBack(o, v){ Object.keys(v).forEach(k => { if (v[k] === undefined) delete o[k]; else o[k] = v[k]; }); if ('palette' in v) applyPalette(); renderList(); syncControls(); render(); saveOpt(); if (PROJ) { PROJ.editSeq = (PROJ.editSeq || 0) + 1; queueSave(); } }
+function recordSet(o, was, key, name){
+  const diff = Object.keys(was).filter(k => was[k] !== o[k] && (was[k] === null || typeof was[k] !== 'object')); if (!diff.length) return;
+  const top = undoStack[undoStack.length - 1];
+  if (setUndo && top && setUndo.e === top && setUndo.o === o && top.key === key && Date.now() - (top.at || 0) < 1200) { diff.forEach(k => { if (!(k in setUndo.prev)) setUndo.prev[k] = was[k]; }); top.at = Date.now(); redoStack.length = 0; syncUndo(); return; }
+  const prev = pickOf(was, diff);
+  pushUndo({label: 'change to ' + name, now: () => { const v = pickOf(o, Object.keys(prev)); return () => putBack(o, v); }, fn: () => putBack(o, prev)});
+  const e = undoStack[undoStack.length - 1]; e.key = key; setUndo = {e, o, prev};
+}
 function onOpt(e){
+  const k = e.target.dataset && e.target.dataset.opt; if (!k || UNDO_NOT.has(k)) return setOpt(e);
+  const o = RANGE.includes(k) ? rangeObj() : opt, was = pickOf(o, RANGE.includes(k) ? RANGE : Object.keys(DEF).filter(q => !UNDO_NOT.has(q) && !RANGE.includes(q)));
+  setOpt(e); recordSet(o, was, 'set:' + k, ctlName(e.target));
+}
+function setOpt(e){
   const el = e.target;
   if (el.dataset && el.dataset.known !== undefined) { const k = opt.known[+el.dataset.known]; if (!k) return; const f = el.dataset.kf;
     k[f] = f === 'on' ? el.checked : f === 'kda' ? numOr(el.value, k.kda) : el.value; if (f !== 'on' && f !== 'kind') k.src = k.src && !/edited/.test(k.src) ? k.src + ', edited' : (k.src || 'added by you'); render(); return; }
@@ -17845,8 +17867,9 @@ $('#tl').addEventListener('keydown', e => {
 });
 $('#undoBtn').addEventListener('click', doUndo); $('#redoBtn').addEventListener('click', doRedo);
 window.addEventListener('keydown', e => {
-  const ae = document.activeElement;
-  if (isFormFocus(ae)) return;
+  /* a menu, tick box or slider has no undo of its own, so Ctrl+Z there is the app's; in a text or number box it stays the browser's */
+  const ae = document.activeElement, inForm = isFormFocus(ae);
+  if (inForm && !ae.matches('select, input[type=checkbox], input[type=radio], input[type=range], input[type=color]')) return;
   if ((e.ctrlKey || e.metaKey) && !e.shiftKey && !e.altKey && (e.key === 'z' || e.key === 'Z')) {
     if (!undoStack.length) return;
     e.preventDefault();
@@ -17859,6 +17882,7 @@ window.addEventListener('keydown', e => {
     doRedo();
     return;
   }
+  if (inForm) return;
   if (PROJ && wfSel && !e.ctrlKey && !e.metaKey && !e.altKey) {
     if (ae && ae.closest && ae.closest('#tl, #figtabs, #bandTable, #projList, #homeTree, dialog[open]')) return;
     const f = curFig(); if (!f || f.kind !== 'workflow') return;
