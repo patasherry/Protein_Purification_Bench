@@ -15,6 +15,7 @@ const MAP = [
   [/^markup and styles$/, ['62_menu_fits', '65_menu_resize', '63_menu_one_scroll', '64_preview_fits', '85_copy_png']],
   [/^(parsing|UNICORN|traces and runs|loading)/, ['10_data_truth', '11_unicorn_zip', '17_cross_format', '18_hplc_load', '61_formats']],
   [/^(runs: windows|peak integration)/, ['14_peaks', '20_science', '45_yield_semantic', '71_table_save_labels', '83_peak_link']],
+  [/^(size exclusion|peak integration|activity assays|helpers)/, ['91_math_truth']],
   [/^(size exclusion|SEC panel)/, ['15_import_sec', '26_sec_calibration', '27_sec_mass_calculation', '28_sec_figure']],
   [/^figure: zoom inset/, ['43_zoom_inset']],
   [/^(figure:|figures$)/, ['42_figures', '19_assays', '50_export']],
