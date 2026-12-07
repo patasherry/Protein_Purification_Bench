@@ -7849,15 +7849,15 @@ function assayMethodsParts(lc, v){
     const blankUsed = B.n > 0 && (entries.length ? entries.some(e => e && !e.excluded && e.subtractBlank !== false) : a.subtractBlank !== false);
     /* with no replicates the sentence is about the blank alone, not "Assays were performed corrected against …" (#2049) */
     const blankTxt = `${B.n > 1 ? `reagent blanks (n = ${B.n})` : 'a reagent blank'}`, repTxt = maxRep >= 2 ? ` Assays were performed in ${maxRep === 3 ? 'triplicate' : maxRep === 2 ? 'duplicate' : `n = ${maxRep} replicates`}${blankUsed ? ` and corrected against ${blankTxt}` : ''}.` : blankUsed ? ` Rates were corrected against ${blankTxt}.` : '';
-    const fit = mode === 'kinetics' ? fitAssayKinetics(a) : null;
-    const fitMeth = fit ? ` Steady-state kinetic data were fitted to ${fit.model === 'hill' ? 'the Hill equation' : fit.model === 'subInhib' ? 'the Haldane substrate-inhibition model' : 'the Michaelis-Menten equation'} by ${a.fit && a.fit.weight === 'sd' ? '1/SD²-weighted ' : ''}nonlinear least-squares (Levenberg-Marquardt) regression.` : '';
+    const sFits = mode === 'kinetics' ? assaySeriesFits(a) : null, kFits = sFits ? sFits.filter(s => s.fit) : mode === 'kinetics' ? [{name: '', fit: fitAssayKinetics(a)}].filter(s => s.fit) : [], fit = kFits.length ? kFits[0].fit : null;
+    const fitMeth = fit ? ` Steady-state kinetic data were fitted${sFits ? ', each series separately,' : ''} to ${fit.model === 'hill' ? 'the Hill equation' : fit.model === 'subInhib' ? 'the Haldane substrate-inhibition model' : 'the Michaelis-Menten equation'} by ${a.fit && a.fit.weight === 'sd' ? '1/SD²-weighted ' : ''}nonlinear least-squares (Levenberg-Marquardt) regression.` : '';
     P.push(`Enzyme activity assay${nm ? ` (${nm})` : ''}: activity was measured with ${subPart} in ${bufTxt}${phTxt}${tempTxt}${volTxt}${optTxt}.${unitTxt}${repTxt}${fitMeth}`);
 
     if (mode === 'kinetics' && fit) {
       const isBeerOrNkat = entries.some(e => { const ru = String((e && e.rawUnit) || 'dA/min').trim(); return (ru === 'dA/min' && eps > 0 && rxnV > 0 && enzV > 0) || /^nkat\/mL$/i.test(ru); });
       const vUnitTxt = isBeerOrNkat ? 'U/mL' : String((entries[0] && entries[0].rawUnit) || 'U/mL');
       const kLbl = fit.model === 'hill' ? 'K₀.₅' : 'Km';
-      R.push(`Steady-state kinetics${nm ? ` (${nm})` : ''}: ${kLbl} = ${sig2(fit.Km)}${fit.seKm != null ? ` ± ${sig2(fit.seKm)}` : ''} ${cUnit}, Vmax = ${sig2(fit.Vmax)}${fit.seVmax != null ? ` ± ${sig2(fit.seVmax)}` : ''} ${vUnitTxt}${fit.hillN != null ? `, nH = ${fmt(fit.hillN, 2)}${fit.seHillN != null ? ` ± ${fmt(fit.seHillN, 2)}` : ''}` : ''}${fit.kiOut ? ', with no substrate inhibition detected in the range tested' : fit.Ki != null ? `, Ki = ${sig2(fit.Ki)}${fit.seKi != null ? ` ± ${sig2(fit.seKi)}` : ''} ${cUnit}` : ''}${fit.kcat != null ? `, kcat = ${sig2(fit.kcat)}${fit.seKcat != null ? ` ± ${sig2(fit.seKcat)}` : ''} s⁻¹` : ''} (R² = ${fit.r2 != null ? fmt(fit.r2, 4) : 'n.d.'}${fit.aicc != null ? `, AICc = ${fmt(fit.aicc, 2)}` : ''}${fit.kcatKm != null ? `, kcat/Km = ${fmtKcatKm(fit.kcatKm)}${fit.seKcatKm != null ? ` ± ${fmtKcatKm(fit.seKcatKm)}` : ''} M⁻¹ s⁻¹` : ''}).${(() => { const df = fit.n - fit.p, t = tCrit95(df), ci = (v, se) => se != null && isFinite(se) && t ? `${sig2(v - t*se)} to ${sig2(v + t*se)}` : ''; const parts = [fit.seKm != null ? `${kLbl} ${ci(fit.Km, fit.seKm)} ${cUnit}` : '', fit.seVmax != null ? `Vmax ${ci(fit.Vmax, fit.seVmax)} ${vUnitTxt}` : '', fit.kcat != null && fit.seKcat != null ? `kcat ${ci(fit.kcat, fit.seKcat)} s⁻¹` : ''].filter(Boolean); return df > 0 && t && parts.length ? ` 95% confidence intervals (n = ${fit.n}, df = ${df}): ${parts.join(', ')}.` : ''; })()}`);
+      kFits.forEach(({name: sName, fit}) => R.push(`Steady-state kinetics${nm || sName ? ` (${[nm, sName].filter(Boolean).join(', ')})` : ''}: ${kLbl} = ${sig2(fit.Km)}${fit.seKm != null ? ` ± ${sig2(fit.seKm)}` : ''} ${cUnit}, Vmax = ${sig2(fit.Vmax)}${fit.seVmax != null ? ` ± ${sig2(fit.seVmax)}` : ''} ${vUnitTxt}${fit.hillN != null ? `, nH = ${fmt(fit.hillN, 2)}${fit.seHillN != null ? ` ± ${fmt(fit.seHillN, 2)}` : ''}` : ''}${fit.kiOut ? ', with no substrate inhibition detected in the range tested' : fit.Ki != null ? `, Ki = ${sig2(fit.Ki)}${fit.seKi != null ? ` ± ${sig2(fit.seKi)}` : ''} ${cUnit}` : ''}${fit.kcat != null ? `, kcat = ${sig2(fit.kcat)}${fit.seKcat != null ? ` ± ${sig2(fit.seKcat)}` : ''} s⁻¹` : ''} (R² = ${fit.r2 != null ? fmt(fit.r2, 4) : 'n.d.'}${fit.aicc != null ? `, AICc = ${fmt(fit.aicc, 2)}` : ''}${fit.kcatKm != null ? `, kcat/Km = ${fmtKcatKm(fit.kcatKm)}${fit.seKcatKm != null ? ` ± ${fmtKcatKm(fit.seKcatKm)}` : ''} M⁻¹ s⁻¹` : ''}).${(() => { const df = fit.n - fit.p, t = tCrit95(df), ci = (v, se) => se != null && isFinite(se) && t ? `${sig2(v - t*se)} to ${sig2(v + t*se)}` : ''; const parts = [fit.seKm != null ? `${kLbl} ${ci(fit.Km, fit.seKm)} ${cUnit}` : '', fit.seVmax != null ? `Vmax ${ci(fit.Vmax, fit.seVmax)} ${vUnitTxt}` : '', fit.kcat != null && fit.seKcat != null ? `kcat ${ci(fit.kcat, fit.seKcat)} s⁻¹` : ''].filter(Boolean); return df > 0 && t && parts.length ? ` 95% confidence intervals (n = ${fit.n}, df = ${df}): ${parts.join(', ')}.` : ''; })()}`));
     } else if (mode === 'fractions') {
       const scored = entries.filter(e => e && !e.excluded).map(e => ({e, r: assayRate(e, a)})).filter(x => x.r && (x.r.uPerMl != null || x.r.rate != null));
       if (scored.length) {
@@ -12098,7 +12098,7 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
     const seriesFilter = cfg.series ? String(cfg.series) : '';
     const B = assayBlankStats(a), prot = a.protocol || {};
     (a.entries || []).forEach(e => {
-      if (!e || e.excluded || (seriesFilter && String(e.series || '') !== seriesFilter)) return;
+      if (!e || e.excluded || (seriesFilter && String(e.series || '').trim() !== seriesFilter)) return;
       const x = assayNum(e.conc ?? e.x); if (x == null || x < 0) return;
       const ru = String(e.rawUnit || prot.readoutUnit || '').trim();
       if (!vUnit && ru) vUnit = ru;
@@ -12233,10 +12233,15 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
     seVmax: se[0], seKm: se[1], seHillN: modelName === 'hill' ? se[2] : null, seKi: modelName === 'subInhib' ? se[2] : null,
     kcat, seKcat, kcatKm, seKcatKm, n, p: pDim, rss, wrss: ssrW, r2, rmse, aic, aicc, warn, sUnit: sUnit || 'mM', vUnit: vUnit || null, predict: x => evalF(bestP, x)};
 }
+/* two or more named series (wild type and a mutant, or orthologs) are separate enzymes: one fit each, as the figure draws them. null for a single series */
+function assaySeriesFits(a){
+  const names = [...new Set((a.entries || []).filter(e => e && !e.excluded).map(e => String(e.series || '').trim()).filter(Boolean))]; if (names.length < 2) return null;
+  return names.map(name => { const fit = fitAssayKinetics(a, {series: name}); return {name, fit, why: assayFitWhy.get(a) || ''}; });
+}
 function assayCalc(a){
   if (!a || typeof a !== 'object') return null;
   const mode = a.mode || 'steps';
-  if (mode === 'kinetics') return {mode, fit: fitAssayKinetics(a), entries: (a.entries || []).map(e => ({entry: e, rate: assayRate(e, a)}))};
+  if (mode === 'kinetics') return {mode, fits: assaySeriesFits(a), fit: fitAssayKinetics(a), entries: (a.entries || []).map(e => ({entry: e, rate: assayRate(e, a)}))};
   if (mode === 'fractions' || mode === 'profile') return {mode, entries: (a.entries || []).map(e => ({entry: e, rate: assayRate(e, a)}))};
   return {mode: 'steps', steps: assayStepSummary(a), rate: (!a.entries || !a.entries.length) && Array.isArray(a.replicates) && a.replicates.length ? assayRate(a, a) : null};
 }
@@ -12364,7 +12369,8 @@ const assayProtoOpen = new Set(), assayBlankOpen = new Set();
 let activeAssayId = '';
 /* two-sided 95% Student t critical value for df degrees of freedom (exact table to 30, then 1.96 + 2.5/df) */
 function tCrit95(df){ const T = [0, 12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.160, 2.145, 2.131, 2.120, 2.110, 2.101, 2.093, 2.086, 2.080, 2.074, 2.069, 2.064, 2.060, 2.056, 2.052, 2.048, 2.045, 2.042]; return !(df >= 1) ? null : df <= 30 ? T[Math.floor(df)] : 1.96 + 2.5/df; }
-function fitSummaryHtml(f, a){
+function fitSummaryHtml(f, a, fits){
+  if (fits) return fits.map(s => `<div class="af-series"><b>${esc(s.name)}</b> ${s.fit ? fitSummaryHtml(s.fit, a) : `<div class="assay-fit ${s.why ? 'warnc' : 'muted'}">${esc(s.why || 'Insufficient points for fit')}</div>`}</div>`).join('');
   if (!f) { const why = a && assayFitWhy.get(a); return why ? `<div class="assay-fit"><span class="af-warn warnc">${esc(why)}</span></div>` : `<div class="assay-fit muted">Insufficient points for fit</div>`; }
   const kLbl = f.model === 'hill' ? 'K₀.₅' : 'Km';
   return `<div class="assay-fit" data-model="${esc(f.model)}"><span class="af-vmax">Vmax ${fmt(f.Vmax, 4)}${f.seVmax != null ? ` ± ${fmt(f.seVmax, 4)}` : ''}${f.vUnit ? ` ${esc(String(f.vUnit).replace(/^u(?=M)/, 'µ'))}` : ''}</span> <span class="af-km">${kLbl} ${fmt(f.Km, 6)}${f.seKm != null ? ` ± ${fmt(f.seKm, 6)}` : ''}${f.sUnit ? ` ${concUnitTxt(f.sUnit)}` : ''}</span>` +
@@ -12382,7 +12388,7 @@ function updateAssayLive(card, a){
   if (!card || !a) return;
   const c = assayCalc(a); if (!c) return;
   if (c.mode === 'kinetics') {
-    const fb = card.querySelector('.assay-fit-wrap'); if (fb) fb.innerHTML = fitSummaryHtml(c.fit, a);
+    const fb = card.querySelector('.assay-fit-wrap'); if (fb) fb.innerHTML = fitSummaryHtml(c.fit, a, c.fits);
     c.entries.forEach(({rate: r}, i) => {
       const tr = card.querySelector(`tr[data-entry-idx="${i}"]`); if (!tr) return;
       const vEl = tr.querySelector('.ar-val'), sEl = tr.querySelector('.ar-sd');
@@ -12481,7 +12487,7 @@ function renderAssays(){
         `<label class="f">Weight<select data-af="weight"><option value="none"${fCfg.weight !== 'sd' ? ' selected' : ''}>Unweighted</option><option value="sd"${fCfg.weight === 'sd' ? ' selected' : ''}>1/SD²</option></select></label></div>`;
       const tbl = `<div class="tablewrap"><table class="assay-tbl"><tr><th>[S] (${esc(concUnitTxt(assayConcUnit(a)))})</th><th>Replicates</th><th>Unit</th><th>DF</th><th>Series</th><th>Rate</th><th>SD</th><th></th></tr>` +
         c.entries.map(({entry: e, rate: r}, ei) => `<tr data-entry-idx="${ei}"><td><input type="number" step="any" min="0" data-ek="conc" value="${esc(e.conc ?? '')}" aria-label="Substrate concentration"></td><td><input type="text" data-ek="rawVals" value="${esc(rawStr(e.rawVals))}" aria-label="Replicates"></td><td><input type="text" data-ek="rawUnit" value="${esc(e.rawUnit || 'dA/min')}" aria-label="Raw unit"></td><td><input type="number" step="any" min="0" data-ek="dil" value="${esc(e.dil ?? 1)}" aria-label="Dilution"></td><td><input type="text" data-ek="series" value="${esc(e.series || '')}" aria-label="Series"></td><td class="ar-val">${r ? (r.uPerMl != null ? `${fmt(r.uPerMl, 2)} U/mL` : `${fmt(r.rate, 2)} ${esc(r.rawUnit)}`) : 'n.d.'}</td><td class="ar-sd">${r && (r.sdUPerMl ?? r.sdRate) != null ? fmt(r.sdUPerMl ?? r.sdRate, 2) : ''}</td><td><button type="button" class="xbtn" data-entry-del="${ei}" aria-label="Remove row">×</button></td></tr>`).join('') + `</table></div>`;
-      return `<div class="assay-card" data-assay-id="${esc(a.id)}" data-assay-mode="kinetics">${headHtml}${dispHtml}${protoHtml}${blanksHtml}${fitCtrl}<div class="assay-fit-wrap">${fitSummaryHtml(c.fit, a)}</div>${tbl}<div class="btns"><button type="button" class="btn mini quiet" data-entry-add="${esc(a.id)}">+ Add row</button></div></div>`;
+      return `<div class="assay-card" data-assay-id="${esc(a.id)}" data-assay-mode="kinetics">${headHtml}${dispHtml}${protoHtml}${blanksHtml}${fitCtrl}<div class="assay-fit-wrap">${fitSummaryHtml(c.fit, a, c.fits)}</div>${tbl}<div class="btns"><button type="button" class="btn mini quiet" data-entry-add="${esc(a.id)}">+ Add row</button></div></div>`;
     }
     if (c.mode === 'fractions') {
       const tbl = `<div class="tablewrap"><table class="assay-tbl"><tr><th>Fraction</th><th>Replicates</th><th>DF</th><th>Vol (mL)</th><th>Rate</th><th>SD</th><th></th></tr>` +
@@ -13186,7 +13192,7 @@ $('#nextHide').addEventListener('click', () => { const k = $('#nextBar').dataset
 const SCHEMA_VERSION = 1;
 /* the build a figure or project came from (#1844): shown on Home and written into every saved and exported project as appVersion,
    so results made before a scientific fix can be told apart. Calendar version; bump it when a change to reported numbers merges. */
-const APP_VERSION = '2026.12.05';
+const APP_VERSION = '2026.12.07';
 { const v = document.getElementById('appVersion'); if (v) v.textContent = 'Version ' + APP_VERSION; }
 const plain = o => { const out = {}; Object.keys(o).forEach(k => { if (k[0] === '_' || typeof o[k] === 'function') return; if ((k === 'injX' || k === 'injShift' || k === 'pathFromFile' || k === 'shift' || k === 'poolConc' || k === 'poolFinalVol' || k === 'ndFinalVol') && !Object.prototype.hasOwnProperty.call(o, k)) return; out[k] = o[k]; }); return out; };
 function clonePlain(v){
