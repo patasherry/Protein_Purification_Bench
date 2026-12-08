@@ -7725,7 +7725,7 @@ function structPanelSVG(W, H, fs, aw){
   const fitS = (t, f) => { let q = String(t || '').trim(); if (textW(q, f) <= maxW) return q; while (q.length > 3 && textW(q + '…', f) > maxW) q = q.slice(0, -1).trim(); return q + '…'; };
   const room = Math.max(8, Math.floor(maxW/(nf*0.56))), m = auMass(struct);
   const head = [struct.code, `${struct.chains.length} chain${struct.chains.length === 1 ? '' : 's'}`, m.all > 0 ? `${fmt(m.all/1000, 1)} kDa` : ''].filter(Boolean).join(', ');
-  const det = [struct.method && struct.method.toLowerCase().replace(/^./, c => c.toUpperCase()), struct.res && `${struct.res} Å`].filter(Boolean).join(', ');
+  const det = [struct.method ? struct.method.toLowerCase().replace(/^./, c => c.toUpperCase()) : (struct.pred || (struct.src === 'file' && !/^[0-9][A-Z0-9]{3}$/.test(struct.code || ''))) ? 'Predicted model' : '', struct.res && `${struct.res} Å`].filter(Boolean).join(', ');
   const cap = [];
   wrapWords(nbsp(head), room).slice(0, 2).forEach((t, i) => cap.push({t: fitS(t, nf), f: nf, b: i === 0, c: '#000000'}));
   if (det) wrapWords(nbsp(det), Math.max(8, Math.floor(maxW/(sf*0.56)))).slice(0, 1).forEach(t => cap.push({t: fitS(t, sf), f: sf, c: '#444444'}));
@@ -8389,7 +8389,7 @@ function renderPass(){
   else if (kind === 'gel' && f) s2 = `${gelLabels(f.gel).length} lanes, ${f.gel.marks.length} ladder bands marked`;
   else if (kind === 'nd') s2 = `${ndSamples.filter(x => x.spec && !x.hide).length} spectra plotted, absorbance at 10 mm path`;
   else if (kind === 'conc') s2 = 'NanoDrop readings of the concentrated pool, 10 mm path';
-  else if (kind === 'struct' && struct) s2 = [struct.method && struct.method.toLowerCase().replace(/^./, c => c.toUpperCase()), struct.res && `${struct.res} Å`, struct.title].filter(Boolean).join(', ').slice(0, 140);
+  else if (kind === 'struct' && struct) s2 = [struct.method ? struct.method.toLowerCase().replace(/^./, c => c.toUpperCase()) : (struct.pred || (struct.src === 'file' && !/^[0-9][A-Z0-9]{3}$/.test(struct.code || ''))) ? 'Predicted model' : '', struct.res && `${struct.res} Å`, struct.title].filter(Boolean).join(', ').slice(0, 140);
   else if (kind === 'overlay' && traces.length) s2 = 'Click a peak to label it'; else s2 = '';
   const lblOff = kind === 'overlay' && geo && geo.lblLeft || [], truncOff = geo && geo.truncTitles || [];
   if (lblOff.length) s2 = `${lblOff.length} peak label${lblOff.length === 1 ? '' : 's'} left off for lack of room (${lblOff.slice(0, 4).join(', ')}${lblOff.length > 4 ? ', …' : ''}). Try a lower Max per trace, fewer decimals, a wider figure or a higher Y to`;
@@ -10760,14 +10760,19 @@ function structFromPdb(text){
   return {code: code.toUpperCase(), title: title.trim(), method, res, ents, chains: [...ca.values()].filter(x => x.ca.length > 1), fmt: 'pdb'};
 }
 const isProtEnt = e => e && e.seq && /polypeptide/i.test(e.ptype || '');
-function parseStructure(text, name){ const st = /^\s*(data_|#)/.test(text) || /\.(cif|mmcif)$/i.test(name || '') ? structFromCif(text) : structFromPdb(text);
-  if (!st.code) st.code = (String(name || '').match(/([0-9][A-Za-z0-9]{3})/) || ['', ''])[1].toUpperCase() || String(name || 'model').replace(/\.[^.]+$/, '');
+function parseStructure(text, name, src){ const st = /^\s*(data_|#)/.test(text) || /\.(cif|mmcif)$/i.test(name || '') ? structFromCif(text) : structFromPdb(text);
+  const hasPdbId = /^[0-9][A-Z0-9]{3}$/.test(st.code || ''); st.src = src || (hasPdbId && (st.method || st.res) ? 'pdb' : 'file');
+  if (!hasPdbId) {
+    if (src === 'pdb') st.code = (String(name || '').match(/^([0-9][A-Za-z0-9]{3})\b/) || ['', ''])[1].toUpperCase() || 'PDB';
+    else { const base = String(name || 'model').replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '') || 'model', af = (st.code || base).match(/^AF-([A-Za-z0-9]+(?:-\d+)?)-F\d+/i);
+      st.code = af ? `AlphaFold (${af[1].toUpperCase()})` : (st.code || base); if (!st.method && !st.res) st.pred = true; }
+  }
   if (!st.chains.length && !st.ents.length) throw new Error('No chains found'); return st; }
 /* mass of the asymmetric unit: every entity except water, each times its number of copies */
 function auMass(st){ let all = 0, poly = 0; st.ents.forEach(e => { if (/water/i.test(e.type)) return; const m = e.fw*e.n; all += m; if (e.type === 'polymer') poly += m; }); return {all, poly}; }
 let struct = null;
 function setStruct(st, quiet){
-  struct = st; opt.pdbCode = st.code; const pe = st.ents.filter(isProtEnt);
+  struct = st; if (!quiet) opt.pdbCode = !st.pred && /^[0-9][A-Z0-9]{3}$/.test(st.code || '') ? st.code : ''; const pe = st.ents.filter(isProtEnt);
   const main = pe.slice().sort((a, b) => b.n*b.seq.length - a.n*a.seq.length)[0]; st.ent = main ? main.id : '';
   if (main && !quiet && (!cleanSeq(opt.protSeq) || opt.protSrc)) { opt.protSeq = main.seq; opt.protSrc = st.code; }
   /* a structure with no protein chain does not leave the previous structure's sequence in the Protein section */
@@ -10783,10 +10788,10 @@ async function loadPdb(raw){
   try { const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 15000);
     const r = await fetch(`https://files.rcsb.org/download/${code}.cif`, {signal: ctl.signal}); clearTimeout(tm);
     if (r.status === 404) { pdbStatus(`${code} is not in the PDB.`); return; } if (!r.ok) throw new Error('http ' + r.status);
-    setStruct(parseStructure(await r.text(), code + '.cif')); pdbStatus(''); }
+    setStruct(parseStructure(await r.text(), code + '.cif', 'pdb')); pdbStatus(''); }
   catch (e) { pdbStatus(`This view cannot reach the PDB. <a href="https://files.rcsb.org/download/${code}.cif" target="_blank" rel="noopener">Download ${code}.cif</a>, then drop it here or <button type="button" class="linkbtn" id="pdbPick">choose the file</button>.`, true); }
 }
-async function loadStructFile(f){ try { setStruct(parseStructure(await f.text(), f.name)); pdbStatus(''); } catch (e) { toast(`Could not read a structure from ${f.name}`); } }
+async function loadStructFile(f){ try { setStruct(parseStructure(await f.text(), f.name, 'file')); pdbStatus(''); } catch (e) { toast(`Could not read a structure from ${f.name}`); } }
 $('#pdbGet').addEventListener('click', () => loadPdb($('#pdbCode').value));
 $('#pdbFileBtn').addEventListener('click', () => $('#pdbFile').click());
 $('#pdbCode').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); loadPdb(e.target.value); } });
