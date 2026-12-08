@@ -70,6 +70,7 @@ After running tests, read the output of `node failures.js`, not the full logs.
 | `1661`–`1666_*_subcategories.js` | Panel Subcategories | Collapsible subcategory organization across construct/protein, upstream steps, run cards, SDS-PAGE/agarose gels, and workflow summary panels. |
 | `1673_home_folders.js` | Home Folders | Home screen folder organization, filtering, and project grouping. |
 | `2080_step_picker.js` | Step Picker | Choosing which upstream steps a project uses: skipping Construct, Transformation, Expression or Lysis leaves its panel and Methods text out without changing any number. |
+| `2237_assay_fit_design.js` | Assay Fit Design | The kinetics card warns when the [S] design leaves a fit poorly determined (Km above max [S], lowest [S] above Km, relative SE over 50%, fewer than 5 distinct [S], Ki over 10× max [S]), and stays quiet for a well-designed set. |
 
 ## Usability Scopes (`tests/ux/`)
 
