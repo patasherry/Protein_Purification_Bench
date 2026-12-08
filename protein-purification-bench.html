@@ -12745,6 +12745,25 @@ function parseAssayText(text, modeHint){
   /* sure: the header itself names the mode (a substrate, fraction, group or step column), so an import into an assay of another mode starts a new one (#2235) */
   return {mode, blanks, entries, skipped, sure: hasHeader && [cConc, cFrac, cGroup, cStep].some(i => i >= 0)};
 }
+/* Cited molar extinction coefficients (mM^-1 cm^-1): NADH/NADPH 6.22 at 340 nm (Horecker & Kornberg 1948, J. Biol. Chem. 175:385),
+   pNP pH >= 9 18.5 at 405 nm (Bessey, Lowry & Brock 1946, J. Biol. Chem. 164:321; Bowers & McComb 1966, Clin. Chem. 12:70),
+   TNB2- / DTNB pH 7.3-8.0 14.15 at 412 nm (Riddles, Blakeley & Zerner 1979, Anal. Biochem. 94:75),
+   ABTS.+ 36.0 at 420 nm (Childs & Bardsley 1975, Biochem. J. 145:93),
+   DCPIP pH 7.0 20.6 at 600 nm (Armstrong 1964, Biochim. Biophys. Acta 86:194) */
+const ASSAY_EPS_PRESETS = [
+  {id: 'nadh', label: 'NADH / NADPH (340 nm, ε = 6.22)', wl: 340, eps: 6.22},
+  {id: 'pnp', label: 'p-Nitrophenol / pNP, pH ≥ 9 (405 nm, ε = 18.5)', wl: 405, eps: 18.5},
+  {id: 'tnb', label: 'TNB²⁻ / DTNB, pH 7.3–8.0 (412 nm, ε = 14.15)', wl: 412, eps: 14.15},
+  {id: 'abts', label: 'ABTS•⁺ (420 nm, ε = 36.0)', wl: 420, eps: 36.0},
+  {id: 'dcip', label: 'DCPIP, pH 7.0 (600 nm, ε = 20.6)', wl: 600, eps: 20.6}
+];
+const assayEpsPresetId = p => { const wl = p && +p.wavelengthNm, ep = p && p.eps_mM; if (!(wl > 0) || ep == null || ep === '' || !(+ep > 0)) return ''; const m = ASSAY_EPS_PRESETS.find(x => x.wl === wl && Math.abs(+ep - x.eps) < 1e-6); return m ? m.id : ''; };
+$('#assayCalcList').addEventListener('input', e => {
+  const t = e.target; if (t.dataset.ap !== 'wavelengthNm' && t.dataset.ap !== 'eps_mM') return;
+  const card = t.closest('.assay-card'), sel = card && card.querySelector('[data-eps-preset]'); if (!sel) return;
+  const wl = (card.querySelector('[data-ap="wavelengthNm"]') || {}).value, ep = (card.querySelector('[data-ap="eps_mM"]') || {}).value;
+  sel.value = assayEpsPresetId({wavelengthNm: wl === '' ? null : +wl, eps_mM: ep === '' ? null : +ep});
+});
 const assayProtoOpen = new Set(), assayBlankOpen = new Set();
 let activeAssayId = '';
 /* two-sided 95% Student t critical value for df degrees of freedom (exact table to 30, then 1.96 + 2.5/df) */
@@ -12850,7 +12869,7 @@ function renderAssays(){
     const protoHtml = `<details class="cardtext assay-proto"${assayProtoOpen.has(a.id) ? ' open' : ''}><summary>STRENDA Assay Protocol</summary>` +
       `<div class="row"><label class="f">Substrate<input type="text" data-ap="substrate" value="${esc(p.substrate ?? '')}"></label><label class="f">Substrate conc.<input type="text" data-ap="substrateConc" value="${esc(p.substrateConc ?? '')}"></label></div>` +
       `<div class="row"><label class="f">Buffer<input type="text" data-ap="buffer" value="${esc(p.buffer ?? '')}"></label><label class="f">pH<input type="number" step="any" data-ap="pH" value="${esc(p.pH ?? '')}"></label><label class="f">Temp (°C)<input type="number" step="any" data-ap="tempC" value="${esc(p.tempC ?? '')}"></label></div>` +
-      `<div class="row"><label class="f">Wavelength (nm)<input type="number" step="any" data-ap="wavelengthNm" value="${esc(p.wavelengthNm ?? '')}"></label><label class="f">ε (mM⁻¹cm⁻¹)<input type="number" step="any" min="0" data-ap="eps_mM" value="${esc(p.eps_mM ?? '')}"></label><label class="f">Path (cm)<input type="number" step="any" min="0" data-ap="pathCm" value="${esc(p.pathCm ?? 1)}"></label></div>` +
+      `<div class="row"><label class="f">Chromophore<select data-eps-preset="1" aria-label="Extinction coefficient preset"><option value="">Custom</option>${ASSAY_EPS_PRESETS.map(pr => `<option value="${pr.id}"${assayEpsPresetId(p) === pr.id ? ' selected' : ''}>${esc(pr.label)}</option>`).join('')}</select></label><label class="f">Wavelength (nm)<input type="number" step="any" data-ap="wavelengthNm" value="${esc(p.wavelengthNm ?? '')}"></label><label class="f">ε (mM⁻¹cm⁻¹)<input type="number" step="any" min="0" data-ap="eps_mM" value="${esc(p.eps_mM ?? '')}"></label><label class="f">Path (cm)<input type="number" step="any" min="0" data-ap="pathCm" value="${esc(p.pathCm ?? 1)}"></label></div>` +
       `<div class="row"><label class="f">Rxn vol (mL)<input type="number" step="any" min="0" data-ap="rxnVolMl" value="${esc(p.rxnVolMl ?? '')}"></label><label class="f">Enz vol (mL)<input type="number" step="any" min="0" data-ap="enzVolMl" value="${esc(p.enzVolMl ?? '')}"></label><label class="f">Unit def.<input type="text" data-ap="unitDef" value="${esc(p.unitDef ?? '')}"></label></div>` +
       `</details>`;
     const blanksHtml = `<details class="cardtext assay-blanks"${assayBlankOpen.has(a.id) || (a.blanks && a.blanks.length) ? ' open' : ''}><summary>Blanks (${(a.blanks || []).length})</summary><div class="assay-blanks-body">` +
@@ -12988,6 +13007,12 @@ $('#assayCalcList').addEventListener('change', e => {
   const card = t.closest('.assay-card'); if (!card) return;
   const a = assays.find(x => x.id === card.dataset.assayId); if (!a) return;
   activeAssayId = a.id;
+  if (t.dataset.epsPreset) {
+    const pr = ASSAY_EPS_PRESETS.find(x => x.id === t.value); if (!pr) return;
+    if (!a.protocol || typeof a.protocol !== 'object') a.protocol = Object.assign({}, ASSAY_PROTOCOL_DEF);
+    a.protocol.wavelengthNm = pr.wl; a.protocol.eps_mM = pr.eps; assayProtoOpen.add(a.id);
+    render(); if (PROJ) queueSave(); return;
+  }
   if (t.dataset.ad) {
     a.display = Object.assign({}, ASSAY_DISPLAY_DEF, a.display || {});
     a.display[t.dataset.ad] = t.type === 'checkbox' ? t.checked : t.value;
