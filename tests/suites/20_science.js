@@ -66,6 +66,7 @@ const JUNK = [/NaN/, /undefined/, /\[object/, /\(, /, / {2}/, /(?<!\.)\.\.(?!\.)
     for (const [k, v] of Object.entries({path: 2, mCol: 'HisTrap FF 1 mL', mBufA: '50 mM Tris pH 8.0, 300 mM NaCl, 20 mM imidazole', mBufB: '50 mM Tris pH 8.0, 300 mM NaCl, 500 mM imidazole', mFlow: 1, mTemp: 4})) await setRun(k, v);
     await h.addConc(F.nd, 0.5);
     await p.click('#tl [data-addmenu]'); await p.click('#tl [data-addstep=cleave]'); await h.wait(400);
+    if (await p.locator('#pr-protBy').count()) await p.locator('#pr-protBy').selectOption('ratio');
     for (const [k, v] of Object.entries({protease: 'Ulp1', ratio: '1:100', dialBuffer: '20 mM Tris pH 8.0, 50 mM NaCl, 1 mM DTT', clvTemp: '4', clvTime: '16'})) await setField('#pr-' + k, v);
     await h.addRun(F.q); await h.pool('T11-T16');
     for (const [k, v] of Object.entries({path: 2, mCol: 'Resource Q 6 mL', mBufA: '20 mM Tris pH 8.0, 50 mM NaCl', mBufB: '20 mM Tris pH 8.0, 1 M NaCl', mFlow: 2, mTemp: 4})) await setRun(k, v);
