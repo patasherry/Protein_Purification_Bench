@@ -12639,9 +12639,20 @@ function parseRawValsInput(str){
 /* CSV/TSV/plate-reader assay import reusing splitFields, parseText() and measurementNumber(), preserving 0 and scrubbing OVRFLW/Masked/>3.5 */
 function parseAssayText(text, modeHint){
   const raw = String(text ?? '').replace(/^\uFEFF/, '');
-  const lines = raw.split(/\r\n|\n|\r/).map(l => l.trim()).filter(l => l && !l.startsWith('#') && !l.startsWith('//'));
+  let lines = raw.split(/\r\n|\n|\r/).map(l => l.trim()).filter(l => l && !l.startsWith('#') && !l.startsWith('//'));
   if (!lines.length) return {mode: modeHint || 'steps', blanks: [], entries: []};
-  const l0 = lines[0], d = (l0.match(/\t/g) || []).length >= 1 ? '\t' : (l0.match(/;/g) || []).length > (l0.match(/,/g) || []).length ? ';' : (l0.includes(',') ? ',' : 'ws');
+  const delimOf = l => (l.match(/\t/g) || []).length >= 1 ? '\t' : (l.match(/;/g) || []).length > (l.match(/,/g) || []).length ? ';' : (l.includes(',') ? ',' : 'ws');
+  /* plate-reader preamble (Gen5, BMG, SoftMax: software, path, plate, date lines): skip leading lines until the delimiter and column count settle
+     on an all-text header row followed by rows of the same shape (#2236) */
+  const shape = l => { const dd = delimOf(l); return dd + splitFields(l, dd).length; };
+  for (let i = 1; i < Math.min(lines.length - 1, 40); i++) {
+    const sh = shape(lines[i]), dd = delimOf(lines[i]), hf = splitFields(lines[i], dd).map(clean), blk = lines.slice(i, i + 4);
+    if (shape(lines[i - 1]) === sh || hf.length < 2 || !blk.every(l => shape(l) === sh)) continue;
+    /* every skipped line is shorter than the header, so a mid-table text row ("IMAC,n.d.,n.d.") never drops the real header above it */
+    if (hf.every(c => !c || (/[A-Za-z]/.test(c) && parseAssayCell(c, dd === ';') == null)) && lines.slice(0, i).every(l => splitFields(l, dd).length < hf.length)) lines = lines.slice(i);
+    break;
+  }
+  const l0 = lines[0], d = delimOf(l0);
   const dc = d === ';';
   const rows = lines.map(l => splitFields(l, d).map(clean));
   const head = rows[0], hasHeader = head.some(h => /[A-Za-z]/.test(h) && parseAssayCell(h, dc) == null && !/^(?:ovrflw|overflow|masked)$/i.test(h));

@@ -38,6 +38,7 @@ const MAP = [
   [/^activity assays/, ['2237_assay_fit_design']],
   [/^activity assays/, ['19_assays', '21_methods']],
   [/^activity assays/, ['2234_assay_import_errors']],
+  [/^activity assays/, ['2236_assay_preamble']],
   [/^(UI$|collapsible panel|More options|what to do next|home$)/, ['05_quick', '44_panel_more', '48_empty_start', '31_wf_full', '1664_gel_and_moreopts_subcategories', '1673_home_folders', '65_menu_resize', '64_preview_fits', '2080_step_picker', '74_home_list']],
   [/^projects/, ['01_name', '78_header_project_name', '81_undo_scope', '32_project_ux', '47_export_project', '30_robust', '45_yield_semantic', '25_gels', '19_assays', '1647_project_directory', '1673_home_folders', '53_storage_errors', '56_cloud_error', '59_project_naming', '72_header_slash', '75_explorer_fit', '77_project_settings_menu']],
   [/^(helpers|UI$)/, ['92_undo_settings']],
