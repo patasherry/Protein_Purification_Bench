@@ -3899,7 +3899,7 @@ function buildAssaySVG(assay, ov){
   const titleH = !ov.nest && o.runTitle && assay.name ? fs*1.45 : 0;
   const numX = mode === 'kinetics' || (mode === 'fractions' && linkedRun && pts.some(q => q.x != null)) || (mode === 'profile' && pts.length > 1 && pts.every(q => q.x != null && isFinite(q.x)));
   const prot = assay.protocol || {};
-  const cUnit = concUnitTxt(assayConcUnit(assay));
+  const cUnit = concUnitTxt(assayConcUnit(assay)), vUnitTxt = ser.yUnit === 'rel%' ? '%' : ser.yUnit;
   const xlab = mode === 'kinetics' ? (prot.substrate && String(prot.substrate).length <= 18 ? `${prot.substrate} (${cUnit})` : `[S] (${cUnit})`)
     : mode === 'fractions' ? (linkedRun ? runXLabel(linkedRun) : 'Fraction')
     : mode === 'profile' ? ((assay.entries && assay.entries[0] && ({pH: 'pH', temp: 'Temperature (°C)', substrate: 'Substrate', additive: 'Condition'})[assay.entries[0].group]) || 'Condition')
@@ -4001,7 +4001,7 @@ function buildAssaySVG(assay, ov){
       let txt = g.name;
       if (g.fit) {
         const kLbl = g.fit.model === 'hill' ? 'K₀.₅' : 'Km';
-        const vPart = g.fit.kcat != null ? `kcat ${sig2(g.fit.kcat)} s⁻¹` : `Vmax ${sig2(g.fit.Vmax*g.scale)}`;
+        const vPart = g.fit.kcat != null ? `kcat ${sig2(g.fit.kcat)} s⁻¹` : `Vmax ${sig2(g.fit.Vmax*g.scale)} ${vUnitTxt}`;
         const full = `${g.name}: ${kLbl} ${sig2(g.fit.Km)} ${cUnit}, ${vPart}`;
         txt = full.length <= maxLegChars ? full : `${g.name} (${kLbl} ${sig2(g.fit.Km)} ${cUnit})`.slice(0, maxLegChars);
       } else if (txt.length > maxLegChars) txt = txt.slice(0, maxLegChars - 1) + '…';
@@ -4035,7 +4035,7 @@ function buildAssaySVG(assay, ov){
     pts.forEach((q, j) => { const X = numX ? px(q.x) : px(j), Y = py(q.y); drawAssayPointErr(s, X, Y, q, py, ser.showErr, ser.color, lw, fs); });
     if (fit) {
       const kLbl = fit.model === 'hill' ? 'K₀.₅' : 'Km';
-      const kf = fs*0.76, lines = [`${kLbl} = ${sig2(fit.Km)} ${cUnit}`, fit.kcat != null ? `kcat = ${sig2(fit.kcat)} s⁻¹` : `Vmax = ${sig2(fit.Vmax*ser.fitScale)}`, fit.kcatKm != null ? `kcat/Km = ${fmtKcatKm(fit.kcatKm)} M⁻¹ s⁻¹` : '', fit.r2 != null ? `R² = ${fmt(fit.r2, 3)}` : ''].filter(Boolean);
+      const kf = fs*0.76, lines = [`${kLbl} = ${sig2(fit.Km)} ${cUnit}`, fit.kcat != null ? `kcat = ${sig2(fit.kcat)} s⁻¹` : `Vmax = ${sig2(fit.Vmax*ser.fitScale)} ${vUnitTxt}`, fit.kcatKm != null ? `kcat/Km = ${fmtKcatKm(fit.kcatKm)} M⁻¹ s⁻¹` : '', fit.r2 != null ? `R² = ${fmt(fit.r2, 3)}` : ''].filter(Boolean);
       const boxY0 = Math.max(T + kf + (errNote ? errF*1.3 : 0), B - fs*0.4 - (lines.length - 1)*kf*1.2);
       lines.forEach((ln, li) => s.push(`<text x="${r2(R - fs*0.35)}" y="${r2(boxY0 + li*kf*1.2)}" text-anchor="end" font-size="${r2(kf)}" fill="#333333">${esc(ln)}</text>`));
     }
