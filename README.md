@@ -30,6 +30,7 @@ To look around everything the app does before using your own files, click **"Ope
 
 *   **Lane profiles:** Under the bands table of a gel, **Lane profiles** plots a lane as a curve, with the background that was taken off and the bands that were found, so a purity value can be checked by eye. Select several lanes to overlay them. The plot saves as SVG.
 *   **Which row is which peak:** On an ÄKTA run, point at a row of the peak table to outline its range on the chromatogram, or point at an integrated peak to mark its row. The outline is on screen only and never in a saved figure.
+*   **Blank-run subtraction:** Under Run conditions on an ÄKTA run card, pick another run in the project as the blank to subtract its UV trace by volume or time (linearly interpolated over the overlapping range) before peaks, pools, and protein masses are calculated; the active blank is noted under the figure, in the peak and purification summary tables, and in the Methods text.
 
 ### 2. A full purification project
 
