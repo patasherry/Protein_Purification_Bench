@@ -188,6 +188,7 @@ body{background:var(--bg);color:var(--ink);font:14px/1.45 "Instrument Sans",syst
 /* Choose steps (#2129) sits in the Upstream heading, beside the steps it controls, so it costs no height until opened */
 .steps-pick .np-steps-g{display:grid;gap:2px;padding:0} .steps-pick label{display:flex} .steps-pick .sp-st{margin-left:auto;color:var(--muted);font-size:12px} .steps-pick .btn{margin-top:10px}
 .tl .tl-h > .steps-pick-btn{margin:0 10px 0 auto;min-height:24px;font-size:12px;letter-spacing:0;white-space:nowrap}
+.tl .tl-h > [data-addassay]{margin-right:0}
 /* Include Cloning switch (#1433): one on/off control, a real button so Space and Enter work */
 .tgl{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:13px;color:var(--ink);background:transparent;border:0;padding:2px 0;cursor:pointer}
 .tgl .tgl-t{position:relative;flex:none;width:30px;height:17px;border-radius:9px;background:var(--line2);transition:background .15s}
@@ -240,12 +241,13 @@ body{background:var(--bg);color:var(--ink);font:14px/1.45 "Instrument Sans",syst
 .tl li{position:relative}
 .tl li:not(:last-child)::before{content:"";position:absolute;left:13px;top:26px;bottom:-4px;width:1.5px;background:var(--line)}
 .tl li.done:not(:last-child)::before{background:var(--accent);opacity:.45}
-.tl .tl-h{margin:10px 0 4px;color:var(--muted);font-size:11.5px;letter-spacing:.04em;padding-left:36px;display:flex;align-items:center;justify-content:space-between;padding-right:8px}
+.tl .tl-h{margin:6px 0 2px;color:var(--muted);font-size:11.5px;letter-spacing:.04em;padding-left:36px;display:flex;align-items:center;justify-content:space-between;padding-right:8px}
+.tl li.tl-head:first-child .tl-h{margin-top:0}
 .tl-stage-add{display:inline-flex;align-items:center;justify-content:center;min-width:24px;min-height:24px;width:24px;height:24px;padding:0;border:1px solid var(--line2);border-radius:4px;background:var(--panel);color:var(--muted);font-size:13px;line-height:1;cursor:pointer}
 .tl-stage-add:hover{color:var(--ink);border-color:var(--line);background:var(--hover)}
 .tl-stage-add:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .tl li.tl-head::before{display:none}
-.tl button.tl-i{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:2px 8px;align-items:start;width:100%;padding:5px 6px 7px 0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:var(--r-s)}
+.tl button.tl-i{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:2px 8px;align-items:start;width:100%;padding:4px 6px 5px 0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:var(--r-s)}
 .tl button.tl-i:hover{background:var(--hover)}
 .tl button.tl-i:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .tl .mk{width:22px;height:22px;margin:1px 0 0 2px;border-radius:50%;border:1.5px solid var(--line2);background:var(--panel);display:grid;place-items:center;font-size:11px;font-weight:600;color:var(--muted);grid-row:1 / span 2;position:relative;z-index:1}
@@ -306,7 +308,7 @@ body.proj #prepPanel details.sub{border:0;padding-top:0;margin-top:0} body.proj 
 #odTable td{padding:3px 5px;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap} #odTable tbody tr:last-child td{border-bottom:0}
 #odTable input,#odTable select{font-size:12px;padding:2px 5px;min-height:26px;width:auto} #odTable input[data-od="timestamp"]{width:9.5em} #odTable input[data-od="elapsed"],#odTable input[data-od="rawOd"],#odTable input[data-od="dilution"],#odTable input[data-od="blank"]{width:4.8em} #odTable input[data-od="cultureId"],#odTable input[data-od="instrument"],#odTable input[data-od="notes"]{width:7.2em} #odTable input[data-od="operator"]{width:4.5em} #odTable select[data-od="marker"]{width:7.6em;padding-right:22px} #odTable .od-corr{font-variant-numeric:tabular-nums;font-weight:600;color:var(--ink);text-align:right;padding-inline:6px}
 .tl{padding-right:2px}
-@media (max-height:899px){.tl li:not(.cur):not(.warn) .ts{display:none} .tl button.tl-i{padding:0 6px 0 0;gap:0 8px;align-items:center} .tl .mk{width:16px;height:16px;margin:2px 0 2px 5px;grid-row:auto;font-size:10px} .tl-stage-add{min-height:24px;height:24px} .tl li:not(.cur):not(.warn) .tt{-webkit-line-clamp:1;max-height:1.3em} .tl .tl-h{margin:4px 0 0} .tl li:not(:last-child)::before{left:13px;top:22px} .tl-addrow{padding-top:0}}
+@media (max-height:899px){#stepsPanel{padding-block:10px;gap:6px} .tl li:not(.cur):not(.warn) .ts{display:none} .tl button.tl-i{padding:0 6px 0 0;gap:0 8px;align-items:center} .tl .mk{width:16px;height:16px;margin:1px 0 1px 5px;grid-row:auto;font-size:10px} .tl-stage-add{min-height:24px;height:24px} .tl li:not(.cur):not(.warn) .tt{-webkit-line-clamp:1;max-height:1.3em} .tl li.tl-head:first-child .tl-h{margin-top:0} .tl .tl-h{margin:2px 0 0} .tl li:not(:last-child)::before{left:13px;top:22px} .tl-addrow{padding-top:0} .tl li.tl-addrow .tl-add{padding:2px 0 2px 36px}}
 .tl li.warn .mk,.tl li.done.warn .mk,.tl li.warn.cur .mk,.tl li.done.warn.cur .mk{background:var(--panel);border-color:var(--warn);color:var(--warn)}
 .tl li.warn.cur .mk{box-shadow:0 0 0 3px color-mix(in srgb,var(--warn) 22%,transparent)}
 .tl li.warn .ts{color:var(--warn)}
@@ -8254,9 +8256,10 @@ function figures(){
   if (PROJ && prep.on && prep.btw) runs.filter(r => r.inWf && prep.btw[r.id]).forEach(r => f.push({kind: 'conc', id: 'conc:' + r.id, name: `${ncObj(r).name} after ${stepTitle(r)}`, run: r}));
   secCals().forEach(c => { const ft = secFit(c); if (ft && ft.mw) f.push({kind:'cal', id:'cal:' + c.id, name:'SEC calibration: ' + c.name, cal:c}); });
   assays.forEach(a => {
-    if (!a || (a.display && a.display.visible === false)) return;
+    if (!a) return; const onStep = !!PROJ && curStep === 'assay:' + a.id;  /* its own step always has its plot, even when the workflow figure leaves it out or draws it on a chromatogram */
+    if (!onStep && a.display && a.display.visible === false) return;
     const pl = (a.display && a.display.placement) || '';
-    if (pl === 'panel' || a.mode === 'kinetics' || a.mode === 'profile' || !a.runId) f.push({kind: 'assay', id: 'assay:' + a.id, name: a.name || 'Activity assay', assay: a});
+    if (onStep || pl === 'panel' || a.mode === 'kinetics' || a.mode === 'profile' || !a.runId) f.push({kind: 'assay', id: 'assay:' + a.id, name: a.name || 'Activity assay', assay: a});
   });
   if (growthValidReadings().length) f.push({kind: 'growth', id: 'growth', name: 'OD600 growth curve'});
   return f;
@@ -8280,7 +8283,10 @@ function buildFig(f, screen){ const was = FIG_SCREEN; FIG_SCREEN = !!screen;
     if (f.kind === 'nd') return buildNDSVG();
     if (f.kind === 'conc') return buildConcFig(f.run);
     if (f.kind === 'growth') return buildGrowthFig();
-    if (f.kind === 'assay') return buildAssaySVG(f.assay);
+    if (f.kind === 'assay') { const a = f.assay, d = a.display || {}, lr = PROJ && curStep === f.id && a.mode === 'fractions' && d.visible !== false && d.placement !== 'panel' && a.runId ? runs.find(r => r.id === a.runId) : null;
+      if (!lr) return buildAssaySVG(a);
+      /* activity drawn along a column's fractions: its step shows that chromatogram, view only, so the track can be adjusted where it is seen */
+      const b = buildRunFig(lr); return {svg: b.svg, geo: b.geo ? {W: b.geo.W, H: b.geo.H} : null}; }
     return buildSVG();
   } finally { FIG_SCREEN = was; }
 }
@@ -9723,7 +9729,7 @@ function syncWfLayoutMore(){ const d = $('#wfLayoutMore'); if (!d) return; const
   const chk = () => { if (!pp || !hint) return; const over = pp.scrollWidth > pp.clientWidth + 2; if (hint.hidden === over) hint.hidden = !over; };
   if (pp && hint) { new MutationObserver(() => requestAnimationFrame(chk)).observe(pp, {childList: true, subtree: true}); window.addEventListener('resize', chk); if (window.ResizeObserver) new ResizeObserver(chk).observe(pp); chk(); } }
 $('#methodsBox').addEventListener('toggle', () => { if ($('#methodsBox').open) { const t = methodsText(); $('#methodsText').value = t; const gp = methodGapNames(t), ge = $('#methodsGaps'); if (ge) { ge.hidden = !gp.length; ge.innerHTML = gp.length ? `Still to fill in: ${gp.map(w => `<button type="button" class="linkbtn gap-btn" data-gap="${esc(w)}">${esc(w)}</button>`).join(', ')}. Each is marked in [brackets] below.` : ''; } } });
-$('#methodsGaps').addEventListener('click', e => { const b = e.target.closest('.gap-btn'); if (!b) return; const w = b.dataset.gap; if (!w) return; if (/^substrate$|^assay\b|reaction volume|wavelength|extinction coefficient/i.test(w)) { const pn = $('#assayPanel'); if (pn) { pn.hidden = false; const dt = pn.querySelector('details.assay-proto'); if (dt) dt.open = true; const k = /substrate/i.test(w) ? 'substrate' : /buffer/i.test(w) ? 'buffer' : /\bph\b/i.test(w) ? 'pH' : /temp/i.test(w) ? 'tempC' : /reaction/i.test(w) ? 'rxnVolMl' : /wavelength/i.test(w) ? 'wavelengthNm' : 'eps_mM'; const el = pn.querySelector(`[data-ap="${k}"]`); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); } } } else if (/transform/i.test(w)) { if (typeof selectStep === 'function') selectStep('transform'); const el = $('#pr-trPlasmid') || $('#pr-strain2'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); } } else if (/expression/i.test(w)) { if (typeof selectStep === 'function') selectStep('expr'); const el = $('#pr-medium') || $('#pr-inducer'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); } } else if (/lysis/i.test(w)) { if (typeof selectStep === 'function') selectStep('lysis'); const el = $('#pr-lysMethod') || $('#pr-lysBuffer'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); } } else if (/cleav|dialysis|protease/i.test(w)) { if (typeof selectStep === 'function') selectStep('cleave'); const el = $('#pr-protease') || $('#pr-dialBuffer'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); } } else { const wf = runs.filter(r => r.inWf); let targetRun = null, targetField = null; if (/^uv\s*path$/i.test(w)) { const rp = wf.slice().reverse().find(r => !hasTxt(r.path) && !(poolRows(r) && poolRows(r).measured)) || wf.find(r => !hasTxt(r.path)); if (rp) { targetRun = rp; targetField = '#up' + rp.id; } } else { for (const r of wf) { const c = runCond(r); if (/col/i.test(w) && !c.mCol) { targetRun = r; targetField = '#mCol' + r.id; break; } if (/flow/i.test(w) && !c.mFlow) { targetRun = r; targetField = '#mFlow' + r.id; break; } if (/buf/i.test(w) && !c.mBufA) { targetRun = r; targetField = '#mBufA' + r.id; break; } if (/elut/i.test(w) && !c.mGrad && !c.mBufB) { targetRun = r; targetField = '#mGrad' + r.id; break; } } } if (!targetRun && wf.length) targetRun = wf[0]; if (targetRun) { if (typeof selectStep === 'function') selectStep('run:' + targetRun.id); if (targetField) { const el = document.querySelector(targetField); if (el) { let rc = el.closest('details'); while (rc) { rc.open = true; rc = rc.parentElement && rc.parentElement.closest('details'); } el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); } } } } });
+$('#methodsGaps').addEventListener('click', e => { const b = e.target.closest('.gap-btn'); if (!b) return; const w = b.dataset.gap; if (!w) return; if (/^substrate$|^assay\b|reaction volume|wavelength|extinction coefficient/i.test(w)) { if (PROJ && assays.length) selectStep('assay:' + assays[0].id); const pn = $('#assayPanel'); if (pn) { pn.hidden = false; const dt = pn.querySelector('details.assay-proto'); if (dt) dt.open = true; const k = /substrate/i.test(w) ? 'substrate' : /buffer/i.test(w) ? 'buffer' : /\bph\b/i.test(w) ? 'pH' : /temp/i.test(w) ? 'tempC' : /reaction/i.test(w) ? 'rxnVolMl' : /wavelength/i.test(w) ? 'wavelengthNm' : 'eps_mM'; const el = pn.querySelector(`[data-ap="${k}"]`); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); } } } else if (/transform/i.test(w)) { if (typeof selectStep === 'function') selectStep('transform'); const el = $('#pr-trPlasmid') || $('#pr-strain2'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); } } else if (/expression/i.test(w)) { if (typeof selectStep === 'function') selectStep('expr'); const el = $('#pr-medium') || $('#pr-inducer'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); } } else if (/lysis/i.test(w)) { if (typeof selectStep === 'function') selectStep('lysis'); const el = $('#pr-lysMethod') || $('#pr-lysBuffer'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); } } else if (/cleav|dialysis|protease/i.test(w)) { if (typeof selectStep === 'function') selectStep('cleave'); const el = $('#pr-protease') || $('#pr-dialBuffer'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); } } else { const wf = runs.filter(r => r.inWf); let targetRun = null, targetField = null; if (/^uv\s*path$/i.test(w)) { const rp = wf.slice().reverse().find(r => !hasTxt(r.path) && !(poolRows(r) && poolRows(r).measured)) || wf.find(r => !hasTxt(r.path)); if (rp) { targetRun = rp; targetField = '#up' + rp.id; } } else { for (const r of wf) { const c = runCond(r); if (/col/i.test(w) && !c.mCol) { targetRun = r; targetField = '#mCol' + r.id; break; } if (/flow/i.test(w) && !c.mFlow) { targetRun = r; targetField = '#mFlow' + r.id; break; } if (/buf/i.test(w) && !c.mBufA) { targetRun = r; targetField = '#mBufA' + r.id; break; } if (/elut/i.test(w) && !c.mGrad && !c.mBufB) { targetRun = r; targetField = '#mGrad' + r.id; break; } } } if (!targetRun && wf.length) targetRun = wf[0]; if (targetRun) { if (typeof selectStep === 'function') selectStep('run:' + targetRun.id); if (targetField) { const el = document.querySelector(targetField); if (el) { let rc = el.closest('details'); while (rc) { rc.open = true; rc = rc.parentElement && rc.parentElement.closest('details'); } el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); } } } } });
 $('#methodsCopy').addEventListener('click', () => { const ta = $('#methodsText'); ta.value = methodsText();
   const fb = () => { ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} toast(ok ? 'Methods copied' : 'Select the text and copy it'); };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(() => { toast('Methods copied'); const b = $('#methodsCopy'); b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy methods'; }, 1500); }, fb); else fb(); });
@@ -12773,7 +12779,7 @@ function refreshPaperFig(){
 function renderAssays(){
   syncAssayDerived();
   const panel = $('#assayPanel'), box = $('#assayCalcList'); if (!panel || !box) return;
-  panel.hidden = !assays.length;
+  panel.hidden = !assays.length || !!(PROJ && !curStep.startsWith('assay:'));
   if (!assays.length) { box.innerHTML = ''; return; }
   if (!activeAssayId || !assays.some(a => a.id === activeAssayId)) activeAssayId = assays[assays.length - 1].id;
   box.innerHTML = assays.map(a => {
@@ -12845,6 +12851,9 @@ function createNewAssay(opts){
   if (PROJ) queueSave();
   return a;
 }
+/* in a project an assay is a step of its own, in the Enzyme activity group: it belongs to no column unless one is linked on its card */
+function openNewAssay(){ const a = createNewAssay(PROJ ? {mode: 'steps', runId: ''} : {}); if (PROJ) selectStep('assay:' + a.id);
+  const el = $(`#assayPanel [data-assay-id="${a.id}"] input`); if (el) el.focus(); }
 function applyImportedAssayText(text, fileName){
   let target = assays.find(x => x.id === activeAssayId) || assays[assays.length - 1];
   const parsed = parseAssayText(text, target && (target.entries.length || target._modeTouched) ? target.mode : '');
@@ -12863,10 +12872,10 @@ function applyImportedAssayText(text, fileName){
   render();
   if (PROJ) queueSave();
 }
-$('#assayOpenBtn').addEventListener('click', () => { const a = createNewAssay(); const el = $(`#assayPanel [data-assay-id="${a.id}"] input`); if (el) el.focus(); });
+$('#assayOpenBtn').addEventListener('click', openNewAssay);
 /* the Final sample step offers activity assays too, so a purified enzyme with plate-reader rates needs no chromatogram first (#2048) */
-$('#finAssayBtn').addEventListener('click', () => { const a = createNewAssay(); const el = $(`#assayPanel [data-assay-id="${a.id}"] input`); if (el) el.focus(); });
-$('#assayAdd').addEventListener('click', () => { const a = createNewAssay(); const el = $(`#assayPanel [data-assay-id="${a.id}"] input`); if (el) el.focus(); });
+$('#finAssayBtn').addEventListener('click', openNewAssay);
+$('#assayAdd').addEventListener('click', openNewAssay);
 $('#assayImportBtn').addEventListener('click', () => $('#assayFile').click());
 $('#assayFile').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (f) applyImportedAssayText(decode(await f.arrayBuffer()), f.name); });
 $('#assayPasteToggle').addEventListener('click', () => { const b = $('#assayPasteBox'); b.hidden = !b.hidden; if (!b.hidden) $('#assayPaste').focus(); });
@@ -12943,7 +12952,7 @@ $('#assayCalcList').addEventListener('click', e => {
     if (PROJ) queueSave(); return;
   }
   const delA = e.target.closest('[data-assay-del]');
-  if (delA) { const id = delA.dataset.assayDel; assays = assays.filter(x => x.id !== id); assayProtoOpen.delete(id); assayBlankOpen.delete(id); render(); if (PROJ) queueSave(); return; }
+  if (delA) { const id = delA.dataset.assayDel; assays = assays.filter(x => x.id !== id); assayProtoOpen.delete(id); assayBlankOpen.delete(id); if (PROJ && curStep === 'assay:' + id) selectStep(assays.length ? 'assay:' + assays[assays.length - 1].id : 'final'); else render(); if (PROJ) queueSave(); return; }
   const addB = e.target.closest('[data-blank-add]');
   if (addB) { const a = assays.find(x => x.id === addB.dataset.blankAdd); if (!a) return; a.blanks.push({val: 0, note: ''}); assayBlankOpen.add(a.id); render(); if (PROJ) queueSave(); return; }
   const delB = e.target.closest('[data-blank-del]');
@@ -17846,13 +17855,15 @@ function stepList(){
     const b = btwOf(r); if (b) { const kp = btwMg(r); L.push({k: 'btw:' + r.id, t: ncObj(r).name, done: !!kp,
       s: (ms => [ms.c != null && (ms.src === 'btw' || ms.nd) ? `Conc. ${fmt(ms.c, 2)} mg/mL` : '', numOr(b.vOut, null) != null ? `Vol. ${fmtAuto(+b.vOut)} ${runVolUnit(r)}` : '', kp ? `Total ${sig2(kp.mg)} mg` : ''].filter(Boolean).join(', '))(poolMeas(r)) || 'NanoDrop export and volume'}); } });
   L.push({k: 'add', g: first ? 'Purification' : '', add: true, t: '', s: ''});
+  /* activity assays are a branch of their own after the purification, not part of a column's step */
+  { const as = assays.filter(Boolean); as.forEach((a, i) => { const lr = (a.mode === 'fractions' || a.mode === 'steps') && a.runId ? runs.find(r => r.id === a.runId) : null, md = a.mode || 'steps';
+      L.push({k: 'assay:' + a.id, g: i ? '' : 'Enzyme activity', t: a.name || 'Activity assay', done: !!(a.entries && a.entries.length), s: `${md[0].toUpperCase() + md.slice(1)} plot${lr ? `, ${stepTitle(lr)}` : ''}`}); });
+    if (!as.length) L.push({k: 'addassay', g: 'Enzyme activity', add: 'assay', t: '', s: ''}); }
   const ys = finalYields(), y = ys[0] || finalYield(), fin = FIN_KEYS.some(v) || ndSamples.some(n => n.stage === 'final') || !!m('final').date;
   const fw = !fin || !y ? '' : y.meas && y.loaded && y.mg != null && y.mg > y.loaded.mg*1.05 ? `${sig2(y.mg)} mg is more than was loaded, check` : y.purTyped ? 'Purity typed, add a gel of the last pool' : '';
   { let anaFirst = true; const anaG = () => anaFirst ? (anaFirst = false, 'Analysis') : '';
     const nt = traces.filter(t => !t.ex).length; if (nt) L.push({k: 'hplc', g: anaG(), t: 'HPLC traces', done: true, s: `${nt} trace${nt === 1 ? '' : 's'}, drawn as an overlay`});
-    secCals().forEach(c => { const ft = secFit(c); if (ft && ft.mw) L.push({k: 'cal:' + c.id, g: anaG(), t: 'SEC calibration: ' + c.name, done: true, s: `${ft.n} standards, R² = ${fmt(ft.r2, 4)}`}); });
-    assays.forEach(a => { if (!a || (a.display && a.display.visible === false)) return; const pl = (a.display && a.display.placement) || '';
-      if (pl === 'panel' || a.mode === 'kinetics' || a.mode === 'profile' || !a.runId) L.push({k: 'assay:' + a.id, g: anaG(), t: a.name || 'Activity assay', done: !!(a.entries && a.entries.length), s: `${(a.mode || 'steps')[0].toUpperCase() + (a.mode || 'steps').slice(1)} plot`}); }); }
+    secCals().forEach(c => { const ft = secFit(c); if (ft && ft.mw) L.push({k: 'cal:' + c.id, g: anaG(), t: 'SEC calibration: ' + c.name, done: true, s: `${ft.n} standards, R² = ${fmt(ft.r2, 4)}`}); }); }
   L.push({k: 'final', g: 'Results', t: 'Final sample', done: fin, warn: fw, s: fw ? fw : fin && y ? `${y.mg !== null ? sig2(y.mg) + ' mg' : 'unknown yield'}${y.perL != null ? `, ${sig2(y.perL)} mg per L` : ''}${y.meas ? '' : ', from the last pool'}` : ys.length > 1 ? `Latest pools: ${ys.map(q => `${q.poolMg != null ? sig2(q.poolMg) + ' mg' : 'unknown yield'} (${stepTitle(q.fin.r)})`).join(', ')}` : y ? `Latest pool: ${y.poolMg != null ? sig2(y.poolMg) + ' mg' : 'unknown yield'} after ${stepTitle(y.fin.r)}` : 'Concentration, storage, quality checks'});
   const hasWf = figures().some(f => f.kind === 'workflow'), gaps = hasWf ? methodGaps() : 0, gn = gaps ? methodGapNames(gapMemo.k) : [], trc = hasWf ? wfTruncTitles() : [];
   const trWarn = trc.length ? `${trc.length} panel title${trc.length === 1 ? '' : 's'} cut off` : '';
@@ -17873,7 +17884,7 @@ const STEP_WHAT = {construct: 'Paste the protein sequence, or load the plasmid\'
   btw: 'Load the NanoDrop export and enter the volume after concentrating.',
   hplc: 'Plain time and signal files, such as an analytical HPLC export, drawn together as an overlay. They are not purification runs, so they have no fractions or pools.',
   cal: 'Standard elution volumes, V₀/Vₜ and linear log(MW) calibration fit.',
-  assay: 'Activity, kinetics or condition profile plotted from the assay table.',
+  assay: 'Activity, kinetics or a condition profile of the enzyme. To compare the fractions of one column, pick Fractions and that run.',
   final: 'Concentration, volume, storage and quality checks.',
   figure: 'The workflow figure, summary table and methods text.'};
 let tlHtml = '';
@@ -17906,7 +17917,7 @@ function renderSteps(){
   if (sp) sp.textContent = `${act.filter(s => s.done && !s.warn).length} of ${act.length} steps done`;
   const fold = s => !fp ? '' : s.k === 'clone:setup' && !clAll && fp.done ? `<li class="tl-fold"><button type="button" data-cldone="1" aria-expanded="${clDoneOpen}">${clDoneOpen ? 'Hide' : 'Show'} ${fp.done} done</button></li>`
     : s.k === fp.last ? `<li class="tl-fold"><button type="button" data-clall="${clAll ? 0 : 1}">${clAll ? 'Fold stages' : `Show all stages (${fp.all})`}</button></li>` : '';
-  const h = L.map(s => fp && fp.hide.has(s.k) ? fold(s) : (s.g ? `<li class="tl-head"><p class="tl-h"><span>${esc(s.g)}</span>${s.g === 'Upstream' ? `<button type="button" class="linkbtn steps-pick-btn" id="stepsPickBtn" aria-controls="stepsPick" aria-expanded="${pkOpen}" title="Choose which upstream steps are in the figure and methods">Choose steps${nSkip ? ` (${nSkip} skipped)` : ''}</button>` : ''}${s.g === 'Upstream' || s.g === 'Cloning' ? `<button type="button" class="tl-stage-add" data-addstage="1" title="Add a biological stage" aria-label="Add a biological stage">+</button>` : ''}</p>${s.g === 'Upstream' ? '<div data-pickslot></div>' : ''}</li>` : '') + (s.add ? `<li class="tl-addrow">${addRowHtml()}</li>` : `<li class="${s.done ? 'done' : ''}${s.warn ? ' warn' : ''}${s.sub ? ' sub' : ''}${s.skip ? ' skip' : ''}${s.k === key ? ' cur' : ''}"><button type="button" class="tl-i" data-step="${esc(s.k)}"${s.k === key ? ' aria-current="step"' : ''}${s.gt || s.s ? ` title="${esc(s.gt || s.s)}"` : ''}>
+  const h = L.map(s => fp && fp.hide.has(s.k) ? fold(s) : (s.g ? `<li class="tl-head"><p class="tl-h"><span>${esc(s.g)}</span>${s.g === 'Upstream' ? `<button type="button" class="linkbtn steps-pick-btn" id="stepsPickBtn" aria-controls="stepsPick" aria-expanded="${pkOpen}" title="Choose which upstream steps are in the figure and methods">Choose steps${nSkip ? ` (${nSkip} skipped)` : ''}</button>` : ''}${s.g === 'Upstream' || s.g === 'Cloning' ? `<button type="button" class="tl-stage-add" data-addstage="1" title="Add a biological stage" aria-label="Add a biological stage">+</button>` : ''}${s.g === 'Enzyme activity' ? '<button type="button" class="linkbtn steps-pick-btn" data-addassay="1">Add activity assay</button>' : ''}</p>${s.g === 'Upstream' ? '<div data-pickslot></div>' : ''}</li>` : '') + (s.add ? (s.add === 'assay' ? '' : `<li class="tl-addrow">${addRowHtml()}</li>`) : `<li class="${s.done ? 'done' : ''}${s.warn ? ' warn' : ''}${s.sub ? ' sub' : ''}${s.skip ? ' skip' : ''}${s.k === key ? ' cur' : ''}"><button type="button" class="tl-i" data-step="${esc(s.k)}"${s.k === key ? ' aria-current="step"' : ''}${s.gt || s.s ? ` title="${esc(s.gt || s.s)}"` : ''}>
     <span class="mk" aria-hidden="true">${s.warn ? '!' : s.done ? '✓' : ''}</span><span class="tt">${esc(s.t)}</span><span class="td">${esc(stepMeta(s.k).date ? fmtWhen(new Date(stepMeta(s.k).date + 'T12:00').getTime()) : '')}</span><span class="ts">${esc(s.s || '')}</span>${s.gn ? `<span class="tg">${esc(s.gn)}</span>` : ''}</button></li>`) + fold(s)).join('');
   /* the menu is one lasting element, put back under the Upstream heading after each redraw with its focus kept */
   if (h !== tlHtml) { const a = document.activeElement, f = a && (stepsPick.contains(a) || a.id === 'stepsPickBtn') ? a : null; tlHtml = h; $('#tl').innerHTML = h;
@@ -17923,7 +17934,6 @@ function renderStepSheet(L){
   const lane = STEP_LANE(k), gl = lane ? gels.filter(g => lanesFor(g, lane).length) : [], rid = kind === 'run' ? k.slice(4) : '', rr = rid && runs.find(r => r.id === rid);
   const gh = onGel ? `<button type="button" class="btn" data-back="1">Back to ${esc(s.t)}</button>` : (lane ? gl.map(g => `<button type="button" class="gchip" data-gelopen="${g.id}" title="Edit lanes and ladder">${esc(g.name)}</button>`).join('') + `<button type="button" class="btn${gl.length ? ' quiet' : ''}" data-gelfor="${esc(lane)}">${gl.length ? 'Add another gel' : 'Add gel image'}</button>` : '')
     + (rr && String(rr.shade || '').trim() && runNeeds(rr).length ? `<button type="button" class="btn" data-fillcond="${esc(rid)}">Fill run conditions</button>` : '')
-    + (rr ? `<button type="button" class="btn quiet" data-addassay="${esc(rid)}">Add activity assay</button>` : '')
     + '';
   const ge = $('#ssGels'); if (ge._h !== gh) { ge._h = gh; ge.innerHTML = gh; } ge.hidden = !gh;
   /* move, remove or skip the step */
@@ -18121,12 +18131,12 @@ $('#ssGels').addEventListener('click', e => { const b = e.target.closest('button
   if (b.dataset.fillcond) { const card = document.querySelector(`.trace.run[data-id="${b.dataset.fillcond}"]`), d = card && card.querySelector('details.runcond'); if (!d) return; d.open = true;
     const r = runs.find(x => x.id === b.dataset.fillcond), c = r ? runCond(r) : {}, order = ['mBufA', 'mFlow', 'mCol', 'mGrad', 'mBufB'], k = order.find(q => !c[q] || (q === 'mCol' && c.mColAuto));
     const el = (k ? d.querySelector(`[data-k="${k}"]`) : r && !hasTxt(r.path) ? card.querySelector('[data-k="path"]') : null) || d.querySelector('input'); if (el) { el.scrollIntoView({behavior: smooth(), block: 'center'}); setTimeout(() => el.focus(), 250); } return; }
-  if (b.dataset.addassay !== undefined) { const a = createNewAssay(b.dataset.addassay ? {mode: 'fractions', runId: b.dataset.addassay} : {}); const el = $(`#assayPanel [data-assay-id="${a.id}"] input`); if (el) el.focus(); return; }
   if (b.dataset.gelopen) { cur = b.dataset.gelopen; syncControls(); render(); return; }
   if (b.dataset.gelfor) { gelTarget = b.dataset.gelfor; $('#gelFile').click(); } });
 $('#tl').addEventListener('click', e => { const fo = e.target.closest('[data-cldone], [data-clall]');
   if (fo) { if (fo.dataset.cldone) clDoneOpen = !clDoneOpen; else { clAll = fo.dataset.clall === '1'; clDoneOpen = false; } tlHtml = ''; renderSteps(); return; }
   if (e.target.closest('#stepsPickBtn, #stepsPickDone')) { showStepsPick(stepsPick.hidden); return; }
+  if (e.target.closest('[data-addassay]')) { openNewAssay(); return; }
   const stg = e.target.closest('[data-addstage]');
   if (stg) { if (!prep.includeCloning) setCloning(true); else selectStep('clone:setup');
     const sel = document.querySelector('[data-cadd]'); if (sel) { sel.scrollIntoView({behavior: smooth(), block: 'center'}); setTimeout(() => sel.focus(), 50); } return; }
@@ -18239,7 +18249,7 @@ function selectStep(k){
   if (k !== curStep) clPickTpl = false;
   if (k !== curStep) $('#ssQuick')._all = false;
   if (k.startsWith('cal:')) { const pn = $('#secPanel'); if (pn) { pn.classList.remove('collapsed'); const h = pn.querySelector(':scope > h2'); if (h) h.setAttribute('aria-expanded', 'true'); } }
-  curStep = k; prep.on = true;
+  curStep = k; prep.on = true; if (k.startsWith('assay:')) activeAssayId = k.slice(6);
   cur = k === 'hplc' ? 'overlay' : (k.startsWith('cal:') || k.startsWith('assay:')) ? k : k.startsWith('btw:') ? 'conc:' + k.slice(4) : k.startsWith('run:') ? k.slice(4) : k.startsWith('man:') ? 'step:' + k.slice(4) : k === 'final' || k === 'figure' ? (k === 'figure' && opt.qcPassport && runs.some(r => r && r.inWf && !r.isStd) ? 'passport' : 'workflow') : 'step:' + k;
   if (!figures().some(f => f.id === cur)) cur = k.startsWith('run:') || k.startsWith('btw:') ? k.slice(4) : k === 'final' && figures().some(f => f.id === 'step:final') ? 'step:final' : 'step:construct';
   marking = null; tagMode = ''; syncControls(); renderList(); render();
