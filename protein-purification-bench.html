@@ -10327,7 +10327,7 @@ async function loadFiles(files){
         } else bad.push(`${f.name} (not a UNICORN result archive)`); continue; }
       const text = decode(await f.arrayBuffer()), nm = f.name.replace(/\.[^.]+$/, '');
       if (looksNanoDrop(text) || isNanoDropHead(text.split(/\r?\n/).filter(l => l.trim()))) {
-        const nd = parseNanoDrop(text);
+        const nd = parseNanoDrop(text, f.name);
         if (!nd.length) { bad.push(`${f.name} (a NanoDrop file, but has no usable measurements: check that samples were recorded and exported)`); continue; }
         addNanoDrop(nd, f.name); continue;
       }
@@ -12879,7 +12879,7 @@ $('#assayCalcList').addEventListener('click', e => {
 });
 const splitRow = (line, d) => { const out = []; let cur = '', q = false; for (let i = 0; i < line.length; i++) { const c = line[i];
   if (q) { if (c === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; } else if (c === '"') q = true; else if (c === d) { out.push(cur); cur = ''; } else cur += c; } out.push(cur); return out.map(v => v.trim()); };
-const ND_HEAD = /(a?\s?260\s*\/\s*a?\s?280|\ba\s?280\b|\ba\s?205\b|mg\s*\/\s*ml|[nµu]g\s*\/\s*[µu]l|conc)/i, ND_NAME = /sample\s*(name|id)|^"?sample"?\s*$/i;
+const ND_HEAD = /(a?\s?260\s*\/\s*a?\s?280|\ba\s?2[68]0\b|\ba\s?205\b|mg\s*\/\s*ml|[nµu]g\s*\/\s*[µu]l|conc)/i, ND_NAME = /sample\s*(name|id)|^"?sample"?\s*$/i;
 const ND_UNITS = /^(mg|[µu]g)\s*\/\s*ml$|^(ng|[µu]g)\s*\/\s*[µu]l$/i; /* the concentration units parseNanoDrop reads or converts to mg/mL (or keeps as ng/µL for nucleic acid). µg/µL equals mg/mL, read as is */
 const isWl = h =>/^\d{3}([.,]\d+)?\s*(nm)?$/i.test(String(h).trim()); /* NanoDrop Eight writes comma-decimal wavelength headers (250,0) */
 function ndHeader(lines){ for (let i = 0; i < Math.min(lines.length, 80); i++) { const l = lines[i]; const d = (l.match(/\t/g) || []).length >= 2 ? '\t' : (l.match(/;/g) || []).length > (l.match(/,/g) || []).length ? ';' : ','; const H = splitRow(l, d);
@@ -12898,7 +12898,7 @@ function ndHeader(lines){ for (let i = 0; i < Math.min(lines.length, 80); i++) {
     }
 } return null; }
 /* ---------- NanoDrop: file recognition, parsing, readings and figure ---------- */
-function looksNanoDrop(text){ const L = text.split(/\r?\n/).filter(l => l.trim()); return !!ndHeader(L) || (L.slice(0, 80).some(l => /^wavelength/i.test(l.trim()) && /absorbance/i.test(l)) && L.some(l => /^a?\s?260\s*\/\s*a?280\b/i.test(l.trim()))); }
+function looksNanoDrop(text){ const L = text.split(/\r?\n/).filter(l => l.trim()); return !!ndHeader(L) || (L.slice(0, 80).some(l => /^wavelength/i.test(l.trim()) && /absorbance/i.test(l)) && L.some(l => /^(?:a?\s?260\s*\/\s*a?280|a\s?260)\b/i.test(l.trim()))); }
 function isNanoDropHead(lines){ for (let i = 0; i < Math.min(lines.length, 80); i++) { const l = lines[i], d = (l.match(/\t/g) || []).length >= 2 ? '\t' : (l.match(/;/g) || []).length > (l.match(/,/g) || []).length ? ';' : ','; const H = splitRow(l, d); if (H.some(h => ND_NAME.test(h)) && H.some(h => ND_HEAD.test(h))) return true; if (/^(wavelength|wl|nm)/i.test(H[0] || '') && H.length > 1 && H.some(h => isWl(h) || /\b(abs|absorbance|a280)\b/i.test(h))) return true; } return false; }
 const ndNum = (v, d) => { let s = String(v ?? '').replace(/\s/g, ''); if (d === ';') { const m = s.match(/^[+-]?(\d*)(?:\.(\d{3}))*,(\d+)(?:[eE][+-]?\d+)?$/); s = m ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '.'); } else { const m = s.match(/^[+-]?(\d*),(\d+)(?:[eE][+-]?\d+)?$/); s = m && !(m[2].length === 3 && /^[1-9]\d{0,2}$/.test(m[1])) ? s.replace(',', '.') : s.replace(/,/g, ''); } return measurementNumber(s); };
 /* one decimal convention per file (#1803): NanoDrop writes 3 decimals, so "1,234" alone could be a thousands separator, but a
@@ -12910,38 +12910,66 @@ const ndDecComma = cells => { const v = cells.map(c => String(c ?? '').replace(/
   return v.some(x => { const m = x.match(/^[+-]?(\d+),(\d+)$/); return !!m && (m[2].length !== 3 || /^0+$/.test(m[1])); }); };
 const CRUDE_RE = /\blys(?:is|ate)?\b|load|flow|\bft\b|supernat|pellet|crude|input|clarif/i;
 function ndNew(o){ const id = o && o.id != null && String(o.id).trim() !== '' ? o.id : nextUid('nd'); return Object.assign({}, ENTITY_CODECS.NanoDrop.def, {id}, o, {id}); }
+/* Thermo Scientific NanoDrop One Beer-Lambert factors at 260 nm (10 mm path): 50 ng/µL dsDNA, 33 ng/µL ssDNA/oligo, 40 ng/µL RNA (#2034) */
+function ndNucleicInfo(t){
+  const s = String(t || '').trim(); if (!s) return null;
+  if (/dsdna/i.test(s)) return {type: 'dsDNA', fac: 50};
+  if (/ssdna/i.test(s)) return {type: 'ssDNA', fac: 33};
+  if (/oligo/i.test(s)) return {type: 'Oligo', fac: 33};
+  if (/microrna|mirna/i.test(s)) return {type: 'microRNA', fac: 40};
+  if (/\brna\b/i.test(s)) return {type: 'RNA', fac: 40};
+  if (/nucleic/i.test(s)) return {type: 'Nucleic acid', fac: 50};
+  return null;
+}
+function ndFileApp(preLines, fileName){
+  for (const ln of (preLines || [])) {
+    const m = String(ln || '').match(/^\s*(?:\/\/\s*)?(?:application|module|sample\s*type|nucleic\s*acid\s*type)\s*[:\t,;]\s*([^\t,;#\r\n]+)/i);
+    if (m && ndNucleicInfo(m[1])) return m[1].trim();
+  }
+  const base = String(fileName || '').replace(/^.*[\\/]/, ''), fm = base.match(/^(dsdna|ssdna|microrna|mirna|rna|oligo)(?:[\s._-]|$)/i);
+  return fm ? fm[1] : '';
+}
 /* NanoDrop One per-sample file: name, date, a "Wavelength (nm) / 10mm Absorbance" header, calibration comments, A260/A280 and A280 lines, then the spectrum */
-function parseNDSingle(lines){
+function parseNDSingle(lines, fileName, preApp){
   const hi = lines.findIndex(l => /^wavelength/i.test(l.trim()) && /absorbance/i.test(l)); if (hi < 0) return null;
-  const s = ndNew({name: lines[0].trim(), when: hi > 1 ? lines[1].trim() : ''}), wl = [], ab = [];
+  const metaRe = /^\s*(?:\/\/\s*)?(?:application|module|sample\s*type|nucleic\s*acid\s*type|vendor|software)\s*[:\t,;]/i;
+  const hdrs = lines.slice(0, hi).filter(l => !metaRe.test(l));
+  const s = ndNew({name: (hdrs[0] || lines[0] || '').trim(), when: hdrs.length > 1 ? hdrs[1].trim() : ''}), wl = [], ab = []; let appType = '';
   /* one delimiter per file (#1802): a tab file can carry decimal commas ("A280\t1,234"), so splitting on commas too cut every value */
   const body = lines.slice(hi + 1), dl = body.some(l => l.includes('\t')) ? '\t' : ',', rows = body.map(l => l.split(dl).map(x => x.trim()));
   const nd = dl === '\t' && ndDecComma(rows.map(c => c[1])) ? ';' : dl;
   rows.forEach(c => { if (!c[0] || c[0].startsWith('//')) return; const v = ndNum(c[1], nd);
-    if (/^a?260\s*\/\s*a?280$/i.test(c[0])) s.r280 = v; else if (/^a?260\s*\/\s*a?230$/i.test(c[0])) s.r230 = v; else if (/^a\s?280$/i.test(c[0])) s.a280 = v;
+    if (/^(?:application|module|sample\s*type|nucleic\s*acid\s*type)$/i.test(c[0]) && c[1] && !appType) appType = c[1];
+    else if (/^a?260\s*\/\s*a?280$/i.test(c[0])) s.r280 = v; else if (/^a?260\s*\/\s*a?230$/i.test(c[0])) s.r230 = v;
+    else if (/^a\s?280(?:\s*\([^)]*\))?$/i.test(c[0])) s.a280 = v; else if (/^a\s?260(?:\s*\([^)]*\))?$/i.test(c[0])) s.a260 = v;
     else { const w = ndNum(c[0], nd); if (w != null && v != null && w >= 190 && w <= 850) { wl.push(w); ab.push(v); } } });
-  if (wl.length > 10) { s.spec = {wl, ab}; const at = x => { const i = wl.findIndex(w => Math.abs(w - x) < 0.3); return i < 0 ? null : ab[i]; }; if (s.a280 == null) s.a280 = at(280); s.a230 = at(230); s.a340 = at(340); s.a260 = at(260);
+  if (wl.length > 10) { s.spec = {wl, ab}; const at = x => { const i = wl.findIndex(w => Math.abs(w - x) < 0.3); return i < 0 ? null : ab[i]; }; if (s.a280 == null) s.a280 = at(280); s.a230 = at(230); s.a340 = at(340); if (s.a260 == null) s.a260 = at(260);
     if (s.r230 == null && s.a230 > 0 && s.a260 != null) s.r230 = s.a260/s.a230; if (s.r280 == null && s.a280 > 0 && s.a260 != null) s.r280 = s.a260/s.a280; }
-  s.hide = CRUDE_RE.test(s.name); return s.a280 != null ? [s] : [];
+  if (s.a260 == null && s.a280 != null && s.r280 != null) s.a260 = s.a280 * s.r280;
+  const nf = ndNucleicInfo(appType || ndFileApp(lines.slice(0, hi + 8), fileName) || preApp);
+  if (nf) { s.kind = 'nucleic'; s.type = nf.type; s.unit = 'ng/µL'; }
+  s.hide = CRUDE_RE.test(s.name); return (s.a280 != null || (s.kind === 'nucleic' && s.a260 != null)) ? [s] : [];
 }
 /* NanoDrop One .tsv of several samples: the per-sample blocks stacked one under another. Each block starts with up to two
    text lines (name, date) above its Wavelength header, so the previous block's spectrum ends where those lines begin */
-function parseNDSingleBlocks(lines){
+function parseNDSingleBlocks(lines, fileName){
   const hs = lines.reduce((a, l, i) => (/^wavelength/i.test(l.trim()) && /absorbance/i.test(l) && a.push(i), a), []); if (hs.length < 2) return null;
+  const preApp = ndFileApp(lines.slice(0, hs[0]), fileName);
   const text = l => { const c = l.split(l.includes('\t') ? '\t' : ',')[0].trim(); return !c.startsWith('//') && ndNum(c) == null && !/^a?\s?2[368]0(\s*\/\s*a?2[38]0)?$/i.test(c); };
   const starts = hs.map((h, k) => { const lo = k ? hs[k - 1] + 1 : 0; let st = h; while (st > lo && h - st < 2 && text(lines[st - 1])) st--; return k ? st : 0; });
-  return starts.flatMap((st, k) => (parseNDSingle(lines.slice(st, k + 1 < starts.length ? starts[k + 1] : lines.length)) || []).map(s => Object.assign(s, {row: k})));
+  return starts.flatMap((st, k) => (parseNDSingle(lines.slice(st, k + 1 < starts.length ? starts[k + 1] : lines.length), fileName, preApp) || []).map(s => Object.assign(s, {row: k})));
 }
-function parseNanoDrop(text){
-  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim()), many = parseNDSingleBlocks(lines); if (many) return many; const one = parseNDSingle(lines); if (one) return one;
+function parseNanoDrop(text, fileName){
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim()), many = parseNDSingleBlocks(lines, fileName); if (many) return many; const one = parseNDSingle(lines, fileName); if (one) return one;
   const hd = ndHeader(lines); if (!hd) return [];
   const {H} = hd, data = lines.slice(hd.i + 1).map(l => splitRow(l, hd.d));
+  const preApp = ndFileApp(lines.slice(0, hd.i), fileName), preNf = ndNucleicInfo(preApp);
   /* decimal commas in a tab or quoted-comma table (#1803): read every cell of that file as decimal-comma, so "1,234" next to "0,532" is 1.234, not 1234 */
   const d = hd.d !== ';' && ndDecComma(data.flat()) ? ';' : hd.d;
   /* spectra laid out as rows: one column per sample, one row per wavelength */
   if (hd.rows === 'wavelengths') { return H.slice(1).map((nm, k) => { const wl = [], ab = []; data.forEach(r => { const w = ndNum(r[0], d), v = ndNum(r[k + 1], d); if (w != null && v != null) { wl.push(w); ab.push(v); } });
       const at = x => { const i = wl.findIndex(w => Math.abs(w - x) < 0.6); return i < 0 ? null : ab[i]; }, a280 = at(280), a260 = at(260);
-      return ndNew({name: nm, row: k, a280, a260, a230: at(230), a340: at(340), r280: a280 > 0 && a260 != null ? a260/a280 : null, spec: {wl, ab}, hide: CRUDE_RE.test(nm)}); }).filter(s => s.a280 != null && !s.name.trim().endsWith(':') && !/^vendor/i.test(s.name.trim())); }
+      return ndNew({name: nm, row: k, type: preNf ? preNf.type : '', kind: preNf ? 'nucleic' : 'protein', unit: preNf ? 'ng/µL' : 'mg/mL', a280, a260, a230: at(230), a340: at(340), r280: a280 > 0 && a260 != null ? a260/a280 : null, spec: {wl, ab}, hide: CRUDE_RE.test(nm)}); }).filter(s => (s.a280 != null || (s.kind === 'nucleic' && s.a260 != null)) && !s.name.trim().endsWith(':') && !/^vendor/i.test(s.name.trim())); }
   const hn = H.map(h => h.toLowerCase().replace(/\s+/g, ' ')), col = f => hn.findIndex(f);
   /* a human Sample Name before an instrument Sample Id (a UUID on the NanoDrop Eight); a row with no name keeps its id */
   const cSN = col(h => /^sample\s*name$/.test(h)), cSI = col(h => /^sample\s*id$/.test(h)), cName = cSN >= 0 ? cSN : col(h => ND_NAME.test(h));
@@ -12950,7 +12978,7 @@ function parseNanoDrop(text){
   const cA280 = absCol(280), cA260 = absCol(260), cA230 = absCol(230), cA205 = absCol(205), cA340 = absCol(340) >= 0 ? absCol(340) : col(h => /\b340\b/.test(h) && !/baseline/.test(h));
   const cConc = col(h => /conc|mg\s*\/\s*ml|[nµu]g\s*\/\s*[µu]l|[µu]g\s*\/\s*ml/.test(h) && !/\/\s*a/.test(h) && !/dye|corrected/.test(h)), cUnit = col(h => /^units?$/.test(h));
   const cCorr = col(h => /corrected/.test(h) && /mg|conc/.test(h)), cImp = col(h => /^impurity 1$/.test(h)), cImpA = col(h => /^impurity 1 a ?280/.test(h)), cBaseA = col(h => /baseline abs/.test(h));
-  const cType = col(h => /sample type|application|^type$/.test(h)), cDate = col(h => /date/.test(h)), cTime = col(h => /^time$/.test(h)), cBase = col(h => /baseline/i.test(h) && !/abs/i.test(h));
+  const cType = col(h => /sample type|application|nucleic\s*acid|^type$/.test(h)), cDate = col(h => /date/.test(h)), cTime = col(h => /^time$/.test(h)), cBase = col(h => /baseline/i.test(h) && !/abs/i.test(h));
   const wcols = H.map((h, i) => ({i, w: parseFloat(String(h).replace(',', '.'))})).filter(x => isWl(H[x.i]) && x.w >= 190 && x.w <= 850);
   const headAll = hn.join(' '), dyeFile = /dye|degree of label/.test(headAll);
   /* the concentration unit the file states (Units cell, else the bracket in the header). One the parser does not convert is kept as read, flagged for review */
@@ -12959,8 +12987,8 @@ function parseNanoDrop(text){
     const nm = nameOf(r);
     return r.length > 2 && nm.length > 0 && !nm.endsWith(':') && !/^vendor/i.test(nm);
   }).map((r, i) => {
-    const typ = cType >= 0 ? r[cType] : '', unitTxt = ((cUnit >= 0 ? r[cUnit] : '') + ' ' + (cConc >= 0 ? hn[cConc] : '')).toLowerCase();
-    const isProt = /protein|1\s*abs|bsa|igg|lysozyme|ext|ε/i.test(unitTxt + ' ' + typ), kind = /nucleic|dsdna|ssdna|\brna\b|oligo/i.test(unitTxt + ' ' + typ) || (/ng\s*\/\s*[µu]l/i.test(unitTxt + ' ' + typ) && !isProt && !(cA205 >= 0 || /a ?205|scopes/i.test(typ))) ? 'nucleic' : (cA205 >= 0 || /a ?205|scopes/i.test(typ)) ? 'a205' : dyeFile || /label/i.test(typ) ? 'labels' : 'protein';
+    const typRaw = cType >= 0 ? String(r[cType] || '').trim() : '', typ = typRaw || (preNf ? preNf.type : ''), unitTxt = ((cUnit >= 0 ? r[cUnit] : '') + ' ' + (cConc >= 0 ? hn[cConc] : '')).toLowerCase();
+    const isProt = /protein|1\s*abs|bsa|igg|lysozyme|ext|ε/i.test(unitTxt + ' ' + typ), kind = /nucleic|dsdna|ssdna|microrna|mirna|\brna\b|oligo/i.test(unitTxt + ' ' + typ) || !!preNf || (/ng\s*\/\s*[µu]l/i.test(unitTxt + ' ' + typ) && !isProt && !(cA205 >= 0 || /a ?205|scopes/i.test(typ))) ? 'nucleic' : (cA205 >= 0 || /a ?205|scopes/i.test(typ)) ? 'a205' : dyeFile || /label/i.test(typ) ? 'labels' : 'protein';
     let conc = cConc >= 0 ? ndNum(r[cConc], d) : null;
     const g = c => c >= 0 ? ndNum(r[c], d) : null, a280 = g(cA280), a260 = g(cA260); let corr = g(cCorr);
     if (kind !== 'nucleic' && /[µu]g\s*\/\s*ml|ng\s*\/\s*[µu]l/i.test(unitTxt)) { if (conc != null) conc /= 1000; if (corr != null) corr /= 1000; }
@@ -12969,9 +12997,10 @@ function parseNanoDrop(text){
     if (s.r280 == null && a260 != null && a280 > 0) s.r280 = a260/a280; if (s.r230 == null && a260 != null && s.a230 > 0) s.r230 = a260/s.a230;
     const uIn = unitIn(r); if (conc != null && uIn && (!ND_UNITS.test(uIn) || (kind === 'nucleic' && /^[µu]g\s*\/\s*[µu]l$/i.test(uIn)))) s.unitWarn = uIn;
     if (wcols.length > 10) { const wl = [], ab = []; wcols.forEach(x => { const v = ndNum(r[x.i], d); if (v != null) { wl.push(x.w); ab.push(v); } }); if (wl.length > 10) s.spec = {wl, ab};
-      const at = x => { const i = wl.findIndex(w => Math.abs(w - x) < 0.6); return i < 0 ? null : ab[i]; }; if (s.a280 == null) s.a280 = at(280); if (s.a230 == null) s.a230 = at(230); if (s.a340 == null) s.a340 = at(340);
+      const at = x => { const i = wl.findIndex(w => Math.abs(w - x) < 0.6); return i < 0 ? null : ab[i]; }; if (s.a280 == null) s.a280 = at(280); if (s.a260 == null) s.a260 = at(260); if (s.a230 == null) s.a230 = at(230); if (s.a340 == null) s.a340 = at(340);
       if (s.r230 == null && s.a230 > 0 && at(260) != null) s.r230 = at(260)/s.a230; }
-    return s; }).filter(s => s.a280 != null || s.conc != null);
+    if (s.a260 == null && s.a280 != null && s.r280 != null) s.a260 = s.a280 * s.r280;
+    return s; }).filter(s => s.a280 != null || s.a260 != null || s.conc != null);
 }
 /* readings named after a pool or a step go with that run.
    deterministic assignment scoring:
@@ -13048,7 +13077,9 @@ const ndA205 = ss => ss.length > 0 && ss.filter(s => !s.unitWarn).length > 0 && 
 /* concentration of one reading. A205, labels and nucleic acid readings keep the instrument's value */
 function ndConc(s){ const c0 = ndConcRaw(s); if (opt.ndCorr !== false && s.corr != null && s.conc > 0 && c0.unit === 'mg/mL' && c0.v != null) return Object.assign({}, c0, {v: c0.v*s.corr/s.conc, raw: c0.v, src: c0.src + ', nucleic acid corrected'}); return c0; }
 function ndConcRaw(s){ const dil = numOr(s.dil, 1) || 1;
-  if (s.kind === 'nucleic') return {v: s.conc != null ? s.conc*dil : null, unit: 'ng/µL', src: 'instrument'};
+  if (s.kind === 'nucleic') { if (s.conc != null) return {v: s.conc*dil, unit: 'ng/µL', src: 'instrument'};
+    const nf = ndNucleicInfo(s.type) || {type: 'dsDNA', fac: 50}, a260 = s.a260 ?? (s.a280 != null && s.r280 != null ? s.a280*s.r280 : null);
+    return {v: a260 != null ? a260*nf.fac*dil : null, unit: 'ng/µL', src: a260 != null ? `A260 × ${nf.fac} (${nf.type})` : 'instrument'}; }
   if (s.kind !== 'protein' && s.conc != null) return {v: s.conc*dil, unit: 'mg/mL', src: s.kind === 'a205' ? 'A205, instrument' : 'instrument'};
   const man = manEps();
   if (man > 100 && s.a280 != null) return {v: null, unit: 'mg/mL', src: 'molar ε₂₈₀ (>100) — convert ÷ MW'};
@@ -13108,8 +13139,8 @@ function renderND(){
       <input type="text" data-ndk="name" value="${esc(s.name)}" aria-label="Sample name"><span class="nd-v" title="${esc(m.src)}">${m.val}</span><button type="button" class="xbtn" data-nddel="${s.id}" aria-label="Remove ${esc(s.name)}">×</button>
       ${s.manual ? `<div class="ndr-m"><input type="number" step="any" min="0" data-ndk="a280" value="${esc(s.a280 != null ? s.a280 : '')}" placeholder="A280" aria-label="A280 (10 mm)"><input type="number" step="any" min="0" data-ndk="conc" value="${esc(s.conc != null ? s.conc : '')}" placeholder="mg/mL" aria-label="Concentration (mg/mL)"><input type="number" step="0.01" min="0" data-ndk="r280" value="${esc(s.r280 != null ? s.r280 : '')}" placeholder="260/280" aria-label="A260/A280"></div>` : ''}
       <div class="ndr-2"><span class="nd-flags">${flagsHtml(s, m)}</span>
-        <details class="nd-edit"><summary>Edit</summary><div class="nd-edit-b"><select data-ndk="runId" aria-label="Step"><option value="">${s.tied && !s.runId ? 'Select step…' : 'No step'}</option>${steps.map((r, k) => { const p = poolRows(r); return `<option value="${esc(r.id)}"${r.id === s.runId ? ' selected' : ''}>${k + 1} · ${esc(p ? p.label : shortRunName(r))}</option>`; }).join('')}</select>
-        <select data-ndk="stage" aria-label="Stage"><option value="pool"${s.stage !== 'final' ? ' selected' : ''}>Pool</option><option value="final"${s.stage === 'final' ? ' selected' : ''}>Final</option></select>
+        <details class="nd-edit"><summary>Edit</summary><div class="nd-edit-b">${s.kind === 'nucleic' ? `<span class="hint">${esc(s.type || 'Nucleic acid')} — not a protein step</span>` : `<select data-ndk="runId" aria-label="Step"><option value="">${s.tied && !s.runId ? 'Select step…' : 'No step'}</option>${steps.map((r, k) => { const p = poolRows(r); return `<option value="${esc(r.id)}"${r.id === s.runId ? ' selected' : ''}>${k + 1} · ${esc(p ? p.label : shortRunName(r))}</option>`; }).join('')}</select>
+        <select data-ndk="stage" aria-label="Stage"><option value="pool"${s.stage !== 'final' ? ' selected' : ''}>Pool</option><option value="final"${s.stage === 'final' ? ' selected' : ''}>Final</option></select>`}
         <label class="nd-dil" title="Dilution factor before measuring">×<input type="number" step="any" min="1" data-ndk="dil" value="${esc(s.dil ?? 1)}" aria-label="Dilution factor"></label>
         ${s.spec ? `<label class="eye" title="Show in the spectra figure"><input type="checkbox" data-ndk="show" ${s.hide ? '' : 'checked'}>plot</label>` : ''}</div></details></div></div>`; }).join('')}</div>`).join('');
 }
@@ -13126,7 +13157,7 @@ const onNdEdit = e => { const t = e.target, el = $('#ndList'), chg = e.type === 
 $('#ndList').addEventListener('input', onNdEdit); $('#ndList').addEventListener('change', onNdEdit);
 $('#ndList').addEventListener('click', e => { const b = e.target.closest('[data-nddel]'); if (!b) return; ndSamples = ndSamples.filter(x => x.id !== b.dataset.nddel); $('#ndList')._n = -1; renderND(); render(); });
 $('#ndAdd').addEventListener('click', () => $('#ndFile').click());
-$('#ndFile').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (f) addNanoDrop(parseNanoDrop(decode(await f.arrayBuffer())), f.name); });
+$('#ndFile').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (f) addNanoDrop(parseNanoDrop(decode(await f.arrayBuffer()), f.name), f.name); });
 $('#ndManual').addEventListener('click', () => { const r = curRun(); ndSamples.push(ndNew({name: 'Sample ' + (ndSamples.length + 1), a280: null, runId: r && r.inWf ? r.id : '', manual: true})); $('#ndList')._n = -1; renderND(); render();
   const i = $('#ndList').querySelector(`[data-nd="${ndSamples[ndSamples.length - 1].id}"] input[data-ndk="a280"]`); if (i) i.focus(); });
 /* spectra figure: absorbance (10 mm equivalent) against wavelength, 230, 260, 280 and 340 nm marked, raw or scaled to A280 = 1 */
@@ -18104,7 +18135,7 @@ function btwCarry(){ const el = $('#btwCarry'), rid = curStep.startsWith('btw:')
 $('#btwNdAdd').addEventListener('click', () => $('#btwNdFile').click());
 $('#btwNdFile').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (!f || !curStep.startsWith('btw:')) return; const rid = curStep.slice(4), r = runs.find(x => x.id === rid);
   if (/^image\/|\.pdf$/i.test(f.type || '') || /\.(png|jpe?g|gif|tiff?|bmp|heic|pdf)$/i.test(f.name)) { toast('That is a picture of the readings. On the NanoDrop, export the measurements as a .csv or .tsv file and load that'); return; }
-  const list = parseNanoDrop(decode(await f.arrayBuffer())); if (!list.some(s => s.kind !== 'nucleic')) { toast(list.length ? `${f.name} has only nucleic acid readings` : `No readings found in ${f.name}`); return; }
+  const list = parseNanoDrop(decode(await f.arrayBuffer()), f.name); if (!list.some(s => s.kind !== 'nucleic')) { toast(list.length ? `${f.name} has only nucleic acid readings` : `No readings found in ${f.name}`); return; }
   prep.btw = prep.btw || {}; { const ob = prep.btw[rid] || (prep.btw[rid] = {how: 'conc'}); if (ob.how === undefined) ob.how = 'conc'; delete ob.conc; }
   if (r) { if (numOr(r.poolFinalVol, 0) > 0 && !(numOr(prep.btw[rid].vOut, 0) > 0)) prep.btw[rid].vOut = xUnit(r) === 'µL' ? String(+(numOr(r.poolFinalVol, 0)*1000).toPrecision(12)) : r.poolFinalVol; delete r.poolConc; delete r.poolFinalVol; }
   addNanoDrop(list, f.name, rid); syncBtw(); renderList(); render(); if (!(numOr(prep.btw[rid].vOut, 0) > 0)) $('#btw-vOut').focus(); });
