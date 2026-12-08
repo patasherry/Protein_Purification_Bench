@@ -1438,7 +1438,7 @@ button,input,select,textarea{font-family:inherit}
         <input type="file" id="assayFile" accept=".csv,.tsv,.txt,text/*" hidden>
       </div>
       <div id="assayPasteBox" hidden>
-        <textarea id="assayPaste" rows="4" spellcheck="false" placeholder="Paste CSV or TSV rows (e.g. Step/Fraction/Conc, Rep1, Rep2, …)" style="width:100%"></textarea>
+        <textarea id="assayPaste" rows="4" spellcheck="false" aria-label="Paste assay CSV or TSV data" placeholder="Paste CSV or TSV rows (e.g. Step/Fraction/Conc, Rep1, Rep2, …)" style="width:100%"></textarea>
         <div class="btns"><button type="button" class="btn" id="assayPasteGo">Import pasted data</button></div>
       </div>
       <div id="assayCalcList"></div>
@@ -12780,18 +12780,21 @@ function updateAssayLive(card, a){
     return;
   }
   if (c.mode === 'fractions' || c.mode === 'profile') {
-    const linkedRun = a.runId ? runs.find(r => r.id === a.runId) : null;
+    const linkedRun = a.runId ? runs.find(r => r.id === a.runId) : null, badFracs = [];
     c.entries.forEach(({entry: e, rate: r}, i) => {
       const tr = card.querySelector(`tr[data-entry-idx="${i}"]`); if (!tr) return;
       tr.dataset.entryLabel = String(e.fracLabel ?? e.xLabel ?? '');
       if (c.mode === 'fractions') {
-        const fm = assayFracMatch(linkedRun, e);
-        tr.classList.toggle('warnc', !!(linkedRun && Array.isArray(linkedRun.fracs) && linkedRun.fracs.length && !fm.matched));
+        const fm = assayFracMatch(linkedRun, e), bad = !!(linkedRun && Array.isArray(linkedRun.fracs) && linkedRun.fracs.length && !fm.matched);
+        tr.classList.toggle('warnc', bad);
+        tr.title = bad ? 'Fraction label does not match run fractions' : '';
+        if (bad) badFracs.push(String(e.fracLabel || '').trim() || `row ${i + 1}`);
       }
       const vEl = tr.querySelector('.ar-val'), sEl = tr.querySelector('.ar-sd');
       if (vEl) vEl.textContent = r ? (r.uPerMl != null ? `${assayRateTxt(r.uPerMl)} U/mL` : `${assayRateTxt(r.rate)} ${r.rawUnit}`) : 'n.d.';
       if (sEl) sEl.textContent = r && (r.sdUPerMl ?? r.sdRate) != null ? assayRateTxt(r.sdUPerMl ?? r.sdRate) : '';
     });
+    if (c.mode === 'fractions') { const fw = card.querySelector('.assay-frac-warns'); if (fw) { fw.textContent = badFracs.length ? `Unmatched fraction labels: ${badFracs.join(', ')}` : ''; fw.hidden = !badFracs.length; } }
     return;
   }
   const rows = c.steps || [];
@@ -12872,9 +12875,11 @@ function renderAssays(){
       return `<div class="assay-card" data-assay-id="${esc(a.id)}" data-assay-mode="kinetics">${headHtml}${dispHtml}${protoHtml}${blanksHtml}${fitCtrl}<div class="assay-fit-wrap">${fitSummaryHtml(c.fit, a, c.fits)}</div>${tbl}<div class="btns"><button type="button" class="btn mini quiet" data-entry-add="${esc(a.id)}">+ Add row</button></div></div>`;
     }
     if (c.mode === 'fractions') {
+      const badFracs = [];
       const tbl = `<div class="tablewrap"><table class="assay-tbl"><tr><th>Fraction</th><th>Replicates</th><th>DF</th><th>Vol (mL)</th><th>Rate</th><th>SD</th><th></th></tr>` +
-        c.entries.map(({entry: e, rate: r}, ei) => { const fm = assayFracMatch(linkedRun, e), bad = !!(linkedRun && Array.isArray(linkedRun.fracs) && linkedRun.fracs.length && !fm.matched);
-          return `<tr data-entry-idx="${ei}" data-entry-label="${esc(e.fracLabel ?? '')}"${bad ? ' class="warnc" title="Fraction label does not match run fractions"' : ''}><td><input type="text" data-ek="fracLabel" value="${esc(e.fracLabel ?? '')}" aria-label="Fraction label"></td><td><input type="text" data-ek="rawVals" value="${esc(rawStr(e.rawVals))}" aria-label="Replicates"></td><td><input type="number" step="any" min="0" data-ek="dil" value="${esc(e.dil ?? 1)}" aria-label="Dilution"></td><td><input type="number" step="any" min="0" data-ek="volMl" value="${esc(e.volMl ?? '')}" aria-label="Volume mL"></td><td class="ar-val">${r ? (r.uPerMl != null ? `${assayRateTxt(r.uPerMl)} U/mL` : `${assayRateTxt(r.rate)} ${esc(r.rawUnit)}`) : 'n.d.'}</td><td class="ar-sd">${r && (r.sdUPerMl ?? r.sdRate) != null ? assayRateTxt(r.sdUPerMl ?? r.sdRate) : ''}</td><td><button type="button" class="xbtn" data-entry-del="${ei}" aria-label="Remove row">×</button></td></tr>`; }).join('') + `</table></div>`;
+        c.entries.map(({entry: e, rate: r}, ei) => { const fm = assayFracMatch(linkedRun, e), bad = !!(linkedRun && Array.isArray(linkedRun.fracs) && linkedRun.fracs.length && !fm.matched); if (bad) badFracs.push(String(e.fracLabel || '').trim() || `row ${ei + 1}`);
+          return `<tr data-entry-idx="${ei}" data-entry-label="${esc(e.fracLabel ?? '')}"${bad ? ' class="warnc" title="Fraction label does not match run fractions"' : ''}><td><input type="text" data-ek="fracLabel" value="${esc(e.fracLabel ?? '')}" aria-label="Fraction label"></td><td><input type="text" data-ek="rawVals" value="${esc(rawStr(e.rawVals))}" aria-label="Replicates"></td><td><input type="number" step="any" min="0" data-ek="dil" value="${esc(e.dil ?? 1)}" aria-label="Dilution"></td><td><input type="number" step="any" min="0" data-ek="volMl" value="${esc(e.volMl ?? '')}" aria-label="Volume mL"></td><td class="ar-val">${r ? (r.uPerMl != null ? `${assayRateTxt(r.uPerMl)} U/mL` : `${assayRateTxt(r.rate)} ${esc(r.rawUnit)}`) : 'n.d.'}</td><td class="ar-sd">${r && (r.sdUPerMl ?? r.sdRate) != null ? assayRateTxt(r.sdUPerMl ?? r.sdRate) : ''}</td><td><button type="button" class="xbtn" data-entry-del="${ei}" aria-label="Remove row">×</button></td></tr>`; }).join('') + `</table></div>` +
+        `<div class="assay-frac-warns warnc"${badFracs.length ? '' : ' hidden'}>${badFracs.length ? esc(`Unmatched fraction labels: ${badFracs.join(', ')}`) : ''}</div>`;
       return `<div class="assay-card" data-assay-id="${esc(a.id)}" data-assay-mode="fractions">${headHtml}${dispHtml}${protoHtml}${blanksHtml}${tbl}<div class="btns"><button type="button" class="btn mini quiet" data-entry-add="${esc(a.id)}">+ Add fraction</button></div></div>`;
     }
     if (c.mode === 'profile') {
