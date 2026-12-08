@@ -1306,8 +1306,20 @@ button,input,select,textarea{font-family:inherit}
         <div class="row">
           <label class="f">After<select id="pr-cleaveAfter" data-prep="cleaveAfter"></select></label>
           <label class="f">Protease<input type="text" id="pr-protease" data-prep="protease" list="dl-protease" spellcheck="false"></label>
-          <label class="f" title="Protease to protein, by mass unless you say otherwise. 100 reads as 1:100 (w/w)">Ratio<input type="text" id="pr-ratio" data-prep="ratio" placeholder="e.g. 1:100"></label>
         </div>
+        <label class="f">Protease added as<select id="pr-protBy" data-prep="protBy"><option value="vol">Volume and stock concentration</option><option value="amt">Total amount (µg, mg, units or nmol)</option><option value="ratio">Ratio to protein, or your own words</option></select></label>
+        <div class="row" data-protby="vol">
+          <label class="f">Volume added<input type="number" id="pr-protVol" data-prep="protVol" min="0" step="any" placeholder="e.g. 50"></label>
+          <label class="f">Volume unit<select id="pr-protVolU" data-prep="protVolU"><option value="">µL</option><option value="mL">mL</option></select></label>
+          <label class="f" title="The protease stock you pipetted from">Stock concentration<input type="number" id="pr-protConc" data-prep="protConc" min="0" step="any" placeholder="e.g. 2"></label>
+          <label class="f">Concentration unit<select id="pr-protConcU" data-prep="protConcU"><option value="">mg/mL</option><option value="µM">µM</option><option value="U/µL">U/µL</option><option value="U/mL">U/mL</option></select></label>
+        </div>
+        <p class="hint" id="prProtTot" hidden></p>
+        <div class="row" data-protby="amt" hidden>
+          <label class="f">Amount added<input type="number" id="pr-protAmt" data-prep="protAmt" min="0" step="any" placeholder="e.g. 100"></label>
+          <label class="f">Amount unit<select id="pr-protAmtU" data-prep="protAmtU"><option value="">µg</option><option value="mg">mg</option><option value="U">U</option><option value="nmol">nmol</option></select></label>
+        </div>
+        <label class="f" data-protby="ratio" title="Protease to protein, by mass unless you say otherwise. 100 reads as 1:100 (w/w)" hidden>Ratio<input type="text" id="pr-ratio" data-prep="ratio" placeholder="e.g. 1:100, or 1 U per mg"></label>
         <label class="f"><span class="flab">Dialysis buffer<span class="charge-badge warn-badge charge-precip-warn" data-charge-prep="dialBuffer" hidden></span></span><input type="text" id="pr-dialBuffer" data-prep="dialBuffer" placeholder="e.g. 20 mM Tris pH 8.0, 300 mM NaCl, 1 mM DTT"></label>
         <div class="row">
           <label class="f">Temperature (°C)<input type="text" id="pr-clvTemp" data-prep="clvTemp" placeholder="e.g. 4"></label>
@@ -6870,7 +6882,7 @@ function canonGrowth(pr){
   return pr;
 }
 const PREP_DEF = {on: true, construct: true, transform: false, expr: true, lysis: true, finPanel: false, structPanel: false, structPos: 'end', structWfW: 1, name: '', backbone: '', promoter: 'T7', resist: '', strain: '', medium: '', cultureL: '', od: '', inducer: '', temp: '', time: '', pellet: '', lysMethod: '', lysBuffer: '', clarify: '', lysVol: '', lysLanes: false, indKind: 'IPTG', gb: null,
-  cleave: false, cleaveAfter: '', protease: '', ratio: '', clvTemp: '', clvTime: '', dialBuffer: '', mwco: '', dialVol: '', dialChanges: '', store: '',
+  cleave: false, cleaveAfter: '', protease: '', ratio: '', protBy: '', protVol: '', protVolU: '', protConc: '', protConcU: '', protAmt: '', protAmtU: '', clvTemp: '', clvTime: '', dialBuffer: '', mwco: '', dialVol: '', dialChanges: '', store: '',
   trPlasmid: '', trMethod: '', trSel: '', trCol: '', trStock: '', clones: [], selectedCloneId: null, exStarter: '', exHarvest: '', exStore: '', lysAdd: '', lysSet: '', finConc: '', finVol: '', finRatio: '', finBuffer: '', qcPurity: '', qcMass: '', qcActivity: '', btw: {}, manual: [], skip: {}, stepMeta: {}, wfOff: {}, wfW: {}, growth: [],
   constructs: [], primers: [], parentConstructId: null, derivedConstructIds: [],
   cMethod: 'plasmid', cEnz: '', cOverlap: '', cRecomb: '', cDetails: { digest: {}, overlap: {}, recomb: {} },
@@ -7226,6 +7238,21 @@ function wrapWords(t, room){ const out = []; let ln = ''; String(t).split(/ +/).
 const nbsp = t => String(t).replace(/(\d) (°C|mM|µM|M|h|min|mL|L|g\/L|mg\/L|g|kDa|bp|%)(?=\s|,|\)|$)/g, '$1\u00a0$2').replace(/\bpH (\d)/g, 'pH\u00a0$1').replace(/(\d\u00a0(?:mM|µM|M|%)) (?=[A-Za-z])/g, '$1\u00a0').replace(/ × g\b/g, '\u00a0×\u00a0g').replace(/OD600 (\S)/g, 'OD600\u00a0$1');
 /* a protease ratio as written: a bare number N is "1:N (w/w)", a bare ratio "1:N" gets "(w/w)", anything with its own unit ("1 U per mg", "10 U/mg", "1:50 mol/mol") stays as typed (#2061) */
 const protRatioTxt = ra => { const r = String(ra || '').trim(); return /^\d+(\.\d+)?$/.test(r) ? `1:${r} (w/w)` : /^\d+(\.\d+)?\s*:\s*\d+(\.\d+)?$/.test(r) ? `${r} (w/w)` : r; };
+/* how much protease went in. protBy is vol, amt or ratio; a project saved before it existed keeps its ratio. A unit left at '' is the first in its menu */
+const protMode = () => ['vol', 'amt', 'ratio'].includes(prep.protBy) ? prep.protBy : hasTxt(prep.ratio) ? 'ratio' : 'vol';
+function protAdded(){
+  const mode = protMode(), pos = x => hasTxt(x) && isFinite(+x) && +x > 0 ? +x : null, g = x => String(+x.toPrecision(4));
+  if (mode === 'ratio') return {mode, ratio: hasTxt(prep.ratio) ? protRatioTxt(prep.ratio) : ''};
+  if (mode === 'amt') { const a = pos(prep.protAmt); return {mode, amt: a ? `${a} ${prep.protAmtU || 'µg'}` : ''}; }
+  const vn = pos(prep.protVol), cn = pos(prep.protConc), vu = prep.protVolU || 'µL', cu = prep.protConcU || 'mg/mL'; let tot = '';
+  /* mg/mL × µL = µg, µM × µL = pmol, U/µL × µL = U */
+  if (vn && cn) { const q = (vu === 'mL' ? vn*1000 : vn)*cn; tot = cu === 'mg/mL' ? (q >= 1000 ? `${g(q/1000)} mg` : `${g(q)} µg`) : cu === 'µM' ? `${g(q/1000)} nmol` : `${g(cu === 'U/mL' ? q/1000 : q)} U`; }
+  return {mode, vol: vn ? `${vn} ${vu}` : '', conc: cn ? `${cn} ${cu}` : '', tot}; }
+/* the amount for the figure line */
+function protAddedTxt(){ const d = protAdded(); return d.ratio || d.amt || (d.vol ? `${d.vol}${d.conc ? ` at ${d.conc} (${d.tot})` : ''}` : d.conc ? `${d.conc} stock` : ''); }
+/* the protease and its amount for the methods sentence */
+function protMethods(pr){ const d = protAdded(); if (d.mode === 'ratio') return pr ? `${pr}${d.ratio ? ` at ${d.ratio}` : ''}` : '';
+  const nm = pr || 'protease'; return d.amt ? `${d.amt} of ${nm}` : d.vol ? `${d.vol} of ${d.conc ? `${d.conc} ` : ''}${nm}${d.tot ? ` (${d.tot})` : ''}` : d.conc ? `${nm} from a ${d.conc} stock` : pr; }
 function prepLines(k){
   const p = prep, v = x => String(p[x] == null ? '' : p[x]).trim(), out = [];
   if (k === 'transform') { const pl = v('trPlasmid') || v('name') || (p.gb && p.gb.name) || ''; if (pl) out.push(pl);
@@ -7244,8 +7271,8 @@ function prepLines(k){
     const q = exprQuant(); if (q.level) out.push({t: `Tagged protein ≈${fmt(q.level.pct, 0)}% of total protein in lane ${q.level.lane}`, gap: true});
     if (q.sol) out.push({t: `≈${fmt(q.sol.pct, 0)}% soluble (${q.sol.s} vs ${q.sol.p})`, gap: !q.level});
     const lg = q.legend.filter(x => x[1] !== 'marker'); if (lg.length) out.push({t: lg.map(x => `${x[0]}\u00a0${x[1]}`).join(', ') + (q.sol ? '. S and P from equal culture volumes' : ''), c: '#555555'}); }
-  else if (k === 'cleave') { const pr = cleaveProtease(), ra = v('ratio');
-    if (pr || ra) out.push([pr, ra ? protRatioTxt(ra) : ''].filter(Boolean).join(', '));
+  else if (k === 'cleave') { const pr = cleaveProtease(), ra = protAddedTxt();
+    if (pr || ra) out.push([pr, ra].filter(Boolean).join(', '));
     const bf = v('dialBuffer'); if (bf) out.push(`Dialyzed into ${bf}`);
     const tt = [hasTxt(p.clvTemp) ? `${v('clvTemp')}${/^\-?\d+(\.\d+)?$/.test(v('clvTemp')) ? ' °C' : ''}` : '', hasTxt(p.clvTime) ? `${v('clvTime')}${/^\d+(\.\d+)?$/.test(v('clvTime')) ? ' h' : ''}` : ''].filter(Boolean).join(', '); if (tt) out.push(tt);
     const nCh = parseInt(v('dialChanges'), 10), dv = [numOr(p.dialVol, 0) > 0 ? (nCh >= 0 ? `${nCh + 1} × ${fmtAuto(+p.dialVol)} L buffer` : `${fmtAuto(+p.dialVol)} L buffer`) : hasTxt(p.dialChanges) ? `${v('dialChanges')} buffer change${nCh === 1 ? '' : 's'}` : '', hasTxt(p.mwco) ? `${v('mwco')}${/^\d+(\.\d+)?$/.test(v('mwco')) ? ' kDa' : ''} MWCO` : ''].filter(Boolean).join(', '); if (dv) out.push(dv);
@@ -7820,8 +7847,8 @@ function methodsText(){
   const brTxt = r => { const f = wfFromOf(r), q = f && wfFigListRaw().find(x => x.id === f); return q ? ` (from ${stepTitle(q)})` : ''; };
   wf.forEach((r, i) => { const ttl = stepTitle(r), Lt = letterOf(r);
     if (r.prep === 'manual') { P.push(manSentence(r, Lt, wf) + brTxt(r)); return; }
-    if (r.prep === 'cleave') { const pr = cleaveProtease(), ra = v(prep.ratio), bf = v(prep.dialBuffer), T = v(prep.clvTemp), h = v(prep.clvTime), mw = v(prep.mwco);
-      P.push(`Tag removal${Lt ? ` (panel ${Lt})` : ''}: the pool was ${bf ? `dialyzed${mw ? ` (${unitIf(mw, 'kDa')} MWCO)` : ''} against ${bf}` : 'dialyzed'}${pr ? ` with ${pr}${ra ? ` at ${protRatioTxt(ra)}` : ''}` : ''}${T ? ` at ${deg(T)}` : ''}${h ? (/^(overnight|o\/n)$/i.test(h) ? ' overnight' : ` for ${hrs(h)}`) : ''}.`); return; }
+    if (r.prep === 'cleave') { const pr = protMethods(cleaveProtease()), bf = v(prep.dialBuffer), T = v(prep.clvTemp), h = v(prep.clvTime), mw = v(prep.mwco);
+      P.push(`Tag removal${Lt ? ` (panel ${Lt})` : ''}: the pool was ${bf ? `dialyzed${mw ? ` (${unitIf(mw, 'kDa')} MWCO)` : ''} against ${bf}` : 'dialyzed'}${pr ? ` with ${pr}` : ''}${T ? ` at ${deg(T)}` : ''}${h ? (/^(overnight|o\/n)$/i.test(h) ? ' overnight' : ` for ${hrs(h)}`) : ''}.`); return; }
     const k = steps.indexOf(r) + 1, c = runCond(r), sec = isSec(r), first = !wf.slice(0, wf.indexOf(r)).some(x => !x.prep || x.prep === 'manual'), cap = poolCaption(r), ft = /flow/i.test(cap);
     const src = c.mLoad ? c.mLoad : first && prep.on && LYS_KEYS.some(q => hasTxt(prep[q])) ? 'the clarified lysate' : first ? 'the sample' : 'the pool';
     /* a column name read from the file name is marked for checking; one typed by hand or logged by UNICORN is not */
@@ -10851,6 +10878,9 @@ function renderPrep(){
     if (box._h !== h) { box._h = h; box.innerHTML = h; }
     box.querySelectorAll('[data-clone]').forEach(row => { const c = L.find(x => x.id === row.dataset.clone); if (!c) return; row.querySelectorAll('input[type=text]').forEach(el => { if (el !== document.activeElement && el.value !== c[el.dataset.cl]) el.value = c[el.dataset.cl]; }); });
     box.querySelectorAll('input[type=radio]').forEach(el => { el.checked = el.dataset.cl === 'none' ? !sid : el.closest('[data-clone]').dataset.clone === sid; }); }
+  { const d = protAdded(), sel = $('#pr-protBy'), tot = $('#prProtTot'); if (sel !== document.activeElement) sel.value = d.mode;
+    pn.querySelectorAll('[data-protby]').forEach(el => { el.hidden = el.dataset.protby !== d.mode; });
+    tot.hidden = !d.tot; tot.textContent = d.tot ? `${d.tot} of protease added` : ''; }
   $('#prSeqOnly').hidden = !!prep.gb; $('#prIndAmt').hidden = prep.indKind === 'auto';
   { const sel = $('#pr-cleaveAfter'), wf = runs.filter(r => r.inWf), cid = cleaveRunId(), h = wf.map((r, k) => `<option value="${esc(r.id)}"${r.id === cid ? ' selected' : ''}>${k + 1}. ${esc(stepTitle(r))}</option>`).join('') || '<option value="">No runs yet</option>';
     if (sel._h !== h) { sel._h = h; sel.innerHTML = h; } if (sel !== document.activeElement) sel.value = cid; $('#pr-protease').placeholder = !String(prep.protease || '').trim() && cleaveProtease() ? `${cleaveProtease()} (construct)` : 'e.g. Ulp1'; } $('#gbClear').hidden = !prep.gb; $('#gbPick').textContent = prep.gb ? 'Load another GenBank file' : 'Load GenBank file';
@@ -10889,6 +10919,8 @@ function onPrepInput(e){ const el = e.target, k = el.dataset.prep; if (!k) retur
   if (k === 'derivedConstructIds') prep[k] = el.value.split(',').map(s => s.trim()).filter(Boolean);
   else if (k === 'parentConstructId') prep[k] = el.value.trim() || null;
   else prep[k] = el.type === 'checkbox' ? el.checked : el.value;
+  /* a ratio being cleared stays on screen */
+  if (k === 'ratio') prep.protBy = 'ratio';
   prep.cDetails = prep.cDetails || { digest: {}, overlap: {}, recomb: {} };
   if (k === 'cEnz') { prep.cDetails.digest = prep.cDetails.digest || {}; prep.cDetails.digest.enzymes = el.value; }
   else if (k === 'cOverlap') { prep.cDetails.overlap = prep.cDetails.overlap || {}; prep.cDetails.overlap.overlapBp = el.value; }
@@ -17873,10 +17905,10 @@ function quickTarget(kind){
   if (kind === 'btw') { prep.btw = prep.btw || {}; return prep.btw[id] || (prep.btw[id] = {how: 'conc'}); }
   return ['construct', 'transform', 'expr', 'lysis', 'cleave', 'final'].includes(kind) ? prep : null; }
 const QUICK_KEYS = {construct: ['name', 'backbone', 'promoter', 'resist', 'cMethod', 'cEnz', 'cOverlap', 'cRecomb'], transform: ['strain', 'trMethod', 'trSel', 'trPlasmid', 'trStock'], expr: ['strain', 'medium', 'cultureL', 'indKind', 'inducer', 'od', 'temp', 'time', 'exStarter', 'exHarvest', 'exStore'], lysis: ['lysMethod', 'lysBuffer', 'lysAdd', 'lysSet', 'clarify'],
-  cleave: ['protease', 'ratio', 'dialBuffer', 'clvTemp', 'clvTime', 'mwco'], run: ['mCol', 'mCV', 'mFlow', 'mTemp', 'mBufA', 'mBufB', 'mPh', 'mWash', 'mGrad', 'mLoad', 'mFrac', 'mInst', 'mOther'],
+  cleave: ['protease', 'protBy', 'ratio', 'protVol', 'protVolU', 'protConc', 'protConcU', 'protAmt', 'protAmtU', 'dialBuffer', 'clvTemp', 'clvTime', 'mwco'], run: ['mCol', 'mCV', 'mFlow', 'mTemp', 'mBufA', 'mBufB', 'mPh', 'mWash', 'mGrad', 'mLoad', 'mFrac', 'mInst', 'mOther'],
   man: ['kind', 'name', 'resin', 'buffer', 'wash', 'elution', 'note'], btw: ['how', 'device', 'mwco', 'note'], final: ['finBuffer', 'store', 'qcPurity']};
 const QUICK_LABEL = {strain: 'Strain', trMethod: 'Method', trSel: 'Selection', trPlasmid: 'Plasmid', trStock: 'Stock', medium: 'Medium', cultureL: 'Volume', indKind: 'Induction', inducer: 'Inducer', od: 'OD600', temp: 'Temp', time: 'Time', exStarter: 'Starter', exHarvest: 'Harvest', exStore: 'Storage',
-  lysMethod: 'Method', lysBuffer: 'Lysis buffer', lysAdd: 'Additives', lysSet: 'Settings', clarify: 'Clarification', protease: 'Protease', ratio: 'Ratio', dialBuffer: 'Buffer', clvTemp: 'Temp', clvTime: 'Time', mwco: 'MWCO',
+  lysMethod: 'Method', lysBuffer: 'Lysis buffer', lysAdd: 'Additives', lysSet: 'Settings', clarify: 'Clarification', protease: 'Protease', protBy: 'Protease added as', ratio: 'Ratio', protVol: 'Protease volume', protConc: 'Protease stock', protAmt: 'Protease amount', dialBuffer: 'Buffer', clvTemp: 'Temp', clvTime: 'Time', mwco: 'MWCO',
   mCol: 'Column', mCV: 'CV', mFlow: 'Flow', mTemp: 'Temp', mBufA: 'Buffer A', mBufB: 'Buffer B', mPh: 'pH', mWash: 'Wash', mGrad: 'Elution', mLoad: 'Sample load', mFrac: 'Fraction size', mInst: 'Instrument', mOther: 'Notes',
   kind: 'Step type', name: 'Step name', resin: 'Resin/device', buffer: 'Buffer', wash: 'Wash', elution: 'Conditions', note: 'Notes', how: 'Action', device: 'Device', finBuffer: 'Final buffer', store: 'Storage', qcPurity: 'Purity'};
 function quickTip(q, cs){
@@ -17905,6 +17937,9 @@ function renderQuick(kind){
   if (el._h !== h || el._sec !== sec) { el._h = h; el._sec = sec; el._list = list; el.innerHTML = h; } el.hidden = false; }
 function applyQuick(kind, q){
   const tgt = quickTarget(kind); if (!tgt) return; const prev = {}; let kept = '';
+  /* a cleavage preset that gives an amount also picks the way it is entered, and resets the units it leaves at their defaults */
+  if (kind === 'cleave') { const s = q.set, by = s.protBy || (hasTxt(s.ratio) ? 'ratio' : hasTxt(s.protVol) || hasTxt(s.protConc) ? 'vol' : hasTxt(s.protAmt) ? 'amt' : '');
+    if (by) q = Object.assign({}, q, {set: Object.assign({protBy: by}, by === 'vol' ? {protVolU: '', protConcU: ''} : by === 'amt' ? {protAmtU: ''} : {}, s)}); }
   const auto = kind === 'run' ? (runCond(tgt).auto || {}) : {};
   Object.keys(q.set).forEach(k => { if (kind === 'run' && k === 'mCol' && auto.mCol && !String(tgt.mCol || '').trim() && auto.mCol.toLowerCase().split(/\s+/)[0] !== q.set.mCol.toLowerCase().split(/\s+/)[0]) { kept = auto.mCol; return; }
     prev[k] = tgt[k] === undefined ? '' : tgt[k]; tgt[k] = q.set[k]; });
