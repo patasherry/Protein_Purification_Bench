@@ -71,6 +71,7 @@ After running tests, read the output of `node failures.js`, not the full logs.
 | `1673_home_folders.js` | Home Folders | Home screen folder organization, filtering, and project grouping. |
 | `2080_step_picker.js` | Step Picker | Choosing which upstream steps a project uses: skipping Construct, Transformation, Expression or Lysis leaves its panel and Methods text out without changing any number. |
 | `2244_assay_fig_layout.js` | Assay Figure Layout | The single-series fit text stays off the data points (a substrate-inhibition fit), and rotated step labels stay clear of the x-axis title, measured on the exported SVG (#2244). |
+| `2247_assay_rate_digits.js` | Assay Rate Digits | Small rates (0.001–0.05 ΔA/min) and their SDs keep three significant figures in the assay card's Rate and SD cells, on first draw and after a live edit, instead of reading 0.00. |
 
 ## Usability Scopes (`tests/ux/`)
 
