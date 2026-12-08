@@ -1433,7 +1433,7 @@ button,input,select,textarea{font-family:inherit}
       <h2>Activity assays</h2>
       <div class="btns">
         <button type="button" class="btn" id="assayAdd">Add assay</button>
-        <button type="button" class="btn quiet" id="assayImportBtn">Import CSV/TSV</button>
+        <button type="button" class="btn quiet" id="assayImportBtn">Import CSV/TSV</button><button type="button" class="btn quiet" id="assayCsvBtn">Export CSV</button>
         <button type="button" class="btn quiet" id="assayPasteToggle">Paste CSV/TSV</button>
         <input type="file" id="assayFile" accept=".csv,.tsv,.txt,text/*" hidden>
       </div>
@@ -12981,6 +12981,7 @@ function renderAssays(){
     const headHtml = `<div class="assay-head"><input type="text" class="assay-title" data-ak="name" value="${esc(a.name || '')}" placeholder="Assay name" aria-label="Assay name">` +
       `<select data-ak="mode" aria-label="Assay mode"><option value="steps"${c.mode === 'steps' ? ' selected' : ''}>Steps</option><option value="fractions"${c.mode === 'fractions' ? ' selected' : ''}>Fractions</option><option value="kinetics"${c.mode === 'kinetics' ? ' selected' : ''}>Kinetics</option><option value="profile"${c.mode === 'profile' ? ' selected' : ''}>Profile</option></select>` +
       ((c.mode === 'fractions' || c.mode === 'steps') && runs.length ? `<select data-ak="runId" aria-label="Linked run"><option value="">No run</option>${runs.map(r => `<option value="${esc(r.id)}"${a.runId === r.id ? ' selected' : ''}>${esc(shortRunName(r))}</option>`).join('')}</select>` : `<span></span>`) +
+      `<button type="button" class="btn mini quiet" data-assay-act="csv" data-assay-id="${esc(a.id)}">Export CSV</button>` +
       `<button type="button" class="btn mini quiet" data-assay-act="view" data-assay-id="${esc(a.id)}">${cur === 'assay:' + a.id ? 'Viewing plot' : 'View plot'}</button>` +
       `<button type="button" class="xbtn" data-assay-del="${esc(a.id)}" aria-label="Delete assay">×</button></div>`;
     if (c.mode === 'kinetics') {
@@ -13136,6 +13137,8 @@ $('#assayCalcList').addEventListener('change', e => {
   render(); if (PROJ) queueSave();
 });
 $('#assayCalcList').addEventListener('click', e => {
+  const csvA = e.target.closest('[data-assay-act="csv"]');
+  if (csvA) { const card = csvA.closest('.assay-card'), a = card && assays.find(x => x.id === card.dataset.assayId); if (!a) return; const csv = buildAssayCsvString([a]); if (!csv) return toast('No assay results to export yet'); saveFile(`assay_${safe(a.name || a.id)}.csv`, csv); return; }
   const vwA = e.target.closest('[data-assay-act="view"]');
   if (vwA) {
     const card = vwA.closest('.assay-card'), a = card && assays.find(x => x.id === card.dataset.assayId); if (!a) return;
@@ -18565,6 +18568,58 @@ $('#savePng').addEventListener('click', async () => {
   const dpi = +opt.dpi || 600;
   try { const png = await withDpi(await toPng(svg, geo, dpi), dpi); saveFile(`${baseName(f)}_${dpi}dpi.png`, png); }
   catch (e) { toast('Could not render the PNG. Try Save SVG.'); }
+});
+function buildAssayCsvString(list){
+  const src = (Array.isArray(list) ? list : assays).filter(Boolean); if (!src.length) return '';
+  const q = csvQuote, csvNum = (v, d) => v == null || !isFinite(v) ? '' : v !== 0 && Math.abs(v) < Math.pow(10, -d) ? String(+(+v).toPrecision(6)) : fmt(v, d);
+  const stHdr = ['Assay','Step','Volume (mL)','Protein (mg/mL)','Protein (mg)','Activity (U/mL)','Activity SD (U/mL)','SI (nkat/mL)','Total activity (U)','Total activity SD (U)','Specific activity (U/mg)','Specific activity SD (U/mg)','Purification fold','Activity yield (%)','Unadjusted yield (%)','Step yield (%)','Apparent kcat (s^-1)','n'].join(',');
+  const kinHdr = ['Assay','Series','Model','Vmax','Vmax SE','Vmax 95% CI low','Vmax 95% CI high','Rate unit','Km / K0.5','Km SE','Km 95% CI low','Km 95% CI high','[S] unit','Hill n','Hill n SE','Hill n 95% CI low','Hill n 95% CI high','Ki','Ki SE','Ki 95% CI low','Ki 95% CI high','kcat (s^-1)','kcat SE','kcat 95% CI low','kcat 95% CI high','kcat/Km (M^-1 s^-1)','kcat/Km SE','R2','RMSE','AICc','n','df'].join(',');
+  const frHdr = ['Assay','Mode','Label','Rate','Rate SD','Unit','Volume (mL)','n'].join(',');
+  const stRows = [], kinRows = [], frRows = [];
+  src.forEach(a => {
+    const mode = a.mode || 'steps', nm = a.name || a.id || 'Assay';
+    if (mode === 'kinetics') {
+      const sFits = assaySeriesFits(a), fList = sFits ? sFits.filter(s => s.fit) : (f => f ? [{name: '', fit: f}] : [])(fitAssayKinetics(a));
+      fList.forEach(({name: sName, fit: f}) => {
+        const df = f.n - f.p, t = tCrit95(df);
+        const ci = (v, se, d) => v != null && se != null && isFinite(se) && t != null && df > 0 ? [csvNum(v - t*se, d), csvNum(v + t*se, d)] : ['', ''];
+        const vmCi = ci(f.Vmax, f.seVmax, 4), kmCi = ci(f.Km, f.seKm, 6), nhCi = ci(f.hillN, f.seHillN, 4), kiVal = !f.kiOut ? f.Ki : null, kiSe = !f.kiOut ? f.seKi : null, kiCi = ci(kiVal, kiSe, 4), kcCi = ci(f.kcat, f.seKcat, 4);
+        const modLbl = f.model === 'hill' ? 'Hill' : f.model === 'subInhib' ? 'Substrate inhibition' : 'Michaelis-Menten';
+        kinRows.push([q(nm), q(sName || ''), q(modLbl), csvNum(f.Vmax, 4), csvNum(f.seVmax, 4), vmCi[0], vmCi[1], q(f.vUnit ? String(f.vUnit).replace(/^u(?=M)/, 'µ') : ''),
+          csvNum(f.Km, 6), csvNum(f.seKm, 6), kmCi[0], kmCi[1], q(f.sUnit ? concUnitTxt(f.sUnit) : ''),
+          csvNum(f.hillN, 4), csvNum(f.seHillN, 4), nhCi[0], nhCi[1], csvNum(kiVal, 4), csvNum(kiSe, 4), kiCi[0], kiCi[1],
+          csvNum(f.kcat, 4), csvNum(f.seKcat, 4), kcCi[0], kcCi[1], f.kcatKm != null && isFinite(f.kcatKm) ? fmtKcatKm(f.kcatKm) : '', f.seKcatKm != null && isFinite(f.seKcatKm) ? fmtKcatKm(f.seKcatKm) : '',
+          csvNum(f.r2, 5), csvNum(f.rmse, 3), csvNum(f.aicc, 2), f.n != null ? f.n : '', df >= 0 ? df : ''].join(','));
+      });
+    } else if (mode === 'fractions' || mode === 'profile') {
+      (a.entries || []).forEach(e => {
+        if (!e || e.excluded) return; const rc = assayRate(e, a); if (!rc) return;
+        const lbl = mode === 'fractions' ? (e.fracLabel ?? '') : [e.group, e.xLabel ?? e.xNum].filter(Boolean).join(': ');
+        const val = rc.uPerMl != null ? rc.uPerMl : rc.rate, sd = rc.uPerMl != null ? rc.sdUPerMl : rc.sdRate, u = rc.uPerMl != null ? 'U/mL' : (rc.rawUnit || '');
+        frRows.push([q(nm), q(mode), q(lbl), csvNum(val, 4), csvNum(sd, 4), q(u), e.volMl != null && isFinite(e.volMl) ? fmtAuto(e.volMl) : '', rc.n].join(','));
+      });
+    } else {
+      enrichAssayStepsWithWorkflow(a).forEach(r => {
+        if (!r || r.unassayed) return;
+        const ent = Array.isArray(a.entries) && a.entries.length ? a.entries[r.index] : (Array.isArray(a.replicates) && a.replicates.length ? a : null);
+        const rc = ent ? assayRate(ent, a) : null;
+        stRows.push([q(nm), q(r.label), r.volMl != null && isFinite(r.volMl) ? fmtAuto(r.volMl) : '', csvNum(r.protMgMl, 3), csvNum(r.protMg, 2),
+          csvNum(r.uPerMl, 2), csvNum(r.sdUPerMl, 2), csvNum(r.nkatPerMl, 2), csvNum(r.totalU, 2), csvNum(r.sdTotalU, 2),
+          csvNum(r.sa, 2), csvNum(r.sdSa, 2), csvNum(r.fold, 2), csvNum(r.yieldPct, 2), csvNum(r.rawYieldPct, 2), csvNum(r.stepYieldPct, 2), csvNum(r.kcat, 2), rc ? rc.n : ''].join(','));
+      });
+    }
+  });
+  const blocks = [];
+  if (stRows.length) blocks.push([stHdr].concat(stRows).join('\r\n'));
+  if (kinRows.length) blocks.push([kinHdr].concat(kinRows).join('\r\n'));
+  if (frRows.length) blocks.push([frHdr].concat(frRows).join('\r\n'));
+  return blocks.join('\r\n\r\n');
+}
+$('#assayCsvBtn').addEventListener('click', () => {
+  const csv = buildAssayCsvString(assays);
+  if (!csv) return toast('No assay results to export yet');
+  const nm = assays.length === 1 ? `assay_${safe(assays[0].name || assays[0].id)}.csv` : `${PROJ && PROJ.name ? safe(PROJ.name) + '_' : ''}assays.csv`;
+  saveFile(nm, csv);
 });
 function zip(files){
   const enc = new TextEncoder(), parts = [], cen = []; let off = 0;
