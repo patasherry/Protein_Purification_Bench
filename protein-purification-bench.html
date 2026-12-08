@@ -863,6 +863,7 @@ button,input,select,textarea{font-family:inherit}
 @media (max-width:560px){.keys-tab td:first-child{white-space:normal}}
 .dir-modal-box{padding:16px;min-width:300px;display:flex;flex-direction:column;gap:12px}
 .dir-modal-acts{display:flex;justify-content:flex-end;gap:8px;margin-top:4px}
+#bkModal{max-width:min(460px,calc(100vw - 24px))} .bk-rows{display:flex;flex-direction:column;max-height:50vh;overflow-y:auto} .bk-row{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:7px 0;border-top:1px solid var(--line2)} .bk-row small{display:block;color:var(--muted)}
 .dir-input,.dir-select{width:100%;padding:6px 8px;border:1px solid var(--line);border-radius:6px;background:var(--card);color:var(--ink);font-size:13px}
 .mini.danger{color:var(--t-con)}
 @media (prefers-reduced-motion:reduce){*,*::after{transition:none!important}}
@@ -905,6 +906,7 @@ button,input,select,textarea{font-family:inherit}
         <span class="projname-pair"><label for="projName" class="pb-lab">Project name</label><input type="text" id="projName" name="projName" class="projname" aria-label="Project name" placeholder="Project name" spellcheck="false"></span>
         <button type="button" id="projType" class="tgl projtype clone-toggle" role="switch" aria-checked="false" title="Whether this project includes cloning. Switching it off hides the cloning steps and keeps every record."><span class="tgl-t" aria-hidden="true"></span>Cloning</button>
         <button type="button" class="btn quiet" id="projCloneRestore" hidden title="Restore the archived cloning stages to the active workflow">Restore cloning</button>
+        <button type="button" class="btn quiet" id="projBackups" hidden title="Go back to an earlier saved version of this project. The version you have now is kept too">Restore a backup</button>
         <span class="projtheme-pair"><span class="pb-lab">Appearance</span><span class="seg" role="radiogroup" aria-label="Appearance"><input type="radio" name="projUiTheme" id="pt-auto" value="auto" data-opt="uiTheme"><label for="pt-auto">System</label><input type="radio" name="projUiTheme" id="pt-light" value="light" data-opt="uiTheme"><label for="pt-light">Light</label><input type="radio" name="projUiTheme" id="pt-dark" value="dark" data-opt="uiTheme"><label for="pt-dark">Dark</label></span></span>
       </div>
     </details>
@@ -2115,6 +2117,7 @@ button,input,select,textarea{font-family:inherit}
     </div>
   </main>
 </div>
+<dialog class="dir-modal" id="bkModal" aria-labelledby="bkTitle"><div class="dir-modal-box"><h3 id="bkTitle">Restore a backup</h3><p class="hint">Earlier versions of this project, kept in this browser. The version you have now is kept too, so you can come back to it. Use Export project for a copy outside the browser.</p><div id="bkRows" class="bk-rows"></div><div class="dir-modal-acts"><button type="button" class="btn" id="bkClose">Close</button></div></div></dialog>
 <div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
 
 <script>
@@ -14053,15 +14056,61 @@ async function saveOne(P, S, force){
       const js = pk.js; show('Saving…');
       const now = await idbDo('readonly', st => st.get(P.id)); if (!now && P.rev > 0) return stop('gone'); if (now && (now.rev || 0) !== P.rev) return stop('newer');
       await idbDo('readwrite', st => st.put(Object.assign({id: P.id}, S.meta, {updated: Date.now(), rev: P.rev + 1, data: js, refs: pk.refs}))); P.rev++; P.sig = sig; savedTo(P, S.seq);
-      if (now && now.refs) { const keep = new Set(pk.refs || []); now.refs.filter(id => !keep.has(id)).forEach(id => idbDo('readwrite', st => st.delete(id), 'blobs').catch(() => {})); }
+      /* images and curves this version no longer uses are deleted once no backup needs them either */
+      await bkAfterSave(P.id, now, pk.refs || []).catch(() => {});
     }
     const n = lostCount(P); show(n ? `Saved. ${n} item${n === 1 ? '' : 's'} did not load and ${n === 1 ? 'is' : 'are'} kept for next time` : STORE.mode === 'cloud' ? 'Saved' : 'Saved in this browser');
   } catch (e) { const c = e && typeof e.code === 'string' ? e.code : '';
     /* cloud errors carry a string code; a browser storage error is a DOMException whose name says what happened (#1819) */
     const full = c === 'quota_exceeded' || (e && e.name === 'QuotaExceededError');
+    /* a full disk: the work in hand comes before old backups */
+    if (full && STORE.mode === 'local' && await bkFree().catch(() => false)) { if (PROJ === P) { clearTimeout(saveT); saveT = setTimeout(() => flushSave(force), 100); } return; }
     show(full ? 'Not saved: storage is full. Export a project and delete old projects' : c === 'not_granted' || c === 'invalid_argument' ? 'Not saved: you can view this page but not save to it. Use Export project' : 'Not saved yet, will retry', true);
     if (!full && (!c || c === 'unavailable' || c === 'store_unavailable') && PROJ === P) { clearTimeout(saveT); saveT = setTimeout(() => flushSave(force), 8000); } }
 }
+/* dated backups of each project in this browser (#2198): up to 3 from today, 1 for each earlier day, 10 in all. They have their own database, because a new
+   version of hfb-projects would stop an older copy of the app from opening it. A backup is the version a save replaced, taken when the last one is
+   15 minutes old or from another day, and always when the save removed something (a run, a gel) */
+const BK = {db: null, last: new Map(), every: 15*60000}, bkDay = t => new Date(t).toDateString();
+function bkOpen(){ if (!BK.db) BK.db = new Promise((res, rej) => { const q = indexedDB.open('hfb-backups', 1); q.onupgradeneeded = () => q.result.createObjectStore('backups', {keyPath: 'id'}); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); }).catch(e => { BK.db = null; throw e; }); return BK.db; }
+async function bkDo(mode, fn){ const db = await bkOpen(); return new Promise((res, rej) => { const tx = db.transaction('backups', mode), q = fn(tx.objectStore('backups')); tx.oncomplete = () => res(q && q.result); tx.onerror = () => rej(tx.error); tx.onabort = () => rej(tx.error || new DOMException('aborted', 'AbortError')); }); }
+const bkList = async pid => ((await bkDo('readonly', st => st.getAll(IDBKeyRange.bound(pid + '|', pid + '|\uffff')))) || []).sort((a, b) => b.t - a.t);
+const bkRec = (pid, v) => ({id: pid + '|' + String(v.updated || 0).padStart(15, '0'), pid, t: v.updated || 0, data: v.data, refs: v.refs || []});
+/* the backups past the limits, from a list with the newest first */
+function bkExtra(list){ const n = {}, today = bkDay(Date.now()); let kept = 0; return list.filter(b => { const d = bkDay(b.t); n[d] = (n[d] || 0) + 1; return n[d] > (d === today ? 3 : 1) || ++kept > 10; }); }
+/* drop these backups, then delete what neither the project (refs) nor a remaining backup uses */
+async function bkTidy(list, drop, refs, more){
+  for (const b of drop) await bkDo('readwrite', st => st.delete(b.id));
+  const keep = new Set(refs); list.forEach(b => { if (!drop.includes(b)) b.refs.forEach(x => keep.add(x)); });
+  for (const x of new Set(drop.flatMap(b => b.refs).concat(more || []))) if (!keep.has(x)) await idbDo('readwrite', st => st.delete(x), 'blobs').catch(() => {});
+}
+async function bkAfterSave(pid, was, refs){
+  if (!was || !was.data) return; const gone = (was.refs || []).filter(x => !refs.includes(x)), t0 = BK.last.get(pid), due = t => !(was.updated - t < BK.every) || bkDay(t) !== bkDay(was.updated);
+  if (!gone.length && t0 != null && !due(t0)) return;
+  let list = await bkList(pid), drop = [];
+  if (gone.length || !list.length || due(list[0].t)) { const b = bkRec(pid, was); try { await bkDo('readwrite', st => st.put(b)); list = [b].concat(list.filter(x => x.id !== b.id)); } catch (e) { drop = list.slice(); } }
+  if (!drop.length) drop = bkExtra(list); await bkTidy(list, drop, refs, gone); const top = list.find(b => !drop.includes(b)); if (top) BK.last.set(pid, top.t); else BK.last.delete(pid);
+}
+/* make room: delete the oldest backup of any project. false when there is none */
+async function bkFree(){ const ks = (await bkDo('readonly', st => st.getAllKeys())) || [], at = k => k.slice(k.lastIndexOf('|') + 1); if (!ks.length) return false;
+  const k = ks.reduce((a, b) => at(b) < at(a) ? b : a), pid = k.slice(0, k.lastIndexOf('|')), list = await bkList(pid), p = await idbDo('readonly', st => st.get(pid)); await bkTidy(list, list.filter(b => b.id === k), (p && p.refs) || []); return true; }
+async function bkRestore(id){
+  const P = PROJ; if (!P) return; await flushSave(); await saveChain; if (PROJ !== P) return;
+  if (P.blocked || isDirty(P)) { toast('Not restored: this project has changes that could not be saved. Use Export project to keep them first'); return; }
+  const b = await bkDo('readonly', st => st.get(id)), now = await idbDo('readonly', st => st.get(P.id)); if (!b || !now) { toast('That backup is no longer there'); return; }
+  await bkDo('readwrite', st => st.put(bkRec(P.id, now))); P.blocked = 'restore';
+  try { await idbDo('readwrite', st => st.put(Object.assign({}, now, {data: b.data, refs: b.refs, updated: Date.now(), rev: (now.rev || 0) + 1}))); } catch (e) { P.blocked = ''; throw e; }
+  const list = await bkList(P.id); await bkTidy(list, bkExtra(list).filter(x => x.id !== id), b.refs, now.refs).catch(() => {}); BK.last.delete(P.id);
+  try { localStorage.removeItem(PEND(P.id)); } catch (e) {}
+  await openStoredProject(P.id); toast(`Restored the version from ${bkWhen(b.t)}`);
+}
+const bkWhen = t => new Date(t).toLocaleString([], {weekday: 'short', month: 'short', day: 'numeric', hour: 'numeric', minute: '2-digit'});
+$('#projBackups').addEventListener('click', async () => { if (!PROJ) return; const pid = PROJ.id; await flushSave(); let L = []; try { L = await bkList(pid); } catch (e) {} if (!PROJ || PROJ.id !== pid) return;
+  const n = (k, w) => `${k} ${w}${k === 1 ? '' : 's'}`;
+  $('#bkRows').innerHTML = L.map(b => { let d = {}; try { d = JSON.parse(b.data); } catch (e) {} return `<div class="bk-row"><span>${esc(bkWhen(b.t))}<small>${n((d.runs || []).length, 'run')}, ${n((d.gels || []).length, 'gel')}</small></span><button type="button" class="btn mini" data-bk="${esc(b.id)}" aria-label="Restore the version from ${esc(bkWhen(b.t))}">Restore</button></div>`; }).join('') || '<p>No backups yet. One is made as you work, and whenever something is removed.</p>';
+  $('#bkModal').showModal(); });
+$('#bkClose').addEventListener('click', () => $('#bkModal').close());
+$('#bkRows').addEventListener('click', e => { const b = e.target.closest('[data-bk]'); if (!b) return; $('#bkModal').close(); $('#projSettings').open = false; bkRestore(b.dataset.bk).catch(() => toast('Could not restore that backup')); });
 function hashStr(s){ let h = 2166136261; for (let i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
 async function storeLoad(id){
   await storeInit();
@@ -14080,6 +14129,7 @@ async function storeDelete(id){
     const p = await idbDo('readonly', st => st.get(id));
     await idbDo('readwrite', st => st.delete(id));
     if (p && p.refs) p.refs.forEach(x => idbDo('readwrite', st => st.delete(x), 'blobs').catch(() => {}));
+    try { const L = await bkList(id); await bkTidy(L, L, []); BK.last.delete(id); } catch (e) {}
   }
   homeSelected.delete('project:' + id);
   if (HOME_ORG.projects && HOME_ORG.projects[id]) { delete HOME_ORG.projects[id]; saveHomeOrg(); }
@@ -14909,7 +14959,7 @@ $('#quickSave').addEventListener('click', async () => { stripBlobIds(); traces =
 function syncProjSum(){ const s = $('#projSettingsName'); if (!s || !PROJ) return; const n = (PROJ.name || '').trim() || 'Untitled project'; if (s.textContent !== n) s.textContent = n; s.parentElement.setAttribute('aria-label', `${n}, project settings`); }
 $('#projName').addEventListener('input', e => { if (!PROJ) return; PROJ.name = e.target.value; syncProjSum(); if (PROJ.directory && Array.isArray(PROJ.directory.folders)) { const rf = PROJ.directory.folders.find(f => f.id === 'root'); if (rf) rf.name = PROJ.name || 'Project'; } queueSave(); });
 function applyProjUI(){
-  const inP = !!PROJ; $('#projBar').hidden = !inP; $('#homeBtn').hidden = MODE === 'home'; $('#quickSave').hidden = MODE !== 'quick';
+  const inP = !!PROJ; $('#projBackups').hidden = !inP || STORE.mode !== 'local'; $('#projBar').hidden = !inP; $('#homeBtn').hidden = MODE === 'home'; $('#quickSave').hidden = MODE !== 'quick';
   $('#projOpen').hidden = MODE === 'home'; $('#projSave').hidden = MODE === 'home';
   $('#stepsPanel').hidden = !inP; $('#stepSheet').hidden = !inP; $('#stepFoot').hidden = !inP;
   if (inP) { const n = $('#projName'); if (n !== document.activeElement) n.value = PROJ.name; syncProjSum(); syncCloneType(); clHtml = ''; clPickTpl = false; renderProjDirBar(); } document.body.classList.toggle('proj', inP); renderRaw();
