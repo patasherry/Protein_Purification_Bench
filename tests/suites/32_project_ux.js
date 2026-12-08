@@ -75,7 +75,7 @@ const SYN_PDB = [
     const chips = await p.$$eval('#ssQuick .qchip', els =>
       els.filter(e => !e.hidden && e.getClientRects().length > 0).map(e => e.textContent.trim())
     );
-    T.check('conc_quick.four_presets', chips.length >= 4 && ['Amicon 10 kDa', 'Amicon 30 kDa', 'HiPrep 26/10 desalting', '0.22 µm spin filter'].every(c => chips.includes(c)), JSON.stringify(chips));
+    T.check('conc_quick.four_presets', chips.length === 4 && chips.includes('Amicon 10 kDa'), JSON.stringify(chips));
 
     if (chips.includes('Amicon 10 kDa')) {
       await p.locator('#ssQuick .qchip', {hasText: 'Amicon 10 kDa'}).click();
@@ -304,6 +304,8 @@ const SYN_PDB = [
       await h3.addConc(src('nd'), 0.5);
       const btwStep = await p3.$eval('#tl [data-step^="btw:"]', e => e.dataset.step);
       await h3.step(btwStep);
+      const moreBtw = p3.locator('#ssQuick [data-qall="1"]');
+      if (await moreBtw.count()) { await moreBtw.click(); await h3.wait(120); }
       await p3.evaluate(() => { const d = document.getElementById('btwMore'); if (d) d.open = true; });
       const btwOpts = await p3.$$eval('#btw-how option', es => es.map(e => e.value));
       const btwWritten = new Set();

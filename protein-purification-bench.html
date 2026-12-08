@@ -17894,8 +17894,8 @@ const LABQ = {
     {n: 'Amicon 30 kDa', set: {how: 'conc', device: 'Amicon Ultra', mwco: '30'}},
     {n: 'HiPrep 26/10 desalting', set: {how: 'exch', device: 'HiPrep 26/10 Desalting', note: 'into ' + STD_SEC}},
     {n: '0.22 µm spin filter', set: {how: 'filt', device: '0.22 µm spin filter', note: 'spun at maximum speed for 30 s'}},
-    {n: 'Dilute pool (low salt)', set: {how: 'dil', note: 'with low-salt buffer A before loading'}},
-    {n: 'Hold overnight at 4 °C', set: {how: 'hold', note: 'at 4 °C overnight'}}],
+    {n: 'Dilute pool (low salt)', more: true, set: {how: 'dil', note: 'with low-salt buffer A before loading'}},
+    {n: 'Hold overnight at 4 °C', more: true, set: {how: 'hold', note: 'at 4 °C overnight'}}],
   final: [
     {n: 'Standard HEPES/NaCl SEC & storage', set: {finBuffer: STD_SEC, store: 'aliquoted, flash-frozen in liquid nitrogen, stored at −80 °C'}},
     {n: 'Flash-frozen aliquots at −80 °C', set: {store: '50–100 µL aliquots flash-frozen in liquid nitrogen, stored at −80 °C'}},
@@ -17934,8 +17934,8 @@ function renderQuick(kind){
   const match = q => { if (!colNow || !q.set.mCol) return false; const pc = q.set.mCol.toLowerCase(); return colNow.split(/\s+/)[0] === pc.split(/\s+/)[0] && (!volOf(colNow) || !volOf(pc) || volOf(colNow) === volOf(pc)); };
   const list = list0.filter(fits).sort((a, b) => match(b) - match(a));
   /* a column with matching presets shows only those, the rest wait behind More */
-  const nm = list.filter(match).length, few = nm > 0 && nm < list.length && !el._all;
-  const h = `<span class="ql">Quick fill</span>${list.map((q, i) => few && !match(q) ? '' : `<button type="button" class="qchip${match(q) ? ' match' : ''}" data-q="${i}" title="${esc(quickTip(q, cs))}">${esc(q.n)}</button>`).join('')}${few ? `<button type="button" class="btn quiet" data-qall="1">${list.length - nm} more</button>` : ''}`
+  const nm = list.filter(match).length, show = nm > 0 ? match : list.some(q => q.more) ? q => !q.more : () => true, ns = list.filter(show).length, few = ns > 0 && ns < list.length && !el._all;
+  const h = `<span class="ql">Quick fill</span>${list.map((q, i) => few && !show(q) ? '' : `<button type="button" class="qchip${match(q) ? ' match' : ''}" data-q="${i}" title="${esc(quickTip(q, cs))}">${esc(q.n)}</button>`).join('')}${few ? `<button type="button" class="btn quiet" data-qall="1">${list.length - ns} more</button>` : ''}`
     + mine.map(q => `<span class="qmine"><button type="button" class="qchip mine" data-qm="${esc(q.id)}" title="Your saved quick fill">${esc(q.n)}</button><button type="button" class="qx" data-qdel="${esc(q.id)}" aria-label="Delete ${esc(q.n)}" title="Delete this quick fill">×</button></span>`).join('')
     + `<button type="button" class="btn quiet" data-qsave="1" title="Keep the values on this step as a quick fill for next time">Save as quick fill</button>`
     + (u ? `<button type="button" class="btn quiet" data-qundo="1">Undo ${esc(quickUndo.n)}</button>` : '');
