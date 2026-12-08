@@ -1,8 +1,8 @@
-// 92 enzyme activity is a branch of its own after the purification steps: a column step (reverse IMAC included) does not offer an assay,
+// 2263 enzyme activity is a branch of its own after the purification steps: a column step (reverse IMAC included) does not offer an assay,
 // the step list has an Enzyme activity group after Purification, and the assay editor is shown on its own steps only. UI and DOM only.
 const {open, H, suite, src} = require('../lib/harness');
 (async () => {
-  const T = suite('92_activity_branch');
+  const T = suite('2263_activity_branch');
   const {p, errs, close} = await open(), h = H(p); p.setDefaultTimeout(10000); p.on('dialog', d => d.accept());
   const vis = s => p.locator(s).first().isVisible().catch(() => false);
   const rows = () => p.$$eval('#tl > li', els => els.map(e => { const hd = e.querySelector('.tl-h > span'), b = e.querySelector('[data-step]'); return hd ? '#' + hd.textContent.trim() : b ? b.dataset.step : 'add'; }));

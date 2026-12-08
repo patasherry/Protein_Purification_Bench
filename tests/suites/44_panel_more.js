@@ -362,7 +362,7 @@ const {open, H, suite, src} = require('../lib/harness');
 
       const rid = (await ht.timeline()).find(x => x.k.startsWith('run:')).k.slice(4);
       await ht.step('run:' + rid);
-      await pt.locator(`#list .trace.run[data-id="${rid}"] [data-act="del"]`).click(); await ht.wait(250);
+      await pt.click('#ssActs [data-remove]'); await ht.wait(700); await pt.click('#ssActs [data-remove]'); await ht.wait(400);
       T.check('undo/run-immediate-removal', (await pt.locator(`#list .trace.run[data-id="${rid}"]`).count()) === 0);
       await pt.locator('#toast .pill button', {hasText: 'Undo'}).click(); await ht.wait(350);
       T.check('undo/run-and-pool-restored', await pt.locator(`#list .trace.run[data-id="${rid}"]`).isVisible() && (await pt.locator(`#list .trace.run[data-id="${rid}"] [data-k="shade"]`).inputValue()) === 'T3-T6');

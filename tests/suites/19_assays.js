@@ -602,7 +602,7 @@ async function txt(root, sel) {
 
       const addRunAssayBtn = p.locator('#tl [data-addassay]');
       const hasBtn = (await addRunAssayBtn.count()) > 0 && await addRunAssayBtn.isVisible();
-      T.check('frac/open-btn', hasBtn, 'Expected a visible Add activity assay button in the Enzyme activity group of the step list');
+      T.check('frac/open-btn', hasBtn, 'Expected visible [data-addassay="r1"] button on run step');
       if (hasBtn) {
         await addRunAssayBtn.click();
         await h.wait(200);
