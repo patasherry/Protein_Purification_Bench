@@ -269,7 +269,7 @@ const IMAC = require('../data/gen_imac_missing');
 
     // Delete run card -> clears dangling btw, ndSamples.runId, and cleaveAfter
     await h.step('run:' + rid);
-    await p.locator(`#list .trace.run[data-id="${rid}"] [data-act="del"]`).click(); await h.wait(400);
+    await p.click('#ssActs [data-remove]'); await h.wait(700); await p.click('#ssActs [data-remove]'); await h.wait(400);
     const [dl1] = await Promise.all([p.waitForEvent('download', {timeout: 10000}), p.click('#projSave')]);
     const dDel = JSON.parse(fs.readFileSync(await dl1.path(), 'utf8'));
     T.check('delrun/clears-dangling-links', !(dDel.prep?.btw && Object.prototype.hasOwnProperty.call(dDel.prep.btw, rid)) && (dDel.nanodrop || []).every(x => x.runId !== rid) && dDel.prep?.cleaveAfter !== rid);

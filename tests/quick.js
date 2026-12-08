@@ -22,6 +22,7 @@ const MAP = [
   [/^(figure:|figures$)/, ['42_figures', '19_assays', '50_export']],
   [/^(peak integration|traces and runs)/, ['88_baseline_tail']],
   [/^(gels$|auto crop|gel densitometry|band tags)/, ['25_gels', '1664_gel_and_moreopts_subcategories', '73_render_speed', '89_lane_profiles']],
+  [/^UI$/, ['97_run_actions']],
   [/^projects: a project/, ['95_project_backups']],
   [/^(composite|editing the workflow figure)/, ['24_workflow_branches', '31_wf_full', '41_workflow_drag_hint', '84_copy_table', '45_yield_semantic', '49_step_glyphs', '1666_workflow_summary_subcategories', '68_panel_title_fit']],
   [/^(size exclusion|markup and styles)/, ['94_tailing_fit']],
