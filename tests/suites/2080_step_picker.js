@@ -3,7 +3,7 @@
 // Part 2 (#2126): Choose steps on the new-project form starts unticked steps skipped.
 // Part 3 (#2127): the last choice is the next project's default, across a reload; the example project ignores it.
 // Part 4 (#2128): purification steps without a chromatogram, and protease cleavage, can be added from the form.
-// Part 5 (#2129): Steps in this project changes which upstream steps are included, in step with each step's own button. UI and DOM only.
+// Part 5 (#2129): Choose steps, beside the Upstream heading, changes which upstream steps are included, in step with each step's own button. UI and DOM only.
 const {open, H, suite, src} = require('../lib/harness');
 
 (async () => {
@@ -161,6 +161,19 @@ const {open, H, suite, src} = require('../lib/harness');
     T.check('step_button_reticks_menu', vis && (await (await box('lysis')).isChecked()) && (await row(h, 'lysis')).s !== SKIP_TXT, `lysis "${(await row(h, 'lysis')).s}"`);
     if (vis) { await openMenu(); await (await box('construct')).click(); await h.wait(400); await (await box('construct')).click(); await h.wait(400); }
     T.check('menu_tick_includes_again', vis && (await row(h, 'construct')).s !== SKIP_TXT && (await (await box('construct')).isChecked()), `construct "${(await row(h, 'construct')).s}"`);
+    /* where it is and what it says: between the Upstream heading and Construct, named for what it does, with each step's state in words */
+    const at = await p.evaluate(() => { const r = q => { const e = document.querySelector(q); return e ? e.getBoundingClientRect() : null; };
+      const hd = [...document.querySelectorAll('#tl .tl-h')].find(e => /^Upstream/.test(e.textContent)), H = hd && hd.getBoundingClientRect(), b = r('#stepsPickBtn'), m = r('#stepsPick'), c = r('#tl [data-step="construct"]');
+      return {row: !!(H && b && b.top >= H.top - 2 && b.bottom <= H.bottom + 2), under: !!(H && m && c && m.top >= H.bottom - 2 && m.bottom <= c.top + 2)}; });
+    T.check('menu_sits_with_upstream_steps', at.row && at.under, JSON.stringify(at));
+    const btnTxt = async () => ((await p.textContent('#stepsPickBtn')) || '').trim(), lysTxt = () => p.$eval('#stepsPick [data-pickstep="lysis"]', e => e.parentElement.innerText.replace(/\s+/g, ' ').trim());
+    const t0 = [await btnTxt(), await lysTxt()]; await (await box('lysis')).focus(); await p.keyboard.press('Space'); await h.wait(400);
+    const t1 = [await btnTxt(), await lysTxt()], foc = await p.evaluate(() => document.activeElement && document.activeElement.dataset.pickstep);
+    T.check('menu_says_what_is_skipped', t0.join('|') === 'Choose steps|Lysis Included' && t1.join('|') === 'Choose steps (1 skipped)|Lysis Skipped', `${t0} / ${t1}`);
+    T.check('menu_keeps_keyboard_focus', foc === 'lysis', `focus: ${foc}`);
+    T.check('skipped_row_looks_skipped', (await p.$eval('#tl [data-step="lysis"] .tt', e => getComputedStyle(e).textDecorationLine)) === 'line-through');
+    const dn = await p.$('#stepsPickDone'); if (dn) { await dn.click(); await h.wait(200); }
+    T.check('done_closes_menu', !!dn && !(await p.isVisible('#stepsPick')) && (await p.getAttribute('#stepsPickBtn', 'aria-expanded')) === 'false');
     T.check('steps_menu_no_errors', !errs.length, errs.join(' | '));
     await close();
   });

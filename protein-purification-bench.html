@@ -184,10 +184,10 @@ body{background:var(--bg);color:var(--ink);font:14px/1.45 "Instrument Sans",syst
 .np-steps{grid-column:1/-1;font-size:13px;color:var(--ink)} .np-steps > summary{cursor:pointer;display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-height:28px;user-select:none;font-weight:500}
 .np-steps > summary::-webkit-details-marker{display:none} .np-steps > summary::before{content:'\25B8';color:var(--muted);font-size:11px} .np-steps[open] > summary::before{content:'\25BE'}
 .np-steps > summary .hint{margin:0;font-weight:400} .np-steps-g{display:flex;flex-wrap:wrap;gap:4px 16px;padding:4px 0 2px} .np-steps-g label{display:inline-flex;align-items:center;gap:6px;min-height:28px;cursor:pointer}
-.steps-pick{margin:0 0 8px} .steps-pick > .hint{margin:2px 0 0}
-/* Steps in this project (#2129) sits in the Steps heading, so it costs no height until opened */
-#stepsPanel > h2 .steps-pick-btn{margin-left:auto;flex:none;font-size:12px;font-weight:400;font-variant-caps:normal;letter-spacing:0;text-transform:none;white-space:nowrap}
-#panel > #stepsPanel > h2[role="button"]::after{margin-left:8px} .grp.collapsed > h2 .steps-pick-btn{display:none}
+.steps-pick{margin:0 0 8px 36px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--field)} .steps-pick > p{margin:0 0 6px} .steps-pick > .hint{margin:8px 0 0}
+/* Choose steps (#2129) sits in the Upstream heading, beside the steps it controls, so it costs no height until opened */
+.steps-pick .np-steps-g{display:grid;gap:2px;padding:0} .steps-pick label{display:flex} .steps-pick .sp-st{margin-left:auto;color:var(--muted);font-size:12px} .steps-pick .btn{margin-top:10px}
+.tl .tl-h > .steps-pick-btn{margin:0 10px 0 auto;min-height:24px;font-size:12px;letter-spacing:0;white-space:nowrap}
 /* Include Cloning switch (#1433): one on/off control, a real button so Space and Enter work */
 .tgl{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:13px;color:var(--ink);background:transparent;border:0;padding:2px 0;cursor:pointer}
 .tgl .tgl-t{position:relative;flex:none;width:30px;height:17px;border-radius:9px;background:var(--line2);transition:background .15s}
@@ -1044,8 +1044,8 @@ button,input,select,textarea{font-family:inherit}
     <div class="psearch"><div class="psearch-row"><input type="search" id="panelSearch" placeholder="Search settings/data/files" aria-label="Search settings" autocomplete="off"><button type="button" class="icon panel-tog" id="keysBtn" aria-haspopup="dialog" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button><button type="button" class="icon panel-tog" id="panelToggle" aria-controls="panel" aria-expanded="true" aria-label="Collapse side menu" title="Collapse side menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M6 2.5v11"/><path class="pt-arr" d="M10.5 6 8.5 8l2 2"/></svg></button></div><p class="hint" id="searchEmpty" hidden>No matching settings, traces or readings.</p></div>
     <section class="grp steps" id="stepsPanel" hidden>
       <h2>Steps<span class="steps-prog" id="stepsProg"></span></h2>
-      <div class="np-steps steps-pick" id="stepsPick" hidden><div class="np-steps-g" role="group" aria-label="Upstream steps in this project"><label><input type="checkbox" data-pickstep="construct">Construct</label><label><input type="checkbox" data-pickstep="transform">Transformation</label><label><input type="checkbox" data-pickstep="expr">Expression</label><label><input type="checkbox" data-pickstep="lysis">Lysis</label></div>
-        <p class="hint">A step switched off is skipped: left out of the figure and methods, with nothing deleted.</p></div>
+      <div class="np-steps steps-pick" id="stepsPick" hidden><p id="stepsPickT">Switch off any step you did not do or do not want to report.</p><div class="np-steps-g" role="group" aria-labelledby="stepsPickT"><label><input type="checkbox" data-pickstep="construct">Construct<span class="sp-st"></span></label><label><input type="checkbox" data-pickstep="transform">Transformation<span class="sp-st"></span></label><label><input type="checkbox" data-pickstep="expr">Expression<span class="sp-st"></span></label><label><input type="checkbox" data-pickstep="lysis">Lysis<span class="sp-st"></span></label></div>
+        <p class="hint">A skipped step is left out of the figure and methods. What you entered is kept, so you can switch it back on. To add a purification step, use <b>Add run</b>.</p><button type="button" class="btn" id="stepsPickDone">Done</button></div>
       <ol class="tl" id="tl"></ol>
     </section>
     <section class="grp stepsheet" id="stepSheet" hidden>
@@ -1236,7 +1236,7 @@ button,input,select,textarea{font-family:inherit}
         </div>
         <div id="prClones" aria-label="Clones"></div>
         <div class="row"><button type="button" class="linkbtn" id="prCloneAdd">Add clone</button><label class="check"><input type="checkbox" id="pr-transform" data-prep="transform">Workflow panel</label></div>
-        <datalist id="dl-trmethod"><option value="heat shock"><option value="heat shock (42 °C for 45 s, 2 min on ice, 350 µL SOC, 1 h at 37 °C)"><option value="electroporation"><option value="KCM transformation"><option value="from a glycerol stock"><option value="from a −80 °C glycerol stock"></datalist>
+        <datalist id="dl-trmethod"><option value="heat shock"><option value="heat shock (42 °C for 10 s, 5 min on ice, 950 µL SOC, 1 h at 37 °C)"><option value="electroporation"><option value="KCM transformation"><option value="from a glycerol stock"><option value="from a −80 °C glycerol stock"></datalist>
       </details>
       <details class="sub" data-sub="pexp" open><summary>Expression</summary>
         <div class="row">
@@ -1306,8 +1306,20 @@ button,input,select,textarea{font-family:inherit}
         <div class="row">
           <label class="f">After<select id="pr-cleaveAfter" data-prep="cleaveAfter"></select></label>
           <label class="f">Protease<input type="text" id="pr-protease" data-prep="protease" list="dl-protease" spellcheck="false"></label>
-          <label class="f" title="Protease to protein, by mass unless you say otherwise. 100 reads as 1:100 (w/w)">Ratio<input type="text" id="pr-ratio" data-prep="ratio" placeholder="e.g. 1:100"></label>
         </div>
+        <label class="f">Protease added as<select id="pr-protBy" data-prep="protBy"><option value="vol">Volume and stock concentration</option><option value="amt">Total amount (µg, mg, units or nmol)</option><option value="ratio">Ratio to protein, or your own words</option></select></label>
+        <div class="row" data-protby="vol">
+          <label class="f">Volume added<input type="number" id="pr-protVol" data-prep="protVol" min="0" step="any" placeholder="e.g. 50"></label>
+          <label class="f">Volume unit<select id="pr-protVolU" data-prep="protVolU"><option value="">µL</option><option value="mL">mL</option></select></label>
+          <label class="f" title="The protease stock you pipetted from">Stock concentration<input type="number" id="pr-protConc" data-prep="protConc" min="0" step="any" placeholder="e.g. 2"></label>
+          <label class="f">Concentration unit<select id="pr-protConcU" data-prep="protConcU"><option value="">mg/mL</option><option value="µM">µM</option><option value="U/µL">U/µL</option><option value="U/mL">U/mL</option></select></label>
+        </div>
+        <p class="hint" id="prProtTot" hidden></p>
+        <div class="row" data-protby="amt" hidden>
+          <label class="f">Amount added<input type="number" id="pr-protAmt" data-prep="protAmt" min="0" step="any" placeholder="e.g. 100"></label>
+          <label class="f">Amount unit<select id="pr-protAmtU" data-prep="protAmtU"><option value="">µg</option><option value="mg">mg</option><option value="U">U</option><option value="nmol">nmol</option></select></label>
+        </div>
+        <label class="f" data-protby="ratio" title="Protease to protein, by mass unless you say otherwise. 100 reads as 1:100 (w/w)" hidden>Ratio<input type="text" id="pr-ratio" data-prep="ratio" placeholder="e.g. 1:100, or 1 U per mg"></label>
         <label class="f"><span class="flab">Dialysis buffer<span class="charge-badge warn-badge charge-precip-warn" data-charge-prep="dialBuffer" hidden></span></span><input type="text" id="pr-dialBuffer" data-prep="dialBuffer" placeholder="e.g. 20 mM Tris pH 8.0, 300 mM NaCl, 1 mM DTT"></label>
         <div class="row">
           <label class="f">Temperature (°C)<input type="text" id="pr-clvTemp" data-prep="clvTemp" placeholder="e.g. 4"></label>
@@ -6870,7 +6882,7 @@ function canonGrowth(pr){
   return pr;
 }
 const PREP_DEF = {on: true, construct: true, transform: false, expr: true, lysis: true, finPanel: false, structPanel: false, structPos: 'end', structWfW: 1, name: '', backbone: '', promoter: 'T7', resist: '', strain: '', medium: '', cultureL: '', od: '', inducer: '', temp: '', time: '', pellet: '', lysMethod: '', lysBuffer: '', clarify: '', lysVol: '', lysLanes: false, indKind: 'IPTG', gb: null,
-  cleave: false, cleaveAfter: '', protease: '', ratio: '', clvTemp: '', clvTime: '', dialBuffer: '', mwco: '', dialVol: '', dialChanges: '', store: '',
+  cleave: false, cleaveAfter: '', protease: '', ratio: '', protBy: '', protVol: '', protVolU: '', protConc: '', protConcU: '', protAmt: '', protAmtU: '', clvTemp: '', clvTime: '', dialBuffer: '', mwco: '', dialVol: '', dialChanges: '', store: '',
   trPlasmid: '', trMethod: '', trSel: '', trCol: '', trStock: '', clones: [], selectedCloneId: null, exStarter: '', exHarvest: '', exStore: '', lysAdd: '', lysSet: '', finConc: '', finVol: '', finRatio: '', finBuffer: '', qcPurity: '', qcMass: '', qcActivity: '', btw: {}, manual: [], skip: {}, stepMeta: {}, wfOff: {}, wfW: {}, growth: [],
   constructs: [], primers: [], parentConstructId: null, derivedConstructIds: [],
   cMethod: 'plasmid', cEnz: '', cOverlap: '', cRecomb: '', cDetails: { digest: {}, overlap: {}, recomb: {} },
@@ -7226,6 +7238,21 @@ function wrapWords(t, room){ const out = []; let ln = ''; String(t).split(/ +/).
 const nbsp = t => String(t).replace(/(\d) (°C|mM|µM|M|h|min|mL|L|g\/L|mg\/L|g|kDa|bp|%)(?=\s|,|\)|$)/g, '$1\u00a0$2').replace(/\bpH (\d)/g, 'pH\u00a0$1').replace(/(\d\u00a0(?:mM|µM|M|%)) (?=[A-Za-z])/g, '$1\u00a0').replace(/ × g\b/g, '\u00a0×\u00a0g').replace(/OD600 (\S)/g, 'OD600\u00a0$1');
 /* a protease ratio as written: a bare number N is "1:N (w/w)", a bare ratio "1:N" gets "(w/w)", anything with its own unit ("1 U per mg", "10 U/mg", "1:50 mol/mol") stays as typed (#2061) */
 const protRatioTxt = ra => { const r = String(ra || '').trim(); return /^\d+(\.\d+)?$/.test(r) ? `1:${r} (w/w)` : /^\d+(\.\d+)?\s*:\s*\d+(\.\d+)?$/.test(r) ? `${r} (w/w)` : r; };
+/* how much protease went in. protBy is vol, amt or ratio; a project saved before it existed keeps its ratio. A unit left at '' is the first in its menu */
+const protMode = () => ['vol', 'amt', 'ratio'].includes(prep.protBy) ? prep.protBy : hasTxt(prep.ratio) ? 'ratio' : 'vol';
+function protAdded(){
+  const mode = protMode(), pos = x => hasTxt(x) && isFinite(+x) && +x > 0 ? +x : null, g = x => String(+x.toPrecision(4));
+  if (mode === 'ratio') return {mode, ratio: hasTxt(prep.ratio) ? protRatioTxt(prep.ratio) : ''};
+  if (mode === 'amt') { const a = pos(prep.protAmt); return {mode, amt: a ? `${a} ${prep.protAmtU || 'µg'}` : ''}; }
+  const vn = pos(prep.protVol), cn = pos(prep.protConc), vu = prep.protVolU || 'µL', cu = prep.protConcU || 'mg/mL'; let tot = '';
+  /* mg/mL × µL = µg, µM × µL = pmol, U/µL × µL = U */
+  if (vn && cn) { const q = (vu === 'mL' ? vn*1000 : vn)*cn; tot = cu === 'mg/mL' ? (q >= 1000 ? `${g(q/1000)} mg` : `${g(q)} µg`) : cu === 'µM' ? `${g(q/1000)} nmol` : `${g(cu === 'U/mL' ? q/1000 : q)} U`; }
+  return {mode, vol: vn ? `${vn} ${vu}` : '', conc: cn ? `${cn} ${cu}` : '', tot}; }
+/* the amount for the figure line */
+function protAddedTxt(){ const d = protAdded(); return d.ratio || d.amt || (d.vol ? `${d.vol}${d.conc ? ` at ${d.conc} (${d.tot})` : ''}` : d.conc ? `${d.conc} stock` : ''); }
+/* the protease and its amount for the methods sentence */
+function protMethods(pr){ const d = protAdded(); if (d.mode === 'ratio') return pr ? `${pr}${d.ratio ? ` at ${d.ratio}` : ''}` : '';
+  const nm = pr || 'protease'; return d.amt ? `${d.amt} of ${nm}` : d.vol ? `${d.vol} of ${d.conc ? `${d.conc} ` : ''}${nm}${d.tot ? ` (${d.tot})` : ''}` : d.conc ? `${nm} from a ${d.conc} stock` : pr; }
 function prepLines(k){
   const p = prep, v = x => String(p[x] == null ? '' : p[x]).trim(), out = [];
   if (k === 'transform') { const pl = v('trPlasmid') || v('name') || (p.gb && p.gb.name) || ''; if (pl) out.push(pl);
@@ -7244,8 +7271,8 @@ function prepLines(k){
     const q = exprQuant(); if (q.level) out.push({t: `Tagged protein ≈${fmt(q.level.pct, 0)}% of total protein in lane ${q.level.lane}`, gap: true});
     if (q.sol) out.push({t: `≈${fmt(q.sol.pct, 0)}% soluble (${q.sol.s} vs ${q.sol.p})`, gap: !q.level});
     const lg = q.legend.filter(x => x[1] !== 'marker'); if (lg.length) out.push({t: lg.map(x => `${x[0]}\u00a0${x[1]}`).join(', ') + (q.sol ? '. S and P from equal culture volumes' : ''), c: '#555555'}); }
-  else if (k === 'cleave') { const pr = cleaveProtease(), ra = v('ratio');
-    if (pr || ra) out.push([pr, ra ? protRatioTxt(ra) : ''].filter(Boolean).join(', '));
+  else if (k === 'cleave') { const pr = cleaveProtease(), ra = protAddedTxt();
+    if (pr || ra) out.push([pr, ra].filter(Boolean).join(', '));
     const bf = v('dialBuffer'); if (bf) out.push(`Dialyzed into ${bf}`);
     const tt = [hasTxt(p.clvTemp) ? `${v('clvTemp')}${/^\-?\d+(\.\d+)?$/.test(v('clvTemp')) ? ' °C' : ''}` : '', hasTxt(p.clvTime) ? `${v('clvTime')}${/^\d+(\.\d+)?$/.test(v('clvTime')) ? ' h' : ''}` : ''].filter(Boolean).join(', '); if (tt) out.push(tt);
     const nCh = parseInt(v('dialChanges'), 10), dv = [numOr(p.dialVol, 0) > 0 ? (nCh >= 0 ? `${nCh + 1} × ${fmtAuto(+p.dialVol)} L buffer` : `${fmtAuto(+p.dialVol)} L buffer`) : hasTxt(p.dialChanges) ? `${v('dialChanges')} buffer change${nCh === 1 ? '' : 's'}` : '', hasTxt(p.mwco) ? `${v('mwco')}${/^\d+(\.\d+)?$/.test(v('mwco')) ? ' kDa' : ''} MWCO` : ''].filter(Boolean).join(', '); if (dv) out.push(dv);
@@ -7820,8 +7847,8 @@ function methodsText(){
   const brTxt = r => { const f = wfFromOf(r), q = f && wfFigListRaw().find(x => x.id === f); return q ? ` (from ${stepTitle(q)})` : ''; };
   wf.forEach((r, i) => { const ttl = stepTitle(r), Lt = letterOf(r);
     if (r.prep === 'manual') { P.push(manSentence(r, Lt, wf) + brTxt(r)); return; }
-    if (r.prep === 'cleave') { const pr = cleaveProtease(), ra = v(prep.ratio), bf = v(prep.dialBuffer), T = v(prep.clvTemp), h = v(prep.clvTime), mw = v(prep.mwco);
-      P.push(`Tag removal${Lt ? ` (panel ${Lt})` : ''}: the pool was ${bf ? `dialyzed${mw ? ` (${unitIf(mw, 'kDa')} MWCO)` : ''} against ${bf}` : 'dialyzed'}${pr ? ` with ${pr}${ra ? ` at ${protRatioTxt(ra)}` : ''}` : ''}${T ? ` at ${deg(T)}` : ''}${h ? (/^(overnight|o\/n)$/i.test(h) ? ' overnight' : ` for ${hrs(h)}`) : ''}.`); return; }
+    if (r.prep === 'cleave') { const pr = protMethods(cleaveProtease()), bf = v(prep.dialBuffer), T = v(prep.clvTemp), h = v(prep.clvTime), mw = v(prep.mwco);
+      P.push(`Tag removal${Lt ? ` (panel ${Lt})` : ''}: the pool was ${bf ? `dialyzed${mw ? ` (${unitIf(mw, 'kDa')} MWCO)` : ''} against ${bf}` : 'dialyzed'}${pr ? ` with ${pr}` : ''}${T ? ` at ${deg(T)}` : ''}${h ? (/^(overnight|o\/n)$/i.test(h) ? ' overnight' : ` for ${hrs(h)}`) : ''}.`); return; }
     const k = steps.indexOf(r) + 1, c = runCond(r), sec = isSec(r), first = !wf.slice(0, wf.indexOf(r)).some(x => !x.prep || x.prep === 'manual'), cap = poolCaption(r), ft = /flow/i.test(cap);
     const src = c.mLoad ? c.mLoad : first && prep.on && LYS_KEYS.some(q => hasTxt(prep[q])) ? 'the clarified lysate' : first ? 'the sample' : 'the pool';
     /* a column name read from the file name is marked for checking; one typed by hand or logged by UNICORN is not */
@@ -10851,6 +10878,9 @@ function renderPrep(){
     if (box._h !== h) { box._h = h; box.innerHTML = h; }
     box.querySelectorAll('[data-clone]').forEach(row => { const c = L.find(x => x.id === row.dataset.clone); if (!c) return; row.querySelectorAll('input[type=text]').forEach(el => { if (el !== document.activeElement && el.value !== c[el.dataset.cl]) el.value = c[el.dataset.cl]; }); });
     box.querySelectorAll('input[type=radio]').forEach(el => { el.checked = el.dataset.cl === 'none' ? !sid : el.closest('[data-clone]').dataset.clone === sid; }); }
+  { const d = protAdded(), sel = $('#pr-protBy'), tot = $('#prProtTot'); if (sel !== document.activeElement) sel.value = d.mode;
+    pn.querySelectorAll('[data-protby]').forEach(el => { el.hidden = el.dataset.protby !== d.mode; });
+    tot.hidden = !d.tot; tot.textContent = d.tot ? `${d.tot} of protease added` : ''; }
   $('#prSeqOnly').hidden = !!prep.gb; $('#prIndAmt').hidden = prep.indKind === 'auto';
   { const sel = $('#pr-cleaveAfter'), wf = runs.filter(r => r.inWf), cid = cleaveRunId(), h = wf.map((r, k) => `<option value="${esc(r.id)}"${r.id === cid ? ' selected' : ''}>${k + 1}. ${esc(stepTitle(r))}</option>`).join('') || '<option value="">No runs yet</option>';
     if (sel._h !== h) { sel._h = h; sel.innerHTML = h; } if (sel !== document.activeElement) sel.value = cid; $('#pr-protease').placeholder = !String(prep.protease || '').trim() && cleaveProtease() ? `${cleaveProtease()} (construct)` : 'e.g. Ulp1'; } $('#gbClear').hidden = !prep.gb; $('#gbPick').textContent = prep.gb ? 'Load another GenBank file' : 'Load GenBank file';
@@ -10889,6 +10919,8 @@ function onPrepInput(e){ const el = e.target, k = el.dataset.prep; if (!k) retur
   if (k === 'derivedConstructIds') prep[k] = el.value.split(',').map(s => s.trim()).filter(Boolean);
   else if (k === 'parentConstructId') prep[k] = el.value.trim() || null;
   else prep[k] = el.type === 'checkbox' ? el.checked : el.value;
+  /* a ratio being cleared stays on screen */
+  if (k === 'ratio') prep.protBy = 'ratio';
   prep.cDetails = prep.cDetails || { digest: {}, overlap: {}, recomb: {} };
   if (k === 'cEnz') { prep.cDetails.digest = prep.cDetails.digest || {}; prep.cDetails.digest.enzymes = el.value; }
   else if (k === 'cOverlap') { prep.cDetails.overlap = prep.cDetails.overlap || {}; prep.cDetails.overlap.overlapBp = el.value; }
@@ -12585,6 +12617,8 @@ const assayProtoOpen = new Set(), assayBlankOpen = new Set();
 let activeAssayId = '';
 /* two-sided 95% Student t critical value for df degrees of freedom (exact table to 30, then 1.96 + 2.5/df) */
 function tCrit95(df){ const T = [0, 12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.160, 2.145, 2.131, 2.120, 2.110, 2.101, 2.093, 2.086, 2.080, 2.074, 2.069, 2.064, 2.060, 2.056, 2.052, 2.048, 2.045, 2.042]; return !(df >= 1) ? null : df <= 30 ? T[Math.floor(df)] : 1.96 + 2.5/df; }
+/* a rate or its SD below 0.1 keeps three significant figures: two decimals show typical ΔA/min rates (0.001–0.05) as 0.00 (#2247). Display only */
+const assayRateTxt = v => v != null && isFinite(v) && v !== 0 && Math.abs(v) < 0.1 ? String(+(+v).toPrecision(3)) : fmt(v, 2);
 function fitSummaryHtml(f, a, fits){
   if (fits) return fits.map(s => `<div class="af-series"><b>${esc(s.name)}</b> ${s.fit ? fitSummaryHtml(s.fit, a) : `<div class="assay-fit ${s.why ? 'warnc' : 'muted'}">${esc(s.why || 'Insufficient points for fit')}</div>`}</div>`).join('');
   if (!f) { const why = a && assayFitWhy.get(a); return why ? `<div class="assay-fit"><span class="af-warn warnc">${esc(why)}</span></div>` : `<div class="assay-fit muted">Insufficient points for fit</div>`; }
@@ -12608,8 +12642,8 @@ function updateAssayLive(card, a){
     c.entries.forEach(({rate: r}, i) => {
       const tr = card.querySelector(`tr[data-entry-idx="${i}"]`); if (!tr) return;
       const vEl = tr.querySelector('.ar-val'), sEl = tr.querySelector('.ar-sd');
-      if (vEl) vEl.textContent = r ? (r.uPerMl != null ? `${fmt(r.uPerMl, 2)} U/mL` : `${fmt(r.rate, 2)} ${r.rawUnit}`) : 'n.d.';
-      if (sEl) sEl.textContent = r && (r.sdUPerMl ?? r.sdRate) != null ? fmt(r.sdUPerMl ?? r.sdRate, 2) : '';
+      if (vEl) vEl.textContent = r ? (r.uPerMl != null ? `${assayRateTxt(r.uPerMl)} U/mL` : `${assayRateTxt(r.rate)} ${r.rawUnit}`) : 'n.d.';
+      if (sEl) sEl.textContent = r && (r.sdUPerMl ?? r.sdRate) != null ? assayRateTxt(r.sdUPerMl ?? r.sdRate) : '';
     });
     return;
   }
@@ -12623,8 +12657,8 @@ function updateAssayLive(card, a){
         tr.classList.toggle('warnc', !!(linkedRun && Array.isArray(linkedRun.fracs) && linkedRun.fracs.length && !fm.matched));
       }
       const vEl = tr.querySelector('.ar-val'), sEl = tr.querySelector('.ar-sd');
-      if (vEl) vEl.textContent = r ? (r.uPerMl != null ? `${fmt(r.uPerMl, 2)} U/mL` : `${fmt(r.rate, 2)} ${r.rawUnit}`) : 'n.d.';
-      if (sEl) sEl.textContent = r && (r.sdUPerMl ?? r.sdRate) != null ? fmt(r.sdUPerMl ?? r.sdRate, 2) : '';
+      if (vEl) vEl.textContent = r ? (r.uPerMl != null ? `${assayRateTxt(r.uPerMl)} U/mL` : `${assayRateTxt(r.rate)} ${r.rawUnit}`) : 'n.d.';
+      if (sEl) sEl.textContent = r && (r.sdUPerMl ?? r.sdRate) != null ? assayRateTxt(r.sdUPerMl ?? r.sdRate) : '';
     });
     return;
   }
@@ -12702,18 +12736,18 @@ function renderAssays(){
         `<label class="f" title="Enzyme concentration in the assay (in the well or cuvette), not in the stock added">[E] in assay (µM)<input type="number" step="any" min="0" data-af="enzConc_uM" value="${esc(fCfg.enzConc_uM ?? '')}"></label><label class="f">Sites<input type="number" step="any" min="1" data-af="activeSitesPerMol" value="${esc(fCfg.activeSitesPerMol ?? 1)}"></label>` +
         `<label class="f">Weight<select data-af="weight"><option value="none"${fCfg.weight !== 'sd' ? ' selected' : ''}>Unweighted</option><option value="sd"${fCfg.weight === 'sd' ? ' selected' : ''}>1/SD²</option></select></label></div>`;
       const tbl = `<div class="tablewrap"><table class="assay-tbl"><tr><th>[S] (${esc(concUnitTxt(assayConcUnit(a)))})</th><th>Replicates</th><th>Unit</th><th>DF</th><th>Series</th><th>Rate</th><th>SD</th><th></th></tr>` +
-        c.entries.map(({entry: e, rate: r}, ei) => `<tr data-entry-idx="${ei}"><td><input type="number" step="any" min="0" data-ek="conc" value="${esc(e.conc ?? '')}" aria-label="Substrate concentration"></td><td><input type="text" data-ek="rawVals" value="${esc(rawStr(e.rawVals))}" aria-label="Replicates"></td><td><input type="text" data-ek="rawUnit" value="${esc(e.rawUnit || 'dA/min')}" aria-label="Raw unit"></td><td><input type="number" step="any" min="0" data-ek="dil" value="${esc(e.dil ?? 1)}" aria-label="Dilution"></td><td><input type="text" data-ek="series" value="${esc(e.series || '')}" aria-label="Series"></td><td class="ar-val">${r ? (r.uPerMl != null ? `${fmt(r.uPerMl, 2)} U/mL` : `${fmt(r.rate, 2)} ${esc(r.rawUnit)}`) : 'n.d.'}</td><td class="ar-sd">${r && (r.sdUPerMl ?? r.sdRate) != null ? fmt(r.sdUPerMl ?? r.sdRate, 2) : ''}</td><td><button type="button" class="xbtn" data-entry-del="${ei}" aria-label="Remove row">×</button></td></tr>`).join('') + `</table></div>`;
+        c.entries.map(({entry: e, rate: r}, ei) => `<tr data-entry-idx="${ei}"><td><input type="number" step="any" min="0" data-ek="conc" value="${esc(e.conc ?? '')}" aria-label="Substrate concentration"></td><td><input type="text" data-ek="rawVals" value="${esc(rawStr(e.rawVals))}" aria-label="Replicates"></td><td><input type="text" data-ek="rawUnit" value="${esc(e.rawUnit || 'dA/min')}" aria-label="Raw unit"></td><td><input type="number" step="any" min="0" data-ek="dil" value="${esc(e.dil ?? 1)}" aria-label="Dilution"></td><td><input type="text" data-ek="series" value="${esc(e.series || '')}" aria-label="Series"></td><td class="ar-val">${r ? (r.uPerMl != null ? `${assayRateTxt(r.uPerMl)} U/mL` : `${assayRateTxt(r.rate)} ${esc(r.rawUnit)}`) : 'n.d.'}</td><td class="ar-sd">${r && (r.sdUPerMl ?? r.sdRate) != null ? assayRateTxt(r.sdUPerMl ?? r.sdRate) : ''}</td><td><button type="button" class="xbtn" data-entry-del="${ei}" aria-label="Remove row">×</button></td></tr>`).join('') + `</table></div>`;
       return `<div class="assay-card" data-assay-id="${esc(a.id)}" data-assay-mode="kinetics">${headHtml}${dispHtml}${protoHtml}${blanksHtml}${fitCtrl}<div class="assay-fit-wrap">${fitSummaryHtml(c.fit, a, c.fits)}</div>${tbl}<div class="btns"><button type="button" class="btn mini quiet" data-entry-add="${esc(a.id)}">+ Add row</button></div></div>`;
     }
     if (c.mode === 'fractions') {
       const tbl = `<div class="tablewrap"><table class="assay-tbl"><tr><th>Fraction</th><th>Replicates</th><th>DF</th><th>Vol (mL)</th><th>Rate</th><th>SD</th><th></th></tr>` +
         c.entries.map(({entry: e, rate: r}, ei) => { const fm = assayFracMatch(linkedRun, e), bad = !!(linkedRun && Array.isArray(linkedRun.fracs) && linkedRun.fracs.length && !fm.matched);
-          return `<tr data-entry-idx="${ei}" data-entry-label="${esc(e.fracLabel ?? '')}"${bad ? ' class="warnc" title="Fraction label does not match run fractions"' : ''}><td><input type="text" data-ek="fracLabel" value="${esc(e.fracLabel ?? '')}" aria-label="Fraction label"></td><td><input type="text" data-ek="rawVals" value="${esc(rawStr(e.rawVals))}" aria-label="Replicates"></td><td><input type="number" step="any" min="0" data-ek="dil" value="${esc(e.dil ?? 1)}" aria-label="Dilution"></td><td><input type="number" step="any" min="0" data-ek="volMl" value="${esc(e.volMl ?? '')}" aria-label="Volume mL"></td><td class="ar-val">${r ? (r.uPerMl != null ? `${fmt(r.uPerMl, 2)} U/mL` : `${fmt(r.rate, 2)} ${esc(r.rawUnit)}`) : 'n.d.'}</td><td class="ar-sd">${r && (r.sdUPerMl ?? r.sdRate) != null ? fmt(r.sdUPerMl ?? r.sdRate, 2) : ''}</td><td><button type="button" class="xbtn" data-entry-del="${ei}" aria-label="Remove row">×</button></td></tr>`; }).join('') + `</table></div>`;
+          return `<tr data-entry-idx="${ei}" data-entry-label="${esc(e.fracLabel ?? '')}"${bad ? ' class="warnc" title="Fraction label does not match run fractions"' : ''}><td><input type="text" data-ek="fracLabel" value="${esc(e.fracLabel ?? '')}" aria-label="Fraction label"></td><td><input type="text" data-ek="rawVals" value="${esc(rawStr(e.rawVals))}" aria-label="Replicates"></td><td><input type="number" step="any" min="0" data-ek="dil" value="${esc(e.dil ?? 1)}" aria-label="Dilution"></td><td><input type="number" step="any" min="0" data-ek="volMl" value="${esc(e.volMl ?? '')}" aria-label="Volume mL"></td><td class="ar-val">${r ? (r.uPerMl != null ? `${assayRateTxt(r.uPerMl)} U/mL` : `${assayRateTxt(r.rate)} ${esc(r.rawUnit)}`) : 'n.d.'}</td><td class="ar-sd">${r && (r.sdUPerMl ?? r.sdRate) != null ? assayRateTxt(r.sdUPerMl ?? r.sdRate) : ''}</td><td><button type="button" class="xbtn" data-entry-del="${ei}" aria-label="Remove row">×</button></td></tr>`; }).join('') + `</table></div>`;
       return `<div class="assay-card" data-assay-id="${esc(a.id)}" data-assay-mode="fractions">${headHtml}${dispHtml}${protoHtml}${blanksHtml}${tbl}<div class="btns"><button type="button" class="btn mini quiet" data-entry-add="${esc(a.id)}">+ Add fraction</button></div></div>`;
     }
     if (c.mode === 'profile') {
       const tbl = `<div class="tablewrap"><table class="assay-tbl"><tr><th>Group</th><th>Condition</th><th>Replicates</th><th>Rate</th><th>SD</th><th></th></tr>` +
-        c.entries.map(({entry: e, rate: r}, ei) => `<tr data-entry-idx="${ei}" data-entry-label="${esc(e.xLabel ?? '')}"><td><select data-ek="group"><option value="pH"${e.group === 'pH' ? ' selected' : ''}>pH</option><option value="temp"${e.group === 'temp' ? ' selected' : ''}>Temp</option><option value="substrate"${e.group === 'substrate' ? ' selected' : ''}>Substrate</option><option value="additive"${e.group === 'additive' ? ' selected' : ''}>Additive</option></select></td><td><input type="text" data-ek="xLabel" value="${esc(e.xLabel ?? '')}" aria-label="Condition"></td><td><input type="text" data-ek="rawVals" value="${esc(rawStr(e.rawVals))}" aria-label="Replicates"></td><td class="ar-val">${r ? (r.uPerMl != null ? `${fmt(r.uPerMl, 2)} U/mL` : `${fmt(r.rate, 2)} ${esc(r.rawUnit)}`) : 'n.d.'}</td><td class="ar-sd">${r && (r.sdUPerMl ?? r.sdRate) != null ? fmt(r.sdUPerMl ?? r.sdRate, 2) : ''}</td><td><button type="button" class="xbtn" data-entry-del="${ei}" aria-label="Remove row">×</button></td></tr>`).join('') + `</table></div>`;
+        c.entries.map(({entry: e, rate: r}, ei) => `<tr data-entry-idx="${ei}" data-entry-label="${esc(e.xLabel ?? '')}"><td><select data-ek="group"><option value="pH"${e.group === 'pH' ? ' selected' : ''}>pH</option><option value="temp"${e.group === 'temp' ? ' selected' : ''}>Temp</option><option value="substrate"${e.group === 'substrate' ? ' selected' : ''}>Substrate</option><option value="additive"${e.group === 'additive' ? ' selected' : ''}>Additive</option></select></td><td><input type="text" data-ek="xLabel" value="${esc(e.xLabel ?? '')}" aria-label="Condition"></td><td><input type="text" data-ek="rawVals" value="${esc(rawStr(e.rawVals))}" aria-label="Replicates"></td><td class="ar-val">${r ? (r.uPerMl != null ? `${assayRateTxt(r.uPerMl)} U/mL` : `${assayRateTxt(r.rate)} ${esc(r.rawUnit)}`) : 'n.d.'}</td><td class="ar-sd">${r && (r.sdUPerMl ?? r.sdRate) != null ? assayRateTxt(r.sdUPerMl ?? r.sdRate) : ''}</td><td><button type="button" class="xbtn" data-entry-del="${ei}" aria-label="Remove row">×</button></td></tr>`).join('') + `</table></div>`;
       return `<div class="assay-card" data-assay-id="${esc(a.id)}" data-assay-mode="profile">${headHtml}${dispHtml}${protoHtml}${blanksHtml}${tbl}<div class="btns"><button type="button" class="btn mini quiet" data-entry-add="${esc(a.id)}">+ Add condition</button></div></div>`;
     }
     const rows = c.steps || [];
@@ -13264,7 +13298,7 @@ $('#sec-read').addEventListener('click', () => {
   const want = (c.stds || []).filter(q => !q.off && +q.kda > 0).sort((p, q) => q.kda - p.kda); if (want.length < 2) { toast('Enter at least two standards with their sizes first'); return; }
   let pk = [];
   if (id[0] === 't') { const t = traces.find(x => 't' + x.id === id); if (!t) return; if (!t.peaks.length) detectPeaks(t); const pr = processTrace(t); pk = t.peaks.map(q => { const i = peakApex(pr.xs, pr.ys, q.x); return {x: pr.xs[i], h: pr.ys[i]}; }); }
-  else { const r = runs.find(x => x.id === id); if (!r) return; if (!(r.integ || []).length) autoIntegrate(r); pk = integRows(r).map(q => ({x: q.apex, h: q.area})); }
+  else { const r = runs.find(x => x.id === id); if (!r) return; if (!(r.integ || []).length) autoIntegrate(r); pk = integRows(r).map(q => ({x: q.empApex ?? q.apex, h: q.area})); }
   pk = pk.filter(q => isFinite(q.x) && q.x >= numOr(c.v0, -Infinity) && q.x <= numOr(c.vt, Infinity));
   if (pk.length < 2) { toast('Could not find peaks in that run within V0 and Vt'); return; }
   const top = pk.slice().sort((p, q) => p.x - q.x).slice(0, want.length), notStd = id[0] !== 't' && !(runs.find(x => x.id === id) || {}).isStd;
@@ -16139,7 +16173,7 @@ const CL_KIND = {
       {n: 'Q5 + 3% DMSO, 25 µL', src: 'GC-rich template', set: {pol: 'Q5 High-Fidelity 2X Master Mix', tplAmt: '1 ng', primerConc: '0.5', vol: '25', additives: '3% DMSO'}}],
     from: ['primers', 'primer_prep', 'design', 'design_mut', 'design_hifi'], f: 'pol:Polymerase or master mix;tplAmt:Template amount;primerConc:Primer concentration:n:µM;vol:Reaction volume:n:µL;template:Template identity;fPrimer:Forward primer;rPrimer:Reverse primer;reps:Number of replicates:n;additives:Additives;pos:Positive control;ntc:No-template control;expSize:Expected amplicon size:n:bp'},
   cycler: {t: 'Thermocycler program', what: 'Denaturation, annealing temperature, extension time and cycle count.',
-    q: [{n: 'Q5 standard, 30 cycles, 65 °C', src: 'NEB Q5 cycling', set: {initDen: '98 °C, 30 s', cycles: '30', den: '98 °C, 10 s', anneal: '65', annealT: '20 s', ext: '72 °C, 30 s/kb', finalExt: '72 °C, 2 min', hold: '4 °C'}},
+    q: [{n: 'Q5 standard, 30 cycles, 68 °C', src: 'NEB Q5 cycling', set: {initDen: '98 °C, 30 s', cycles: '30', den: '98 °C, 10 s', anneal: '68', annealT: '20 s', ext: '72 °C, 30 s/kb', finalExt: '72 °C, 2 min', hold: '4 °C'}},
       {n: 'Q5, 25 cycles, 62 °C', src: 'NEB Q5 cycling', set: {initDen: '98 °C, 30 s', cycles: '25', den: '98 °C, 10 s', anneal: '62', annealT: '20 s', ext: '72 °C, 30 s/kb', finalExt: '72 °C, 2 min', hold: '4 °C'}}],
     from: ['pcr_setup'], f: 'initDen:Initial denaturation (temperature and time);cycles:Cycle count:n;den:Denaturation (temperature and time);anneal:Annealing temperature:n:°C;annealT:Annealing time;ext:Extension (temperature and time);finalExt:Final extension;hold:Hold temperature'},
   gradient: {t: 'Gradient PCR', what: 'Annealing temperature range across wells, cycle count and extension.',
@@ -17739,6 +17773,7 @@ const STEP_WHAT = {construct: 'Paste the protein sequence, or load the plasmid\'
   final: 'Concentration, volume, storage and quality checks.',
   figure: 'The workflow figure, summary table and methods text.'};
 let tlHtml = '';
+const stepsPick = $('#stepsPick');
 /* Folding the cloning stages (#1436). Folded, the Cloning group shows its workflow row, the stage being worked on, the next
    stage not yet done, any stage with a flag, and one row standing for the finished and skipped ones. clAll shows every stage.
    Both are view state for this visit only: nothing is saved, and the step list (stepList) itself is never changed. */
@@ -17762,13 +17797,16 @@ function pushMan(kind){ const L = wfList(), last = L[L.length - 1], id = nextUid
 function addMan(kind){ selectStep('man:' + pushMan(kind)); }
 function renderSteps(){
   if (!PROJ) return; const L = stepList(), key = curStep, fp = clFoldPlan(L, key), act = L.filter(s => !s.add), sp = $('#stepsProg');
-  document.querySelectorAll('#stepsPick [data-pickstep]').forEach(b => { b.checked = !skipped(b.dataset.pickstep); });
+  const nSkip = SKIPPABLE.filter(skipped).length, pkOpen = !stepsPick.hidden;
+  stepsPick.querySelectorAll('[data-pickstep]').forEach(b => { const off = skipped(b.dataset.pickstep); b.checked = !off; b.parentElement.querySelector('.sp-st').textContent = off ? 'Skipped' : 'Included'; });
   if (sp) sp.textContent = `${act.filter(s => s.done && !s.warn).length} of ${act.length} steps done`;
   const fold = s => !fp ? '' : s.k === 'clone:setup' && !clAll && fp.done ? `<li class="tl-fold"><button type="button" data-cldone="1" aria-expanded="${clDoneOpen}">${clDoneOpen ? 'Hide' : 'Show'} ${fp.done} done</button></li>`
     : s.k === fp.last ? `<li class="tl-fold"><button type="button" data-clall="${clAll ? 0 : 1}">${clAll ? 'Fold stages' : `Show all stages (${fp.all})`}</button></li>` : '';
-  const h = L.map(s => fp && fp.hide.has(s.k) ? fold(s) : (s.g ? `<li class="tl-head"><p class="tl-h"><span>${esc(s.g)}</span>${s.g === 'Upstream' || s.g === 'Cloning' ? `<button type="button" class="tl-stage-add" data-addstage="1" title="Add a biological stage" aria-label="Add a biological stage">+</button>` : ''}</p></li>` : '') + (s.add ? `<li class="tl-addrow">${addRowHtml()}</li>` : `<li class="${s.done ? 'done' : ''}${s.warn ? ' warn' : ''}${s.sub ? ' sub' : ''}${s.k === key ? ' cur' : ''}"><button type="button" class="tl-i" data-step="${esc(s.k)}"${s.k === key ? ' aria-current="step"' : ''}${s.gt || s.s ? ` title="${esc(s.gt || s.s)}"` : ''}>
+  const h = L.map(s => fp && fp.hide.has(s.k) ? fold(s) : (s.g ? `<li class="tl-head"><p class="tl-h"><span>${esc(s.g)}</span>${s.g === 'Upstream' ? `<button type="button" class="linkbtn steps-pick-btn" id="stepsPickBtn" aria-controls="stepsPick" aria-expanded="${pkOpen}" title="Choose which upstream steps are in the figure and methods">Choose steps${nSkip ? ` (${nSkip} skipped)` : ''}</button>` : ''}${s.g === 'Upstream' || s.g === 'Cloning' ? `<button type="button" class="tl-stage-add" data-addstage="1" title="Add a biological stage" aria-label="Add a biological stage">+</button>` : ''}</p>${s.g === 'Upstream' ? '<div data-pickslot></div>' : ''}</li>` : '') + (s.add ? `<li class="tl-addrow">${addRowHtml()}</li>` : `<li class="${s.done ? 'done' : ''}${s.warn ? ' warn' : ''}${s.sub ? ' sub' : ''}${s.skip ? ' skip' : ''}${s.k === key ? ' cur' : ''}"><button type="button" class="tl-i" data-step="${esc(s.k)}"${s.k === key ? ' aria-current="step"' : ''}${s.gt || s.s ? ` title="${esc(s.gt || s.s)}"` : ''}>
     <span class="mk" aria-hidden="true">${s.warn ? '!' : s.done ? '✓' : ''}</span><span class="tt">${esc(s.t)}</span><span class="td">${esc(stepMeta(s.k).date ? fmtWhen(new Date(stepMeta(s.k).date + 'T12:00').getTime()) : '')}</span><span class="ts">${esc(s.s || '')}</span>${s.gn ? `<span class="tg">${esc(s.gn)}</span>` : ''}</button></li>`) + fold(s)).join('');
-  if (h !== tlHtml) { tlHtml = h; $('#tl').innerHTML = h; }
+  /* the menu is one lasting element, put back under the Upstream heading after each redraw with its focus kept */
+  if (h !== tlHtml) { const a = document.activeElement, f = a && (stepsPick.contains(a) || a.id === 'stepsPickBtn') ? a : null; tlHtml = h; $('#tl').innerHTML = h;
+    const slot = $('#tl [data-pickslot]'); if (slot) slot.append(stepsPick); if (f) { const t = f.id === 'stepsPickBtn' ? $('#stepsPickBtn') : f; if (t) t.focus({preventScroll: true}); } }
   renderStepSheet(L);
 }
 function renderStepSheet(L){
@@ -17830,8 +17868,8 @@ const STD_NI_A = '50 mM Tris-HCl pH 8.0, 300 mM NaCl, 20 mM imidazole, 0.5 mM TC
 const STD_SEC = '20 mM HEPES pH 7.5, 150 mM NaCl, 0.5 mM TCEP';
 const LABQ = {
   transform: [
-    {n: 'Heat shock, BL21(DE3), kanamycin', set: {strain: 'BL21(DE3)', trMethod: 'heat shock (42 °C for 45 s, 2 min on ice, 350 µL SOC, 1 h at 37 °C)', trSel: '50 µg/mL kanamycin'}},
-    {n: 'Heat shock, BL21(DE3), carbenicillin', set: {strain: 'BL21(DE3)', trMethod: 'heat shock (42 °C for 45 s, 2 min on ice, 350 µL SOC, 1 h at 37 °C)', trSel: '100 µg/mL carbenicillin'}},
+    {n: 'Heat shock, BL21(DE3), kanamycin', set: {strain: 'BL21(DE3)', trMethod: 'heat shock (42 °C for 10 s, 5 min on ice, 950 µL SOC, 1 h at 37 °C)', trSel: '50 µg/mL kanamycin'}},
+    {n: 'Heat shock, BL21(DE3), carbenicillin', set: {strain: 'BL21(DE3)', trMethod: 'heat shock (42 °C for 10 s, 5 min on ice, 950 µL SOC, 1 h at 37 °C)', trSel: '100 µg/mL carbenicillin'}},
     {n: 'From a glycerol stock', set: {strain: 'BL21(DE3)', trMethod: 'from a −80 °C glycerol stock'}}],
   expr: [
     {n: 'LB, 0.5 mM IPTG, 18 °C overnight', set: {strain: 'BL21(DE3)', medium: 'LB with kanamycin', cultureL: '2', indKind: 'IPTG', inducer: '0.5', od: '0.6 to 0.8', temp: '18', time: '16', exStarter: 'overnight LB starter culture (1:100 inoculation)', exHarvest: '4,000 × g, 20 min, 4 °C', exStore: 'flash-frozen at −80 °C'}},
@@ -17878,10 +17916,10 @@ function quickTarget(kind){
   if (kind === 'btw') { prep.btw = prep.btw || {}; return prep.btw[id] || (prep.btw[id] = {how: 'conc'}); }
   return ['construct', 'transform', 'expr', 'lysis', 'cleave', 'final'].includes(kind) ? prep : null; }
 const QUICK_KEYS = {construct: ['name', 'backbone', 'promoter', 'resist', 'cMethod', 'cEnz', 'cOverlap', 'cRecomb'], transform: ['strain', 'trMethod', 'trSel', 'trPlasmid', 'trStock'], expr: ['strain', 'medium', 'cultureL', 'indKind', 'inducer', 'od', 'temp', 'time', 'exStarter', 'exHarvest', 'exStore'], lysis: ['lysMethod', 'lysBuffer', 'lysAdd', 'lysSet', 'clarify'],
-  cleave: ['protease', 'ratio', 'dialBuffer', 'clvTemp', 'clvTime', 'mwco'], run: ['mCol', 'mCV', 'mFlow', 'mTemp', 'mBufA', 'mBufB', 'mPh', 'mWash', 'mGrad', 'mLoad', 'mFrac', 'mInst', 'mOther'],
+  cleave: ['protease', 'protBy', 'ratio', 'protVol', 'protVolU', 'protConc', 'protConcU', 'protAmt', 'protAmtU', 'dialBuffer', 'clvTemp', 'clvTime', 'mwco'], run: ['mCol', 'mCV', 'mFlow', 'mTemp', 'mBufA', 'mBufB', 'mPh', 'mWash', 'mGrad', 'mLoad', 'mFrac', 'mInst', 'mOther'],
   man: ['kind', 'name', 'resin', 'buffer', 'wash', 'elution', 'note'], btw: ['how', 'device', 'mwco', 'note'], final: ['finBuffer', 'store', 'qcPurity']};
 const QUICK_LABEL = {strain: 'Strain', trMethod: 'Method', trSel: 'Selection', trPlasmid: 'Plasmid', trStock: 'Stock', medium: 'Medium', cultureL: 'Volume', indKind: 'Induction', inducer: 'Inducer', od: 'OD600', temp: 'Temp', time: 'Time', exStarter: 'Starter', exHarvest: 'Harvest', exStore: 'Storage',
-  lysMethod: 'Method', lysBuffer: 'Lysis buffer', lysAdd: 'Additives', lysSet: 'Settings', clarify: 'Clarification', protease: 'Protease', ratio: 'Ratio', dialBuffer: 'Buffer', clvTemp: 'Temp', clvTime: 'Time', mwco: 'MWCO',
+  lysMethod: 'Method', lysBuffer: 'Lysis buffer', lysAdd: 'Additives', lysSet: 'Settings', clarify: 'Clarification', protease: 'Protease', protBy: 'Protease added as', ratio: 'Ratio', protVol: 'Protease volume', protConc: 'Protease stock', protAmt: 'Protease amount', dialBuffer: 'Buffer', clvTemp: 'Temp', clvTime: 'Time', mwco: 'MWCO',
   mCol: 'Column', mCV: 'CV', mFlow: 'Flow', mTemp: 'Temp', mBufA: 'Buffer A', mBufB: 'Buffer B', mPh: 'pH', mWash: 'Wash', mGrad: 'Elution', mLoad: 'Sample load', mFrac: 'Fraction size', mInst: 'Instrument', mOther: 'Notes',
   kind: 'Step type', name: 'Step name', resin: 'Resin/device', buffer: 'Buffer', wash: 'Wash', elution: 'Conditions', note: 'Notes', how: 'Action', device: 'Device', finBuffer: 'Final buffer', store: 'Storage', qcPurity: 'Purity'};
 function quickTip(q, cs){
@@ -17910,6 +17948,9 @@ function renderQuick(kind){
   if (el._h !== h || el._sec !== sec) { el._h = h; el._sec = sec; el._list = list; el.innerHTML = h; } el.hidden = false; }
 function applyQuick(kind, q){
   const tgt = quickTarget(kind); if (!tgt) return; const prev = {}; let kept = '';
+  /* a cleavage preset that gives an amount also picks the way it is entered, and resets the units it leaves at their defaults */
+  if (kind === 'cleave') { const s = q.set, by = s.protBy || (hasTxt(s.ratio) ? 'ratio' : hasTxt(s.protVol) || hasTxt(s.protConc) ? 'vol' : hasTxt(s.protAmt) ? 'amt' : '');
+    if (by) q = Object.assign({}, q, {set: Object.assign({protBy: by}, by === 'vol' ? {protVolU: '', protConcU: ''} : by === 'amt' ? {protAmtU: ''} : {}, s)}); }
   const auto = kind === 'run' ? (runCond(tgt).auto || {}) : {};
   Object.keys(q.set).forEach(k => { if (kind === 'run' && k === 'mCol' && auto.mCol && !String(tgt.mCol || '').trim() && auto.mCol.toLowerCase().split(/\s+/)[0] !== q.set.mCol.toLowerCase().split(/\s+/)[0]) { kept = auto.mCol; return; }
     prev[k] = tgt[k] === undefined ? '' : tgt[k]; tgt[k] = q.set[k]; });
@@ -17949,13 +17990,10 @@ function moveStep(k, d){ const kind = k.split(':')[0], id = k.slice(4);
     /* take the step out, hand its followers on, then put it one place up or down */
     relinkAfter(id); const keep = prep.manual; prep.manual = keep.filter(x => x !== m); const Lx = wfList(); prep.manual = keep;
     const ni = Math.max(0, Math.min(Lx.length, i + d)); m.after = ni > 0 ? Lx[ni - 1].id : ''; if (!m.after) prep.manual = [m].concat(prep.manual.filter(x => x !== m)); render(); } }
-/* skip or include an upstream step: the step sheet's button and Steps in this project (#2129) both come here */
+/* skip or include an upstream step: the step sheet's button and Choose steps (#2129) both come here */
 function setSkip(k, on){ if (!SKIPPABLE.includes(k)) return; prep.skip = Object.assign({}, prep.skip, {[k]: !!on}); gels.forEach(g => { g._prepA = null; }); render(); }
-/* the button goes into the Steps heading here, after the collapsible sections have read the heading's text for their remembered state */
-{ const b = document.createElement('button'); b.type = 'button'; b.className = 'linkbtn steps-pick-btn'; b.id = 'stepsPickBtn'; b.textContent = 'Steps in this project'; b.setAttribute('aria-controls', 'stepsPick'); b.setAttribute('aria-expanded', 'false');
-  $('#stepsProg').after(b); b.addEventListener('keydown', e => e.stopPropagation());
-  b.addEventListener('click', e => { e.stopPropagation(); const pk = $('#stepsPick'); pk.hidden = !pk.hidden; b.setAttribute('aria-expanded', String(!pk.hidden)); }); }
-$('#stepsPick').addEventListener('change', e => { const b = e.target.closest('[data-pickstep]'); if (b) setSkip(b.dataset.pickstep, !b.checked); });
+function showStepsPick(on){ stepsPick.hidden = !on; renderSteps(); const b = $('#stepsPickBtn'); if (b) b.focus({preventScroll: true}); }
+stepsPick.addEventListener('change', e => { const b = e.target.closest('[data-pickstep]'); if (b) setSkip(b.dataset.pickstep, !b.checked); });
 $('#ssActs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; const k = curStep;
   if (b.dataset.move) { moveStep(k, +b.dataset.move); return; }
   if (b.dataset.skip) { setSkip(k, !skipped(k)); return; }
@@ -17984,6 +18022,7 @@ $('#ssGels').addEventListener('click', e => { const b = e.target.closest('button
   if (b.dataset.gelfor) { gelTarget = b.dataset.gelfor; $('#gelFile').click(); } });
 $('#tl').addEventListener('click', e => { const fo = e.target.closest('[data-cldone], [data-clall]');
   if (fo) { if (fo.dataset.cldone) clDoneOpen = !clDoneOpen; else { clAll = fo.dataset.clall === '1'; clDoneOpen = false; } tlHtml = ''; renderSteps(); return; }
+  if (e.target.closest('#stepsPickBtn, #stepsPickDone')) { showStepsPick(stepsPick.hidden); return; }
   const stg = e.target.closest('[data-addstage]');
   if (stg) { if (!prep.includeCloning) setCloning(true); else selectStep('clone:setup');
     const sel = document.querySelector('[data-cadd]'); if (sel) { sel.scrollIntoView({behavior: smooth(), block: 'center'}); setTimeout(() => sel.focus(), 50); } return; }
