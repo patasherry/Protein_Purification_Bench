@@ -11,7 +11,7 @@ const {open, H, suite, src} = require('../lib/harness');
     const runs = (await h.timeline()).filter(x => /^run:/.test(x.k));
     await h.step(runs[0].k); await h.wait(300); await p.click('#tl [data-addmenu]'); await p.click('#tl [data-addstep=cleave]'); await h.wait(450);
     await p.locator('#pr-cleaveAfter').selectOption(runs[0].k.replace(/^run:/, '')); await p.locator('#pr-cleaveAfter').dispatchEvent('change');
-    await put('#pr-protease', 'Thrombin'); await put('#pr-ratio', '1 U per mg');
+    await put('#pr-protease', 'Thrombin'); if (await p.locator('#pr-protBy').count()) await p.locator('#pr-protBy').selectOption('ratio'); await put('#pr-ratio', '1 U per mg');
     const m1 = await methods(), s1 = (m1.match(/[^.]*Thrombin[^.]*\./) || [''])[0];
     T.check('ratio.unit-as-typed', /Thrombin at 1 U per mg\b/.test(m1) && !/1:1 U per mg/.test(m1) && !/U per mg \(w\/w\)/.test(m1), s1);
     const cl = (await h.timeline()).find(x => /cleave/.test(x.k)); if (cl) { await h.step(cl.k); await h.wait(300); }
