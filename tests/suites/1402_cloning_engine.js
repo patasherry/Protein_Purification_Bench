@@ -719,5 +719,46 @@ const {open, H, suite, fs, path, DATA} = require('../lib/harness');
     } finally { await close(); }
   });
 
+  // #2002: cloning quick-fill chips fill experimental conditions only, never experimental outcomes
+  await T.t('quick-fill-no-outcomes', async () => {
+    const {p, errs, close} = await open(), h = H(p);
+    try {
+      p.setDefaultTimeout(15000);
+      await h.newProject('Quick fill outcomes check', 'cloning');
+      await cl(p).locator('[data-cl=tpl][data-v=pcr]').click(); await h.wait(400);
+      const outcomeSet = new Set(['Present', 'Absent', 'Single band', 'Multiple bands', 'Positive', 'Negative', 'Inconclusive', 'Sequence verified', 'Failed verification']);
+      const badOutcomes = [];
+      for (const stage of ['PCR product analysis', 'Colony screening', 'Sequence verification']) {
+        await go(h, stage);
+        const nChips = await p.locator('#ssQuick .qchip:not(.mine)').count();
+        for (let i = 0; i < nChips; i++) {
+          const chip = p.locator('#ssQuick .qchip:not(.mine)').nth(i);
+          const cname = (await chip.innerText()).trim();
+          await chip.click(); await h.wait(200);
+          const filled = await p.evaluate(() => [...document.querySelectorAll('#clonePanel select[data-cf]')].map(s => ({
+            k: s.dataset.cf,
+            val: s.value,
+            opts: [...s.options].map(o => o.value).filter(Boolean)
+          })));
+          for (const f of filled) {
+            if (f.opts.some(o => outcomeSet.has(o)) && f.val !== '') badOutcomes.push(`${stage}/${cname}:${f.k}=${f.val}`);
+          }
+          if (stage === 'PCR product analysis') {
+            T.check(`no-outcomes/gel-${i}-conditions`, !!(await field(p, 'Agarose').inputValue()) && !!(await field(p, 'Ladder').inputValue()), cname);
+          } else if (stage === 'Colony screening') {
+            T.check(`no-outcomes/screen-${i}-conditions`, (await field(p, 'Screening method').inputValue()) === 'Colony PCR' && !/positive/i.test(cname), cname);
+          } else if (stage === 'Sequence verification' && i === 0) {
+            T.check(`no-outcomes/seq-${i}-conditions`, (await field(p, 'Sequencing provider').inputValue()) === 'Plasmidsaurus', cname);
+          }
+        }
+      }
+      await go(h, 'Selection of a sequence-verified clone');
+      const selectChips = await p.locator('#ssQuick .qchip:not(.mine)').count();
+      T.check('no-outcomes/select-chip-removed', selectChips === 0, `expected 0 chips on select, got ${selectChips}`);
+      T.check('no-outcomes/no-outcome-values-written', badOutcomes.length === 0, badOutcomes.join(' | '));
+      T.check('no-outcomes/no page errors', errs.length === 0, errs.join(' | '));
+    } finally { await close(); }
+  });
+
   T.done();
 })();
