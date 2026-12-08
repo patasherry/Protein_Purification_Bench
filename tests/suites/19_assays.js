@@ -1223,5 +1223,67 @@ async function txt(root, sel) {
     }
   });
 
+  // 10. Volume-weighted fraction-pool activity and U/mg-only baseline in summary (#2218)
+  await T.t('fraction-pool-volume-weighted-and-umg-baseline', async () => {
+    const {p, close, errs} = await open(), h = H(p);
+    try {
+      p.setDefaultTimeout(12000);
+      await p.locator('#projFile').setInputFiles({
+        name: 'frac_pool_weighted.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify({
+          app: 'Protein Purification Bench', version: 1, schemaVersion: 1, saved: new Date().toISOString(),
+          cur: 'workflow', opt: {},
+          prep: {on: true, name: 'Weighted Pool Test'},
+          runs: [{
+            id: 'r1', name: 'IMAC', inWf: true, color: '#0072b2',
+            uvs: [{name: 'UV 280', unit: 'mAU', xs: [0, 1, 2, 3, 4, 5, 6], ys: [0, 10, 50, 80, 40, 10, 0]}],
+            fracs: [{x: 1, label: 'F1'}, {x: 2, label: 'F2'}],
+            fracEnd: 5,
+            shade: 'F1-F2'
+          }],
+          traces: [], gels: [],
+          nanodrop: [{id: 'nd1', name: 'IMAC pool', conc: 2.0, a280: 2.0, unit: 'mg/mL', runId: 'r1', stage: 'pool'}],
+          assays: [
+            {
+              id: 'a_steps', name: 'Steps', mode: 'steps',
+              entries: [{id: 'e1', name: 'Lysate', stepRef: 'lysis', rawVals: [0.5], rawUnit: 'U/mg'}]
+            },
+            {
+              id: 'a_frac', name: 'IMAC fractions', mode: 'fractions', runId: 'r1',
+              protocol: {readoutUnit: 'U/mL'},
+              entries: [
+                {id: 'f1', fracLabel: 'F1', rawVals: [10], rawUnit: 'U/mL', volMl: 1},
+                {id: 'f2', fracLabel: 'F2', rawVals: [2], rawUnit: 'U/mL', volMl: 3}
+              ]
+            }
+          ]
+        }))
+      });
+      await h.wait(500);
+      await h.step('figure');
+
+      const tbl = await h.sumTable();
+      const hdr = tbl[0] || [];
+      const idxTot = hdr.indexOf('Total activity (U)');
+      const idxSa = hdr.indexOf('Specific activity (U/mg)');
+      const idxFold = hdr.indexOf('Purification fold');
+      const lysRow = tbl.find(r => /Lysate/i.test(r[0]));
+      const imacRow = tbl.find(r => /IMAC/i.test(r[0]));
+
+      // Volume-weighted mean = (1*10 + 3*2)/(1+3) = 4.00 U/mL; pool = 4 mL -> 16.00 U, SA = 4.00/2.0 = 2.00 U/mg, Fold = 2.00/0.50 = 4.00x
+      // (Main computes unweighted mean = (10+2)/2 = 6.00 U/mL -> 24.00 U, SA = 3.00 U/mg, and loses U/mg baseline -> Fold = 1.00x)
+      T.check('frac-pool-weighted/lysate-baseline-kept', !!lysRow && lysRow[idxSa] === '0.50' && lysRow[idxFold] === '1.00×', JSON.stringify(lysRow));
+      T.check('frac-pool-weighted/imac-total-u', !!imacRow && imacRow[idxTot] === '16.00', JSON.stringify(imacRow));
+      T.check('frac-pool-weighted/imac-sa-and-fold', !!imacRow && imacRow[idxSa] === '2.00' && imacRow[idxFold] === '4.00×', JSON.stringify(imacRow));
+
+      const uTip = await p.locator('#sumTable tbody tr').filter({hasText: 'IMAC'}).first().locator('td').nth(idxTot).getAttribute('title');
+      T.check('frac-pool-weighted/pool-u-per-ml-tooltip', !!(uTip && uTip.includes('4.00 U/mL')), String(uTip));
+      T.check('frac-pool-weighted/no-page-errors', errs.length === 0, errs.join('; '));
+    } finally {
+      await close();
+    }
+  });
+
   T.done();
 })();

@@ -9611,12 +9611,26 @@ function assaySummaryInfo(rows, disp){
     const hits = (fa.entries || []).filter(e => e && !e.excluded).map(e => ({e, fm: assayFracMatch(r, e), rc: assayRate(e, fa)}))
       .filter(h => h.rc && h.rc.uPerMl != null && h.fm.matched && h.fm.x != null && bl.some(b => h.fm.x >= b.a - 1e-6 && h.fm.x <= b.b + 1e-6));
     if (!hits.length) return;
-    const meanU = hits.reduce((t, h) => t + h.rc.uPerMl, 0)/hits.length;
-    const sdPool = hits.some(h => h.rc.sdUPerMl != null) ? Math.sqrt(hits.reduce((t, h) => t + (h.rc.sdUPerMl || 0)**2, 0))/hits.length : null;
+    const uv = uvOf(r), segs = Array.isArray(r.fracs) && r.fracs.length ? fracSegments(r, uv.xs.length ? uv.xs[uv.xs.length - 1] : 0) : [];
+    const fracVol = h => {
+      const ev = assayNum(h.e.volMl);
+      if (ev > 0) return ev;
+      if (h.fm.idx >= 0 && segs.length) {
+        const sg = segs.find(s => s.i === h.fm.idx) || segs[h.fm.idx];
+        if (sg && sg.b > sg.a) {
+          const dv = sg.b - sg.a, v = xUnit(r) === 'min' ? (uvFlow(r) > 0 ? dv*uvFlow(r) : null) : volMl(dv, r);
+          if (v > 0) return v;
+        }
+      }
+      return null;
+    };
+    const vols = hits.map(fracVol), ws = vols.every(v => v > 0) ? vols : hits.map(() => 1), wSum = ws.reduce((t, w) => t + w, 0);
+    const meanU = hits.reduce((t, h, i) => t + ws[i]*h.rc.uPerMl, 0)/wSum;
+    const sdPool = hits.some(h => h.rc.sdUPerMl != null) ? Math.sqrt(hits.reduce((t, h, i) => t + (ws[i]*(h.rc.sdUPerMl || 0))**2, 0))/wSum : null;
     fracSynth.push({di, entry: {stepRef: 'run:' + r.id, name: stepTitle(r), rawVals: [meanU], rawSd: sdPool, rawUnit: 'U/mL'}, prot: fa.protocol});
   });
   if (fracSynth.length) {
-    const baseSynth = ordered.length ? ordered.map(s => ({stepRef: s.stepRef, name: s.label, rawVals: s.uPerMl != null ? [s.uPerMl] : [s.totalU], rawUnit: s.uPerMl != null ? 'U/mL' : 'U', volMl: s.volMl, protMgMl: s.protMgMl, protTotalMg: s.protMg})) : [];
+    const baseSynth = ordered.length ? ordered.map(s => ({stepRef: s.stepRef, name: s.label, rawVals: s.uPerMl != null ? [s.uPerMl] : s.totalU != null ? [s.totalU] : [s.sa], rawUnit: s.uPerMl != null ? 'U/mL' : s.totalU != null ? 'U' : 'U/mg', volMl: s.volMl, protMgMl: s.protMgMl, protTotalMg: s.protMg})) : [];
     const comb = assayStepSummary({mode: 'steps', protocol: fracSynth[0].prot || {}, entries: baseSynth.concat(fracSynth.map(x => x.entry))});
     fracSynth.forEach((x, k) => {
       const s = Object.assign({}, comb[baseSynth.length + k], {protSrc: assayStepProt(x.entry.stepRef).src || ''});
@@ -13616,7 +13630,7 @@ $('#nextHide').addEventListener('click', () => { const k = $('#nextBar').dataset
 const SCHEMA_VERSION = 1;
 /* the build a figure or project came from (#1844): shown on Home and written into every saved and exported project as appVersion,
    so results made before a scientific fix can be told apart. Calendar version; bump it when a change to reported numbers merges. */
-const APP_VERSION = '2026.12.07';
+const APP_VERSION = '2026.12.08';
 { const v = document.getElementById('appVersion'); if (v) v.textContent = 'Version ' + APP_VERSION; }
 const plain = o => { const out = {}; Object.keys(o).forEach(k => { if (k[0] === '_' || typeof o[k] === 'function') return; if ((k === 'injX' || k === 'injShift' || k === 'pathFromFile' || k === 'shift' || k === 'poolConc' || k === 'poolFinalVol' || k === 'ndFinalVol') && !Object.prototype.hasOwnProperty.call(o, k)) return; out[k] = o[k]; }); return out; };
 function clonePlain(v){
