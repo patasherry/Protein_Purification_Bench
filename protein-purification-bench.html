@@ -9625,7 +9625,7 @@ function assaySummaryInfo(rows, disp){
   }
   if (!ordered.length) return null;
   const hasKcat = ordered.some(s => s.kcat != null);
-  const baseRow = ordered.find(s => (s.totalU != null && s.totalU > 0) || (s.sa != null && s.sa > 0));
+  const baseRow = ordered.find(s => s.isBaseline) || ordered[0] || null;
   const srcName = k => ({nd: 'NanoDrop mg', measured: 'NanoDrop mg', btw: 'NanoDrop mg', area: 'A280 area', 'assay entry': 'assay protein entries', manual: 'step protein mg', final: 'final sample mg'})[k] || '';
   const srcs = [...new Set(ordered.map(s => srcName(s.protSrc)).filter(Boolean))];
   const splitApplied = ordered.some(s => s.splitFactor != null && s.splitFactor < 1 - 1e-9);
@@ -9655,7 +9655,7 @@ function renderSumTable(){
     const uTip = s.uPerMl != null ? `${fmt(s.uPerMl, 2)} U/mL (${fmt(s.nkatPerMl, 2)} nkat/mL)` : '';
     const saTip = s.sdSa != null ? `${fmt(s.sa, 2)} ± ${fmt(s.sdSa, 2)} U/mg` : '';
     const yTip = s.rawYieldPct != null && s.yieldPct != null && Math.abs(s.yieldPct - s.rawYieldPct) > 0.05 ? `Split-adjusted from ${fmt(s.rawYieldPct, 1)}% unadjusted` : '';
-    return `<td${uTip ? ` title="${esc(uTip)}"` : ''}>${s.totalU != null ? fmt(s.totalU, 2) : ''}</td><td${saTip ? ` title="${esc(saTip)}"` : ''}>${s.sa != null ? fmt(s.sa, 2) : ''}</td><td>${s.fold != null ? fmt(s.fold, 2) + '×' : ''}</td><td${s.yieldPct > 105 ? ' class="warnc"' : ''}${yTip ? ` title="${esc(yTip)}"` : ''}>${s.yieldPct != null ? fmt(s.yieldPct, 1) : ''}</td>${actInfo.hasKcat ? `<td>${s.kcat != null ? fmt(s.kcat, 2) : ''}</td>` : ''}`;
+    return `<td${uTip ? ` title="${esc(uTip)}"` : ''}>${s.totalU != null ? fmt(s.totalU, 2) : ''}</td><td${saTip ? ` title="${esc(saTip)}"` : ''}>${s.sa != null ? fmt(s.sa, 2) : ''}</td><td>${s.fold != null ? fmt(s.fold, 2) + '×' : 'n.d.'}</td><td${s.yieldPct > 105 ? ' class="warnc"' : ''}${yTip ? ` title="${esc(yTip)}"` : ''}>${s.yieldPct != null ? fmt(s.yieldPct, 1) : 'n.d.'}</td>${actInfo.hasKcat ? `<td>${s.kcat != null ? fmt(s.kcat, 2) : ''}</td>` : ''}`;
   };
   const ndCell = (m, sd, n) => m == null ? '<td class="ndc"></td>' : n > 1 && Number.isFinite(sd) ? `<td class="ndc" title="Mean ± SD (n = ${n})">${fmt(m, 2)} ± ${fmt(sd, 2)}</td>` : `<td class="ndc">${fmt(m, 2)}</td>`;
   const standaloneActRow = s => `<tr class="manrow"><td>${esc(s.label)}</td><td><span class="muted">assay</span></td><td>${s.volMl != null ? fmtAuto(s.volMl) : ''}</td><td></td>${mgAny ? `<td>${s.protMg > 0 ? fmt(s.protMg, 2) : ''}</td>` : ''}${nd ? '<td class="ndc"></td><td></td>' : ''}${molB ? '<td></td><td></td>' : ''}<td></td><td></td>${perL ? `<td>${s.protMg > 0 ? sig2(s.protMg/cL) : ''}</td>` : ''}${perG ? `<td>${s.protMg > 0 ? sig2(s.protMg/cG) : ''}</td>` : ''}<td></td>${actCells(s)}</tr>`;
@@ -11858,9 +11858,10 @@ function assayCalcTable(assayList, ctx){
       warnings: sp.warnings.slice()
     };
   });
-  const baseSaRow = rows.find(r => r.isBaseline && r.specificActivity_U_mg > 0) || rows.find(r => r.specificActivity_U_mg > 0) || null;
-  const baseTotRow = rows.find(r => r.isBaseline && r.totalActivity_U > 0) || rows.find(r => r.totalActivity_U > 0) || null;
-  const baseProtRow = rows.find(r => r.isBaseline && r.proteinMg > 0) || rows.find(r => r.proteinMg > 0) || null;
+  const baseRow = rows.find(r => r.isBaseline) || rows[0] || null;
+  const baseSaRow = baseRow && baseRow.specificActivity_U_mg > 0 ? baseRow : null;
+  const baseTotRow = baseRow && baseRow.totalActivity_U > 0 ? baseRow : null;
+  const baseProtRow = baseRow && baseRow.proteinMg > 0 ? baseRow : null;
   let prevTot = null;
   rows.forEach(r => {
     if (baseSaRow && r.specificActivity_U_mg != null) r.fold = r.specificActivity_U_mg / baseSaRow.specificActivity_U_mg;
@@ -11874,7 +11875,7 @@ function assayCalcTable(assayList, ctx){
   });
   return {
     rows,
-    baselineId: (baseTotRow && baseTotRow.id) || (baseSaRow && baseSaRow.id) || ''
+    baselineId: (baseRow && baseRow.id) || ''
   };
 }
 /* small dense linear solver & matrix inverse (Gaussian elimination with partial pivoting) for 2x2 / 3x3 LM steps */
@@ -12333,8 +12334,9 @@ function assayStepSummary(assay){
   const a = assay && typeof assay === 'object' ? assay : null; if (!a) return [];
   const rawList = Array.isArray(a.entries) && a.entries.length ? a.entries
     : (Array.isArray(a.replicates) && a.replicates.length ? [{stepRef: a.stepId || a.runId || '', rawVals: a.replicates, protMgMl: a.proteinOverride, volMl: a.poolVolMl ?? null}] : []);
-  let baseU = null, baseSa = null, cumSplit = 1, prevLoadedU = null;
-  return rawList.map((e, idx) => {
+  const baseIdx = (() => { const i = rawList.findIndex(e => e && e.isBaseline); return i >= 0 ? i : 0; })();
+  let cumSplit = 1, prevLoadedU = null;
+  const pre = rawList.map((e, idx) => {
     const ref = String(e.stepRef || e.stepId || e.runId || (rawList.length === 1 ? (a.stepId || a.runId || '') : '')).trim();
     const label = String(e.name || e.stepName || e.label || ref || `Step ${idx + 1}`).trim();
     const rc = assayRate(e, a);
@@ -12347,21 +12349,13 @@ function assayStepSummary(assay){
     else if (eTotMg != null) { protMg = eTotMg; if (protMgMl == null && vMl > 0) protMgMl = eTotMg/vMl; }
     else if (linked.mg != null) { protMg = linked.mg; if (protMgMl == null && vMl > 0) protMgMl = linked.mg/vMl; }
     else if (protMgMl != null && vMl > 0) protMg = protMgMl*vMl;
-    if (!rc) return {index: idx, stepRef: ref, label, unassayed: true, volMl: vMl, protMgMl, protMg, uPerMl: null, nkatPerMl: null, totalU: null, sa: null, fold: null, yieldPct: null, rawYieldPct: null, stepYieldPct: null, kcat: null, splitFactor: cumSplit, warn: false, warnings: []};
+    if (!rc) return {index: idx, stepRef: ref, label, unassayed: true, isBaseline: idx === baseIdx, volMl: vMl, protMgMl, protMg, uPerMl: null, nkatPerMl: null, totalU: null, sa: null, fold: null, yieldPct: null, rawYieldPct: null, stepYieldPct: null, kcat: null, splitFactor: cumSplit, warn: false, warnings: []};
     const uPerMl = rc.uPerMl != null ? rc.uPerMl : (rc.totalU != null && vMl > 0 ? rc.totalU/vMl : null);
     const totalU = rc.totalU != null ? rc.totalU : (uPerMl != null && vMl > 0 ? uPerMl*vMl : null);
     /* Rule 2: full floating-point SA, preferring (U/mL)/(mg/mL) when concentrations are known */
     const sa = rc.sa != null ? rc.sa : (uPerMl != null && protMgMl > 0 ? uPerMl/protMgMl : (totalU != null && protMg > 0 ? totalU/protMg : null));
     const sdSa = rc.sdSa != null ? rc.sdSa : (rc.sdUPerMl != null && protMgMl > 0 ? rc.sdUPerMl/protMgMl : (rc.sdTotalU != null && protMg > 0 ? rc.sdTotalU/protMg : null));
-    const isBaseU = baseU == null && totalU != null && totalU > 0;
-    const isBaseSa = baseSa == null && sa != null && sa > 0;
-    if (isBaseU) baseU = totalU;
-    if (isBaseSa) baseSa = sa;
-    const fold = sa != null && baseSa > 0 ? sa/baseSa : null;
-    const rawYieldPct = totalU != null && baseU > 0 ? (100*totalU)/baseU : null;
-    const adjTotalU = totalU != null && cumSplit > 0 ? totalU/cumSplit : null;
-    const yieldPct = adjTotalU != null && baseU > 0 ? (100*adjTotalU)/baseU : null;
-    const stepYieldPct = isBaseU && prevLoadedU == null ? 100 : (totalU != null && prevLoadedU > 0 ? (100*totalU)/prevLoadedU : null);
+    const stepYieldPct = idx === baseIdx && totalU != null && totalU > 0 && prevLoadedU == null ? 100 : (totalU != null && prevLoadedU > 0 ? (100*totalU)/prevLoadedU : null);
     const mwKda = assayNum(e.mwKda) ?? assayNum(a.protocol && a.protocol.mwKda) ?? assayStepMwKda(ref);
     const kcat = sa != null && mwKda > 0 ? (sa*mwKda)/60 : null;
     const warnings = [];
@@ -12373,15 +12367,6 @@ function assayStepSummary(assay){
     if (rSa != null && sa != null && sa > 0) {
       const rel = (rSa - sa)/sa;
       if (Math.abs(rel) > 0.02) warnings.push(`Reported SA (${rSa} U/mg) differs from computed (${fmt(sa, 2)} U/mg) by ${rel >= 0 ? '+' : ''}${fmt(rel*100, 2)}%`);
-    }
-    const rFold = assayNum(e.reportedFold);
-    if (rFold != null && fold != null) {
-      if (isBaseSa && rFold === 0) warnings.push('Baseline purification fold reported as 0 instead of 1.00×');
-      else if (fold > 0 && Math.abs(rFold - fold)/fold > 0.02) warnings.push(`Reported fold (${rFold}×) differs from computed (${fmt(fold, 2)}×) by ${((rFold - fold)/fold >= 0 ? '+' : '') + fmt(((rFold - fold)/fold)*100, 2)}%`);
-    }
-    const rYld = assayNum(e.reportedYield);
-    if (rYld != null && yieldPct != null && yieldPct > 0 && Math.abs(rYld - yieldPct)/yieldPct > 0.02) {
-      warnings.push(`Reported yield (${rYld}%) differs from computed (${fmt(yieldPct, 2)}%) by ${((rYld - yieldPct)/yieldPct >= 0 ? '+' : '') + fmt(((rYld - yieldPct)/yieldPct)*100, 2)}%`);
     }
     const usedSplit = cumSplit;
     /* Rule 3: propagate btwSplit factor leaving this step to downstream steps */
@@ -12404,10 +12389,35 @@ function assayStepSummary(assay){
     }
     if (totalU != null && totalU > 0) prevLoadedU = totalU*fAfter;
     cumSplit *= fAfter;
-    return {index: idx, stepRef: ref, label, unassayed: false, volMl: vMl, protMgMl, protMg,
+    return {_e: e, index: idx, stepRef: ref, label, unassayed: false, isBaseline: idx === baseIdx, volMl: vMl, protMgMl, protMg,
       uPerMl, sdUPerMl: rc.sdUPerMl, semUPerMl: rc.semUPerMl, nkatPerMl: uPerMl != null ? uPerMl*KAT_PER_U : null,
-      totalU, sdTotalU: rc.sdTotalU, sa, sdSa, fold, yieldPct, rawYieldPct, stepYieldPct,
+      totalU, sdTotalU: rc.sdTotalU, sa, sdSa, stepYieldPct,
       mwKda, kcat, splitFactor: usedSplit, loadedNextU: totalU != null && fAfter < 1 ? totalU*fAfter : null,
+      warnings};
+  });
+  const baseRow = pre[baseIdx] || null;
+  const baseU = baseRow && !baseRow.unassayed && baseRow.totalU != null && baseRow.totalU > 0 ? baseRow.totalU : null;
+  const baseSa = baseRow && !baseRow.unassayed && baseRow.sa != null && baseRow.sa > 0 ? baseRow.sa : null;
+  return pre.map(p => {
+    if (p.unassayed) return p;
+    const e = p._e, warnings = p.warnings;
+    const fold = p.sa != null && baseSa > 0 ? p.sa/baseSa : null;
+    const rawYieldPct = p.totalU != null && baseU > 0 ? (100*p.totalU)/baseU : null;
+    const adjTotalU = p.totalU != null && p.splitFactor > 0 ? p.totalU/p.splitFactor : null;
+    const yieldPct = adjTotalU != null && baseU > 0 ? (100*adjTotalU)/baseU : null;
+    const rFold = assayNum(e.reportedFold);
+    if (rFold != null && fold != null) {
+      if (p.isBaseline && rFold === 0) warnings.push('Baseline purification fold reported as 0 instead of 1.00×');
+      else if (fold > 0 && Math.abs(rFold - fold)/fold > 0.02) warnings.push(`Reported fold (${rFold}×) differs from computed (${fmt(fold, 2)}×) by ${((rFold - fold)/fold >= 0 ? '+' : '') + fmt(((rFold - fold)/fold)*100, 2)}%`);
+    }
+    const rYld = assayNum(e.reportedYield);
+    if (rYld != null && yieldPct != null && yieldPct > 0 && Math.abs(rYld - yieldPct)/yieldPct > 0.02) {
+      warnings.push(`Reported yield (${rYld}%) differs from computed (${fmt(yieldPct, 2)}%) by ${((rYld - yieldPct)/yieldPct >= 0 ? '+' : '') + fmt(((rYld - yieldPct)/yieldPct)*100, 2)}%`);
+    }
+    return {index: p.index, stepRef: p.stepRef, label: p.label, unassayed: false, isBaseline: p.isBaseline, volMl: p.volMl, protMgMl: p.protMgMl, protMg: p.protMg,
+      uPerMl: p.uPerMl, sdUPerMl: p.sdUPerMl, semUPerMl: p.semUPerMl, nkatPerMl: p.nkatPerMl,
+      totalU: p.totalU, sdTotalU: p.sdTotalU, sa: p.sa, sdSa: p.sdSa, fold, yieldPct, rawYieldPct, stepYieldPct: p.stepYieldPct,
+      mwKda: p.mwKda, kcat: p.kcat, splitFactor: p.splitFactor, loadedNextU: p.loadedNextU,
       warn: warnings.length > 0, warnings};
   });
 }
@@ -12805,9 +12815,9 @@ function updateAssayLive(card, a){
     set('.as-nkat', r.nkatPerMl != null ? fmt(r.nkatPerMl, 2) : '');
     set('.as-totu', r.totalU != null ? fmt(r.totalU, 2) : '');
     set('.as-sa', r.sa != null ? fmt(r.sa, 2) : '');
-    set('.as-fold', r.fold != null ? fmt(r.fold, 2) + '×' : '');
+    set('.as-fold', r.unassayed ? '' : r.fold != null ? fmt(r.fold, 2) + '×' : 'n.d.');
     const yEl = tr.querySelector('.as-yld');
-    if (yEl) { yEl.dataset.rawYield = r.rawYieldPct != null ? fmt(r.rawYieldPct, 2) : ''; yEl.textContent = r.yieldPct != null ? fmt(r.yieldPct, 2) + '%' : ''; }
+    if (yEl) { yEl.dataset.rawYield = r.rawYieldPct != null ? fmt(r.rawYieldPct, 2) : ''; yEl.textContent = r.unassayed ? '' : r.yieldPct != null ? fmt(r.yieldPct, 2) + '%' : 'n.d.'; }
     set('.as-stepy', r.stepYieldPct != null ? fmt(r.stepYieldPct, 2) + '%' : '');
     set('.as-kcat', r.kcat != null ? fmt(r.kcat, 2) : '');
   });
@@ -12886,7 +12896,7 @@ function renderAssays(){
     const hasEntries = Array.isArray(a.entries) && a.entries.length > 0;
     const tbl = `<div class="tablewrap"><table class="assay-tbl"><tr><th>Step</th><th>Replicates</th><th>Unit</th><th>DF</th><th>Vol (mL)</th><th>Prot (mg/mL)</th><th>Activity (U/mL)</th><th>SI (nkat/mL)</th><th>Total (U)</th><th>SA (U/mg)</th><th>Fold</th><th>Yield (%)</th><th>Step yield (%)</th><th>kcat (s⁻¹)</th><th></th></tr>` +
       rows.map((r, ei) => { const e = hasEntries ? a.entries[ei] : {name: r.label, stepRef: r.stepRef, rawVals: a.replicates, rawUnit: 'dA/min', dil: 1, volMl: r.volMl, protMgMl: r.protMgMl};
-        return `<tr data-entry-idx="${ei}" data-step-ref="${esc(r.stepRef)}"${r.warn ? ' class="warnc"' : ''} title="${esc(r.warnings.join('; '))}"><td><input type="text" data-ek="name" value="${esc(e.name ?? r.label)}" aria-label="Step name"></td><td><input type="text" data-ek="rawVals" value="${esc(rawStr(e.rawVals))}" aria-label="Replicates"></td><td><select data-ek="rawUnit" aria-label="Raw unit"><option value="dA/min"${(e.rawUnit || 'dA/min') === 'dA/min' ? ' selected' : ''}>dA/min</option><option value="U/mL"${e.rawUnit === 'U/mL' ? ' selected' : ''}>U/mL</option><option value="U"${e.rawUnit === 'U' ? ' selected' : ''}>U</option><option value="U/mg"${e.rawUnit === 'U/mg' ? ' selected' : ''}>U/mg</option></select></td><td><input type="number" step="any" min="0" data-ek="dil" value="${esc(e.dil ?? 1)}" aria-label="Dilution"></td><td><input type="number" step="any" min="0" data-ek="volMl" value="${esc(e.volMl ?? '')}" aria-label="Volume mL"></td><td><input type="number" step="any" min="0" data-ek="protMgMl" value="${esc(e.protMgMl ?? '')}" aria-label="Protein mg/mL"></td><td class="as-upml">${r.uPerMl != null ? fmt(r.uPerMl, 2) : ''}</td><td class="as-nkat">${r.nkatPerMl != null ? fmt(r.nkatPerMl, 2) : ''}</td><td class="as-totu">${r.totalU != null ? fmt(r.totalU, 2) : ''}</td><td class="as-sa">${r.sa != null ? fmt(r.sa, 2) : ''}</td><td class="as-fold">${r.fold != null ? fmt(r.fold, 2) + '×' : ''}</td><td class="as-yld" data-raw-yield="${r.rawYieldPct != null ? fmt(r.rawYieldPct, 2) : ''}">${r.yieldPct != null ? fmt(r.yieldPct, 2) + '%' : ''}</td><td class="as-stepy">${r.stepYieldPct != null ? fmt(r.stepYieldPct, 2) + '%' : ''}</td><td class="as-kcat">${r.kcat != null ? fmt(r.kcat, 2) : ''}</td><td><button type="button" class="xbtn" data-entry-del="${ei}" aria-label="Remove row">×</button></td></tr>`; }).join('') +
+        return `<tr data-entry-idx="${ei}" data-step-ref="${esc(r.stepRef)}"${r.warn ? ' class="warnc"' : ''} title="${esc(r.warnings.join('; '))}"><td><input type="text" data-ek="name" value="${esc(e.name ?? r.label)}" aria-label="Step name"></td><td><input type="text" data-ek="rawVals" value="${esc(rawStr(e.rawVals))}" aria-label="Replicates"></td><td><select data-ek="rawUnit" aria-label="Raw unit"><option value="dA/min"${(e.rawUnit || 'dA/min') === 'dA/min' ? ' selected' : ''}>dA/min</option><option value="U/mL"${e.rawUnit === 'U/mL' ? ' selected' : ''}>U/mL</option><option value="U"${e.rawUnit === 'U' ? ' selected' : ''}>U</option><option value="U/mg"${e.rawUnit === 'U/mg' ? ' selected' : ''}>U/mg</option></select></td><td><input type="number" step="any" min="0" data-ek="dil" value="${esc(e.dil ?? 1)}" aria-label="Dilution"></td><td><input type="number" step="any" min="0" data-ek="volMl" value="${esc(e.volMl ?? '')}" aria-label="Volume mL"></td><td><input type="number" step="any" min="0" data-ek="protMgMl" value="${esc(e.protMgMl ?? '')}" aria-label="Protein mg/mL"></td><td class="as-upml">${r.uPerMl != null ? fmt(r.uPerMl, 2) : ''}</td><td class="as-nkat">${r.nkatPerMl != null ? fmt(r.nkatPerMl, 2) : ''}</td><td class="as-totu">${r.totalU != null ? fmt(r.totalU, 2) : ''}</td><td class="as-sa">${r.sa != null ? fmt(r.sa, 2) : ''}</td><td class="as-fold">${r.unassayed ? '' : r.fold != null ? fmt(r.fold, 2) + '×' : 'n.d.'}</td><td class="as-yld" data-raw-yield="${r.rawYieldPct != null ? fmt(r.rawYieldPct, 2) : ''}">${r.unassayed ? '' : r.yieldPct != null ? fmt(r.yieldPct, 2) + '%' : 'n.d.'}</td><td class="as-stepy">${r.stepYieldPct != null ? fmt(r.stepYieldPct, 2) + '%' : ''}</td><td class="as-kcat">${r.kcat != null ? fmt(r.kcat, 2) : ''}</td><td><button type="button" class="xbtn" data-entry-del="${ei}" aria-label="Remove row">×</button></td></tr>`; }).join('') +
       `</table></div><div class="assay-warns-wrap">${rows.some(r => r.warn) ? `<ul class="assay-warns">${rows.flatMap(r => r.warnings.map(w => `<li class="warnc">${esc(r.label)}: ${esc(w)}</li>`)).join('')}</ul>` : ''}</div>`;
     return `<div class="assay-card" data-assay-id="${esc(a.id)}" data-assay-mode="steps">${headHtml}${dispHtml}${protoHtml}${blanksHtml}${tbl}<div class="btns"><button type="button" class="btn mini quiet" data-entry-add="${esc(a.id)}">+ Add step</button></div></div>`;
   }).join('');
@@ -13616,7 +13626,7 @@ $('#nextHide').addEventListener('click', () => { const k = $('#nextBar').dataset
 const SCHEMA_VERSION = 1;
 /* the build a figure or project came from (#1844): shown on Home and written into every saved and exported project as appVersion,
    so results made before a scientific fix can be told apart. Calendar version; bump it when a change to reported numbers merges. */
-const APP_VERSION = '2026.12.07';
+const APP_VERSION = '2026.12.08';
 { const v = document.getElementById('appVersion'); if (v) v.textContent = 'Version ' + APP_VERSION; }
 const plain = o => { const out = {}; Object.keys(o).forEach(k => { if (k[0] === '_' || typeof o[k] === 'function') return; if ((k === 'injX' || k === 'injShift' || k === 'pathFromFile' || k === 'shift' || k === 'poolConc' || k === 'poolFinalVol' || k === 'ndFinalVol') && !Object.prototype.hasOwnProperty.call(o, k)) return; out[k] = o[k]; }); return out; };
 function clonePlain(v){
