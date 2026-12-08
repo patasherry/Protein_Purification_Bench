@@ -188,6 +188,7 @@ body{background:var(--bg);color:var(--ink);font:14px/1.45 "Instrument Sans",syst
 /* Choose steps (#2129) sits in the Upstream heading, beside the steps it controls, so it costs no height until opened */
 .steps-pick .np-steps-g{display:grid;gap:2px;padding:0} .steps-pick label{display:flex} .steps-pick .sp-st{margin-left:auto;color:var(--muted);font-size:12px} .steps-pick .btn{margin-top:10px}
 .tl .tl-h > .steps-pick-btn{margin:0 10px 0 auto;min-height:24px;font-size:12px;letter-spacing:0;white-space:nowrap}
+.tl .tl-h > [data-addassay]{margin-right:0}
 /* Include Cloning switch (#1433): one on/off control, a real button so Space and Enter work */
 .tgl{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:13px;color:var(--ink);background:transparent;border:0;padding:2px 0;cursor:pointer}
 .tgl .tgl-t{position:relative;flex:none;width:30px;height:17px;border-radius:9px;background:var(--line2);transition:background .15s}
@@ -240,12 +241,13 @@ body{background:var(--bg);color:var(--ink);font:14px/1.45 "Instrument Sans",syst
 .tl li{position:relative}
 .tl li:not(:last-child)::before{content:"";position:absolute;left:13px;top:26px;bottom:-4px;width:1.5px;background:var(--line)}
 .tl li.done:not(:last-child)::before{background:var(--accent);opacity:.45}
-.tl .tl-h{margin:10px 0 4px;color:var(--muted);font-size:11.5px;letter-spacing:.04em;padding-left:36px;display:flex;align-items:center;justify-content:space-between;padding-right:8px}
+.tl .tl-h{margin:6px 0 2px;color:var(--muted);font-size:11.5px;letter-spacing:.04em;padding-left:36px;display:flex;align-items:center;justify-content:space-between;padding-right:8px}
+.tl li.tl-head:first-child .tl-h{margin-top:0}
 .tl-stage-add{display:inline-flex;align-items:center;justify-content:center;min-width:24px;min-height:24px;width:24px;height:24px;padding:0;border:1px solid var(--line2);border-radius:4px;background:var(--panel);color:var(--muted);font-size:13px;line-height:1;cursor:pointer}
 .tl-stage-add:hover{color:var(--ink);border-color:var(--line);background:var(--hover)}
 .tl-stage-add:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .tl li.tl-head::before{display:none}
-.tl button.tl-i{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:2px 8px;align-items:start;width:100%;padding:5px 6px 7px 0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:var(--r-s)}
+.tl button.tl-i{display:grid;grid-template-columns:28px minmax(0,1fr) auto;gap:2px 8px;align-items:start;width:100%;padding:4px 6px 5px 0;border:0;background:transparent;color:inherit;font:inherit;text-align:left;cursor:pointer;border-radius:var(--r-s)}
 .tl button.tl-i:hover{background:var(--hover)}
 .tl button.tl-i:focus-visible{outline:2px solid var(--accent);outline-offset:1px}
 .tl .mk{width:22px;height:22px;margin:1px 0 0 2px;border-radius:50%;border:1.5px solid var(--line2);background:var(--panel);display:grid;place-items:center;font-size:11px;font-weight:600;color:var(--muted);grid-row:1 / span 2;position:relative;z-index:1}
@@ -306,7 +308,7 @@ body.proj #prepPanel details.sub{border:0;padding-top:0;margin-top:0} body.proj 
 #odTable td{padding:3px 5px;border-bottom:1px solid var(--line);vertical-align:middle;white-space:nowrap} #odTable tbody tr:last-child td{border-bottom:0}
 #odTable input,#odTable select{font-size:12px;padding:2px 5px;min-height:26px;width:auto} #odTable input[data-od="timestamp"]{width:9.5em} #odTable input[data-od="elapsed"],#odTable input[data-od="rawOd"],#odTable input[data-od="dilution"],#odTable input[data-od="blank"]{width:4.8em} #odTable input[data-od="cultureId"],#odTable input[data-od="instrument"],#odTable input[data-od="notes"]{width:7.2em} #odTable input[data-od="operator"]{width:4.5em} #odTable select[data-od="marker"]{width:7.6em;padding-right:22px} #odTable .od-corr{font-variant-numeric:tabular-nums;font-weight:600;color:var(--ink);text-align:right;padding-inline:6px}
 .tl{padding-right:2px}
-@media (max-height:899px){.tl li:not(.cur):not(.warn) .ts{display:none} .tl button.tl-i{padding:0 6px 0 0;gap:0 8px;align-items:center} .tl .mk{width:16px;height:16px;margin:2px 0 2px 5px;grid-row:auto;font-size:10px} .tl-stage-add{min-height:24px;height:24px} .tl li:not(.cur):not(.warn) .tt{-webkit-line-clamp:1;max-height:1.3em} .tl .tl-h{margin:4px 0 0} .tl li:not(:last-child)::before{left:13px;top:22px} .tl-addrow{padding-top:0}}
+@media (max-height:899px){#stepsPanel{padding-block:10px;gap:6px} .tl li:not(.cur):not(.warn) .ts{display:none} .tl button.tl-i{padding:0 6px 0 0;gap:0 8px;align-items:center} .tl .mk{width:16px;height:16px;margin:1px 0 1px 5px;grid-row:auto;font-size:10px} .tl-stage-add{min-height:24px;height:24px} .tl li:not(.cur):not(.warn) .tt{-webkit-line-clamp:1;max-height:1.3em} .tl li.tl-head:first-child .tl-h{margin-top:0} .tl .tl-h{margin:2px 0 0} .tl li:not(:last-child)::before{left:13px;top:22px} .tl-addrow{padding-top:0} .tl li.tl-addrow .tl-add{padding:2px 0 2px 36px}}
 .tl li.warn .mk,.tl li.done.warn .mk,.tl li.warn.cur .mk,.tl li.done.warn.cur .mk{background:var(--panel);border-color:var(--warn);color:var(--warn)}
 .tl li.warn.cur .mk{box-shadow:0 0 0 3px color-mix(in srgb,var(--warn) 22%,transparent)}
 .tl li.warn .ts{color:var(--warn)}
@@ -2974,7 +2976,41 @@ function fracNotes(run){
   if (asm.length) t.push(`The end of ${nm(asm)} was not logged, so it is taken as one median fraction width.`);
   return t.length ? `<br>${t.join(' ')}` : '';
 }
-const uvOf = run => { if (!run.uvs || !run.uvs.length) return { xs: new Float64Array([0]), ys: new Float64Array([0]), yu: 'mAU', name: 'None' }; run.uvs.forEach(c => { if (/^au$/i.test(String(c.yu || '').trim())) { c.ys = c.ys.map(v => v*1000); c.yu = 'mAU'; } }); return run.uvs[run.uvi] || run.uvs[0]; };
+const rawUvOf = run => { if (!run || !run.uvs || !run.uvs.length) return { xs: new Float64Array([0]), ys: new Float64Array([0]), yu: 'mAU', name: 'None' }; run.uvs.forEach(c => { if (/^au$/i.test(String(c.yu || '').trim())) { c.ys = c.ys.map(v => v*1000); c.yu = 'mAU'; } }); return run.uvs[run.uvi] || run.uvs[0]; };
+const blankAxisUnit = run => { const u = String((run && (run.xUnit || run.xu)) || '').trim(); if (/^s(ec(ond)?s?)?$/i.test(u)) return {dim: 'time', toBase: 1/60, u: 's'}; if (/min/i.test(u)) return {dim: 'time', toBase: 1, u: 'min'}; if (/µl|ul/i.test(u)) return {dim: 'vol', toBase: 1e-3, u: 'µL'}; return {dim: 'vol', toBase: 1, u: 'mL'}; };
+const blankMemo = new WeakMap();
+function blankInfo(run){
+  if (!run || !run.blankId) return null;
+  const bRun = (typeof runs !== 'undefined' && Array.isArray(runs)) ? runs.find(x => x && x.id === run.blankId && x.id !== run.id) : null;
+  if (!bRun) return {active: false, missing: true, warn: 'Selected blank run is no longer in this project.'};
+  const raw = rawUvOf(run), bDef = rawUvOf(bRun), wl = typeof uvWl === 'function' ? uvWl(raw) : '';
+  const buv = (wl && Array.isArray(bRun.uvs) && bRun.uvs.find(u => uvWl(u) === wl)) || bDef;
+  const uS = blankAxisUnit(run), uB = blankAxisUnit(bRun);
+  if (uS.dim !== uB.dim) return {active: false, blank: bRun, warn: `Blank not subtracted: ${bRun.name} uses ${uB.u} while this run uses ${uS.u}.`};
+  const scale = uB.toBase / uS.toBase, sXs = raw.xs, sYs = raw.ys, bXs = buv.xs, bYs = buv.ys;
+  if (!sXs || !bXs || sXs.length < 2 || bXs.length < 2) return {active: false, blank: bRun, warn: `Blank not subtracted: ${bRun.name} has too few UV points.`};
+  const sLo = sXs[0], sHi = sXs[sXs.length - 1], bLo = bXs[0] * scale, bHi = bXs[bXs.length - 1] * scale, ovLo = Math.max(sLo, bLo), ovHi = Math.min(sHi, bHi), tol = Math.max(1e-6, (sHi - sLo) * 1e-4);
+  if (!(ovHi > ovLo + tol)) return {active: false, blank: bRun, warn: `Blank not subtracted: ${bRun.name} (${fmt(bLo, 2)}–${fmt(bHi, 2)} ${uS.u}) does not overlap this run (${fmt(sLo, 2)}–${fmt(sHi, 2)} ${uS.u}).`};
+  const partial = bLo > sLo + tol || bHi < sHi - tol, warn = partial ? `Partial blank overlap (${fmt(ovLo, 2)}–${fmt(ovHi, 2)} ${uS.u}); points outside ${bRun.name} are left unsubtracted.` : '';
+  const k = `${scale}|${sXs.length}|${sLo}|${sHi}|${bXs.length}|${bXs[0]}|${bXs[bXs.length - 1]}`;
+  let m = blankMemo.get(sYs);
+  if (!m || m.bYs !== bYs || m.sXs !== sXs || m.bXs !== bXs || m.k !== k) {
+    const ys = new Array(sYs.length); let j = 0;
+    for (let i = 0; i < sXs.length; i++) {
+      const x = sXs[i];
+      if (x < bLo - 1e-9 || x > bHi + 1e-9) { ys[i] = sYs[i]; continue; }
+      const xb = Math.min(bXs[bXs.length - 1], Math.max(bXs[0], x / scale));
+      if (bXs[j] > xb) j = 0;
+      while (j + 1 < bXs.length - 1 && bXs[j + 1] < xb) j++;
+      const dx = bXs[j + 1] - bXs[j], t = dx > 0 ? (xb - bXs[j]) / dx : 0;
+      ys[i] = sYs[i] - (bYs[j] + t * (bYs[j + 1] - bYs[j]));
+    }
+    m = {bYs, sXs, bXs, k, out: {xs: sXs, ys, yu: raw.yu || 'mAU', name: raw.name}};
+    blankMemo.set(sYs, m);
+  }
+  return {active: true, blank: bRun, buv, uv: m.out, partial, ovLo, ovHi, unit: uS.u, warn};
+}
+const uvOf = run => { const raw = rawUvOf(run), bi = blankInfo(run); return bi && bi.active ? bi.uv : raw; };
 function runAuto(run){
   const uv = uvOf(run), dMin = uv.xs[0], dMax = uv.xs[uv.xs.length-1];
   const segs = fracSegments(run, dMax).filter(s => !s.waste);
@@ -3127,6 +3163,7 @@ function integrateRegion(xs, ys, a, b, mode, shapeBase){
   const xa = xs[i0], xb = xs[i1], base = intBaseOf(xs, ys, mode);
   let area = trapArea(xs, ys, base), apex = i0, h = -Infinity;
   for (let i=i0;i<=i1;i++){ const d = ys[i] - base(xs[i]); if (d > h) { h = d; apex = i; } }
+  const ySpan = Math.max(1e-12, arrMax(ys) - arrMin(ys)); if (Math.abs(h) < 1e-9*ySpan) h = 0;
   const sBase = shapeBase || (mode === 'zero' ? () => 0 : (() => {
     const ya = ys[i0], yb = ys[i1], spanY = Math.max(1e-9, arrMax(ys) - Math.min(ya, yb)), chSlope = Math.abs(yb - ya) / ((xb - xa) || 1);
     if (Math.abs(yb - ya) > 0.12 * spanY && i1 >= 2) {
@@ -3563,15 +3600,16 @@ function integRows(run){
       c.regs.forEach(r => shapeBases.set(r, cb));
     });
   }
-  const tot = rows.reduce((t, r) => t + Math.max(0, r.area), 0);
+  const tot = rows.reduce((t, r) => t + Math.max(0, r.area), 0), ySpan = Math.max(1e-12, arrMax(uv.ys) - arrMin(uv.ys));
   const fit = isSec(run) ? secFit(secCalFor(run)) : null;
   const pr = run.shade ? poolRows(run) : null, bl = pr ? poolBlocks(run) : [], kk = pr && pr.k > 0 ? pr.k : 1;
   rows.forEach((r, k) => {
+    if (Math.abs(r.height) < 1e-9*ySpan) r.height = 0;
     const cl = r.xs && r.ys ? {xs: r.xs, ys: r.ys} : clipXY(uv.xs, uv.ys, r.a, r.b);
     const sh = peakShapeMetrics(cl.xs, cl.ys, shapeBases.get(r.reg) || r.base || (() => 0));
     r.fwhm = sh.fwhm; r.as = sh.as; r.tf = sh.tf; r.empApex = sh.empApex;
     r.plates = r.fwhm != null && r.fwhm > 0 && r.apex > 0 ? Math.round(5.545 * (r.apex / r.fwhm) ** 2) : null;
-    r.name = 'P' + (k+1); r.pct = tot > 0 ? 100*r.area/tot : null; const inP = bl.some(b => (r.apex >= b.a && r.apex <= b.b) || Math.min(r.b, b.b) - Math.max(r.a, b.a) > 1e-6), pk = inP ? kk : 1, m = massOf(r.area, run); r.mg = inP && m == null && pr && pr.measured && pr.area > 0 ? pr.mg*r.area/pr.area : m == null ? null : m*pk; r.scaled = pk !== 1 || (m == null && r.mg != null); if (fit) r.sec = secInfo(fit, r.apex, run); r.theoMass = theoPeakMass(r.area, run); const ndPeakMg = inP && pr && pr.measured && pr.area > 0 && pr.mg != null ? pr.mg*r.area/pr.area : null; r.ndMass = r.ndMass != null ? r.ndMass : (ndPeakMg != null ? ndPeakMg*1000 : null);
+    r.name = 'P' + (k+1); r.pct = tot > 0 && r.area >= 0 ? 100*r.area/tot : null; const inP = bl.some(b => (r.apex >= b.a && r.apex <= b.b) || Math.min(r.b, b.b) - Math.max(r.a, b.a) > 1e-6), pk = inP ? kk : 1, m = r.area > 0 ? massOf(r.area, run) : null; r.mg = inP && m == null && pr && pr.measured && pr.area > 0 && r.area >= 0 && pr.mg >= 0 ? pr.mg*r.area/pr.area : m == null ? null : m*pk; r.scaled = pk !== 1 || (m == null && r.mg != null); if (fit) r.sec = secInfo(fit, r.apex, run); r.theoMass = theoPeakMass(r.area, run); const ndPeakMg = inP && pr && pr.measured && pr.area > 0 && pr.mg != null && r.area >= 0 && pr.mg >= 0 ? pr.mg*r.area/pr.area : null; r.ndMass = r.ndMass != null ? r.ndMass : (ndPeakMg != null ? ndPeakMg*1000 : null);
   });
   if (fit && fit.mw && rows.length > 1) {
     const bp = secByproductsFor(run);
@@ -3607,16 +3645,27 @@ function measToStep(r){ const b = prep.btw && prep.btw[r.id], c = numOr(r.poolCo
   const vu = x => xUnit(r) !== 'µL' || numOr(x, null) === null ? x : String(+(numOr(x, 0)*1000).toPrecision(12));
   prep.btw = prep.btw || {}; prep.btw[r.id] = Object.assign({how: 'conc'}, b, {conc: 'poolConc' in r ? r.poolConc : (b && b.conc) ?? '', vOut: 'poolFinalVol' in r ? vu(r.poolFinalVol) : (b && b.vOut) ?? ''}); delete r.poolConc; delete r.poolFinalVol; if (typeof renderSteps === 'function') renderSteps(); }
 /* pooled UV uses the same baseline choice as the peak regions: a line across each pooled block, or 0 mAU */
+const poolStatMemo = new WeakMap();
 function poolRows(run){
   const uv = uvOf(run), xs = uv.xs, ys = uv.ys, B = poolBlocks(run); if (!B.length) return null;
   const a = B[0].a, b = B[B.length - 1].b, ia = Math.max(0, lowerBound(xs, a)), ib = Math.min(xs.length - 1, lowerBound(xs, b)); if (xs.length < 2 || !(b > a) || b <= xs[0] || a >= xs[xs.length - 1]) return null;
-  /* baseline: zero, or a line between the lowest points just outside the pool, walking out while the trace keeps falling */
-  const rng = (arrMax(ys) - arrMin(ys)) || 1, tol = rng*0.003, w = Math.max(1, Math.round(xs.length*0.002));
-  const walk = (i, d) => footWalk(ys, i, d, w, tol, xs.length);
+  /* baseline: zero, or a line between the outer cluster feet outside the pool; a pool ending on a flank or valley walks past the peak cluster (#2012) */
+  let st = poolStatMemo.get(ys);
+  if (!st || st.n !== ys.length || st.y0 !== ys[0] || st.ym !== ys[ys.length >> 1]) {
+    const rng0 = (arrMax(ys) - arrMin(ys)) || 1, step = Math.max(1, ys.length >> 11), m = Math.ceil(ys.length/step), sy = new Float64Array(m);
+    for (let i = 0, k = 0; i < ys.length; i += step) sy[k++] = ys[i];
+    sy.sort(); st = {n: ys.length, y0: ys[0], ym: ys[ys.length >> 1], rng: rng0, bFloor: sy[Math.floor(m*0.05)] ?? sy[0] ?? 0}; poolStatMemo.set(ys, st);
+  }
+  const rng = st.rng, bFloor = st.bFloor, tol = rng*0.003, w = Math.max(1, Math.round(xs.length*0.002));
+  const walk = (i, d) => { let f = footWalk(ys, i, d, w, tol, xs.length);
+    for (let pass = 0; pass < 3 && ys[f] - bFloor > 0.05*rng; pass++) { let n = f, pk = f;
+      while (n + d*w >= 0 && n + d*w < ys.length) { n += d*w; if (ys[n] > ys[pk]) pk = n; else if (ys[pk] - ys[n] > tol) break; }
+      if (n === f || !(ys[pk] >= ys[f])) break; const f2 = footWalk(ys, n, d, w, tol, xs.length); if (ys[f2] < ys[f] - tol) f = f2; else break; }
+    return f; };
   const il = walk(ia, -1), ir = walk(ib, 1), base = opt.intBase === 'zero' ? () => 0 : x => ys[il] + (ys[ir] - ys[il])*(x - xs[il])/((xs[ir] - xs[il]) || 1);
   /* signed area: a stretch below the baseline takes area away, as in a region (#770); the baseline stays the outward walk */
   let area = 0; B.forEach(k => { const q = clipXY(xs, ys, k.a, k.b); area += trapArea(q.xs, q.ys, base); });
-  const vol = B.reduce((t, k) => t + k.b - k.a, 0), volM = xUnit(run) === 'min' ? (uvFlow(run) > 0 ? vol*uvFlow(run) : null) : volMl(vol, run), areaM = xUnit(run) === 'min' ? (uvFlow(run) > 0 ? area*uvFlow(run) : null) : volMl(area, run), mgA = massOf(area, run), ms = poolMeas(run), pc = ms.c, fv = ms.v, mv = ms.vMl !== null && ms.vMl >= 0 ? ms.vMl : (volM || 0), btwNeedsVol = ms.src === 'btw';
+  const vol = B.reduce((t, k) => t + k.b - k.a, 0), volM = xUnit(run) === 'min' ? (uvFlow(run) > 0 ? vol*uvFlow(run) : null) : volMl(vol, run), areaM = xUnit(run) === 'min' ? (uvFlow(run) > 0 ? area*uvFlow(run) : null) : volMl(area, run), mgA = area > 0 ? massOf(area, run) : null, ms = poolMeas(run), pc = ms.c, fv = ms.v, mv = ms.vMl !== null && ms.vMl >= 0 ? ms.vMl : (volM || 0), btwNeedsVol = ms.src === 'btw';
   /* a NanoDrop reading of the pool, often after it was concentrated, beats the estimate from the UV area; its volume is the one measured */
   /* a reading on the Concentrated step needs the volume after concentrating, never the pool volume */
   const meas = pc !== null && mv > 0 && !(btwNeedsVol && !(fv > 0)), mg = meas ? pc*mv : mgA;
@@ -3636,8 +3685,9 @@ function autoIntegrate(run){
     let mR = v; for (let k=i+1;k<=Math.min(n-1,i+span);k++){ if (ys[k] > v) break; if (ys[k] < mR) mR = ys[k]; }
     if (v - Math.max(mL, mR) >= thr) pk.push(i);
   }
+  let d2 = null; const shSet = new Set();
   /* SEC: a shoulder (a dimer on a tetramer, say) has no peak of its own, only a dip in curvature on the flank of a bigger peak */
-  if (sec && pk.length) { const sw = Math.max(3, Math.round(n*0.006)), sm = sgSmooth(ys, 2*sw + 1), d2 = new Float64Array(n);
+  if (sec && pk.length) { const sw = Math.max(3, Math.round(n*0.006)), sm = sgSmooth(ys, 2*sw + 1); d2 = new Float64Array(n);
     for (let i=sw;i<n-sw;i++) d2[i] = sm[i-sw] - 2*sm[i] + sm[i+sw];
     const d2n = (() => { const a = Array.from(d2).map(Math.abs).sort((p, q) => p - q); return a[a.length >> 1] || 1e-9; })();
     const extra = [];
@@ -3647,7 +3697,7 @@ function autoIntegrate(run){
       const near = pk.filter(j => Math.abs(j - i) < span).sort((p, q) => Math.abs(p - i) - Math.abs(q - i))[0]; if (near === undefined || ys[near] < 1.3*ys[i]) continue;
       let sep = false; for (let k=Math.max(sw,Math.min(i,near));k<=Math.min(n-sw-1,Math.max(i,near));k++) if (d2[k] > 0.25*d2[i]) { sep = true; break; } if (!sep) continue;
       extra.push(i); }
-    extra.forEach(i => pk.push(i)); pk.sort((p, q) => p - q); }
+    extra.forEach(i => { shSet.add(i); pk.push(i); }); pk.sort((p, q) => p - q); }
   const by = n > 500 ? sgSmooth(ys, 9) : ys, d = []; for (let i=1;i<n;i+=Math.max(1, Math.floor(n/2000))) d.push(Math.abs(ys[i] - ys[i-1])); d.sort((p,q)=>p-q);
   const noise = (d[Math.floor(d.length/2)] || 0)*4;
   const bound = (i, dir, stop) => { let j = i, m = i;
@@ -3655,15 +3705,51 @@ function autoIntegrate(run){
       if (by[j] < by[m]) m = j; const hgt = by[i] - by[m];
       if (by[j] - by[m] > Math.max(noise, 0.03*hgt, 0.001*range)) break; /* the 0.1% floor stops a noise-free trace ending its region on the smoothed apex's last-digit wobble */ if (by[m] - mn <= 0.01*range) break; }
     return m; };
-  const regs = pk.map((i, k) => ({i, l: bound(i, -1, k > 0 ? pk[k-1] : undefined), r: bound(i, 1, k < pk.length-1 ? pk[k+1] : undefined)}));
+  const regs = pk.map((i, k) => { const l = bound(i, -1, k > 0 ? pk[k-1] : undefined), r = bound(i, 1, k < pk.length-1 ? pk[k+1] : undefined); return {i, l, r, l0: l, r0: r, sh: shSet.has(i)}; });
   for (let k=1;k<regs.length;k++) {
     let m = regs[k-1].i; for (let j=regs[k-1].i;j<=regs[k].i;j++) if (ys[j] < ys[m]) m = j;
+    if ((regs[k].sh || regs[k-1].sh) && (m === regs[k-1].i || m === regs[k].i) && d2) {
+      /* split shoulder from its parent at the inflection point (local max of d2) and preserve the shoulder's outer foot */
+      let dm = Math.floor((regs[k-1].i + regs[k].i) / 2);
+      if (regs[k].i - regs[k-1].i > 2) { dm = regs[k-1].i + 1; for (let j=regs[k-1].i+1;j<regs[k].i;j++) if (d2[j] > d2[dm]) dm = j; }
+      m = dm;
+      if (regs[k].sh) regs[k].r = Math.max(regs[k].r, regs[k].r0);
+      if (regs[k-1].sh) regs[k-1].l = Math.min(regs[k-1].l, regs[k-1].l0);
+    }
     /* overlapping regions, or neighbours whose valley never returns near baseline, share the valley as their boundary */
     if (regs[k].l < regs[k-1].r || ys[m] - mn > 0.05*range) { regs[k-1].r = m; regs[k].l = m; }
   }
-  const keep = regs.filter(g => g.r - g.l > 3).slice(0, 12);
-  run.integ = (run.integ || []).filter(r => !r.auto).concat(keep.map(g => ({a: xs[g.l], b: xs[g.r], auto: true})));
-  return keep.length;
+  const uv = uvOf(run), cand = regs.filter(g => g.r - g.l > 3), keep = [];
+  const mergeDrop = (g, prev, next) => {
+    const tP = prev && (g.sh || Math.abs(g.l - prev.r) <= 1), tN = next && (g.sh || Math.abs(next.l - g.r) <= 1);
+    if (tP && (!tN || ys[prev.i] >= ys[next.i])) prev.r = Math.max(prev.r, g.r);
+    else if (tN) next.l = Math.min(next.l, g.l);
+  };
+  for (let k=0;k<cand.length;k++) {
+    const g = cand[k];
+    if (opt.intMethod === 'trap') {
+      const ir = integrateRegion(uv.xs, uv.ys, xs[g.l], xs[g.r], opt.intBase) || integrateRegion(xs, ys, xs[g.l], xs[g.r], opt.intBase);
+      if (!ir || !(ir.area > 0) || !(ir.apex > ir.a + 1e-9 && ir.apex < ir.b - 1e-9)) { mergeDrop(g, keep[keep.length - 1], cand[k + 1]); continue; }
+    }
+    keep.push(g);
+  }
+  const manual = (run.integ || []).filter(r => !r.auto), cap = keep.slice(0, 12);
+  let autoRegs = cap.map(g => ({a: xs[g.l], b: xs[g.r], auto: true}));
+  run.integ = manual.concat(autoRegs);
+  if ((opt.intMethod === 'gauss' || opt.intMethod === 'tail') && cap.length) {
+    const dead = new Set(integRows(run).filter(r => r.reg && r.reg.auto && !(r.area > 0)).map(r => r.reg));
+    if (dead.size) {
+      const keep2 = [];
+      for (let k=0;k<cap.length;k++) {
+        if (dead.has(autoRegs[k])) { mergeDrop(cap[k], keep2[keep2.length - 1], cap[k + 1]); continue; }
+        keep2.push(cap[k]);
+      }
+      autoRegs = keep2.map(g => ({a: xs[g.l], b: xs[g.r], auto: true}));
+      run.integ = manual.concat(autoRegs);
+      return keep2.length;
+    }
+  }
+  return cap.length;
 }
 
 /* ---------- figure: shared bits ---------- */
@@ -3911,7 +3997,7 @@ function buildAssaySVG(assay, ov){
   const titleH = !ov.nest && o.runTitle && assay.name ? fs*1.45 : 0;
   const numX = mode === 'kinetics' || (mode === 'fractions' && linkedRun && pts.some(q => q.x != null)) || (mode === 'profile' && pts.length > 1 && pts.every(q => q.x != null && isFinite(q.x)));
   const prot = assay.protocol || {};
-  const cUnit = concUnitTxt(assayConcUnit(assay));
+  const cUnit = concUnitTxt(assayConcUnit(assay)), vUnitTxt = ser.yUnit === 'rel%' ? '%' : ser.yUnit;
   const xlab = mode === 'kinetics' ? (prot.substrate && String(prot.substrate).length <= 18 ? `${prot.substrate} (${cUnit})` : `[S] (${cUnit})`)
     : mode === 'fractions' ? (linkedRun ? runXLabel(linkedRun) : 'Fraction')
     : mode === 'profile' ? ((assay.entries && assay.entries[0] && ({pH: 'pH', temp: 'Temperature (°C)', substrate: 'Substrate', additive: 'Condition'})[assay.entries[0].group]) || 'Condition')
@@ -3938,7 +4024,10 @@ function buildAssaySVG(assay, ov){
   }
   const maxCatLen = !numX && pts.length ? Math.max(...pts.map(q => q.xLabel.length)) : 0;
   const rotCat = !numX && pts.length > 3 && maxCatLen > 5;
-  const catExtra = rotCat ? Math.min(fs*3.2, maxCatLen*fs*0.42) : 0;
+  /* a rotated label hangs (width + descent)·sin 45° below the axis; the title sits fs·1.18 + 4 lower than an unrotated label, so the
+     old guess (capped at 3.2·fs) is kept and only raised when a long, wide label needs more (#2244) */
+  const rotNeed = rotCat ? Math.max(...pts.map(q => { const l = q.xLabel.length > 12 ? q.xLabel.slice(0, 11) + '…' : q.xLabel; return (textW(l, fs*0.78) + fs*0.2)*Math.SQRT1_2; })) - fs*1.18 + 2 : 0;
+  const catExtra = rotCat ? Math.max(Math.min(fs*3.2, maxCatLen*fs*0.42), rotNeed) : 0;
   const mT = Math.max(fs*0.75, 5) + titleH, mB = tOut + 3 + fs + catExtra + 4 + fs*1.25;
   const T = mT, B = Math.max(T + 24, H - mB), plotH = Math.max(12, B - T);
   const legF = fs*0.72, errF = Math.max(5.2, fs*0.7);
@@ -4013,7 +4102,7 @@ function buildAssaySVG(assay, ov){
       let txt = g.name;
       if (g.fit) {
         const kLbl = g.fit.model === 'hill' ? 'K₀.₅' : 'Km';
-        const vPart = g.fit.kcat != null ? `kcat ${sig2(g.fit.kcat)} s⁻¹` : `Vmax ${sig2(g.fit.Vmax*g.scale)}`;
+        const vPart = g.fit.kcat != null ? `kcat ${sig2(g.fit.kcat)} s⁻¹` : `Vmax ${sig2(g.fit.Vmax*g.scale)} ${vUnitTxt}`;
         const full = `${g.name}: ${kLbl} ${sig2(g.fit.Km)} ${cUnit}, ${vPart}`;
         txt = full.length <= maxLegChars ? full : `${g.name} (${kLbl} ${sig2(g.fit.Km)} ${cUnit})`.slice(0, maxLegChars);
       } else if (txt.length > maxLegChars) txt = txt.slice(0, maxLegChars - 1) + '…';
@@ -4047,9 +4136,19 @@ function buildAssaySVG(assay, ov){
     pts.forEach((q, j) => { const X = numX ? px(q.x) : px(j), Y = py(q.y); drawAssayPointErr(s, X, Y, q, py, ser.showErr, ser.color, lw, fs); });
     if (fit) {
       const kLbl = fit.model === 'hill' ? 'K₀.₅' : 'Km';
-      const kf = fs*0.76, lines = [`${kLbl} = ${sig2(fit.Km)} ${cUnit}`, fit.kcat != null ? `kcat = ${sig2(fit.kcat)} s⁻¹` : `Vmax = ${sig2(fit.Vmax*ser.fitScale)}`, fit.kcatKm != null ? `kcat/Km = ${fmtKcatKm(fit.kcatKm)} M⁻¹ s⁻¹` : '', fit.r2 != null ? `R² = ${fmt(fit.r2, 3)}` : ''].filter(Boolean);
-      const boxY0 = Math.max(T + kf + (errNote ? errF*1.3 : 0), B - fs*0.4 - (lines.length - 1)*kf*1.2);
-      lines.forEach((ln, li) => s.push(`<text x="${r2(R - fs*0.35)}" y="${r2(boxY0 + li*kf*1.2)}" text-anchor="end" font-size="${r2(kf)}" fill="#333333">${esc(ln)}</text>`));
+      const kf = fs*0.76, lines = [`${kLbl} = ${sig2(fit.Km)} ${cUnit}`, fit.kcat != null ? `kcat = ${sig2(fit.kcat)} s⁻¹` : `Vmax = ${sig2(fit.Vmax*ser.fitScale)} ${vUnitTxt}`, fit.kcatKm != null ? `kcat/Km = ${fmtKcatKm(fit.kcatKm)} M⁻¹ s⁻¹` : '', fit.r2 != null ? `R² = ${fmt(fit.r2, 3)}` : ''].filter(Boolean);
+      const topY = T + kf + (errNote ? errF*1.3 : 0), botY = Math.max(topY, B - fs*0.4 - (lines.length - 1)*kf*1.2);
+      /* the first corner clear of the data, bottom right first as before: a substrate-inhibition curve falls into the bottom right (#2244).
+         A point (with its error bar) costs far more than a stretch of the fitted curve. */
+      const bw = Math.max(...lines.map(ln => textW(ln, kf))), pad = Math.max(1.8, fs*0.3) + 1.5;
+      const obs = pts.map(q => [px(q.x), py(q.y + (q.err || 0)), py(q.y - (q.err || 0))]), crv = [];
+      for (let j = 0; j <= 60; j++) { const xx = xlo + (xhi - xlo)*j/60; crv.push([px(xx), py(fit.predict(xx)*ser.fitScale)]); }
+      const cands = [[R - fs*0.35, botY, 'end'], [R - fs*0.35, topY, 'end'], [L + fs*0.35, topY, 'start'], [L + fs*0.35, botY, 'start']];
+      const cost = ([x, y, a]) => { const x0 = (a === 'end' ? x - bw : x) - pad, x1 = (a === 'end' ? x : x + bw) + pad, y0 = y - kf*0.8 - pad, y1 = y + (lines.length - 1)*kf*1.2 + kf*0.25 + pad;
+        return obs.filter(([ox, oa, ob]) => ox >= x0 && ox <= x1 && Math.min(oa, ob) <= y1 && Math.max(oa, ob) >= y0).length*100 + crv.filter(([cx, cy]) => cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1).length; };
+      let best = cands[0], bc = cost(best);
+      cands.slice(1).forEach(c => { const k = cost(c); if (k < bc) { best = c; bc = k; } });
+      lines.forEach((ln, li) => s.push(`<text x="${r2(best[0])}" y="${r2(best[1] + li*kf*1.2)}" text-anchor="${best[2]}" font-size="${r2(kf)}" fill="#333333">${esc(ln)}</text>`));
     }
     if (errNote) s.push(`<text class="assay-err-def" x="${r2(L + fs*0.35)}" y="${r2(T + errF*0.95)}" font-size="${r2(errF)}" fill="#555555">${esc(errNote)}</text>`);
   }
@@ -6403,7 +6502,7 @@ function assembleQcPassport(){
         unit: xUnit(r),
         shade: String(r.shade || '').trim(),
         window: winA != null && winB != null ? [+winA.toFixed(4), +winB.toFixed(4)] : null,
-        pool: pool ? {label: pool.label, a: +pool.a.toFixed(4), b: +pool.b.toFixed(4), vol: pool.vol, volMl: pool.volMl, area: pool.area, mg: pool.mg, measured: !!pool.measured} : null,
+        pool: pool ? (viaConc => ({label: pool.label, a: +pool.a.toFixed(4), b: +pool.b.toFixed(4), vol: pool.vol, volMl: pool.volMl, area: pool.area, mg: viaConc ? pool.mgArea : pool.mg, measured: !viaConc && !!pool.measured}))(!!(pool.measured && pool.src === 'btw')) : null,
         integ,
         points: thumbPts
       },
@@ -7650,7 +7749,7 @@ function structPanelSVG(W, H, fs, aw){
   const fitS = (t, f) => { let q = String(t || '').trim(); if (textW(q, f) <= maxW) return q; while (q.length > 3 && textW(q + '…', f) > maxW) q = q.slice(0, -1).trim(); return q + '…'; };
   const room = Math.max(8, Math.floor(maxW/(nf*0.56))), m = auMass(struct);
   const head = [struct.code, `${struct.chains.length} chain${struct.chains.length === 1 ? '' : 's'}`, m.all > 0 ? `${fmt(m.all/1000, 1)} kDa` : ''].filter(Boolean).join(', ');
-  const det = [struct.method && struct.method.toLowerCase().replace(/^./, c => c.toUpperCase()), struct.res && `${struct.res} Å`].filter(Boolean).join(', ');
+  const det = [struct.method ? struct.method.toLowerCase().replace(/^./, c => c.toUpperCase()) : (struct.pred || (struct.src === 'file' && !/^[0-9][A-Z0-9]{3}$/.test(struct.code || ''))) ? 'Predicted model' : '', struct.res && `${struct.res} Å`].filter(Boolean).join(', ');
   const cap = [];
   wrapWords(nbsp(head), room).slice(0, 2).forEach((t, i) => cap.push({t: fitS(t, nf), f: nf, b: i === 0, c: '#000000'}));
   if (det) wrapWords(nbsp(det), Math.max(8, Math.floor(maxW/(sf*0.56)))).slice(0, 1).forEach(t => cap.push({t: fitS(t, sf), f: sf, c: '#444444'}));
@@ -7811,6 +7910,7 @@ function runCondLines(r, mode){
     else if (phTxt) out.push(`Buffer: ${phTxt}`);
     if (c.mBufB && !isSec(r)) out.push(`Buffer B: ${c.mBufB}`);
     const g = [c.mGrad, c.mLoad ? `load ${c.mLoad}` : ''].filter(Boolean).join(', '); if (g) out.push(g.replace(/^./, x => x.toUpperCase())); }
+  const bi = blankInfo(r); if (bi && bi.active) out.push(`Blank subtracted: ${bi.blank.name}${bi.partial ? ` (${fmt(bi.ovLo, 2)}–${fmt(bi.ovHi, 2)} ${bi.unit})` : ''}`);
   return out.map(nbsp);
 }
 /* a methods paragraph for the whole workflow, from everything entered */
@@ -7866,6 +7966,7 @@ function methodsText(){
     if (c.mFrac) { const f = unitIf(c.mFrac, 'mL'); t += `, collecting ${/ to /.test(f) ? `fractions of ${f}` : `${f} fractions`}`; } t += '.';
     if (c.mBufB && !sec) { const bm = bufMismatch(r, c); t += ` Buffer B was ${lc(c.mBufB)}${bm ? ` [differs from buffer A in ${bm}, check]` : ''}.`; }
     if (hasTxt(r.mOther)) t += ` ${v(r.mOther).replace(/^./, x => x.toUpperCase()).replace(/\.?$/, '.')}`;
+    { const bi = blankInfo(r); if (bi && bi.active) t += ` The UV trace of blank run ${bi.blank.name} was subtracted by ${xUnit(r) === 'min' ? 'elution time' : 'elution volume'}${bi.partial ? ` over ${fmt(bi.ovLo, 2)} to ${fmt(bi.ovHi, 2)} ${bi.unit}` : ''} before integration.`; }
     if (sec && opt.secStds) { const cal = secCalFor(r), fit = secFit(cal); if (fit && fit.mw) { const u = (cal && cal.unit) || xUnit(r), fv = z => String(+(+z).toFixed(2)), kitName = cal && cal.set && cal.set !== 'custom' && SEC_STD_SETS[cal.set] ? SEC_STD_SETS[cal.set].name : 'molecular weight standards', usedStds = fit.pts.map(s => `${v(s.name) ? `${v(s.name)}, ` : ''}${+s.kda} kDa`).join('; ');
       t += ` The column was calibrated with ${kitName} (${usedStds}; ${fit.useKav ? `${secVTxt('V₀', fit.v0, u, r)}${cal && cal.v0est ? ' (estimated as 0.36 Vt)' : ''}, ${secVTxt('Vt', fit.vt, u, r)}, linear fit of log₁₀(MW) vs Kav` : `linear fit of log₁₀(MW) vs Ve`}, R² = ${fmt(fit.r2, 3)}).`; } }
     const pool = poolLabel(r), pr = poolRows(r), vol = pr && xUnit(r) !== 'min' && pr.vol > 0 ? ` (${fmt(pr.vol, 1)} ${xUnit(r)})` : '';
@@ -8179,9 +8280,10 @@ function figures(){
   if (PROJ && prep.on && prep.btw) runs.filter(r => r.inWf && prep.btw[r.id]).forEach(r => f.push({kind: 'conc', id: 'conc:' + r.id, name: `${ncObj(r).name} after ${stepTitle(r)}`, run: r}));
   secCals().forEach(c => { const ft = secFit(c); if (ft && ft.mw) f.push({kind:'cal', id:'cal:' + c.id, name:'SEC calibration: ' + c.name, cal:c}); });
   assays.forEach(a => {
-    if (!a || (a.display && a.display.visible === false)) return;
+    if (!a) return; const onStep = !!PROJ && curStep === 'assay:' + a.id;  /* its own step always has its plot, even when the workflow figure leaves it out or draws it on a chromatogram */
+    if (!onStep && a.display && a.display.visible === false) return;
     const pl = (a.display && a.display.placement) || '';
-    if (pl === 'panel' || a.mode === 'kinetics' || a.mode === 'profile' || !a.runId) f.push({kind: 'assay', id: 'assay:' + a.id, name: a.name || 'Activity assay', assay: a});
+    if (onStep || pl === 'panel' || a.mode === 'kinetics' || a.mode === 'profile' || !a.runId) f.push({kind: 'assay', id: 'assay:' + a.id, name: a.name || 'Activity assay', assay: a});
   });
   if (growthValidReadings().length) f.push({kind: 'growth', id: 'growth', name: 'OD600 growth curve'});
   return f;
@@ -8205,7 +8307,10 @@ function buildFig(f, screen){ const was = FIG_SCREEN; FIG_SCREEN = !!screen;
     if (f.kind === 'nd') return buildNDSVG();
     if (f.kind === 'conc') return buildConcFig(f.run);
     if (f.kind === 'growth') return buildGrowthFig();
-    if (f.kind === 'assay') return buildAssaySVG(f.assay);
+    if (f.kind === 'assay') { const a = f.assay, d = a.display || {}, lr = PROJ && curStep === f.id && a.mode === 'fractions' && d.visible !== false && d.placement !== 'panel' && a.runId ? runs.find(r => r.id === a.runId) : null;
+      if (!lr) return buildAssaySVG(a);
+      /* activity drawn along a column's fractions: its step shows that chromatogram, view only, so the track can be adjusted where it is seen */
+      const b = buildRunFig(lr); return {svg: b.svg, geo: b.geo ? {W: b.geo.W, H: b.geo.H} : null}; }
     return buildSVG();
   } finally { FIG_SCREEN = was; }
 }
@@ -8308,7 +8413,7 @@ function renderPass(){
   else if (kind === 'gel' && f) s2 = `${gelLabels(f.gel).length} lanes, ${f.gel.marks.length} ladder bands marked`;
   else if (kind === 'nd') s2 = `${ndSamples.filter(x => x.spec && !x.hide).length} spectra plotted, absorbance at 10 mm path`;
   else if (kind === 'conc') s2 = 'NanoDrop readings of the concentrated pool, 10 mm path';
-  else if (kind === 'struct' && struct) s2 = [struct.method && struct.method.toLowerCase().replace(/^./, c => c.toUpperCase()), struct.res && `${struct.res} Å`, struct.title].filter(Boolean).join(', ').slice(0, 140);
+  else if (kind === 'struct' && struct) s2 = [struct.method ? struct.method.toLowerCase().replace(/^./, c => c.toUpperCase()) : (struct.pred || (struct.src === 'file' && !/^[0-9][A-Z0-9]{3}$/.test(struct.code || ''))) ? 'Predicted model' : '', struct.res && `${struct.res} Å`, struct.title].filter(Boolean).join(', ').slice(0, 140);
   else if (kind === 'overlay' && traces.length) s2 = 'Click a peak to label it'; else s2 = '';
   const lblOff = kind === 'overlay' && geo && geo.lblLeft || [], truncOff = geo && geo.truncTitles || [];
   if (lblOff.length) s2 = `${lblOff.length} peak label${lblOff.length === 1 ? '' : 's'} left off for lack of room (${lblOff.slice(0, 4).join(', ')}${lblOff.length > 4 ? ', …' : ''}). Try a lower Max per trace, fewer decimals, a wider figure or a higher Y to`;
@@ -8464,8 +8569,8 @@ const runFolds = new WeakMap(), traceFolds = new WeakMap(), MORE_COND_KEYS = ['m
     const secAxField = `<label class="f">Right axis<select id="sa${r.id}" data-k="secAxis" title="Right axis for this run alone. Auto follows the figure-wide Right axis setting"><option value=""${!r.secAxis ? ' selected' : ''}>Auto</option><option value="grad"${r.secAxis === 'grad' ? ' selected' : ''}>Buffer B (%)</option><option value="cond"${r.secAxis === 'cond' ? ' selected' : ''}>Conductivity</option><option value="none"${r.secAxis === 'none' ? ' selected' : ''}>None</option></select></label>`;
     const nGel = gels.filter(g => lanesFor(g, r.id).length).length;
     const wfOpt = `<label class="eye"><input type="checkbox" id="wf${r.id}" data-k="inWf" ${r.inWf ? 'checked' : ''}>In workflow</label>`, secOpt = `<label class="eye" title="Treat this run as size exclusion: peaks are found and labelled by elution volume"><input type="checkbox" id="sec${r.id}" data-k="secOn" ${isSec(r) ? 'checked' : ''}>Size exclusion</label>`;
-    const c = runCond(r), filled = COND_KEYS.some(k => hasTxt(r[k])) || (r.mPh == null && hasTxt(r.mPH)), moreFilled = hasMoreCond(r), miss = runNeeds(r).filter(n => !/UV path/.test(n));
-    const autoFolds = {runcond: PROJ ? !!(miss.length || moreFilled) : filled, more: moreFilled, figtext: !!(r.poolCap || r.note), layout: false};
+    const bi = blankInfo(r), c = runCond(r), filled = COND_KEYS.some(k => hasTxt(r[k])) || (r.mPh == null && hasTxt(r.mPH)) || !!r.blankId, moreFilled = hasMoreCond(r), miss = runNeeds(r).filter(n => !/UV path/.test(n));
+    const autoFolds = {runcond: (PROJ ? !!(miss.length || moreFilled) : filled) || !!r.blankId, more: moreFilled, figtext: !!(r.poolCap || r.note), layout: false};
     const prev = runFolds.get(r), keep = prev && prev.proj === !!PROJ, openMap = {}, foldOpen = k => { const a = !!autoFolds[k], v = keep && k in prev.open ? ((!prev.auto[k] && a) ? true : prev.open[k]) : a; openMap[k] = v; return v ? ' open' : ''; };
     const html = `<div class="trace run" data-id="${r.id}" data-kind="run">
       <div class="thead r">
@@ -8494,6 +8599,7 @@ const runFolds = new WeakMap(), traceFolds = new WeakMap(), MORE_COND_KEYS = ['m
         ${f('mFlow', 'Flow (mL/min)', isSec(r) ? 'e.g. 0.5' : 'e.g. 1')}
         ${f('mGrad', isSec(r) ? 'Elution' : 'Gradient or elution', isSec(r) ? 'e.g. isocratic, 1.2 CV' : 'e.g. linear 0 to 100% B over 20 CV')}
         <label class="f">UV optical cell<select id="uc${r.id}" data-k="pathCell" title="Choose the UV flow cell optical path length (standard ÄKTA U9-M / U9-L is 2 mm / 0.2 cm). Sets this run's UV path"><option value=""${cellV === '' ? ' selected' : ''}>Default (${esc(fmtAuto(defP))} mm / ${esc(fmtAuto(defP/10))} cm, assumed)</option>${UV_CELLS.map(o => `<option value="${esc(o.mm)}"${cellV === String(o.mm) ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}${cellV === 'custom' ? `<option value="custom" selected>Custom (${esc(fmtAuto(numOr(r.path, 0)))} mm / ${esc(fmtAuto(numOr(r.path, 0)/10))} cm)</option>` : ''}</select></label>
+        <label class="f">Subtract blank run<select id="blk${r.id}" data-k="blankId" title="Subtract another run's UV curve by volume or time before integrating peaks, pools and protein mass"><option value=""${!r.blankId ? ' selected' : ''}>None</option>${runs.filter(x => x.id !== r.id).map(x => `<option value="${esc(x.id)}"${r.blankId === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>${bi && bi.warn ? `<span class="condwarn blank-warn">${esc(bi.warn)}</span>` : ''}</label>
         <details class="cardtext runcond-more" data-fold="more"${foldOpen('more')}><summary>More protocol details (optional)</summary>
         <div class="row">${f('mCV', 'Column volume (mL)', 'e.g. 5', {num: 1})}${f('mFrac', 'Fraction size (mL)', 'e.g. 1')}</div>
         ${f('mPh', 'Measured buffer pH', 'e.g. 7.5')}
@@ -8556,7 +8662,7 @@ const itemOf = el => { const c = el.closest('.trace'); if (!c) return null; cons
   return k === 'run' ? runs.find(r => r.id === c.dataset.id) : k === 'gel' ? gels.find(g => g.id === c.dataset.id) : traces.find(t => t.id === +c.dataset.id); };
 list.addEventListener('input', e => {
   const el = e.target, t = itemOf(el), k = el.dataset.k; if (!t || !k) return;
-  const was = runs.includes(t) && ['shade', 'path', 'pathCell'].includes(k) ? pickOf(t, RUN_UNDO) : null;
+  const was = runs.includes(t) && ['shade', 'path', 'pathCell', 'blankId'].includes(k) ? pickOf(t, RUN_UNDO) : null;
   if (k === 'plabel') t.peaks[+el.dataset.p].label = el.value;
   else if (k === 'peaks') { const sh = +t.xshift || 0; t.peaks = parsePeaks(el.value).map(p => ({x: p.x - sh, label: p.label})); if (!opt.showPeaks && t.peaks.length) { opt.showPeaks = true; syncControls(); } }
   else if (k === 'visible' || k === 'inWf') t[k] = el.checked;
@@ -8570,12 +8676,13 @@ list.addEventListener('input', e => {
   else if (k === 'scale') t[k] = numOr(el.value, 1);
   else if (k === 'runId' && t.src) { const asg = gelLabels(t).map((_, i) => laneAssign(t, i)); t.runId = el.value; t.assign = asg.map(a => a === 'marker' ? 'marker' : el.value); if (curGel() === t) renderLaneTable(); }
   else if (k === 'pathCell') { if (el.value === 'custom') return; t.path = el.value; delete t.pathFromFile; const pi = el.closest('.trace') && el.closest('.trace').querySelector('[data-k="path"]'); if (pi) pi.value = t.path; }
+  else if (k === 'blankId') { t.blankId = el.value; if (t.integ && t.integ.length && t.integ.every(g => g.auto)) autoIntegrate(t); }
   else { t[k] = el.value; if (k === 'mPh') delete t.mPH; if (!document.body.classList.contains('searching') && MORE_COND_KEYS.includes(k)) { const st = runFolds.get(t); if (st) { st.auto.more = hasMoreCond(t); if (PROJ && st.auto.more) st.auto.runcond = true; } } if (k === 'path') { delete t.pathFromFile; const cs = el.closest('.trace') && el.closest('.trace').querySelector('[data-k="pathCell"]'); if (cs) { const ck = uvCellKey(t); if (ck !== 'custom') cs.value = ck; } } }
   if (runs.includes(t) && (k === 'name' || COND_KEYS.includes(k))) { syncImacCondWarnings(t, el.closest('.trace')); syncChargeWarnings(t, el.closest('.trace')); }
   if (k === 'crop') { t.xmin = t.xmax = ''; }
   if (k === 'name') { const tb = $('#figtabs'); tb._h = null; const sn = runs.includes(t) && document.getElementById('sn' + t.id); if (sn) sn.placeholder = opt.wfTitle === 'name' ? t.name : guessStep(t) || t.name; }
-  if (k === 'runId' || k === 'inWf') { renderList(); if (document.body.classList.contains('searching') && $('#panelSearch')) $('#panelSearch').dispatchEvent(new Event('input')); }
-  if (was) recordSet(t, was, 'run:' + k + ':' + t.id, k === 'shade' ? 'pooled fractions' : 'UV path');
+  if (k === 'runId' || k === 'inWf' || k === 'blankId') { const af = k === 'blankId' && document.activeElement === el ? el.id : ''; renderList(); if (document.body.classList.contains('searching') && $('#panelSearch')) $('#panelSearch').dispatchEvent(new Event('input')); if (af) { const nf = document.getElementById(af); if (nf) nf.focus(); } }
+  if (was) recordSet(t, was, 'run:' + k + ':' + t.id, k === 'shade' ? 'pooled fractions' : k === 'blankId' ? 'blank run' : 'UV path');
   render();
 });
 list.addEventListener('change', e => {
@@ -8606,7 +8713,7 @@ list.addEventListener('click', e => {
       const savedGels = gels.map(g => ({g, runId: g.runId, assign: g.assign ? g.assign.slice() : null, _auto: g._auto, _prepA: g._prepA}));
       const savedSrcDiag = Object.assign({}, srcDiag);
       const savedManualAfter = (prep.manual || []).map(m => ({m, after: m.after, wfFrom: m.wfFrom}));
-      const savedWfFrom = runs.map(r => ({r, wfFrom: r.wfFrom}));
+      const savedWfFrom = runs.map(r => ({r, wfFrom: r.wfFrom})), savedBlanks = runs.map(r => ({r, blankId: r.blankId}));
       const savedStepMeta = prep.stepMeta ? JSON.parse(JSON.stringify(prep.stepMeta)) : null;
       const savedCurStep = (typeof curStep !== 'undefined') ? curStep : null;
       const savedCur = cur;
@@ -8615,7 +8722,7 @@ list.addEventListener('click', e => {
       if (prep.btw && prep.btw[t.id]) { const wf = runs.filter(r => r.inWf), k = wf.indexOf(t), to = wf.slice(0, Math.max(0, k)).reverse().find(r => !prep.btw[r.id]);
         if (to) { prep.btw[to.id] = prep.btw[t.id]; ndSamples.forEach(x => { if (x.stage === 'conc' && x.runId === t.id) x.runId = to.id; }); const mv = o => { if (o && o.wfFrom === 'nc:' + t.id) o.wfFrom = 'nc:' + to.id; }; runs.forEach(mv); (prep.manual || []).forEach(mv); Object.keys(prep.btw).forEach(q => mv(prep.btw[q])); }
         else { wfUnlink('nc:' + t.id); ndSamples = ndSamples.filter(x => !(x.stage === 'conc' && x.runId === t.id)); } }
-      runs.splice(i, 1); const srcK = t.source || t.file; if (srcK && !runs.some(r => (r.source || r.file) === srcK)) clearSourceDiag(srcK); gels.forEach(g => { if (g.runId === t.id) g.runId = ''; if (g.assign) g.assign = g.assign.map(a => a === t.id ? '' : a); g._auto = g._prepA = null; }); ndSamples.forEach(x => { if (x.runId === t.id) x.runId = ''; }); if ($('#ndList')) $('#ndList')._n = -1; if (prep.btw) delete prep.btw[t.id]; delete prepObj['nc:' + t.id]; if (prep.cleaveAfter === t.id) prep.cleaveAfter = ''; if (prep.stepMeta) { delete prep.stepMeta['run:' + t.id]; delete prep.stepMeta['btw:' + t.id]; } if (PROJ && (curStep === 'run:' + t.id || curStep === 'btw:' + t.id)) curStep = 'figure';
+      runs.splice(i, 1); runs.forEach(r => { if (r.blankId === t.id) r.blankId = ''; }); const srcK = t.source || t.file; if (srcK && !runs.some(r => (r.source || r.file) === srcK)) clearSourceDiag(srcK); gels.forEach(g => { if (g.runId === t.id) g.runId = ''; if (g.assign) g.assign = g.assign.map(a => a === t.id ? '' : a); g._auto = g._prepA = null; }); ndSamples.forEach(x => { if (x.runId === t.id) x.runId = ''; }); if ($('#ndList')) $('#ndList')._n = -1; if (prep.btw) delete prep.btw[t.id]; delete prepObj['nc:' + t.id]; if (prep.cleaveAfter === t.id) prep.cleaveAfter = ''; if (prep.stepMeta) { delete prep.stepMeta['run:' + t.id]; delete prep.stepMeta['btw:' + t.id]; } if (PROJ && (curStep === 'run:' + t.id || curStep === 'btw:' + t.id)) curStep = 'figure';
       toast(`Removed ${t.name}`, {label: 'Undo', fn: () => {
         const insIdx = Math.min(runs.length, Math.max(0, savedIdx));
         runs.splice(insIdx, 0, savedRun);
@@ -8637,6 +8744,9 @@ list.addEventListener('click', e => {
         });
         savedWfFrom.forEach(({r, wfFrom}) => {
           if (wfFrom != null) r.wfFrom = wfFrom; else delete r.wfFrom;
+        });
+        savedBlanks.forEach(({r, blankId}) => {
+          if (blankId != null) r.blankId = blankId; else delete r.blankId;
         });
         if (savedStepMeta) prep.stepMeta = JSON.parse(JSON.stringify(savedStepMeta));
         if (PROJ && savedCurStep) curStep = savedCurStep;
@@ -8815,7 +8925,7 @@ document.addEventListener('change', e => { const el = e.target; if (!el || el.ty
   const v = saneNum(el, +el.value, key); if (v !== null && v !== +el.value) el.value = v; }, true);
 /* a change to a figure or analysis setting, or to a run's pool or UV path, can be undone (#2200). It is recorded here, where every such change passes:
    the values before it are kept, then whatever differs afterwards is what Undo puts back. Changes to one control within a moment are one step */
-const UNDO_NOT = new Set(['uiTheme', 'panelW', 'panelHidden', 'npSkip', 'npClone', 'qcPassport', 'dpi']), RUN_UNDO = ['shade', 'path', 'pathFromFile'];
+const UNDO_NOT = new Set(['uiTheme', 'panelW', 'panelHidden', 'npSkip', 'npClone', 'qcPassport', 'dpi']), RUN_UNDO = ['shade', 'path', 'pathFromFile', 'blankId'];
 let setUndo = null;
 const pickOf = (o, ks) => Object.fromEntries(ks.map(k => [k, o[k]]));
 const ctlName = el => { const l = el.closest('label') || (el.id && document.querySelector(`label[for="${el.id}"]`)), t = el.getAttribute('aria-label') || (l ? [...l.childNodes].filter(n => n.nodeType === 3 || (n.nodeType === 1 && n !== el && !n.matches('select, input, .joined, output') && !n.querySelector('select, input'))).map(n => n.textContent).join(' ') : ''); return t.replace(/\s+/g, ' ').trim().slice(0, 40) || 'a setting'; };
@@ -8866,6 +8976,7 @@ function setOpt(e){
   if (['peakDec', 'path', 'eps', 'extinction', 'protSeq', 'tagSeq', 'tagPreset', 'tagPos'].includes(k)) { renderList(); syncAllChargeWarnings(); }
   if (k === 'uiTheme') { applyUiTheme(); syncControls(); saveOpt(); }
   if (k === 'qcPassport') cur = v && runs.some(r => r && r.inWf && !r.isStd) ? 'passport' : 'workflow';
+  if (['intMethod', 'intBase'].includes(k)) runs.forEach(r => { if (r && r.integ && r.integ.length && r.integ.every(g => g.auto)) autoIntegrate(r); });
   if (['runCond', 'gelPos', 'gelAlign', 'gelSide', 'gelGap', 'connectors'].includes(k)) syncControls();
   render();
 }
@@ -9551,7 +9662,7 @@ function renderSumTable(){
   $('#sumTable').innerHTML = `<tr><th>Step</th><th>Pool</th><th>Volume (mL)</th><th>A₂₈₀ area (mAU·mL)</th>${mgAny ? '<th>Protein (mg)</th>' : ''}${nd ? '<th class="ndc" title="Mean of the NanoDrop readings for this step (final stage when there is one)">NanoDrop mg/mL</th><th title="Mean concentration times the pool or final volume">NanoDrop mg</th>' : ''}${molB ? '<th title="Which form of the protein is in this step: tagged before the tag is cut, cleaved after">Form</th><th title="Protein in moles, so steps before and after the tag is cut compare directly">Protein (nmol)</th>' : ''}<th>Yield (%)</th><th title="Protein in this step's pool as a share of the step before">Step yield (%)</th>${perL ? `<th title="Protein in this step's pool per liter of the ${fmtAuto(cL)} L culture">mg per L</th>` : ''}${perG ? `<th title="Protein in this step's pool per gram of the ${fmtAuto(cG)} g of wet cells">mg per g cells</th>` : ''}<th>Purity (%)</th>${actHead}</tr>` +
     (actInfo ? actInfo.preRows.map(standaloneActRow).join('') : '') +
     disp.map((d, di) => { const ac = actInfo ? actCells(actInfo.byDispIdx.get(di)) : '';
-      return !d.man && d.conc ? `<tr class="manrow"><td>${esc(d.name)}</td><td><span class="muted">NanoDrop</span></td><td>${d.vol ? fmtAuto(d.vol) : ''}</td><td></td>${mgAny ? `<td title="${d.mgml ? `${fmt(d.mgml, 2)}${d.sd != null ? ` ± ${fmt(d.sd, 2)}` : ''} mg/mL by NanoDrop` : ''}">${d.mg > 0 ? fmt(d.mg, 2) : ''}</td>` : ''}${nd ? `${ndCell(d.mgml || null, d.sd, d.n)}<td>${d.mg > 0 ? fmt(d.mg, 2) : ''}</td>` : ''}${molB ? (q => `<td>${q[0]}</td><td>${q[1]}</td>`)(sumMolCells(d.conc.r, d.mg)) : ''}<td${d.yld > 100 ? ' class="warnc"' : ''}>${d.yld == null ? '' : fmt(d.yld, 0)}</td><td${d.stepY > 105 ? ' class="warnc"' : ''}>${d.stepY == null ? '' : fmt(d.stepY, 0)}</td>${perL ? `<td>${d.mg > 0 ? sig2(d.mg/cL) : ''}</td>` : ''}${perG ? `<td>${d.mg > 0 ? sig2(d.mg/cG) : ''}</td>` : ''}<td></td>${ac}</tr>` : d.man ? (m => `<tr class="manrow"><td><span title="A step without a chromatogram">${esc(m.name)}</span></td><td><span class="muted">no chromatogram</span></td><td>${d.vol ? fmt(d.vol, 1) : ''}</td><td></td>${mgAny ? `<td>${d.mg > 0 ? fmt(d.mg, 2) : ''}</td>` : ''}${nd ? '<td class="ndc"></td><td></td>' : ''}${molB ? '<td></td><td></td>' : ''}<td${d.yld > 100 ? ' class="warnc"' : ''}>${d.yld == null ? '' : fmt(d.yld, 0)}</td><td${d.stepY > 105 ? ' class="warnc"' : ''}>${d.stepY == null ? '' : fmt(d.stepY, 0)}</td>${perL ? `<td>${d.mg > 0 ? sig2(d.mg/cL) : ''}</td>` : ''}${perG ? `<td>${d.mg > 0 ? sig2(d.mg/cG) : ''}</td>` : ''}<td></td>${ac}</tr>`)(d.man) : (x => (k => `<tr><td><span title="${esc(x.r.name)}">${k + 1}. ${esc(stepTitle(x.r) !== x.r.name ? stepTitle(x.r) : shortRunName(x.r))}</span></td><td>${esc(x.p.label)}</td><td>${x.vol == null ? '' : fmt(x.vol, 1)}</td><td>${x.p.none ? '<span class="muted">no pool</span>' : x.p.area == null ? '' : x.p.area > 0 ? fmtAuto(x.p.area) : '<span title="The pool sits below the baseline drawn across it">below baseline</span>'}</td>${mgAny ? `<td${x.p.measured ? ` title="Measured: ${fmt(x.p.conc, 2)} mg/mL in ${fmt(x.p.measVol, 1)} mL"` : ' title="Estimated from the UV area of the pool"'}>${x.p.mg == null || !(x.p.mg > 0) ? '' : (!x.p.measured && anyMeas ? '≈' : '') + fmt(x.p.mg, 2)}</td>` : ''}${nd ? ((st => ndCell(x.nd ? x.nd.mgml : null, st && st.sd, st && st.n))(x.nd && (x.nd.fmg != null ? x.nd.F : x.nd.P || x.nd.F))) : ''}${nd ? `<td${x.nd && x.nd.mg > 0 && x.p.mg > 0 && Math.max(x.nd.mg/x.p.mg, x.p.mg/x.nd.mg) > 2 ? ` class="warnc" title="NanoDrop and the A280 area disagree more than 2-fold (${fmt(x.p.mg, 2)} mg from the area). Check the pool volume, the dilution, or the extinction coefficient"` : ''}>${x.nd && x.nd.mg != null ? fmt(x.nd.mg, 2) : ''}</td>` : ''}${molB ? (E => `<td>${ndForm(x.r) === 'tagged' ? 'tagged' : 'cleaved'}</td><td>${E && E.kda > 0 && rows.mgOf(x) > 0 ? sig2(1000*rows.mgOf(x)/E.kda) : ''}</td>`)(ndEpsFor(x.r.id)) : ''}${(() => { const effStepY = x.stepY != null ? x.stepY/(x.prevSplitF || 1) : null, up = x.stepY > 105, low = effStepY != null && Math.round(effStepY) < 20, hi = x.yld > 100, splitRef = rows.baseMan ? `the ${rows.baseMan.name} step` : 'step 1', splitTip = x.yld != null && x.cumSplit > 0 && x.cumSplit < 1 - 1e-9 ? `${fmt(x.yld, 0)}% of ${splitRef} along this route (${fmt(x.yld/x.cumSplit, 0)}% split-adjusted accounting for kept-back aliquots)` : '', t = [splitTip, x.stepY != null && `${fmt(x.stepY, 0)}% of the step before`, hi && 'Above 100%. Check each run\'s UV path (mm) on its card first, then the basis and volumes', !hi && up && 'More protein than the step before. Check each run\'s UV path (mm) on its card first, then the pool volume and dilution'].filter(Boolean).join('. ');
+      return !d.man && d.conc ? `<tr class="manrow"><td>${esc(d.name)}</td><td><span class="muted">NanoDrop</span></td><td>${d.vol ? fmtAuto(d.vol) : ''}</td><td></td>${mgAny ? `<td title="${d.mgml ? `${fmt(d.mgml, 2)}${d.sd != null ? ` ± ${fmt(d.sd, 2)}` : ''} mg/mL by NanoDrop` : ''}">${d.mg > 0 ? fmt(d.mg, 2) : ''}</td>` : ''}${nd ? `${ndCell(d.mgml || null, d.sd, d.n)}<td>${d.mg > 0 ? fmt(d.mg, 2) : ''}</td>` : ''}${molB ? (q => `<td>${q[0]}</td><td>${q[1]}</td>`)(sumMolCells(d.conc.r, d.mg)) : ''}<td${d.yld > 100 ? ' class="warnc"' : ''}>${d.yld == null ? '' : fmt(d.yld, 0)}</td><td${d.stepY > 105 ? ' class="warnc"' : ''}>${d.stepY == null ? '' : fmt(d.stepY, 0)}</td>${perL ? `<td>${d.mg > 0 ? sig2(d.mg/cL) : ''}</td>` : ''}${perG ? `<td>${d.mg > 0 ? sig2(d.mg/cG) : ''}</td>` : ''}<td></td>${ac}</tr>` : d.man ? (m => `<tr class="manrow"><td><span title="A step without a chromatogram">${esc(m.name)}</span></td><td><span class="muted">no chromatogram</span></td><td>${d.vol ? fmt(d.vol, 1) : ''}</td><td></td>${mgAny ? `<td>${d.mg > 0 ? fmt(d.mg, 2) : ''}</td>` : ''}${nd ? '<td class="ndc"></td><td></td>' : ''}${molB ? '<td></td><td></td>' : ''}<td${d.yld > 100 ? ' class="warnc"' : ''}>${d.yld == null ? '' : fmt(d.yld, 0)}</td><td${d.stepY > 105 ? ' class="warnc"' : ''}>${d.stepY == null ? '' : fmt(d.stepY, 0)}</td>${perL ? `<td>${d.mg > 0 ? sig2(d.mg/cL) : ''}</td>` : ''}${perG ? `<td>${d.mg > 0 ? sig2(d.mg/cG) : ''}</td>` : ''}<td></td>${ac}</tr>`)(d.man) : (x => (k => `<tr><td><span title="${esc(x.r.name)}">${k + 1}. ${esc(stepTitle(x.r) !== x.r.name ? stepTitle(x.r) : shortRunName(x.r))}</span>${(bi => bi && bi.active ? ` <span class="muted">(blank: ${esc(bi.blank.name)})</span>` : '')(blankInfo(x.r))}</td><td>${esc(x.p.label)}</td><td>${x.vol == null ? '' : fmt(x.vol, 1)}</td><td>${x.p.none ? '<span class="muted">no pool</span>' : x.p.area == null ? '' : x.p.area > 0 ? fmtAuto(x.p.area) : '<span title="The pool sits below the baseline drawn across it">below baseline</span>'}</td>${mgAny ? `<td${x.p.measured ? ` title="Measured: ${fmt(x.p.conc, 2)} mg/mL in ${fmt(x.p.measVol, 1)} mL"` : ' title="Estimated from the UV area of the pool"'}>${x.p.mg == null || !(x.p.mg > 0) ? '' : (!x.p.measured && anyMeas ? '≈' : '') + fmt(x.p.mg, 2)}</td>` : ''}${nd ? ((st => ndCell(x.nd ? x.nd.mgml : null, st && st.sd, st && st.n))(x.nd && (x.nd.fmg != null ? x.nd.F : x.nd.P || x.nd.F))) : ''}${nd ? `<td${x.nd && x.nd.mg > 0 && x.p.mg > 0 && Math.max(x.nd.mg/x.p.mg, x.p.mg/x.nd.mg) > 2 ? ` class="warnc" title="NanoDrop and the A280 area disagree more than 2-fold (${fmt(x.p.mg, 2)} mg from the area). Check the pool volume, the dilution, or the extinction coefficient"` : ''}>${x.nd && x.nd.mg != null ? fmt(x.nd.mg, 2) : ''}</td>` : ''}${molB ? (E => `<td>${ndForm(x.r) === 'tagged' ? 'tagged' : 'cleaved'}</td><td>${E && E.kda > 0 && rows.mgOf(x) > 0 ? sig2(1000*rows.mgOf(x)/E.kda) : ''}</td>`)(ndEpsFor(x.r.id)) : ''}${(() => { const effStepY = x.stepY != null ? x.stepY/(x.prevSplitF || 1) : null, up = x.stepY > 105, low = effStepY != null && Math.round(effStepY) < 20, hi = x.yld > 100, splitRef = rows.baseMan ? `the ${rows.baseMan.name} step` : 'step 1', splitTip = x.yld != null && x.cumSplit > 0 && x.cumSplit < 1 - 1e-9 ? `${fmt(x.yld, 0)}% of ${splitRef} along this route (${fmt(x.yld/x.cumSplit, 0)}% split-adjusted accounting for kept-back aliquots)` : '', t = [splitTip, x.stepY != null && `${fmt(x.stepY, 0)}% of the step before`, hi && 'Above 100%. Check each run\'s UV path (mm) on its card first, then the basis and volumes', !hi && up && 'More protein than the step before. Check each run\'s UV path (mm) on its card first, then the pool volume and dilution'].filter(Boolean).join('. ');
       return `<td${hi ? ' class="warnc"' : ''}${t ? ` title="${esc(t)}"` : ''}>${x.yld == null ? '' : fmt(x.yld, 0)}</td><td${up || low ? ' class="warnc"' : ''}${low ? ' title="Most protein was lost at this step"' : ''}>${x.stepY == null ? '' : fmt(x.stepY, 0)}</td>${perL ? `<td>${rows.mgOf(x) > 0 ? sig2(rows.mgOf(x)/cL) : ''}</td>` : ''}${perG ? `<td>${rows.mgOf(x) > 0 ? sig2(rows.mgOf(x)/cG) : ''}</td>` : ''}`; })()}<td title="${esc([x.purLab && `From gel lane ${x.purLab}`, x.pur != null && opt.purBase === 'tagged' && 'Purity of marked bands only (unmarked lane stain excluded)', x.pur != null && x.purRem > 0 && `${x.purRem} detected ${x.purRem === 1 ? 'band' : 'bands'} manually excluded`, x.purEst && 'Estimated: bands within 8% of the expected tagged and cleaved sizes, as a share of the lane. Mark the target band on the gel to confirm'].filter(Boolean).join('. '))}">${x.pur == null ? `<span class="muted">n.d.${x.satL.length ? '*' : ''}</span>` : x.purEst && x.pur < 15 ? '<span class="muted" title="Too little signal at the expected size to estimate purity">unclear</span>' : (x.purEst ? '≈' : '') + fmt(x.pur, 0)}</td>${ac}</tr>`)(d.k))(d.run); }).join('') +
     (actInfo ? actInfo.postRows.map(standaloneActRow).join('') : '');
   /* the reason for every flag, printed under the table so it travels with a screenshot */
@@ -9560,6 +9671,7 @@ function renderSumTable(){
     { const wf = runs.filter(r => r.inWf), c = cutAfterIndex(), pNote = s => PROT_NOTE.test(s) && !PROT_NOT.test(s); if (c >= 0 && !prep.cleave && !wf.some(r => pNote(String(r.note || '')) || pNote(wfFromNoteOf(r)))) assumptions.push(!wf.some(x => wfFromOf(x)) ? `The tag is assumed to be cut before step ${c + 2} (${stepTitle(wf[c + 1])}), so steps up to ${c + 1} use the tagged form. Add a cleavage step to set where it happens.` : 'The tag is assumed to be cut at Reverse IMAC, so only Reverse IMAC and steps downstream of it use the cleaved form. Add a cleavage step to set where it happens.'); wf.forEach(r => { if ((String(r.stepName || '').trim() || guessStep(r)) === 'Reverse IMAC' && c >= 0 && !isCleavedStep(r)) notes.push(`Step ${rows.findIndex(x => x.r === r) + 1} (Reverse IMAC) comes before the tag is cut, so the tagged protein would bind. Move the cleavage step before it.`); }); }
     const q = prep.on ? exprQuant() : {}; if (q.level || q.sol) assumptions.push(`Expression gel: ${q.level ? `the tagged protein is ≈${fmt(q.level.pct, 0)}% of the stain in lane ${q.level.lane}` : ''}${q.level && q.sol ? ', and ' : ''}${q.sol ? `≈${fmt(q.sol.pct, 0)}% of it is soluble (${q.sol.s} against ${q.sol.p}, assuming both were loaded from equal culture volumes)` : ''}. Bands within 8% of the tagged size are counted, so a co-migrating host protein adds to it.`); }
   rows.forEach((x, k) => { const nm = `Step ${k + 1} (${stepTitle(x.r) !== x.r.name ? stepTitle(x.r) : shortRunName(x.r)})`;
+    { const bi = blankInfo(x.r); if (bi && bi.active) assumptions.push(`${nm}: blank run ${bi.blank.name} subtracted by ${xUnit(x.r) === 'min' ? 'time' : 'volume'}${bi.partial ? ` over ${fmt(bi.ovLo, 2)}–${fmt(bi.ovHi, 2)} ${bi.unit} (points outside left unsubtracted)` : ''}.`); }
     if (!x.p.none && !x.p.measured && massWhy(x.r)) notes.push(`${nm}: no protein mg or area yield from the UV area, because ${massWhy(x.r)}. A NanoDrop concentration with a measured volume can still give mg.`);
     else if (!x.p.none && !x.p.measured && pathAssumed(x.r) && x.p.mg > 0) pathSteps.push(nm);
     if (x.yld > 100) notes.push(`${nm}: above 100% of ${rows.baseMan ? `the ${rows.baseMan.name} step` : 'step 1'}. Check each run's UV path (mm), then the yield basis and volumes.`);
@@ -9641,7 +9753,7 @@ function syncWfLayoutMore(){ const d = $('#wfLayoutMore'); if (!d) return; const
   const chk = () => { if (!pp || !hint) return; const over = pp.scrollWidth > pp.clientWidth + 2; if (hint.hidden === over) hint.hidden = !over; };
   if (pp && hint) { new MutationObserver(() => requestAnimationFrame(chk)).observe(pp, {childList: true, subtree: true}); window.addEventListener('resize', chk); if (window.ResizeObserver) new ResizeObserver(chk).observe(pp); chk(); } }
 $('#methodsBox').addEventListener('toggle', () => { if ($('#methodsBox').open) { const t = methodsText(); $('#methodsText').value = t; const gp = methodGapNames(t), ge = $('#methodsGaps'); if (ge) { ge.hidden = !gp.length; ge.innerHTML = gp.length ? `Still to fill in: ${gp.map(w => `<button type="button" class="linkbtn gap-btn" data-gap="${esc(w)}">${esc(w)}</button>`).join(', ')}. Each is marked in [brackets] below.` : ''; } } });
-$('#methodsGaps').addEventListener('click', e => { const b = e.target.closest('.gap-btn'); if (!b) return; const w = b.dataset.gap; if (!w) return; if (/^substrate$|^assay\b|reaction volume|wavelength|extinction coefficient/i.test(w)) { const pn = $('#assayPanel'); if (pn) { pn.hidden = false; const dt = pn.querySelector('details.assay-proto'); if (dt) dt.open = true; const k = /substrate/i.test(w) ? 'substrate' : /buffer/i.test(w) ? 'buffer' : /\bph\b/i.test(w) ? 'pH' : /temp/i.test(w) ? 'tempC' : /reaction/i.test(w) ? 'rxnVolMl' : /wavelength/i.test(w) ? 'wavelengthNm' : 'eps_mM'; const el = pn.querySelector(`[data-ap="${k}"]`); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); } } } else if (/transform/i.test(w)) { if (typeof selectStep === 'function') selectStep('transform'); const el = $('#pr-trPlasmid') || $('#pr-strain2'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); } } else if (/expression/i.test(w)) { if (typeof selectStep === 'function') selectStep('expr'); const el = $('#pr-medium') || $('#pr-inducer'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); } } else if (/lysis/i.test(w)) { if (typeof selectStep === 'function') selectStep('lysis'); const el = $('#pr-lysMethod') || $('#pr-lysBuffer'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); } } else if (/cleav|dialysis|protease/i.test(w)) { if (typeof selectStep === 'function') selectStep('cleave'); const el = $('#pr-protease') || $('#pr-dialBuffer'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); } } else { const wf = runs.filter(r => r.inWf); let targetRun = null, targetField = null; if (/^uv\s*path$/i.test(w)) { const rp = wf.slice().reverse().find(r => !hasTxt(r.path) && !(poolRows(r) && poolRows(r).measured)) || wf.find(r => !hasTxt(r.path)); if (rp) { targetRun = rp; targetField = '#up' + rp.id; } } else { for (const r of wf) { const c = runCond(r); if (/col/i.test(w) && !c.mCol) { targetRun = r; targetField = '#mCol' + r.id; break; } if (/flow/i.test(w) && !c.mFlow) { targetRun = r; targetField = '#mFlow' + r.id; break; } if (/buf/i.test(w) && !c.mBufA) { targetRun = r; targetField = '#mBufA' + r.id; break; } if (/elut/i.test(w) && !c.mGrad && !c.mBufB) { targetRun = r; targetField = '#mGrad' + r.id; break; } } } if (!targetRun && wf.length) targetRun = wf[0]; if (targetRun) { if (typeof selectStep === 'function') selectStep('run:' + targetRun.id); if (targetField) { const el = document.querySelector(targetField); if (el) { let rc = el.closest('details'); while (rc) { rc.open = true; rc = rc.parentElement && rc.parentElement.closest('details'); } el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); } } } } });
+$('#methodsGaps').addEventListener('click', e => { const b = e.target.closest('.gap-btn'); if (!b) return; const w = b.dataset.gap; if (!w) return; if (/^substrate$|^assay\b|reaction volume|wavelength|extinction coefficient/i.test(w)) { if (PROJ && assays.length) selectStep('assay:' + assays[0].id); const pn = $('#assayPanel'); if (pn) { pn.hidden = false; const dt = pn.querySelector('details.assay-proto'); if (dt) dt.open = true; const k = /substrate/i.test(w) ? 'substrate' : /buffer/i.test(w) ? 'buffer' : /\bph\b/i.test(w) ? 'pH' : /temp/i.test(w) ? 'tempC' : /reaction/i.test(w) ? 'rxnVolMl' : /wavelength/i.test(w) ? 'wavelengthNm' : 'eps_mM'; const el = pn.querySelector(`[data-ap="${k}"]`); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); } } } else if (/transform/i.test(w)) { if (typeof selectStep === 'function') selectStep('transform'); const el = $('#pr-trPlasmid') || $('#pr-strain2'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); } } else if (/expression/i.test(w)) { if (typeof selectStep === 'function') selectStep('expr'); const el = $('#pr-medium') || $('#pr-inducer'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); } } else if (/lysis/i.test(w)) { if (typeof selectStep === 'function') selectStep('lysis'); const el = $('#pr-lysMethod') || $('#pr-lysBuffer'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); } } else if (/cleav|dialysis|protease/i.test(w)) { if (typeof selectStep === 'function') selectStep('cleave'); const el = $('#pr-protease') || $('#pr-dialBuffer'); if (el) { el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); } } else { const wf = runs.filter(r => r.inWf); let targetRun = null, targetField = null; if (/^uv\s*path$/i.test(w)) { const rp = wf.slice().reverse().find(r => !hasTxt(r.path) && !(poolRows(r) && poolRows(r).measured)) || wf.find(r => !hasTxt(r.path)); if (rp) { targetRun = rp; targetField = '#up' + rp.id; } } else { for (const r of wf) { const c = runCond(r); if (/col/i.test(w) && !c.mCol) { targetRun = r; targetField = '#mCol' + r.id; break; } if (/flow/i.test(w) && !c.mFlow) { targetRun = r; targetField = '#mFlow' + r.id; break; } if (/buf/i.test(w) && !c.mBufA) { targetRun = r; targetField = '#mBufA' + r.id; break; } if (/elut/i.test(w) && !c.mGrad && !c.mBufB) { targetRun = r; targetField = '#mGrad' + r.id; break; } } } if (!targetRun && wf.length) targetRun = wf[0]; if (targetRun) { if (typeof selectStep === 'function') selectStep('run:' + targetRun.id); if (targetField) { const el = document.querySelector(targetField); if (el) { let rc = el.closest('details'); while (rc) { rc.open = true; rc = rc.parentElement && rc.parentElement.closest('details'); } el.scrollIntoView({ behavior: 'smooth', block: 'center' }); el.focus(); } } } } });
 $('#methodsCopy').addEventListener('click', () => { const ta = $('#methodsText'); ta.value = methodsText();
   const fb = () => { ta.select(); let ok = false; try { ok = document.execCommand('copy'); } catch (e) {} toast(ok ? 'Methods copied' : 'Select the text and copy it'); };
   if (navigator.clipboard && navigator.clipboard.writeText) navigator.clipboard.writeText(ta.value).then(() => { toast('Methods copied'); const b = $('#methodsCopy'); b.textContent = 'Copied'; setTimeout(() => { b.textContent = 'Copy methods'; }, 1500); }, fb); else fb(); });
@@ -9783,7 +9895,8 @@ function renderIntTable(run){
   const bpNote = hasMw && rows.some(r => r.sec && r.sec.byproduct) ? `<tr><td colspan="${cols}" class="empty-row">Post-cleavage SEC peaks within ±15% of expected cleavage byproducts (cleaved tag, protease, or uncut precursor) are annotated alongside their theoretical mass.</td></tr>` : '';
   const tailNote = tailed && rows.some(r => r.gauss && !r.gauss.shape) ? `<tr><td colspan="${cols}" class="empty-row">${esc(rows.filter(r => r.gauss && !r.gauss.shape).map(r => r.name).join(', '))}: the tailing fit was no better or did not settle, so this is the Gaussian fit.</td></tr>` : '';
   const skewNote = gs && !tailed && rows.some(r => r.r2 != null && r.r2 < 0.96) ? `<tr><td colspan="${cols}" class="empty-row warnc">Gaussian fit R² &lt; 0.96: fitted peak center shifts from the empirical apex on skewed or tailed peaks; switch Peak areas from to trapezoid for empirical apex values.</td></tr>` : '';
-  $('#intTable').innerHTML = head + (body + pr || `<tr><td colspan="${cols}" class="empty-row">No regions yet. Drag across the chromatogram, or click Detect peaks.</td></tr>`) + note + mgNote + scaleNote + bpNote + tailNote + skewNote + (flats.length ? `<tr><td colspan="${cols}" class="hint flatnote">${esc(flats.join(', '))}: flat top, so the UV detector was probably saturated. Area and mass are lower bounds (shown with ≥).</td></tr>` : '');
+  const bi = blankInfo(run), blankNote = bi && bi.active ? `<tr><td colspan="${cols}" class="empty-row">Blank run subtracted: ${esc(bi.blank.name)}${bi.partial ? ` (${esc(fmt(bi.ovLo, 2))}–${esc(fmt(bi.ovHi, 2))} ${esc(bi.unit)}; outside left unsubtracted)` : ''}.</td></tr>` : '';
+  $('#intTable').innerHTML = head + (body + pr || `<tr><td colspan="${cols}" class="empty-row">No regions yet. Drag across the chromatogram, or click Detect peaks.</td></tr>`) + note + mgNote + scaleNote + bpNote + tailNote + skewNote + blankNote + (flats.length ? `<tr><td colspan="${cols}" class="hint flatnote">${esc(flats.join(', '))}: flat top, so the UV detector was probably saturated. Area and mass are lower bounds (shown with ≥).</td></tr>` : '');
   /* FWHM, suitability metrics and fit quality wait behind More columns; A260/A280 stays visible */
   { const tb = $('#intTable'), hd = [...(tb.rows[0] || {cells: []}).cells].map(c => c.textContent), extra = hd.map(t => /^(FWHM\b|Fit R|Height\b|As$|Tf$|Plates$|Rs$)/.test(t));
     [...tb.rows].forEach(r => { if (r.cells.length !== hd.length) return; [...r.cells].forEach((c, i) => c.classList.toggle('xc', !!extra[i])); });
@@ -10327,7 +10440,7 @@ async function loadFiles(files){
         } else bad.push(`${f.name} (not a UNICORN result archive)`); continue; }
       const text = decode(await f.arrayBuffer()), nm = f.name.replace(/\.[^.]+$/, '');
       if (looksNanoDrop(text) || isNanoDropHead(text.split(/\r?\n/).filter(l => l.trim()))) {
-        const nd = parseNanoDrop(text);
+        const nd = parseNanoDrop(text, f.name);
         if (!nd.length) { bad.push(`${f.name} (a NanoDrop file, but has no usable measurements: check that samples were recorded and exported)`); continue; }
         addNanoDrop(nd, f.name); continue;
       }
@@ -10430,6 +10543,10 @@ const AA_MASS = {A:71.0788, R:156.1875, N:114.1038, D:115.0886, C:103.1388, E:12
   F:147.1766, P:97.1167, S:87.0782, T:101.1051, W:186.2132, Y:163.1760, V:99.1326, U:150.0388, O:237.3018};
 const AA3 = {ALA:'A', ARG:'R', ASN:'N', ASP:'D', CYS:'C', GLN:'Q', GLU:'E', GLY:'G', HIS:'H', ILE:'I', LEU:'L', LYS:'K', MET:'M', PHE:'F', PRO:'P', SER:'S', THR:'T', TRP:'W', TYR:'Y', VAL:'V',
   MSE:'M', SEC:'U', PYL:'O', SEP:'S', TPO:'T', PTR:'Y', CSO:'C', HYP:'P', MLY:'K', KCX:'K', CME:'C', LLP:'K'};
+/* anhydrous average nucleotide residue masses (Da) from IUPAC atomic weights / wwPDB CCD (#2029) */
+const DNA_RES = {DA:'A', DC:'C', DG:'G', DT:'T', DU:'U', DI:'I'}, RNA_RES = {A:'A', C:'C', G:'G', U:'U', I:'I'};
+const DNA_MASS = {A:313.209, C:289.184, G:329.208, T:304.196, U:290.169, I:314.194}, RNA_MASS = {A:329.208, C:305.183, G:345.207, U:306.168, I:330.193, T:320.195};
+function ntMass(s, isDna, no5p){ if (!s) return 0; const M = isDna ? DNA_MASS : RNA_MASS, d = isDna ? 308.9 : 321.2; let m = no5p ? -61.965 : 18.01524; for (const c of s) m += M[c] ?? d; return Math.max(0, m); }
 /* tag sequences used when the user has not pasted their own */
 const TAG_SEQ = {his: 'MGSSHHHHHHSSGLVPRGSH', /* cleaves at R|G, leaving GSH */
   histev: 'MGSSHHHHHHSSGENLYFQG', his3c: 'MGSSHHHHHHSSGLEVLFQGP',
@@ -10643,35 +10760,43 @@ function structFromCif(text){
   return {code: cifVal(one('entry').id).toUpperCase(), title: cifVal(one('struct').title), method: cifVal(one('exptl').method), res, ents, chains: [...ch.values()].filter(x => x.ca.length > 1), fmt: 'cif'};
 }
 function structFromPdb(text){
-  const seqres = new Map(), ca = new Map(), comp = {}; let code = '', title = '', method = '', res = '', model = 0, molId = '', done = false;
+  const seqres = new Map(), seqKind = new Map(), ca = new Map(), comp = {}; let code = '', title = '', method = '', res = '', model = 0, molId = '', done = false;
   text.split(/\r?\n/).forEach(l => { const rec = l.slice(0, 6).trim();
     if (rec === 'HEADER') code = l.slice(62, 66).trim();
     else if (rec === 'TITLE') title += ' ' + l.slice(10).trim();
     else if (rec === 'EXPDTA') method = l.slice(10).trim();
     else if (rec === 'REMARK' && /^REMARK   2 RESOLUTION\./.test(l)) res = (l.match(/([\d.]+)\s*ANGSTROM/) || [])[1] || '';
     else if (rec === 'COMPND') { const t = l.slice(10).trim(); let m; if ((m = t.match(/MOL_ID:\s*(\d+)/))) molId = m[1]; else if ((m = t.match(/MOLECULE:\s*(.*?);?$/))) (comp[molId] = comp[molId] || {}).desc = m[1]; else if ((m = t.match(/CHAIN:\s*(.*?);?$/))) (comp[molId] = comp[molId] || {}).chains = m[1].split(',').map(x => x.trim()); }
-    else if (rec === 'SEQRES') { const id = l[11]; const s = seqres.get(id) || []; l.slice(19).trim().split(/\s+/).forEach(r => { if (r) s.push(AA3[r] || (r.length <= 2 ? r.replace(/^D/, '') : 'X')); }); seqres.set(id, s); }
+    else if (rec === 'SEQRES') { const id = l[11]; const s = seqres.get(id) || []; l.slice(19).trim().split(/\s+/).forEach(r => { if (!r) return; s.push(AA3[r] || DNA_RES[r] || RNA_RES[r] || 'X'); const k = AA3[r] ? 'prot' : DNA_RES[r] ? 'dna' : RNA_RES[r] ? 'rna' : ''; if (k && !seqKind.has(id)) seqKind.set(id, k); }); seqres.set(id, s); }
     else if (rec === 'MODEL') model++;
     else if (rec === 'ENDMDL' && model) done = true;
-    else if (!done && (rec === 'ATOM' || rec === 'HETATM' && AA3[l.slice(17, 20).trim()]) && /^ (CA|P) $/.test(l.slice(12, 16)) && /[ A1]/.test(l[16])) { const id = l[21]; if (!ca.has(id)) ca.set(id, {id, ca: [], res: ''}); const q = ca.get(id); q.ca.push([+l.slice(30, 38), +l.slice(38, 46), +l.slice(46, 54)]); q.res += AA3[l.slice(17, 20).trim()] || 'X'; } });
+    else if (!done && (rec === 'ATOM' || rec === 'HETATM')) { const an = l.slice(12, 16).trim(), rn = l.slice(17, 20).trim();
+      if ((rec === 'ATOM' || AA3[rn] || DNA_RES[rn] || RNA_RES[rn]) && (an === 'CA' || an === 'P') && /[ A1]/.test(l[16])) { const id = l[21]; if (!ca.has(id)) ca.set(id, {id, ca: [], res: '', kind: ''}); const q = ca.get(id); q.ca.push([+l.slice(30, 38), +l.slice(38, 46), +l.slice(46, 54)]); q.res += AA3[rn] || DNA_RES[rn] || RNA_RES[rn] || 'X'; const k = AA3[rn] ? 'prot' : DNA_RES[rn] ? 'dna' : RNA_RES[rn] ? 'rna' : ''; if (k && !q.kind) q.kind = k; } } });
   /* entities: chains with the same sequence */
   /* a chain with no SEQRES (AlphaFold2 and ColabFold models) takes its sequence from its modeled Cα residues, as structFromCif does (#2028) */
-  const ents = []; [...new Set([...seqres.keys(), ...ca.keys()])].forEach(id => { const sr = (seqres.get(id) || []).join(''), mr = !sr && ca.has(id) && !/^X*$/.test(ca.get(id).res) ? ca.get(id).res : '', seq = sr || mr;
-    let e = ents.find(x => x.seq && x.seq === seq); if (!e) { const prot = /^[ACDEFGHIKLMNPQRSTVWYUOX]+$/.test(seq) && !/^[ACGTU]+$/.test(seq);
-      const mi = Object.keys(comp).find(k => (comp[k].chains || []).includes(id)); e = {id: String(ents.length + 1), type: 'polymer', desc: mi ? comp[mi].desc : '', seq, ptype: prot ? 'polypeptide(L)' : 'nucleic acid', chains: [], n: 0}; if (mr) e.partial = true; e.fw = prot ? seqMass(seq) : 0; ents.push(e); }
-    e.chains.push(id); e.n++; if (ca.has(id)) ca.get(id).ent = e.id; });
-  ca.forEach(q => { delete q.res; });
+  const ents = []; [...new Set([...seqres.keys(), ...ca.keys()])].forEach(id => { const sr = (seqres.get(id) || []).join(''), cq = ca.get(id), mr = !sr && cq && !/^X*$/.test(cq.res) ? cq.res : '', seq = sr || mr;
+    const kind = seqKind.get(id) || (cq && cq.kind) || (/^[ACDEFGHIKLMNPQRSTVWYUOX]+$/.test(seq) && !/^[ACGTU]+$/.test(seq) ? 'prot' : 'dna'), prot = kind === 'prot', isDna = kind === 'dna';
+    const ptype = prot ? 'polypeptide(L)' : isDna ? 'polydeoxyribonucleotide' : 'polyribonucleotide';
+    let e = ents.find(x => x.seq && x.seq === seq && x.ptype === ptype); if (!e) {
+      const mi = Object.keys(comp).find(k => (comp[k].chains || []).includes(id)); e = {id: String(ents.length + 1), type: 'polymer', desc: mi ? comp[mi].desc : (!prot ? (isDna ? 'DNA' : 'RNA') : ''), seq, ptype, chains: [], n: 0}; if (mr) e.partial = true; e.fw = prot ? seqMass(seq) : ntMass(seq, isDna, !!(cq && sr && cq.ca.length > 0 && cq.ca.length < (seqres.get(id) || []).length)); ents.push(e); }
+    e.chains.push(id); e.n++; if (cq) cq.ent = e.id; });
+  ca.forEach(q => { delete q.res; delete q.kind; });
   return {code: code.toUpperCase(), title: title.trim(), method, res, ents, chains: [...ca.values()].filter(x => x.ca.length > 1), fmt: 'pdb'};
 }
 const isProtEnt = e => e && e.seq && /polypeptide/i.test(e.ptype || '');
-function parseStructure(text, name){ const st = /^\s*(data_|#)/.test(text) || /\.(cif|mmcif)$/i.test(name || '') ? structFromCif(text) : structFromPdb(text);
-  if (!st.code) st.code = (String(name || '').match(/([0-9][A-Za-z0-9]{3})/) || ['', ''])[1].toUpperCase() || String(name || 'model').replace(/\.[^.]+$/, '');
+function parseStructure(text, name, src){ const st = /^\s*(data_|#)/.test(text) || /\.(cif|mmcif)$/i.test(name || '') ? structFromCif(text) : structFromPdb(text);
+  const hasPdbId = /^[0-9][A-Z0-9]{3}$/.test(st.code || ''); st.src = src || (hasPdbId && (st.method || st.res) ? 'pdb' : 'file');
+  if (!hasPdbId) {
+    if (src === 'pdb') st.code = (String(name || '').match(/^([0-9][A-Za-z0-9]{3})\b/) || ['', ''])[1].toUpperCase() || 'PDB';
+    else { const base = String(name || 'model').replace(/^.*[\\/]/, '').replace(/\.[^.]+$/, '') || 'model', af = (st.code || base).match(/^AF-([A-Za-z0-9]+(?:-\d+)?)-F\d+/i);
+      st.code = af ? `AlphaFold (${af[1].toUpperCase()})` : (st.code || base); if (!st.method && !st.res) st.pred = true; }
+  }
   if (!st.chains.length && !st.ents.length) throw new Error('No chains found'); return st; }
 /* mass of the asymmetric unit: every entity except water, each times its number of copies */
 function auMass(st){ let all = 0, poly = 0; st.ents.forEach(e => { if (/water/i.test(e.type)) return; const m = e.fw*e.n; all += m; if (e.type === 'polymer') poly += m; }); return {all, poly}; }
 let struct = null;
 function setStruct(st, quiet){
-  struct = st; opt.pdbCode = st.code; const pe = st.ents.filter(isProtEnt);
+  struct = st; if (!quiet) opt.pdbCode = !st.pred && /^[0-9][A-Z0-9]{3}$/.test(st.code || '') ? st.code : ''; const pe = st.ents.filter(isProtEnt);
   const main = pe.slice().sort((a, b) => b.n*b.seq.length - a.n*a.seq.length)[0]; st.ent = main ? main.id : '';
   if (main && !quiet && (!cleanSeq(opt.protSeq) || opt.protSrc)) { opt.protSeq = main.seq; opt.protSrc = st.code; }
   /* a structure with no protein chain does not leave the previous structure's sequence in the Protein section */
@@ -10687,10 +10812,10 @@ async function loadPdb(raw){
   try { const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 15000);
     const r = await fetch(`https://files.rcsb.org/download/${code}.cif`, {signal: ctl.signal}); clearTimeout(tm);
     if (r.status === 404) { pdbStatus(`${code} is not in the PDB.`); return; } if (!r.ok) throw new Error('http ' + r.status);
-    setStruct(parseStructure(await r.text(), code + '.cif')); pdbStatus(''); }
+    setStruct(parseStructure(await r.text(), code + '.cif', 'pdb')); pdbStatus(''); }
   catch (e) { pdbStatus(`This view cannot reach the PDB. <a href="https://files.rcsb.org/download/${code}.cif" target="_blank" rel="noopener">Download ${code}.cif</a>, then drop it here or <button type="button" class="linkbtn" id="pdbPick">choose the file</button>.`, true); }
 }
-async function loadStructFile(f){ try { setStruct(parseStructure(await f.text(), f.name)); pdbStatus(''); } catch (e) { toast(`Could not read a structure from ${f.name}`); } }
+async function loadStructFile(f){ try { setStruct(parseStructure(await f.text(), f.name, 'file')); pdbStatus(''); } catch (e) { toast(`Could not read a structure from ${f.name}`); } }
 $('#pdbGet').addEventListener('click', () => loadPdb($('#pdbCode').value));
 $('#pdbFileBtn').addEventListener('click', () => $('#pdbFile').click());
 $('#pdbCode').addEventListener('keydown', e => { if (e.key === 'Enter') { e.preventDefault(); loadPdb(e.target.value); } });
@@ -12466,9 +12591,14 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
       seKcatKm = kcatKm*Math.sqrt(Math.max(0, relVar));
     }
   }
-  return {model: modelName, Vmax: bestP[0], Km: bestP[1], hillN: modelName === 'hill' ? bestP[2] : null, Ki: modelName === 'subInhib' ? bestP[2] : null, kiOut: modelName === 'subInhib' && (!(bestP[2] <= 100*maxX) || se[2] == null) /* no inhibition in the range: Ki runs away (#2047) */,
+  const kiOut = modelName === 'subInhib' && (!(bestP[2] <= 100*maxX) || se[2] == null) /* no inhibition in the range: Ki runs away (#2047) */;
+  /* STRENDA: [S] should span about 0.2–5 Km. Say when the design leaves a parameter poorly determined; the values are unchanged (#2237) */
+  const kNm = modelName === 'hill' ? 'K0.5' : 'Km', minX = Math.min(...cleanPts.map(q => q.x).filter(x => x > 0)), poor = [[bestP[0], se[0], 'Vmax'], [bestP[1], se[1], kNm], [modelName === 'hill' ? bestP[2] : null, se[2], 'nH'], [modelName === 'subInhib' && !kiOut ? bestP[2] : null, se[2], 'Ki']].filter(([v, s]) => v != null && s != null && v > 0 && s/v > 0.5).map(q => q[2]);
+  const designWarn = [bestP[1] > maxX ? `${kNm} is above the highest [S] (Vmax extrapolated): extend [S] to about 5 ${kNm}.` : '', isFinite(minX) && minX > bestP[1] ? `The lowest [S] is above ${kNm}: add [S] down to about 0.2 ${kNm}.` : '',
+    poor.length ? `Poorly determined: relative SE over 50% for ${poor.join(', ')}.` : '', distinctS < 5 ? `Fewer than 5 distinct [S] (${distinctS}).` : '', modelName === 'subInhib' && !kiOut && bestP[2] > 10*maxX ? 'Ki is over 10× the highest [S]: substrate inhibition is barely sampled.' : ''].filter(Boolean).join(' ');
+  return {model: modelName, Vmax: bestP[0], Km: bestP[1], hillN: modelName === 'hill' ? bestP[2] : null, Ki: modelName === 'subInhib' ? bestP[2] : null, kiOut,
     seVmax: se[0], seKm: se[1], seHillN: modelName === 'hill' ? se[2] : null, seKi: modelName === 'subInhib' ? se[2] : null,
-    kcat, seKcat, kcatKm, seKcatKm, n, p: pDim, rss, wrss: ssrW, r2, rmse, aic, aicc, warn, sUnit: sUnit || 'mM', vUnit: vUnit || null, predict: x => evalF(bestP, x)};
+    kcat, seKcat, kcatKm, seKcatKm, n, p: pDim, rss, wrss: ssrW, r2, rmse, aic, aicc, warn: [warn, designWarn].filter(Boolean).join(' '), sUnit: sUnit || 'mM', vUnit: vUnit || null, predict: x => evalF(bestP, x)};
 }
 /* two or more named series (wild type and a mutant, or orthologs) are separate enzymes: one fit each, as the figure draws them. null for a single series */
 function assaySeriesFits(a){
@@ -12509,9 +12639,20 @@ function parseRawValsInput(str){
 /* CSV/TSV/plate-reader assay import reusing splitFields, parseText() and measurementNumber(), preserving 0 and scrubbing OVRFLW/Masked/>3.5 */
 function parseAssayText(text, modeHint){
   const raw = String(text ?? '').replace(/^\uFEFF/, '');
-  const lines = raw.split(/\r\n|\n|\r/).map(l => l.trim()).filter(l => l && !l.startsWith('#') && !l.startsWith('//'));
+  let lines = raw.split(/\r\n|\n|\r/).map(l => l.trim()).filter(l => l && !l.startsWith('#') && !l.startsWith('//'));
   if (!lines.length) return {mode: modeHint || 'steps', blanks: [], entries: []};
-  const l0 = lines[0], d = (l0.match(/\t/g) || []).length >= 1 ? '\t' : (l0.match(/;/g) || []).length > (l0.match(/,/g) || []).length ? ';' : (l0.includes(',') ? ',' : 'ws');
+  const delimOf = l => (l.match(/\t/g) || []).length >= 1 ? '\t' : (l.match(/;/g) || []).length > (l.match(/,/g) || []).length ? ';' : (l.includes(',') ? ',' : 'ws');
+  /* plate-reader preamble (Gen5, BMG, SoftMax: software, path, plate, date lines): skip leading lines until the delimiter and column count settle
+     on an all-text header row followed by rows of the same shape (#2236) */
+  const shape = l => { const dd = delimOf(l); return dd + splitFields(l, dd).length; };
+  for (let i = 1; i < Math.min(lines.length - 1, 40); i++) {
+    const sh = shape(lines[i]), dd = delimOf(lines[i]), hf = splitFields(lines[i], dd).map(clean), blk = lines.slice(i, i + 4);
+    if (shape(lines[i - 1]) === sh || hf.length < 2 || !blk.every(l => shape(l) === sh)) continue;
+    /* every skipped line is shorter than the header, so a mid-table text row ("IMAC,n.d.,n.d.") never drops the real header above it */
+    if (hf.every(c => !c || (/[A-Za-z]/.test(c) && parseAssayCell(c, dd === ';') == null)) && lines.slice(0, i).every(l => splitFields(l, dd).length < hf.length)) lines = lines.slice(i);
+    break;
+  }
+  const l0 = lines[0], d = delimOf(l0);
   const dc = d === ';';
   const rows = lines.map(l => splitFields(l, d).map(clean));
   const head = rows[0], hasHeader = head.some(h => /[A-Za-z]/.test(h) && parseAssayCell(h, dc) == null && !/^(?:ovrflw|overflow|masked)$/i.test(h));
@@ -12557,10 +12698,11 @@ function parseAssayText(text, modeHint){
     if (metaCols.has(c)) continue;
     if (dataRows.some(r => parseAssayCell(r[c], dc) != null || /^(?:ovrflw|overflow|masked|[<>])/i.test(clean(String(r[c] ?? ''))))) repCols.push(c);
   }
-  const blanks = [], entries = [], kinMap = new Map();
+  const blanks = [], entries = [], kinMap = new Map(), skipped = [];
   dataRows.forEach((r, idx) => {
     const lab = String(r[cLabel] ?? '').trim();
     const vals = repCols.map(c => parseAssayCell(r[c], dc)).filter(v => v != null);
+    repCols.forEach(c => { const v = clean(String(r[c] ?? '')); if (v && parseAssayCell(v, dc) == null) skipped.push(v); }); /* OVRFLW, >3.5, n.d.: counted for the import summary (#2251) */
     if (/^(?:blank|blk|buffer\s*blank|no\s*enz(?:yme)?)$/i.test(lab)) {
       vals.forEach(v => blanks.push({val: v, note: lab}));
       return;
@@ -12601,7 +12743,7 @@ function parseAssayText(text, modeHint){
     });
   });
   /* sure: the header itself names the mode (a substrate, fraction, group or step column), so an import into an assay of another mode starts a new one (#2235) */
-  return {mode, blanks, entries, sure: hasHeader && [cConc, cFrac, cGroup, cStep].some(i => i >= 0)};
+  return {mode, blanks, entries, skipped, sure: hasHeader && [cConc, cFrac, cGroup, cStep].some(i => i >= 0)};
 }
 const assayProtoOpen = new Set(), assayBlankOpen = new Set();
 let activeAssayId = '';
@@ -12613,7 +12755,7 @@ function fitSummaryHtml(f, a, fits){
   if (fits) return fits.map(s => `<div class="af-series"><b>${esc(s.name)}</b> ${s.fit ? fitSummaryHtml(s.fit, a) : `<div class="assay-fit ${s.why ? 'warnc' : 'muted'}">${esc(s.why || 'Insufficient points for fit')}</div>`}</div>`).join('');
   if (!f) { const why = a && assayFitWhy.get(a); return why ? `<div class="assay-fit"><span class="af-warn warnc">${esc(why)}</span></div>` : `<div class="assay-fit muted">Insufficient points for fit</div>`; }
   const kLbl = f.model === 'hill' ? 'K₀.₅' : 'Km';
-  return `<div class="assay-fit" data-model="${esc(f.model)}"><span class="af-vmax">Vmax ${fmt(f.Vmax, 4)}${f.seVmax != null ? ` ± ${fmt(f.seVmax, 4)}` : ''}${f.vUnit ? ` ${esc(String(f.vUnit).replace(/^u(?=M)/, 'µ'))}` : ''}</span> <span class="af-km">${kLbl} ${fmt(f.Km, 6)}${f.seKm != null ? ` ± ${fmt(f.seKm, 6)}` : ''}${f.sUnit ? ` ${concUnitTxt(f.sUnit)}` : ''}</span>` +
+  return `<div class="assay-fit" data-model="${esc(f.model)}"><span class="af-vmax">Vmax ${fmt(f.Vmax, 4)}${f.seVmax != null ? ` ± ${fmt(f.seVmax, 4)}` : ''}${f.vUnit ? ` ${esc(String(f.vUnit).replace(/^u(?=M)/, 'µ'))}` : ''}</span> <span class="af-km">${kLbl} ${fmt(f.Km, 6)}${f.seKm != null ? ` ± ${fmt(f.seKm, 6)}` : ''}${f.sUnit ? ` ${esc(concUnitTxt(f.sUnit))}` : ''}</span>` +
     (f.hillN != null ? ` <span class="af-hill">n ${fmt(f.hillN, 4)}${f.seHillN != null ? ` ± ${fmt(f.seHillN, 4)}` : ''}</span>` : '') +
     (f.kiOut ? ` <span class="af-ki muted">no substrate inhibition detected in range (Ki > max [S])</span>` : f.Ki != null ? ` <span class="af-ki">Ki ${fmt(f.Ki, 4)}${f.seKi != null ? ` ± ${fmt(f.seKi, 4)}` : ''}</span>` : '') +
     /* a slow enzyme keeps its digits: two decimals hide kcat 0.004 as 0.00 (#2049) */
@@ -12691,7 +12833,7 @@ function refreshPaperFig(){
 function renderAssays(){
   syncAssayDerived();
   const panel = $('#assayPanel'), box = $('#assayCalcList'); if (!panel || !box) return;
-  panel.hidden = !assays.length;
+  panel.hidden = !assays.length || !!(PROJ && !curStep.startsWith('assay:'));
   if (!assays.length) { box.innerHTML = ''; return; }
   if (!activeAssayId || !assays.some(a => a.id === activeAssayId)) activeAssayId = assays[assays.length - 1].id;
   box.innerHTML = assays.map(a => {
@@ -12763,12 +12905,18 @@ function createNewAssay(opts){
   if (PROJ) queueSave();
   return a;
 }
+/* in a project an assay is a step of its own, in the Enzyme activity group: it belongs to no column unless one is linked on its card */
+function openNewAssay(){ const a = createNewAssay(PROJ ? {mode: 'steps', runId: ''} : {}); if (PROJ) selectStep('assay:' + a.id);
+  const el = $(`#assayPanel [data-assay-id="${a.id}"] input`); if (el) el.focus(); }
 function applyImportedAssayText(text, fileName){
   let target = assays.find(x => x.id === activeAssayId) || assays[assays.length - 1];
-  let parsed = parseAssayText(text, target && (target.entries.length || target._modeTouched) ? target.mode : '');
+  /* a short or header-less paste can make parseText() throw ('No numeric columns found'): say so instead of dying silently (#2234) */
+  let parsed; try { parsed = parseAssayText(text, target && (target.entries.length || target._modeTouched) ? target.mode : ''); }
+  catch (err) { toast(`Could not read the assay data: ${err && err.message || err}. Paste a header row and at least two rows of numbers.`); return false; }
   /* a file whose header says it is another mode (a kinetics table into a steps assay) becomes a new assay instead of rows forced into this one (#2235) */
-  if (target && target.entries.length) { const own = parseAssayText(text, ''); if (own.sure && own.mode !== target.mode && (own.entries.length || own.blanks.length)) { toast(`This file has ${own.mode} columns, so it went into a new ${own.mode} assay; the ${target.mode} assay is unchanged`); parsed = own; target = null; } }
-  if (!parsed.entries.length && !parsed.blanks.length) { toast('No assay rows found'); return; }
+  let split = false;
+  if (target && target.entries.length) { let own = null; try { own = parseAssayText(text, ''); } catch (err) { /* it read in the active mode, so keep that */ } if (own && own.sure && own.mode !== target.mode && (own.entries.length || own.blanks.length)) { toast(`This file has ${own.mode} columns, so it went into a new ${own.mode} assay; the ${target.mode} assay is unchanged`); parsed = own; target = null; split = true; } }
+  if (!parsed.entries.length && !parsed.blanks.length) { toast('No assay rows found'); return false; }
   if (!target) {
     target = makeAssay({name: fileName ? fileName.replace(/\.[^.]+$/, '') : `Assay ${assays.length + 1}`, mode: parsed.mode, runId: parsed.mode === 'fractions' && curRun() ? curRun().id : ''});
     assays.push(target);
@@ -12780,17 +12928,20 @@ function applyImportedAssayText(text, fileName){
   if (parsed.blanks.length) target.blanks = (target.blanks || []).concat(parsed.blanks);
   target.entries = (target.entries || []).concat(parsed.entries);
   activeAssayId = target.id;
-  render();
+  if (split && PROJ) selectStep('assay:' + target.id); else render(); /* in a project the new assay is a step of its own: go to it */
   if (PROJ) queueSave();
+  /* say what came in and what was left out, so an OVRFLW or masked well is not lost without notice (#2251) */
+  const sk = parsed.skipped || [], pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, kinds = [...new Set(sk)];
+  toast(`Imported ${pl(parsed.entries.length, 'row')}${parsed.blanks.length ? `, ${pl(parsed.blanks.length, 'blank')}` : ''}` + (sk.length ? `; skipped ${pl(sk.length, 'cell')} (${kinds.slice(0, 4).join(', ')}${kinds.length > 4 ? ', …' : ''})` : ''));
 }
-$('#assayOpenBtn').addEventListener('click', () => { const a = createNewAssay(); const el = $(`#assayPanel [data-assay-id="${a.id}"] input`); if (el) el.focus(); });
+$('#assayOpenBtn').addEventListener('click', openNewAssay);
 /* the Final sample step offers activity assays too, so a purified enzyme with plate-reader rates needs no chromatogram first (#2048) */
-$('#finAssayBtn').addEventListener('click', () => { const a = createNewAssay(); const el = $(`#assayPanel [data-assay-id="${a.id}"] input`); if (el) el.focus(); });
-$('#assayAdd').addEventListener('click', () => { const a = createNewAssay(); const el = $(`#assayPanel [data-assay-id="${a.id}"] input`); if (el) el.focus(); });
+$('#finAssayBtn').addEventListener('click', openNewAssay);
+$('#assayAdd').addEventListener('click', openNewAssay);
 $('#assayImportBtn').addEventListener('click', () => $('#assayFile').click());
 $('#assayFile').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (f) applyImportedAssayText(decode(await f.arrayBuffer()), f.name); });
 $('#assayPasteToggle').addEventListener('click', () => { const b = $('#assayPasteBox'); b.hidden = !b.hidden; if (!b.hidden) $('#assayPaste').focus(); });
-$('#assayPasteGo').addEventListener('click', () => { const ta = $('#assayPaste'); if (!ta.value.trim()) return; applyImportedAssayText(ta.value, ''); ta.value = ''; $('#assayPasteBox').hidden = true; });
+$('#assayPasteGo').addEventListener('click', () => { const ta = $('#assayPaste'); if (!ta.value.trim()) return; if (applyImportedAssayText(ta.value, '') === false) return; ta.value = ''; $('#assayPasteBox').hidden = true; });
 $('#assayCalcList').addEventListener('toggle', e => {
   const card = e.target.closest('.assay-card'); if (!card) return; const id = card.dataset.assayId;
   if (e.target.classList.contains('assay-proto')) { if (e.target.open) assayProtoOpen.add(id); else assayProtoOpen.delete(id); }
@@ -12863,7 +13014,7 @@ $('#assayCalcList').addEventListener('click', e => {
     if (PROJ) queueSave(); return;
   }
   const delA = e.target.closest('[data-assay-del]');
-  if (delA) { const id = delA.dataset.assayDel; assays = assays.filter(x => x.id !== id); assayProtoOpen.delete(id); assayBlankOpen.delete(id); render(); if (PROJ) queueSave(); return; }
+  if (delA) { const id = delA.dataset.assayDel; assays = assays.filter(x => x.id !== id); assayProtoOpen.delete(id); assayBlankOpen.delete(id); if (PROJ && curStep === 'assay:' + id) selectStep(assays.length ? 'assay:' + assays[assays.length - 1].id : 'final'); else render(); if (PROJ) queueSave(); return; }
   const addB = e.target.closest('[data-blank-add]');
   if (addB) { const a = assays.find(x => x.id === addB.dataset.blankAdd); if (!a) return; a.blanks.push({val: 0, note: ''}); assayBlankOpen.add(a.id); render(); if (PROJ) queueSave(); return; }
   const delB = e.target.closest('[data-blank-del]');
@@ -12882,7 +13033,7 @@ $('#assayCalcList').addEventListener('click', e => {
 });
 const splitRow = (line, d) => { const out = []; let cur = '', q = false; for (let i = 0; i < line.length; i++) { const c = line[i];
   if (q) { if (c === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; } else if (c === '"') q = true; else if (c === d) { out.push(cur); cur = ''; } else cur += c; } out.push(cur); return out.map(v => v.trim()); };
-const ND_HEAD = /(a?\s?260\s*\/\s*a?\s?280|\ba\s?280\b|\ba\s?205\b|mg\s*\/\s*ml|[nµu]g\s*\/\s*[µu]l|conc)/i, ND_NAME = /sample\s*(name|id)|^"?sample"?\s*$/i;
+const ND_HEAD = /(a?\s?260\s*\/\s*a?\s?280|\ba\s?2[68]0\b|\ba\s?205\b|mg\s*\/\s*ml|[nµu]g\s*\/\s*[µu]l|conc)/i, ND_NAME = /sample\s*(name|id)|^"?sample"?\s*$/i;
 const ND_UNITS = /^(mg|[µu]g)\s*\/\s*ml$|^(ng|[µu]g)\s*\/\s*[µu]l$/i; /* the concentration units parseNanoDrop reads or converts to mg/mL (or keeps as ng/µL for nucleic acid). µg/µL equals mg/mL, read as is */
 const isWl = h =>/^\d{3}([.,]\d+)?\s*(nm)?$/i.test(String(h).trim()); /* NanoDrop Eight writes comma-decimal wavelength headers (250,0) */
 function ndHeader(lines){ for (let i = 0; i < Math.min(lines.length, 80); i++) { const l = lines[i]; const d = (l.match(/\t/g) || []).length >= 2 ? '\t' : (l.match(/;/g) || []).length > (l.match(/,/g) || []).length ? ';' : ','; const H = splitRow(l, d);
@@ -12901,7 +13052,7 @@ function ndHeader(lines){ for (let i = 0; i < Math.min(lines.length, 80); i++) {
     }
 } return null; }
 /* ---------- NanoDrop: file recognition, parsing, readings and figure ---------- */
-function looksNanoDrop(text){ const L = text.split(/\r?\n/).filter(l => l.trim()); return !!ndHeader(L) || (L.slice(0, 80).some(l => /^wavelength/i.test(l.trim()) && /absorbance/i.test(l)) && L.some(l => /^a?\s?260\s*\/\s*a?280\b/i.test(l.trim()))); }
+function looksNanoDrop(text){ const L = text.split(/\r?\n/).filter(l => l.trim()); return !!ndHeader(L) || (L.slice(0, 80).some(l => /^wavelength/i.test(l.trim()) && /absorbance/i.test(l)) && L.some(l => /^(?:a?\s?260\s*\/\s*a?280|a\s?260)\b/i.test(l.trim()))); }
 function isNanoDropHead(lines){ for (let i = 0; i < Math.min(lines.length, 80); i++) { const l = lines[i], d = (l.match(/\t/g) || []).length >= 2 ? '\t' : (l.match(/;/g) || []).length > (l.match(/,/g) || []).length ? ';' : ','; const H = splitRow(l, d); if (H.some(h => ND_NAME.test(h)) && H.some(h => ND_HEAD.test(h))) return true; if (/^(wavelength|wl|nm)/i.test(H[0] || '') && H.length > 1 && H.some(h => isWl(h) || /\b(abs|absorbance|a280)\b/i.test(h))) return true; } return false; }
 const ndNum = (v, d) => { let s = String(v ?? '').replace(/\s/g, ''); if (d === ';') { const m = s.match(/^[+-]?(\d*)(?:\.(\d{3}))*,(\d+)(?:[eE][+-]?\d+)?$/); s = m ? s.replace(/\./g, '').replace(',', '.') : s.replace(/,/g, '.'); } else { const m = s.match(/^[+-]?(\d*),(\d+)(?:[eE][+-]?\d+)?$/); s = m && !(m[2].length === 3 && /^[1-9]\d{0,2}$/.test(m[1])) ? s.replace(',', '.') : s.replace(/,/g, ''); } return measurementNumber(s); };
 /* one decimal convention per file (#1803): NanoDrop writes 3 decimals, so "1,234" alone could be a thousands separator, but a
@@ -12913,38 +13064,66 @@ const ndDecComma = cells => { const v = cells.map(c => String(c ?? '').replace(/
   return v.some(x => { const m = x.match(/^[+-]?(\d+),(\d+)$/); return !!m && (m[2].length !== 3 || /^0+$/.test(m[1])); }); };
 const CRUDE_RE = /\blys(?:is|ate)?\b|load|flow|\bft\b|supernat|pellet|crude|input|clarif/i;
 function ndNew(o){ const id = o && o.id != null && String(o.id).trim() !== '' ? o.id : nextUid('nd'); return Object.assign({}, ENTITY_CODECS.NanoDrop.def, {id}, o, {id}); }
+/* Thermo Scientific NanoDrop One Beer-Lambert factors at 260 nm (10 mm path): 50 ng/µL dsDNA, 33 ng/µL ssDNA/oligo, 40 ng/µL RNA (#2034) */
+function ndNucleicInfo(t){
+  const s = String(t || '').trim(); if (!s) return null;
+  if (/dsdna/i.test(s)) return {type: 'dsDNA', fac: 50};
+  if (/ssdna/i.test(s)) return {type: 'ssDNA', fac: 33};
+  if (/oligo/i.test(s)) return {type: 'Oligo', fac: 33};
+  if (/microrna|mirna/i.test(s)) return {type: 'microRNA', fac: 40};
+  if (/\brna\b/i.test(s)) return {type: 'RNA', fac: 40};
+  if (/nucleic/i.test(s)) return {type: 'Nucleic acid', fac: 50};
+  return null;
+}
+function ndFileApp(preLines, fileName){
+  for (const ln of (preLines || [])) {
+    const m = String(ln || '').match(/^\s*(?:\/\/\s*)?(?:application|module|sample\s*type|nucleic\s*acid\s*type)\s*[:\t,;]\s*([^\t,;#\r\n]+)/i);
+    if (m && ndNucleicInfo(m[1])) return m[1].trim();
+  }
+  const base = String(fileName || '').replace(/^.*[\\/]/, ''), fm = base.match(/^(dsdna|ssdna|microrna|mirna|rna|oligo)(?:[\s._-]|$)/i);
+  return fm ? fm[1] : '';
+}
 /* NanoDrop One per-sample file: name, date, a "Wavelength (nm) / 10mm Absorbance" header, calibration comments, A260/A280 and A280 lines, then the spectrum */
-function parseNDSingle(lines){
+function parseNDSingle(lines, fileName, preApp){
   const hi = lines.findIndex(l => /^wavelength/i.test(l.trim()) && /absorbance/i.test(l)); if (hi < 0) return null;
-  const s = ndNew({name: lines[0].trim(), when: hi > 1 ? lines[1].trim() : ''}), wl = [], ab = [];
+  const metaRe = /^\s*(?:\/\/\s*)?(?:application|module|sample\s*type|nucleic\s*acid\s*type|vendor|software)\s*[:\t,;]/i;
+  const hdrs = lines.slice(0, hi).filter(l => !metaRe.test(l));
+  const s = ndNew({name: (hdrs[0] || lines[0] || '').trim(), when: hdrs.length > 1 ? hdrs[1].trim() : ''}), wl = [], ab = []; let appType = '';
   /* one delimiter per file (#1802): a tab file can carry decimal commas ("A280\t1,234"), so splitting on commas too cut every value */
   const body = lines.slice(hi + 1), dl = body.some(l => l.includes('\t')) ? '\t' : ',', rows = body.map(l => l.split(dl).map(x => x.trim()));
   const nd = dl === '\t' && ndDecComma(rows.map(c => c[1])) ? ';' : dl;
   rows.forEach(c => { if (!c[0] || c[0].startsWith('//')) return; const v = ndNum(c[1], nd);
-    if (/^a?260\s*\/\s*a?280$/i.test(c[0])) s.r280 = v; else if (/^a?260\s*\/\s*a?230$/i.test(c[0])) s.r230 = v; else if (/^a\s?280$/i.test(c[0])) s.a280 = v;
+    if (/^(?:application|module|sample\s*type|nucleic\s*acid\s*type)$/i.test(c[0]) && c[1] && !appType) appType = c[1];
+    else if (/^a?260\s*\/\s*a?280$/i.test(c[0])) s.r280 = v; else if (/^a?260\s*\/\s*a?230$/i.test(c[0])) s.r230 = v;
+    else if (/^a\s?280(?:\s*\([^)]*\))?$/i.test(c[0])) s.a280 = v; else if (/^a\s?260(?:\s*\([^)]*\))?$/i.test(c[0])) s.a260 = v;
     else { const w = ndNum(c[0], nd); if (w != null && v != null && w >= 190 && w <= 850) { wl.push(w); ab.push(v); } } });
-  if (wl.length > 10) { s.spec = {wl, ab}; const at = x => { const i = wl.findIndex(w => Math.abs(w - x) < 0.3); return i < 0 ? null : ab[i]; }; if (s.a280 == null) s.a280 = at(280); s.a230 = at(230); s.a340 = at(340); s.a260 = at(260);
+  if (wl.length > 10) { s.spec = {wl, ab}; const at = x => { const i = wl.findIndex(w => Math.abs(w - x) < 0.3); return i < 0 ? null : ab[i]; }; if (s.a280 == null) s.a280 = at(280); s.a230 = at(230); s.a340 = at(340); if (s.a260 == null) s.a260 = at(260);
     if (s.r230 == null && s.a230 > 0 && s.a260 != null) s.r230 = s.a260/s.a230; if (s.r280 == null && s.a280 > 0 && s.a260 != null) s.r280 = s.a260/s.a280; }
-  s.hide = CRUDE_RE.test(s.name); return s.a280 != null ? [s] : [];
+  if (s.a260 == null && s.a280 != null && s.r280 != null) s.a260 = s.a280 * s.r280;
+  const nf = ndNucleicInfo(appType || ndFileApp(lines.slice(0, hi + 8), fileName) || preApp);
+  if (nf) { s.kind = 'nucleic'; s.type = nf.type; s.unit = 'ng/µL'; }
+  s.hide = CRUDE_RE.test(s.name); return (s.a280 != null || (s.kind === 'nucleic' && s.a260 != null)) ? [s] : [];
 }
 /* NanoDrop One .tsv of several samples: the per-sample blocks stacked one under another. Each block starts with up to two
    text lines (name, date) above its Wavelength header, so the previous block's spectrum ends where those lines begin */
-function parseNDSingleBlocks(lines){
+function parseNDSingleBlocks(lines, fileName){
   const hs = lines.reduce((a, l, i) => (/^wavelength/i.test(l.trim()) && /absorbance/i.test(l) && a.push(i), a), []); if (hs.length < 2) return null;
+  const preApp = ndFileApp(lines.slice(0, hs[0]), fileName);
   const text = l => { const c = l.split(l.includes('\t') ? '\t' : ',')[0].trim(); return !c.startsWith('//') && ndNum(c) == null && !/^a?\s?2[368]0(\s*\/\s*a?2[38]0)?$/i.test(c); };
   const starts = hs.map((h, k) => { const lo = k ? hs[k - 1] + 1 : 0; let st = h; while (st > lo && h - st < 2 && text(lines[st - 1])) st--; return k ? st : 0; });
-  return starts.flatMap((st, k) => (parseNDSingle(lines.slice(st, k + 1 < starts.length ? starts[k + 1] : lines.length)) || []).map(s => Object.assign(s, {row: k})));
+  return starts.flatMap((st, k) => (parseNDSingle(lines.slice(st, k + 1 < starts.length ? starts[k + 1] : lines.length), fileName, preApp) || []).map(s => Object.assign(s, {row: k})));
 }
-function parseNanoDrop(text){
-  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim()), many = parseNDSingleBlocks(lines); if (many) return many; const one = parseNDSingle(lines); if (one) return one;
+function parseNanoDrop(text, fileName){
+  const lines = text.replace(/^\uFEFF/, '').split(/\r?\n/).filter(l => l.trim()), many = parseNDSingleBlocks(lines, fileName); if (many) return many; const one = parseNDSingle(lines, fileName); if (one) return one;
   const hd = ndHeader(lines); if (!hd) return [];
   const {H} = hd, data = lines.slice(hd.i + 1).map(l => splitRow(l, hd.d));
+  const preApp = ndFileApp(lines.slice(0, hd.i), fileName), preNf = ndNucleicInfo(preApp);
   /* decimal commas in a tab or quoted-comma table (#1803): read every cell of that file as decimal-comma, so "1,234" next to "0,532" is 1.234, not 1234 */
   const d = hd.d !== ';' && ndDecComma(data.flat()) ? ';' : hd.d;
   /* spectra laid out as rows: one column per sample, one row per wavelength */
   if (hd.rows === 'wavelengths') { return H.slice(1).map((nm, k) => { const wl = [], ab = []; data.forEach(r => { const w = ndNum(r[0], d), v = ndNum(r[k + 1], d); if (w != null && v != null) { wl.push(w); ab.push(v); } });
       const at = x => { const i = wl.findIndex(w => Math.abs(w - x) < 0.6); return i < 0 ? null : ab[i]; }, a280 = at(280), a260 = at(260);
-      return ndNew({name: nm, row: k, a280, a260, a230: at(230), a340: at(340), r280: a280 > 0 && a260 != null ? a260/a280 : null, spec: {wl, ab}, hide: CRUDE_RE.test(nm)}); }).filter(s => s.a280 != null && !s.name.trim().endsWith(':') && !/^vendor/i.test(s.name.trim())); }
+      return ndNew({name: nm, row: k, type: preNf ? preNf.type : '', kind: preNf ? 'nucleic' : 'protein', unit: preNf ? 'ng/µL' : 'mg/mL', a280, a260, a230: at(230), a340: at(340), r280: a280 > 0 && a260 != null ? a260/a280 : null, spec: {wl, ab}, hide: CRUDE_RE.test(nm)}); }).filter(s => (s.a280 != null || (s.kind === 'nucleic' && s.a260 != null)) && !s.name.trim().endsWith(':') && !/^vendor/i.test(s.name.trim())); }
   const hn = H.map(h => h.toLowerCase().replace(/\s+/g, ' ')), col = f => hn.findIndex(f);
   /* a human Sample Name before an instrument Sample Id (a UUID on the NanoDrop Eight); a row with no name keeps its id */
   const cSN = col(h => /^sample\s*name$/.test(h)), cSI = col(h => /^sample\s*id$/.test(h)), cName = cSN >= 0 ? cSN : col(h => ND_NAME.test(h));
@@ -12953,7 +13132,7 @@ function parseNanoDrop(text){
   const cA280 = absCol(280), cA260 = absCol(260), cA230 = absCol(230), cA205 = absCol(205), cA340 = absCol(340) >= 0 ? absCol(340) : col(h => /\b340\b/.test(h) && !/baseline/.test(h));
   const cConc = col(h => /conc|mg\s*\/\s*ml|[nµu]g\s*\/\s*[µu]l|[µu]g\s*\/\s*ml/.test(h) && !/\/\s*a/.test(h) && !/dye|corrected/.test(h)), cUnit = col(h => /^units?$/.test(h));
   const cCorr = col(h => /corrected/.test(h) && /mg|conc/.test(h)), cImp = col(h => /^impurity 1$/.test(h)), cImpA = col(h => /^impurity 1 a ?280/.test(h)), cBaseA = col(h => /baseline abs/.test(h));
-  const cType = col(h => /sample type|application|^type$/.test(h)), cDate = col(h => /date/.test(h)), cTime = col(h => /^time$/.test(h)), cBase = col(h => /baseline/i.test(h) && !/abs/i.test(h));
+  const cType = col(h => /sample type|application|nucleic\s*acid|^type$/.test(h)), cDate = col(h => /date/.test(h)), cTime = col(h => /^time$/.test(h)), cBase = col(h => /baseline/i.test(h) && !/abs/i.test(h));
   const wcols = H.map((h, i) => ({i, w: parseFloat(String(h).replace(',', '.'))})).filter(x => isWl(H[x.i]) && x.w >= 190 && x.w <= 850);
   const headAll = hn.join(' '), dyeFile = /dye|degree of label/.test(headAll);
   /* the concentration unit the file states (Units cell, else the bracket in the header). One the parser does not convert is kept as read, flagged for review */
@@ -12962,8 +13141,8 @@ function parseNanoDrop(text){
     const nm = nameOf(r);
     return r.length > 2 && nm.length > 0 && !nm.endsWith(':') && !/^vendor/i.test(nm);
   }).map((r, i) => {
-    const typ = cType >= 0 ? r[cType] : '', unitTxt = ((cUnit >= 0 ? r[cUnit] : '') + ' ' + (cConc >= 0 ? hn[cConc] : '')).toLowerCase();
-    const isProt = /protein|1\s*abs|bsa|igg|lysozyme|ext|ε/i.test(unitTxt + ' ' + typ), kind = /nucleic|dsdna|ssdna|\brna\b|oligo/i.test(unitTxt + ' ' + typ) || (/ng\s*\/\s*[µu]l/i.test(unitTxt + ' ' + typ) && !isProt && !(cA205 >= 0 || /a ?205|scopes/i.test(typ))) ? 'nucleic' : (cA205 >= 0 || /a ?205|scopes/i.test(typ)) ? 'a205' : dyeFile || /label/i.test(typ) ? 'labels' : 'protein';
+    const typRaw = cType >= 0 ? String(r[cType] || '').trim() : '', typ = typRaw || (preNf ? preNf.type : ''), unitTxt = ((cUnit >= 0 ? r[cUnit] : '') + ' ' + (cConc >= 0 ? hn[cConc] : '')).toLowerCase();
+    const isProt = /protein|1\s*abs|bsa|igg|lysozyme|ext|ε/i.test(unitTxt + ' ' + typ), kind = /nucleic|dsdna|ssdna|microrna|mirna|\brna\b|oligo/i.test(unitTxt + ' ' + typ) || !!preNf || (/ng\s*\/\s*[µu]l/i.test(unitTxt + ' ' + typ) && !isProt && !(cA205 >= 0 || /a ?205|scopes/i.test(typ))) ? 'nucleic' : (cA205 >= 0 || /a ?205|scopes/i.test(typ)) ? 'a205' : dyeFile || /label/i.test(typ) ? 'labels' : 'protein';
     let conc = cConc >= 0 ? ndNum(r[cConc], d) : null;
     const g = c => c >= 0 ? ndNum(r[c], d) : null, a280 = g(cA280), a260 = g(cA260); let corr = g(cCorr);
     if (kind !== 'nucleic' && /[µu]g\s*\/\s*ml|ng\s*\/\s*[µu]l/i.test(unitTxt)) { if (conc != null) conc /= 1000; if (corr != null) corr /= 1000; }
@@ -12972,9 +13151,10 @@ function parseNanoDrop(text){
     if (s.r280 == null && a260 != null && a280 > 0) s.r280 = a260/a280; if (s.r230 == null && a260 != null && s.a230 > 0) s.r230 = a260/s.a230;
     const uIn = unitIn(r); if (conc != null && uIn && (!ND_UNITS.test(uIn) || (kind === 'nucleic' && /^[µu]g\s*\/\s*[µu]l$/i.test(uIn)))) s.unitWarn = uIn;
     if (wcols.length > 10) { const wl = [], ab = []; wcols.forEach(x => { const v = ndNum(r[x.i], d); if (v != null) { wl.push(x.w); ab.push(v); } }); if (wl.length > 10) s.spec = {wl, ab};
-      const at = x => { const i = wl.findIndex(w => Math.abs(w - x) < 0.6); return i < 0 ? null : ab[i]; }; if (s.a280 == null) s.a280 = at(280); if (s.a230 == null) s.a230 = at(230); if (s.a340 == null) s.a340 = at(340);
+      const at = x => { const i = wl.findIndex(w => Math.abs(w - x) < 0.6); return i < 0 ? null : ab[i]; }; if (s.a280 == null) s.a280 = at(280); if (s.a260 == null) s.a260 = at(260); if (s.a230 == null) s.a230 = at(230); if (s.a340 == null) s.a340 = at(340);
       if (s.r230 == null && s.a230 > 0 && at(260) != null) s.r230 = at(260)/s.a230; }
-    return s; }).filter(s => s.a280 != null || s.conc != null);
+    if (s.a260 == null && s.a280 != null && s.r280 != null) s.a260 = s.a280 * s.r280;
+    return s; }).filter(s => s.a280 != null || s.a260 != null || s.conc != null);
 }
 /* readings named after a pool or a step go with that run.
    deterministic assignment scoring:
@@ -13051,7 +13231,9 @@ const ndA205 = ss => ss.length > 0 && ss.filter(s => !s.unitWarn).length > 0 && 
 /* concentration of one reading. A205, labels and nucleic acid readings keep the instrument's value */
 function ndConc(s){ const c0 = ndConcRaw(s); if (opt.ndCorr !== false && s.corr != null && s.conc > 0 && c0.unit === 'mg/mL' && c0.v != null) return Object.assign({}, c0, {v: c0.v*s.corr/s.conc, raw: c0.v, src: c0.src + ', nucleic acid corrected'}); return c0; }
 function ndConcRaw(s){ const dil = numOr(s.dil, 1) || 1;
-  if (s.kind === 'nucleic') return {v: s.conc != null ? s.conc*dil : null, unit: 'ng/µL', src: 'instrument'};
+  if (s.kind === 'nucleic') { if (s.conc != null) return {v: s.conc*dil, unit: 'ng/µL', src: 'instrument'};
+    const nf = ndNucleicInfo(s.type) || {type: 'dsDNA', fac: 50}, a260 = s.a260 ?? (s.a280 != null && s.r280 != null ? s.a280*s.r280 : null);
+    return {v: a260 != null ? a260*nf.fac*dil : null, unit: 'ng/µL', src: a260 != null ? `A260 × ${nf.fac} (${nf.type})` : 'instrument'}; }
   if (s.kind !== 'protein' && s.conc != null) return {v: s.conc*dil, unit: 'mg/mL', src: s.kind === 'a205' ? 'A205, instrument' : 'instrument'};
   const man = manEps();
   if (man > 100 && s.a280 != null) return {v: null, unit: 'mg/mL', src: 'molar ε₂₈₀ (>100) — convert ÷ MW'};
@@ -13111,8 +13293,8 @@ function renderND(){
       <input type="text" data-ndk="name" value="${esc(s.name)}" aria-label="Sample name"><span class="nd-v" title="${esc(m.src)}">${m.val}</span><button type="button" class="xbtn" data-nddel="${s.id}" aria-label="Remove ${esc(s.name)}">×</button>
       ${s.manual ? `<div class="ndr-m"><input type="number" step="any" min="0" data-ndk="a280" value="${esc(s.a280 != null ? s.a280 : '')}" placeholder="A280" aria-label="A280 (10 mm)"><input type="number" step="any" min="0" data-ndk="conc" value="${esc(s.conc != null ? s.conc : '')}" placeholder="mg/mL" aria-label="Concentration (mg/mL)"><input type="number" step="0.01" min="0" data-ndk="r280" value="${esc(s.r280 != null ? s.r280 : '')}" placeholder="260/280" aria-label="A260/A280"></div>` : ''}
       <div class="ndr-2"><span class="nd-flags">${flagsHtml(s, m)}</span>
-        <details class="nd-edit"><summary>Edit</summary><div class="nd-edit-b"><select data-ndk="runId" aria-label="Step"><option value="">${s.tied && !s.runId ? 'Select step…' : 'No step'}</option>${steps.map((r, k) => { const p = poolRows(r); return `<option value="${esc(r.id)}"${r.id === s.runId ? ' selected' : ''}>${k + 1} · ${esc(p ? p.label : shortRunName(r))}</option>`; }).join('')}</select>
-        <select data-ndk="stage" aria-label="Stage"><option value="pool"${s.stage !== 'final' ? ' selected' : ''}>Pool</option><option value="final"${s.stage === 'final' ? ' selected' : ''}>Final</option></select>
+        <details class="nd-edit"><summary>Edit</summary><div class="nd-edit-b">${s.kind === 'nucleic' ? `<span class="hint">${esc(s.type || 'Nucleic acid')} — not a protein step</span>` : `<select data-ndk="runId" aria-label="Step"><option value="">${s.tied && !s.runId ? 'Select step…' : 'No step'}</option>${steps.map((r, k) => { const p = poolRows(r); return `<option value="${esc(r.id)}"${r.id === s.runId ? ' selected' : ''}>${k + 1} · ${esc(p ? p.label : shortRunName(r))}</option>`; }).join('')}</select>
+        <select data-ndk="stage" aria-label="Stage"><option value="pool"${s.stage !== 'final' ? ' selected' : ''}>Pool</option><option value="final"${s.stage === 'final' ? ' selected' : ''}>Final</option></select>`}
         <label class="nd-dil" title="Dilution factor before measuring">×<input type="number" step="any" min="1" data-ndk="dil" value="${esc(s.dil ?? 1)}" aria-label="Dilution factor"></label>
         ${s.spec ? `<label class="eye" title="Show in the spectra figure"><input type="checkbox" data-ndk="show" ${s.hide ? '' : 'checked'}>plot</label>` : ''}</div></details></div></div>`; }).join('')}</div>`).join('');
 }
@@ -13129,7 +13311,7 @@ const onNdEdit = e => { const t = e.target, el = $('#ndList'), chg = e.type === 
 $('#ndList').addEventListener('input', onNdEdit); $('#ndList').addEventListener('change', onNdEdit);
 $('#ndList').addEventListener('click', e => { const b = e.target.closest('[data-nddel]'); if (!b) return; ndSamples = ndSamples.filter(x => x.id !== b.dataset.nddel); $('#ndList')._n = -1; renderND(); render(); });
 $('#ndAdd').addEventListener('click', () => $('#ndFile').click());
-$('#ndFile').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (f) addNanoDrop(parseNanoDrop(decode(await f.arrayBuffer())), f.name); });
+$('#ndFile').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (f) addNanoDrop(parseNanoDrop(decode(await f.arrayBuffer()), f.name), f.name); });
 $('#ndManual').addEventListener('click', () => { const r = curRun(); ndSamples.push(ndNew({name: 'Sample ' + (ndSamples.length + 1), a280: null, runId: r && r.inWf ? r.id : '', manual: true})); $('#ndList')._n = -1; renderND(); render();
   const i = $('#ndList').querySelector(`[data-nd="${ndSamples[ndSamples.length - 1].id}"] input[data-ndk="a280"]`); if (i) i.focus(); });
 /* spectra figure: absorbance (10 mm equivalent) against wavelength, 230, 260, 280 and 340 nm marked, raw or scaled to A280 = 1 */
@@ -13445,7 +13627,7 @@ function clonePlain(v){
 /* Co-located entity defaults, serialization, and deserialization (Run, Gel, Prep, NanoDrop, SecCal, Trace) */
 const ENTITY_CODECS = {
   Run: {
-    def: {color: RUN_COLORS.uv, uvi: 0, xmin: '', xmax: '', ymin: '', ymax: '', shade: '', inWf: true, integ: [], secMode: 'auto', show260: false, secAxis: '', fracs: [], shift: 0},
+    def: {color: RUN_COLORS.uv, uvi: 0, xmin: '', xmax: '', ymin: '', ymax: '', shade: '', inWf: true, integ: [], secMode: 'auto', show260: false, secAxis: '', fracs: [], shift: 0, blankId: ''},
     toJSON(r, forFile){
       const c = plain(r); if (forFile) delete c.blobId;
       ['shift', 'injX', 'injShift', 'pathFromFile', 'isStd', 'poolConc', 'poolFinalVol', 'ndFinalVol'].forEach(k => {
@@ -13455,6 +13637,7 @@ const ENTITY_CODECS = {
     },
     fromJSON(r){
       const rc = Object.assign({}, ENTITY_CODECS.Run.def, clonePlain(r));
+      rc.blankId = r && typeof r.blankId === 'string' ? r.blankId : '';
       rc.fracs = Array.isArray(r.fracs) ? clonePlain(r.fracs) : r.fracs ? [clonePlain(r.fracs)] : [];
       rc.integ = Array.isArray(r.integ) ? clonePlain(r.integ) : [];
       /* phase marks and extra curves from a file (#1821): a partial, hand-edited or older project could carry them in a shape the
@@ -16172,8 +16355,8 @@ const CL_KIND = {
     q: [{n: '55–72 °C gradient, 30 cycles', src: 'Gradient PCR optimization', set: {low: '55', high: '72', cycles: '30', ext: '72 °C, 30 s/kb'}}],
     from: ['pcr_setup'], f: 'low:Lowest annealing temperature:n:°C;high:Highest annealing temperature:n:°C;wells:Annealing temperature of each tube:a;cycles:Cycle count:n;ext:Extension (temperature and time)'},
   gel: {t: 'Agarose-gel verification', what: 'Agarose %, ladder, expected vs observed band size and linked gel image.',
-    q: [{n: '1% agarose, 1 kb Plus', src: 'Standard DNA gel', set: {pct: '1', ladder: '1 kb Plus', band: 'Present', bands: 'Single band'}},
-      {n: '2% agarose, 100 bp ladder', src: 'Small amplicon gel', set: {pct: '2', ladder: '100 bp', band: 'Present', bands: 'Single band'}}],
+    q: [{n: '1% agarose, 1 kb Plus', src: 'Standard DNA gel', set: {pct: '1', ladder: '1 kb Plus'}},
+      {n: '2% agarose, 100 bp ladder', src: 'Small amplicon gel', set: {pct: '2', ladder: '100 bp'}}],
     from: ['pcr_setup', 'cycler', 'gradient', 'screen'], f: 'gel:Gel image:g;lanes:Lane assignment:a;ladder:Ladder;pct:Agarose:n:%;expSize:Expected band size:n:bp;obsSize:Observed band size:n:bp;band:Band:s:Present/Absent;bands:Band pattern:s:Single band/Multiple bands;yield:Approximate yield or concentration'},
   pick: {t: 'Selection of successful PCR product', what: 'Which gel lane or reaction was selected or pooled to carry forward.', from: ['gel'], fromMsg: 'A selected product must come from a gel record', need: [['lane', 'A selected product must name its gel lane']], f: 'lane:Gel lane of the selected product;product:Selected reaction or product ID;pooled:Reactions pooled together;pooledId:Pooled product ID;reason:Why this product'},
   dpni: {t: 'DpnI treatment (optional)', what: 'DpnI enzyme volume, incubation temperature and time to digest template.',
@@ -16204,7 +16387,7 @@ const CL_KIND = {
     from: ['kld', 'hifi', 'assembly', 'miniprep'], fromMsg: 'A transformation must name the reaction it used', need: [['cells', 'A transformation must name the competent-cell batch and aliquot used']], f: 'dna:DNA volume used:n:µL;host:Host strain;cells:Competent-cell batch and aliquot:b;method:Transformation method:s:Heat shock/Electroporation/Other;recovery:Recovery medium and time;antibiotic:Selection antibiotic;plate:Plate ID;plated:Dilution and volume plated;inc:Incubation conditions;colonies:Colony count:n;ctrl:Control-plate result'},
   colony: {t: 'Colony selection', what: 'Source plate, picked colony IDs and count.', from: ['transform'], fromMsg: 'A colony must name its transformation', need: [['plate', 'A colony must name its plate']], f: 'plate:Source plate;ids:Colony IDs picked:a;where:Colony locations;n:Number picked:n'},
   screen: {t: 'Colony screening', what: 'Colony PCR or restriction digest screening results and retained clones.',
-    q: [{n: 'Colony PCR, positive', src: 'Colony screening', set: {method: 'Colony PCR', result: 'Positive'}}],
+    q: [{n: 'Colony PCR', src: 'Colony screening', set: {method: 'Colony PCR'}}],
     from: ['transform', 'colony'], fromMsg: 'A screened colony must name its transformation', f: 'ids:Colony or clone IDs:a;plate:Source plate;method:Screening method:s:Colony PCR/Restriction digest/Other;primers:Colony-PCR primers;expected:Expected result;observed:Observed band sizes;digest:Restriction-digest result;gel:Screening gel:g;result:Result:s:Positive/Negative/Inconclusive;kept:Colonies retained;stock:Linked culture or glycerol stock'},
   culture: {t: 'Overnight culture', what: 'Colony ID, medium, antibiotic, volume, temperature and duration.',
     q: [{n: '5 mL LB + Kan, 37 °C O/N', src: 'Miniprep starter', set: {medium: 'LB', antibiotic: 'Kanamycin (50 µg/mL)', vol: '5', temp: '37', time: '16 h'}}],
@@ -16219,11 +16402,10 @@ const CL_KIND = {
     ref: ['P1: 50 mM Tris, pH 8.0; 10 mM EDTA; 100 µg/mL RNase A; 43 µg/mL thymolphthalein', 'P2: 200 mM NaOH; 1% SDS', 'N3: 4.2 M guanidinium hydrochloride; 0.9 M potassium acetate, pH 4.8. Requires review: the source recipe had an incomplete entry.'],
     f: 'colony:Source colony and culture;cultVol:Culture volume:n:mL;spin:Centrifugation conditions;p1:P1 volume:n:µL;p2:P2 volume:n:µL;n3:N3 volume:n:µL;washes:Wash steps and volumes;elu:Elution solution;eluVol:Elution volume:n:µL;conc:Final DNA concentration:n:ng/µL;r280:A260/A280:n;r230:A260/A230:n;sampleId:Final sample ID;loc:Storage location;seqSub:Sequencing submission'},
   seq: {t: 'Sequencing and alignment', what: 'Sequencing provider, method, alignment result and unexpected mutations.',
-    q: [{n: 'Plasmidsaurus, whole-plasmid', src: 'Whole-plasmid sequencing', set: {provider: 'Plasmidsaurus', method: 'Whole-plasmid sequencing (nanopore)', expMut: 'Present'}},
+    q: [{n: 'Plasmidsaurus, whole-plasmid', src: 'Whole-plasmid sequencing', set: {provider: 'Plasmidsaurus', method: 'Whole-plasmid sequencing (nanopore)'}},
       {n: 'Sanger, Azenta/Genewiz', src: 'Sanger sequencing', set: {provider: 'Azenta / Genewiz', method: 'Sanger (insert / junctions)'}}],
     from: ['miniprep'], fromMsg: 'A sequencing record must name the plasmid prep it used', f: 'provider:Sequencing provider;method:Sequencing method:s:Whole-plasmid sequencing (nanopore)|Sanger (insert / junctions)|Other;primers:Sequencing primers;order:Order number;file:Sequencing file names:a;aln:Alignment result:a;coverage:Coverage;expMut:Expected mutation:s:Present/Absent/Not applicable;unexpected:Unexpected mutations:a;reviewer:Reviewer;reviewed:Verification date:d'},
   select: {t: 'Selection of a sequence-verified clone', what: 'Verified clone ID, plasmid name, stock location and verification status.',
-    q: [{n: 'Sequence verified', src: 'Clone verification', set: {ver: 'Sequence verified'}}],
     from: ['seq'], fromMsg: 'A verified clone must name its sequencing record', f: 'clone:Clone ID;plasmid:Plasmid name;stock:Plasmid or glycerol-stock location;ver:Verification status:s:Sequence verified/Failed verification',
     rule: (a, c) => CL_OK(a.st) && !c.stages.some(x => x.kind === 'seq' && x.at.some(y => CL_OK(y.st))) ? 'A verified clone needs a completed Sequencing record. Colony PCR, growth or a digest is not sequence verification.' : ''},
   transfer: {t: 'Transfer to expression', what: 'Plasmid, verified clone ID, expression host and selection antibiotic.',
@@ -17734,13 +17916,15 @@ function stepList(){
     const b = btwOf(r); if (b) { const kp = btwMg(r); L.push({k: 'btw:' + r.id, t: ncObj(r).name, done: !!kp,
       s: (ms => [ms.c != null && (ms.src === 'btw' || ms.nd) ? `Conc. ${fmt(ms.c, 2)} mg/mL` : '', numOr(b.vOut, null) != null ? `Vol. ${fmtAuto(+b.vOut)} ${runVolUnit(r)}` : '', kp ? `Total ${sig2(kp.mg)} mg` : ''].filter(Boolean).join(', '))(poolMeas(r)) || 'NanoDrop export and volume'}); } });
   L.push({k: 'add', g: first ? 'Purification' : '', add: true, t: '', s: ''});
+  /* activity assays are a branch of their own after the purification, not part of a column's step */
+  { const as = assays.filter(Boolean); as.forEach((a, i) => { const lr = (a.mode === 'fractions' || a.mode === 'steps') && a.runId ? runs.find(r => r.id === a.runId) : null, md = a.mode || 'steps';
+      L.push({k: 'assay:' + a.id, g: i ? '' : 'Enzyme activity', t: a.name || 'Activity assay', done: !!(a.entries && a.entries.length), s: `${md[0].toUpperCase() + md.slice(1)} plot${lr ? `, ${stepTitle(lr)}` : ''}`}); });
+    if (!as.length) L.push({k: 'addassay', g: 'Enzyme activity', add: 'assay', t: '', s: ''}); }
   const ys = finalYields(), y = ys[0] || finalYield(), fin = FIN_KEYS.some(v) || ndSamples.some(n => n.stage === 'final') || !!m('final').date;
   const fw = !fin || !y ? '' : y.meas && y.loaded && y.mg != null && y.mg > y.loaded.mg*1.05 ? `${sig2(y.mg)} mg is more than was loaded, check` : y.purTyped ? 'Purity typed, add a gel of the last pool' : '';
   { let anaFirst = true; const anaG = () => anaFirst ? (anaFirst = false, 'Analysis') : '';
     const nt = traces.filter(t => !t.ex).length; if (nt) L.push({k: 'hplc', g: anaG(), t: 'HPLC traces', done: true, s: `${nt} trace${nt === 1 ? '' : 's'}, drawn as an overlay`});
-    secCals().forEach(c => { const ft = secFit(c); if (ft && ft.mw) L.push({k: 'cal:' + c.id, g: anaG(), t: 'SEC calibration: ' + c.name, done: true, s: `${ft.n} standards, R² = ${fmt(ft.r2, 4)}`}); });
-    assays.forEach(a => { if (!a || (a.display && a.display.visible === false)) return; const pl = (a.display && a.display.placement) || '';
-      if (pl === 'panel' || a.mode === 'kinetics' || a.mode === 'profile' || !a.runId) L.push({k: 'assay:' + a.id, g: anaG(), t: a.name || 'Activity assay', done: !!(a.entries && a.entries.length), s: `${(a.mode || 'steps')[0].toUpperCase() + (a.mode || 'steps').slice(1)} plot`}); }); }
+    secCals().forEach(c => { const ft = secFit(c); if (ft && ft.mw) L.push({k: 'cal:' + c.id, g: anaG(), t: 'SEC calibration: ' + c.name, done: true, s: `${ft.n} standards, R² = ${fmt(ft.r2, 4)}`}); }); }
   L.push({k: 'final', g: 'Results', t: 'Final sample', done: fin, warn: fw, s: fw ? fw : fin && y ? `${y.mg !== null ? sig2(y.mg) + ' mg' : 'unknown yield'}${y.perL != null ? `, ${sig2(y.perL)} mg per L` : ''}${y.meas ? '' : ', from the last pool'}` : ys.length > 1 ? `Latest pools: ${ys.map(q => `${q.poolMg != null ? sig2(q.poolMg) + ' mg' : 'unknown yield'} (${stepTitle(q.fin.r)})`).join(', ')}` : y ? `Latest pool: ${y.poolMg != null ? sig2(y.poolMg) + ' mg' : 'unknown yield'} after ${stepTitle(y.fin.r)}` : 'Concentration, storage, quality checks'});
   const hasWf = figures().some(f => f.kind === 'workflow'), gaps = hasWf ? methodGaps() : 0, gn = gaps ? methodGapNames(gapMemo.k) : [], trc = hasWf ? wfTruncTitles() : [];
   const trWarn = trc.length ? `${trc.length} panel title${trc.length === 1 ? '' : 's'} cut off` : '';
@@ -17761,7 +17945,7 @@ const STEP_WHAT = {construct: 'Paste the protein sequence, or load the plasmid\'
   btw: 'Load the NanoDrop export and enter the volume after concentrating.',
   hplc: 'Plain time and signal files, such as an analytical HPLC export, drawn together as an overlay. They are not purification runs, so they have no fractions or pools.',
   cal: 'Standard elution volumes, V₀/Vₜ and linear log(MW) calibration fit.',
-  assay: 'Activity, kinetics or condition profile plotted from the assay table.',
+  assay: 'Activity, kinetics or a condition profile of the enzyme. To compare the fractions of one column, pick Fractions and that run.',
   final: 'Concentration, volume, storage and quality checks.',
   figure: 'The workflow figure, summary table and methods text.'};
 let tlHtml = '';
@@ -17794,7 +17978,7 @@ function renderSteps(){
   if (sp) sp.textContent = `${act.filter(s => s.done && !s.warn).length} of ${act.length} steps done`;
   const fold = s => !fp ? '' : s.k === 'clone:setup' && !clAll && fp.done ? `<li class="tl-fold"><button type="button" data-cldone="1" aria-expanded="${clDoneOpen}">${clDoneOpen ? 'Hide' : 'Show'} ${fp.done} done</button></li>`
     : s.k === fp.last ? `<li class="tl-fold"><button type="button" data-clall="${clAll ? 0 : 1}">${clAll ? 'Fold stages' : `Show all stages (${fp.all})`}</button></li>` : '';
-  const h = L.map(s => fp && fp.hide.has(s.k) ? fold(s) : (s.g ? `<li class="tl-head"><p class="tl-h"><span>${esc(s.g)}</span>${s.g === 'Upstream' ? `<button type="button" class="linkbtn steps-pick-btn" id="stepsPickBtn" aria-controls="stepsPick" aria-expanded="${pkOpen}" title="Choose which upstream steps are in the figure and methods">Choose steps${nSkip ? ` (${nSkip} skipped)` : ''}</button>` : ''}${s.g === 'Upstream' || s.g === 'Cloning' ? `<button type="button" class="tl-stage-add" data-addstage="1" title="Add a biological stage" aria-label="Add a biological stage">+</button>` : ''}</p>${s.g === 'Upstream' ? '<div data-pickslot></div>' : ''}</li>` : '') + (s.add ? `<li class="tl-addrow">${addRowHtml()}</li>` : `<li class="${s.done ? 'done' : ''}${s.warn ? ' warn' : ''}${s.sub ? ' sub' : ''}${s.skip ? ' skip' : ''}${s.k === key ? ' cur' : ''}"><button type="button" class="tl-i" data-step="${esc(s.k)}"${s.k === key ? ' aria-current="step"' : ''}${s.gt || s.s ? ` title="${esc(s.gt || s.s)}"` : ''}>
+  const h = L.map(s => fp && fp.hide.has(s.k) ? fold(s) : (s.g ? `<li class="tl-head"><p class="tl-h"><span>${esc(s.g)}</span>${s.g === 'Upstream' ? `<button type="button" class="linkbtn steps-pick-btn" id="stepsPickBtn" aria-controls="stepsPick" aria-expanded="${pkOpen}" title="Choose which upstream steps are in the figure and methods">Choose steps${nSkip ? ` (${nSkip} skipped)` : ''}</button>` : ''}${s.g === 'Upstream' || s.g === 'Cloning' ? `<button type="button" class="tl-stage-add" data-addstage="1" title="Add a biological stage" aria-label="Add a biological stage">+</button>` : ''}${s.g === 'Enzyme activity' ? '<button type="button" class="linkbtn steps-pick-btn" data-addassay="1">Add activity assay</button>' : ''}</p>${s.g === 'Upstream' ? '<div data-pickslot></div>' : ''}</li>` : '') + (s.add ? (s.add === 'assay' ? '' : `<li class="tl-addrow">${addRowHtml()}</li>`) : `<li class="${s.done ? 'done' : ''}${s.warn ? ' warn' : ''}${s.sub ? ' sub' : ''}${s.skip ? ' skip' : ''}${s.k === key ? ' cur' : ''}"><button type="button" class="tl-i" data-step="${esc(s.k)}"${s.k === key ? ' aria-current="step"' : ''}${s.gt || s.s ? ` title="${esc(s.gt || s.s)}"` : ''}>
     <span class="mk" aria-hidden="true">${s.warn ? '!' : s.done ? '✓' : ''}</span><span class="tt">${esc(s.t)}</span><span class="td">${esc(stepMeta(s.k).date ? fmtWhen(new Date(stepMeta(s.k).date + 'T12:00').getTime()) : '')}</span><span class="ts">${esc(s.s || '')}</span>${s.gn ? `<span class="tg">${esc(s.gn)}</span>` : ''}</button></li>`) + fold(s)).join('');
   /* the menu is one lasting element, put back under the Upstream heading after each redraw with its focus kept */
   if (h !== tlHtml) { const a = document.activeElement, f = a && (stepsPick.contains(a) || a.id === 'stepsPickBtn') ? a : null; tlHtml = h; $('#tl').innerHTML = h;
@@ -17811,7 +17995,6 @@ function renderStepSheet(L){
   const lane = STEP_LANE(k), gl = lane ? gels.filter(g => lanesFor(g, lane).length) : [], rid = kind === 'run' ? k.slice(4) : '', rr = rid && runs.find(r => r.id === rid);
   const gh = onGel ? `<button type="button" class="btn" data-back="1">Back to ${esc(s.t)}</button>` : (lane ? gl.map(g => `<button type="button" class="gchip" data-gelopen="${g.id}" title="Edit lanes and ladder">${esc(g.name)}</button>`).join('') + `<button type="button" class="btn${gl.length ? ' quiet' : ''}" data-gelfor="${esc(lane)}">${gl.length ? 'Add another gel' : 'Add gel image'}</button>` : '')
     + (rr && String(rr.shade || '').trim() && runNeeds(rr).length ? `<button type="button" class="btn" data-fillcond="${esc(rid)}">Fill run conditions</button>` : '')
-    + (rr ? `<button type="button" class="btn quiet" data-addassay="${esc(rid)}">Add activity assay</button>` : '')
     + '';
   const ge = $('#ssGels'); if (ge._h !== gh) { ge._h = gh; ge.innerHTML = gh; } ge.hidden = !gh;
   /* move, remove or skip the step */
@@ -17880,6 +18063,7 @@ const LABQ = {
     {n: 'HisTrap FF 5 mL, standard IMAC', set: {mCol: 'HisTrap FF 5 mL', mCV: '5', mFlow: '5', mFrac: '2', mBufA: STD_NI_A, mBufB: STD_NI_B, mWash: '10 CV of buffer A, then 5 CV of 8% B', mGrad: 'step or linear gradient to 100% B'}},
     {n: 'Reverse IMAC, HisTrap FF 1 mL, flow-through', set: {mCol: 'HisTrap FF 1 mL', mCV: '1', mFlow: '1', mFrac: '1', mBufA: STD_NI_A, mBufB: STD_NI_B, mOther: 'the cleaved protein was collected in the flow-through'}},
     {n: 'HiTrap Q HP 5 mL, NaCl gradient (IEX)', set: {mCol: 'HiTrap Q HP 5 mL', mCV: '5', mFlow: '3', mFrac: '2', mBufA: '20 mM Tris-HCl pH 8.0, 50 mM NaCl, 0.5 mM TCEP', mBufB: '20 mM Tris-HCl pH 8.0, 1 M NaCl, 0.5 mM TCEP', mGrad: '5–50% B over 20 CV'}},
+    {n: 'HiTrap SP HP 5 mL, NaCl gradient (IEX)', set: {mCol: 'HiTrap SP HP 5 mL', mCV: '5', mFlow: '5', mFrac: '2', mBufA: '20 mM MES pH 6.0, 50 mM NaCl, 0.5 mM TCEP', mBufB: '20 mM MES pH 6.0, 1 M NaCl, 0.5 mM TCEP', mGrad: '0–50% B over 20 CV'}},
     {n: 'HiPrep 26/10 desalting', set: {mCol: 'HiPrep 26/10 Desalting', mCV: '53', mFlow: '5', mBufA: STD_SEC}},
     {n: 'Superdex 200 Increase 10/300 GL, HEPES/NaCl', sec: true, set: {mCol: 'Superdex 200 Increase 10/300 GL', mCV: '24', mFlow: '0.5', mFrac: '0.5', mBufA: STD_SEC, mLoad: 'the 0.22 µm spin-filtered pool (≤ 500 µL)'}},
     {n: 'Superose 6 Increase 10/300 GL, HEPES/NaCl', sec: true, set: {mCol: 'Superose 6 Increase 10/300 GL', mCV: '24', mFlow: '0.5', mFrac: '0.5', mBufA: STD_SEC, mLoad: 'the 0.22 µm spin-filtered pool (≤ 500 µL)'}}],
@@ -17888,12 +18072,16 @@ const LABQ = {
     {n: 'Overnight dialysis at 4 °C', set: {kind: 'dialysis', name: 'Dialysis', resin: '10 kDa MWCO dialysis cassette or tubing', buffer: STD_SEC, elution: 'overnight at 4 °C against ≥ 100× buffer volume'}},
     {n: 'Concentrate, Amicon 10 kDa', set: {kind: 'conc', name: 'Concentration', resin: 'Amicon Ultra, 10 kDa MWCO', elution: '4,000 × g at 4 °C'}},
     {n: 'Concentrate, Amicon 30 kDa', set: {kind: 'conc', name: 'Concentration', resin: 'Amicon Ultra, 30 kDa MWCO', elution: '4,000 × g at 4 °C'}},
-    {n: 'Spin filter, 0.22 µm', set: {kind: 'other', name: 'Spin filter', resin: '0.22 µm spin filter', elution: 'spun at maximum speed for 30 s just before injection'}}],
+    {n: 'Spin filter, 0.22 µm', set: {kind: 'other', name: 'Spin filter', resin: '0.22 µm spin filter', elution: 'spun at maximum speed for 30 s just before injection'}},
+    {n: 'Ni-NTA gravity column', set: {kind: 'column', name: 'Ni-NTA gravity', resin: '2 mL Ni-NTA agarose gravity column', buffer: STD_NI_A, wash: '10 CV of wash buffer (40 mM imidazole)', elution: '5 × 1 CV of 300 mM imidazole elution buffer'}},
+    {n: 'Ammonium sulfate precipitation', set: {kind: 'precip', name: 'Ammonium sulfate', resin: 'solid ammonium sulfate to 60% saturation', buffer: STD_TRIS, elution: 'stirred 1 h at 4 °C, centrifuged at 15,000 × g for 30 min at 4 °C'}}],
   btw: [
     {n: 'Amicon 10 kDa', set: {how: 'conc', device: 'Amicon Ultra', mwco: '10'}},
     {n: 'Amicon 30 kDa', set: {how: 'conc', device: 'Amicon Ultra', mwco: '30'}},
     {n: 'HiPrep 26/10 desalting', set: {how: 'exch', device: 'HiPrep 26/10 Desalting', note: 'into ' + STD_SEC}},
-    {n: '0.22 µm spin filter', set: {how: 'filt', device: '0.22 µm spin filter', note: 'spun at maximum speed for 30 s'}}],
+    {n: '0.22 µm spin filter', set: {how: 'filt', device: '0.22 µm spin filter', note: 'spun at maximum speed for 30 s'}},
+    {n: 'Dilute pool (low salt)', more: true, set: {how: 'dil', note: 'with low-salt buffer A before loading'}},
+    {n: 'Hold overnight at 4 °C', more: true, set: {how: 'hold', note: 'at 4 °C overnight'}}],
   final: [
     {n: 'Standard HEPES/NaCl SEC & storage', set: {finBuffer: STD_SEC, store: 'aliquoted, flash-frozen in liquid nitrogen, stored at −80 °C'}},
     {n: 'Flash-frozen aliquots at −80 °C', set: {store: '50–100 µL aliquots flash-frozen in liquid nitrogen, stored at −80 °C'}},
@@ -17932,8 +18120,8 @@ function renderQuick(kind){
   const match = q => { if (!colNow || !q.set.mCol) return false; const pc = q.set.mCol.toLowerCase(); return colNow.split(/\s+/)[0] === pc.split(/\s+/)[0] && (!volOf(colNow) || !volOf(pc) || volOf(colNow) === volOf(pc)); };
   const list = list0.filter(fits).sort((a, b) => match(b) - match(a));
   /* a column with matching presets shows only those, the rest wait behind More */
-  const nm = list.filter(match).length, few = nm > 0 && nm < list.length && !el._all;
-  const h = `<span class="ql">Quick fill</span>${list.map((q, i) => few && !match(q) ? '' : `<button type="button" class="qchip${match(q) ? ' match' : ''}" data-q="${i}" title="${esc(quickTip(q, cs))}">${esc(q.n)}</button>`).join('')}${few ? `<button type="button" class="btn quiet" data-qall="1">${list.length - nm} more</button>` : ''}`
+  const nm = list.filter(match).length, show = nm > 0 ? match : list.some(q => q.more) ? q => !q.more : () => true, ns = list.filter(show).length, few = ns > 0 && ns < list.length && !el._all;
+  const h = `<span class="ql">Quick fill</span>${list.map((q, i) => few && !show(q) ? '' : `<button type="button" class="qchip${match(q) ? ' match' : ''}" data-q="${i}" title="${esc(quickTip(q, cs))}">${esc(q.n)}</button>`).join('')}${few ? `<button type="button" class="btn quiet" data-qall="1">${list.length - ns} more</button>` : ''}`
     + mine.map(q => `<span class="qmine"><button type="button" class="qchip mine" data-qm="${esc(q.id)}" title="Your saved quick fill">${esc(q.n)}</button><button type="button" class="qx" data-qdel="${esc(q.id)}" aria-label="Delete ${esc(q.n)}" title="Delete this quick fill">×</button></span>`).join('')
     + `<button type="button" class="btn quiet" data-qsave="1" title="Keep the values on this step as a quick fill for next time">Save as quick fill</button>`
     + (u ? `<button type="button" class="btn quiet" data-qundo="1">Undo ${esc(quickUndo.n)}</button>` : '');
@@ -18009,12 +18197,12 @@ $('#ssGels').addEventListener('click', e => { const b = e.target.closest('button
   if (b.dataset.fillcond) { const card = document.querySelector(`.trace.run[data-id="${b.dataset.fillcond}"]`), d = card && card.querySelector('details.runcond'); if (!d) return; d.open = true;
     const r = runs.find(x => x.id === b.dataset.fillcond), c = r ? runCond(r) : {}, order = ['mBufA', 'mFlow', 'mCol', 'mGrad', 'mBufB'], k = order.find(q => !c[q] || (q === 'mCol' && c.mColAuto));
     const el = (k ? d.querySelector(`[data-k="${k}"]`) : r && !hasTxt(r.path) ? card.querySelector('[data-k="path"]') : null) || d.querySelector('input'); if (el) { el.scrollIntoView({behavior: smooth(), block: 'center'}); setTimeout(() => el.focus(), 250); } return; }
-  if (b.dataset.addassay !== undefined) { const a = createNewAssay(b.dataset.addassay ? {mode: 'fractions', runId: b.dataset.addassay} : {}); const el = $(`#assayPanel [data-assay-id="${a.id}"] input`); if (el) el.focus(); return; }
   if (b.dataset.gelopen) { cur = b.dataset.gelopen; syncControls(); render(); return; }
   if (b.dataset.gelfor) { gelTarget = b.dataset.gelfor; $('#gelFile').click(); } });
 $('#tl').addEventListener('click', e => { const fo = e.target.closest('[data-cldone], [data-clall]');
   if (fo) { if (fo.dataset.cldone) clDoneOpen = !clDoneOpen; else { clAll = fo.dataset.clall === '1'; clDoneOpen = false; } tlHtml = ''; renderSteps(); return; }
   if (e.target.closest('#stepsPickBtn, #stepsPickDone')) { showStepsPick(stepsPick.hidden); return; }
+  if (e.target.closest('[data-addassay]')) { openNewAssay(); return; }
   const stg = e.target.closest('[data-addstage]');
   if (stg) { if (!prep.includeCloning) setCloning(true); else selectStep('clone:setup');
     const sel = document.querySelector('[data-cadd]'); if (sel) { sel.scrollIntoView({behavior: smooth(), block: 'center'}); setTimeout(() => sel.focus(), 50); } return; }
@@ -18107,7 +18295,7 @@ function btwCarry(){ const el = $('#btwCarry'), rid = curStep.startsWith('btw:')
 $('#btwNdAdd').addEventListener('click', () => $('#btwNdFile').click());
 $('#btwNdFile').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (!f || !curStep.startsWith('btw:')) return; const rid = curStep.slice(4), r = runs.find(x => x.id === rid);
   if (/^image\/|\.pdf$/i.test(f.type || '') || /\.(png|jpe?g|gif|tiff?|bmp|heic|pdf)$/i.test(f.name)) { toast('That is a picture of the readings. On the NanoDrop, export the measurements as a .csv or .tsv file and load that'); return; }
-  const list = parseNanoDrop(decode(await f.arrayBuffer())); if (!list.some(s => s.kind !== 'nucleic')) { toast(list.length ? `${f.name} has only nucleic acid readings` : `No readings found in ${f.name}`); return; }
+  const list = parseNanoDrop(decode(await f.arrayBuffer()), f.name); if (!list.some(s => s.kind !== 'nucleic')) { toast(list.length ? `${f.name} has only nucleic acid readings` : `No readings found in ${f.name}`); return; }
   prep.btw = prep.btw || {}; { const ob = prep.btw[rid] || (prep.btw[rid] = {how: 'conc'}); if (ob.how === undefined) ob.how = 'conc'; delete ob.conc; }
   if (r) { if (numOr(r.poolFinalVol, 0) > 0 && !(numOr(prep.btw[rid].vOut, 0) > 0)) prep.btw[rid].vOut = xUnit(r) === 'µL' ? String(+(numOr(r.poolFinalVol, 0)*1000).toPrecision(12)) : r.poolFinalVol; delete r.poolConc; delete r.poolFinalVol; }
   addNanoDrop(list, f.name, rid); syncBtw(); renderList(); render(); if (!(numOr(prep.btw[rid].vOut, 0) > 0)) $('#btw-vOut').focus(); });
@@ -18127,7 +18315,7 @@ function selectStep(k){
   if (k !== curStep) clPickTpl = false;
   if (k !== curStep) $('#ssQuick')._all = false;
   if (k.startsWith('cal:')) { const pn = $('#secPanel'); if (pn) { pn.classList.remove('collapsed'); const h = pn.querySelector(':scope > h2'); if (h) h.setAttribute('aria-expanded', 'true'); } }
-  curStep = k; prep.on = true;
+  curStep = k; prep.on = true; if (k.startsWith('assay:')) activeAssayId = k.slice(6);
   cur = k === 'hplc' ? 'overlay' : (k.startsWith('cal:') || k.startsWith('assay:')) ? k : k.startsWith('btw:') ? 'conc:' + k.slice(4) : k.startsWith('run:') ? k.slice(4) : k.startsWith('man:') ? 'step:' + k.slice(4) : k === 'final' || k === 'figure' ? (k === 'figure' && opt.qcPassport && runs.some(r => r && r.inWf && !r.isStd) ? 'passport' : 'workflow') : 'step:' + k;
   if (!figures().some(f => f.id === cur)) cur = k.startsWith('run:') || k.startsWith('btw:') ? k.slice(4) : k === 'final' && figures().some(f => f.id === 'step:final') ? 'step:final' : 'step:construct';
   marking = null; tagMode = ''; syncControls(); renderList(); render();

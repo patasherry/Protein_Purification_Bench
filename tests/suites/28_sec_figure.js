@@ -443,8 +443,8 @@ const num = s => { const m = String(s == null ? '' : s).replace(/[≈~,]/g, '').
       await pn.setInputFiles('#file', {name: 'analyt.csv', mimeType: 'text/csv', buffer: Buffer.from('Time (min),UV280 (mAU)\n0,0\n5,100\n10,0\n')});
       await hn.wait(500);
       await pn.click('#tl [data-step^="run:"]'); await hn.wait(200);
-      if (await pn.locator('#ssGels [data-addassay]').isVisible().catch(() => false)) {
-        await pn.click('#ssGels [data-addassay]'); await hn.wait(200);
+      if (await pn.locator('#tl [data-addassay]').isVisible().catch(() => false)) {
+        await pn.click('#tl [data-addassay]'); await hn.wait(200);
         await pn.selectOption('#assayPanel [data-ak="mode"]', 'kinetics'); await hn.wait(200);
       }
       const analysisHeads = await pn.$$eval('#tl .tl-h > span:first-child', els => els.map(e => e.textContent.trim()).filter(t => t === 'Analysis'));

@@ -321,6 +321,41 @@ const inspectExportSvg = (p, svg) => svg ? p.evaluate(raw => {
     await close();
   });
 
+  await T.t('predicted_model_alphafold_filename_caption', async () => {
+    const {p, errs, close} = await open({width: 1440, height: 960}), h = H(p);
+    try {
+      const seq = 'MKKVLIVYGGGSKLEQAAKLLN';
+      const aa3 = {M: 'MET', K: 'LYS', V: 'VAL', L: 'LEU', I: 'ILE', Y: 'TYR', G: 'GLY', S: 'SER', E: 'GLU', Q: 'GLN', A: 'ALA', N: 'ASN'};
+      const f8 = v => v.toFixed(3).padStart(8);
+      const pdbLines = [];
+      for (let i = 0; i < seq.length; i++) {
+        const ang = i * 1.745;
+        pdbLines.push(`ATOM  ${String(i + 1).padStart(5)}  CA  ${aa3[seq[i]] || 'ALA'} A${String(i + 1).padStart(4)}    ${f8(i * 1.52)}${f8(2.3 * Math.cos(ang))}${f8(2.3 * Math.sin(ang))}  1.00 90.00           C`);
+      }
+      pdbLines.push('TER', 'END', '');
+      await h.newProject('Predicted Model Caption');
+      await h.step('construct');
+      await p.setInputFiles('#pdbFile', {name: 'AF-Q5VSL9-F1-model_v4.pdb', mimeType: 'chemical/x-pdb', buffer: Buffer.from(pdbLines.join('\n'))});
+      await h.wait(600);
+      const pdbCodeVal = await p.locator('#pdbCode').inputValue();
+      await h.addRun(src('his'));
+      await h.suggest();
+      await h.step('figure');
+      await h.wait(300);
+      if (await p.locator('#tc-structPanel').count()) {
+        await p.locator('#tc-structPanel').check();
+        await h.wait(350);
+      }
+      const svg = await h.exportSvg();
+      const boxes = await h.svgBoxes(svg);
+      const txtList = boxes.texts.map(t => t.t.replace(/\u00a0/g, ' ').trim());
+      const joined = txtList.join(' | ');
+      T.check('predicted_model.no_invented_pdb_code_5vsl', !txtList.some(t => /\b5VSL\b/.test(t)) && pdbCodeVal === '', JSON.stringify({pdbCodeVal, txtList}));
+      T.check('predicted_model.shows_accession_and_predicted_label', /Q5VSL9/.test(joined) && /Predicted model/i.test(joined) && boxes.clipped.length === 0, JSON.stringify({joined, clipped: boxes.clipped}));
+      T.check('predicted_model.no_page_errors', !errs.length, errs.join(' | '));
+    } finally { await close(); }
+  });
+
   T.done();
   process.exit(0);
 })();
