@@ -75,7 +75,7 @@ const SYN_PDB = [
     const chips = await p.$$eval('#ssQuick .qchip', els =>
       els.filter(e => !e.hidden && e.getClientRects().length > 0).map(e => e.textContent.trim())
     );
-    T.check('conc_quick.four_presets', chips.length === 4 && chips.includes('Amicon 10 kDa'), JSON.stringify(chips));
+    T.check('conc_quick.four_presets', chips.length >= 4 && ['Amicon 10 kDa', 'Amicon 30 kDa', 'HiPrep 26/10 desalting', '0.22 µm spin filter'].every(c => chips.includes(c)), JSON.stringify(chips));
 
     if (chips.includes('Amicon 10 kDa')) {
       await p.locator('#ssQuick .qchip', {hasText: 'Amicon 10 kDa'}).click();
@@ -225,7 +225,7 @@ const SYN_PDB = [
       clvChips.some(c => c.text === 'Ulp1 overnight dialysis') &&
       runChips.some(c => c.text === 'HisTrap FF 1 mL, standard IMAC') &&
       finChips.some(c => c.text === 'Standard HEPES/NaCl SEC & storage') &&
-      JSON.stringify(btwLabels) === JSON.stringify(['Amicon 10 kDa', 'Amicon 30 kDa', 'HiPrep 26/10 desalting', '0.22 µm spin filter']) &&
+      ['Amicon 10 kDa', 'Amicon 30 kDa', 'HiPrep 26/10 desalting', '0.22 µm spin filter'].every(l => btwLabels.includes(l)) &&
       allFresh.every(c => !c.mine && !personalRe.test(c.text + ' ' + c.title) && /^Fills .+ — editable after click$/.test(c.title)),
       JSON.stringify({btwLabels, sampleTip: runChips[0] && runChips[0].title, leaked: allFresh.filter(c => personalRe.test(c.text + ' ' + c.title))}));
 
@@ -293,6 +293,58 @@ const SYN_PDB = [
         JSON.stringify({mineLys, storedQuick}));
       errs.push(...a2.errs);
     } finally { await a2.close(); }
+  });
+
+  // #2006: every option in #btw-how and #man-kind has a quick-fill chip behind it, plus HiTrap SP HP cation exchange
+  await T.t('quick_fill_covers_all_dropdown_kinds_and_cation_iex', async () => {
+    const a3 = await open(), p3 = a3.p, h3 = H(p3);
+    try {
+      await h3.newProject('Quick Fill Dropdown Coverage');
+      await h3.addRun(src('his'));
+      await h3.addConc(src('nd'), 0.5);
+      const btwStep = await p3.$eval('#tl [data-step^="btw:"]', e => e.dataset.step);
+      await h3.step(btwStep);
+      await p3.evaluate(() => { const d = document.getElementById('btwMore'); if (d) d.open = true; });
+      const btwOpts = await p3.$$eval('#btw-how option', es => es.map(e => e.value));
+      const btwWritten = new Set();
+      const nBtw = await p3.locator('#ssQuick .qchip:not(.mine)').count();
+      for (let i = 0; i < nBtw; i++) {
+        await p3.locator('#ssQuick .qchip:not(.mine)').nth(i).click(); await h3.wait(120);
+        await p3.evaluate(() => { const d = document.getElementById('btwMore'); if (d) d.open = true; });
+        btwWritten.add(await p3.locator('#btw-how').inputValue());
+      }
+      const btwMiss = btwOpts.filter(v => !btwWritten.has(v));
+      T.check('quick_fill_coverage.btw_how_all_options', btwOpts.length > 0 && btwMiss.length === 0, JSON.stringify({btwOpts, btwWritten: [...btwWritten], btwMiss}));
+
+      await p3.click('#tl [data-addmenu]');
+      await p3.click('#tl [data-addstep="man:column"]'); await h3.wait(250);
+      const manOpts = await p3.$$eval('#man-kind option', es => es.map(e => e.value));
+      const manWritten = new Set();
+      const nMan = await p3.locator('#ssQuick .qchip:not(.mine)').count();
+      for (let i = 0; i < nMan; i++) {
+        await p3.locator('#ssQuick .qchip:not(.mine)').nth(i).click(); await h3.wait(120);
+        manWritten.add(await p3.locator('#man-kind').inputValue());
+      }
+      const manMiss = manOpts.filter(v => !manWritten.has(v));
+      T.check('quick_fill_coverage.man_kind_all_options', manOpts.length > 0 && manMiss.length === 0, JSON.stringify({manOpts, manWritten: [...manWritten], manMiss}));
+
+      await h3.addRun({name: 'step2.csv', mimeType: 'text/csv', buffer: Buffer.from('Chrom.1,,\nUV,,\nml,mAU,\n0,0\n5,10\n10,50\n15,10\n20,0\n')});
+      const runSteps = await p3.$$eval('#tl [data-step^="run:"]', es => es.map(e => e.dataset.step));
+      await h3.step(runSteps[runSteps.length - 1]);
+      const moreBtn = p3.locator('#ssQuick [data-qall="1"]');
+      if (await moreBtn.count()) { await moreBtn.click(); await h3.wait(120); }
+      const spChip = p3.locator('#ssQuick .qchip:not(.mine)', {hasText: /HiTrap SP HP/});
+      const hasSp = await spChip.count() > 0;
+      let spCol = '', spBuf = '';
+      if (hasSp) {
+        await spChip.first().click(); await h3.wait(150);
+        await p3.evaluate(() => { document.querySelectorAll('.trace.run.sel details').forEach(d => { d.open = true; }); });
+        spCol = await p3.locator('.trace.run.sel [data-k="mCol"]').inputValue();
+        spBuf = await p3.locator('.trace.run.sel [data-k="mBufA"]').inputValue();
+      }
+      T.check('quick_fill_coverage.hitrap_sp_cation_iex', hasSp && /HiTrap SP HP/i.test(spCol) && /MES/i.test(spBuf), JSON.stringify({hasSp, spCol, spBuf}));
+      errs.push(...a3.errs);
+    } finally { await a3.close(); }
   });
 
   T.check('no_page_errors', !errs.length, errs.join(' | '));
