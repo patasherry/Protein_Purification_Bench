@@ -3127,6 +3127,7 @@ function integrateRegion(xs, ys, a, b, mode, shapeBase){
   const xa = xs[i0], xb = xs[i1], base = intBaseOf(xs, ys, mode);
   let area = trapArea(xs, ys, base), apex = i0, h = -Infinity;
   for (let i=i0;i<=i1;i++){ const d = ys[i] - base(xs[i]); if (d > h) { h = d; apex = i; } }
+  const ySpan = Math.max(1e-12, arrMax(ys) - arrMin(ys)); if (Math.abs(h) < 1e-9*ySpan) h = 0;
   const sBase = shapeBase || (mode === 'zero' ? () => 0 : (() => {
     const ya = ys[i0], yb = ys[i1], spanY = Math.max(1e-9, arrMax(ys) - Math.min(ya, yb)), chSlope = Math.abs(yb - ya) / ((xb - xa) || 1);
     if (Math.abs(yb - ya) > 0.12 * spanY && i1 >= 2) {
@@ -3563,15 +3564,16 @@ function integRows(run){
       c.regs.forEach(r => shapeBases.set(r, cb));
     });
   }
-  const tot = rows.reduce((t, r) => t + Math.max(0, r.area), 0);
+  const tot = rows.reduce((t, r) => t + Math.max(0, r.area), 0), ySpan = Math.max(1e-12, arrMax(uv.ys) - arrMin(uv.ys));
   const fit = isSec(run) ? secFit(secCalFor(run)) : null;
   const pr = run.shade ? poolRows(run) : null, bl = pr ? poolBlocks(run) : [], kk = pr && pr.k > 0 ? pr.k : 1;
   rows.forEach((r, k) => {
+    if (Math.abs(r.height) < 1e-9*ySpan) r.height = 0;
     const cl = r.xs && r.ys ? {xs: r.xs, ys: r.ys} : clipXY(uv.xs, uv.ys, r.a, r.b);
     const sh = peakShapeMetrics(cl.xs, cl.ys, shapeBases.get(r.reg) || r.base || (() => 0));
     r.fwhm = sh.fwhm; r.as = sh.as; r.tf = sh.tf; r.empApex = sh.empApex;
     r.plates = r.fwhm != null && r.fwhm > 0 && r.apex > 0 ? Math.round(5.545 * (r.apex / r.fwhm) ** 2) : null;
-    r.name = 'P' + (k+1); r.pct = tot > 0 ? 100*r.area/tot : null; const inP = bl.some(b => (r.apex >= b.a && r.apex <= b.b) || Math.min(r.b, b.b) - Math.max(r.a, b.a) > 1e-6), pk = inP ? kk : 1, m = massOf(r.area, run); r.mg = inP && m == null && pr && pr.measured && pr.area > 0 ? pr.mg*r.area/pr.area : m == null ? null : m*pk; r.scaled = pk !== 1 || (m == null && r.mg != null); if (fit) r.sec = secInfo(fit, r.apex, run); r.theoMass = theoPeakMass(r.area, run); const ndPeakMg = inP && pr && pr.measured && pr.area > 0 && pr.mg != null ? pr.mg*r.area/pr.area : null; r.ndMass = r.ndMass != null ? r.ndMass : (ndPeakMg != null ? ndPeakMg*1000 : null);
+    r.name = 'P' + (k+1); r.pct = tot > 0 && r.area >= 0 ? 100*r.area/tot : null; const inP = bl.some(b => (r.apex >= b.a && r.apex <= b.b) || Math.min(r.b, b.b) - Math.max(r.a, b.a) > 1e-6), pk = inP ? kk : 1, m = r.area > 0 ? massOf(r.area, run) : null; r.mg = inP && m == null && pr && pr.measured && pr.area > 0 && r.area >= 0 && pr.mg >= 0 ? pr.mg*r.area/pr.area : m == null ? null : m*pk; r.scaled = pk !== 1 || (m == null && r.mg != null); if (fit) r.sec = secInfo(fit, r.apex, run); r.theoMass = theoPeakMass(r.area, run); const ndPeakMg = inP && pr && pr.measured && pr.area > 0 && pr.mg != null && r.area >= 0 && pr.mg >= 0 ? pr.mg*r.area/pr.area : null; r.ndMass = r.ndMass != null ? r.ndMass : (ndPeakMg != null ? ndPeakMg*1000 : null);
   });
   if (fit && fit.mw && rows.length > 1) {
     const bp = secByproductsFor(run);
@@ -3636,8 +3638,9 @@ function autoIntegrate(run){
     let mR = v; for (let k=i+1;k<=Math.min(n-1,i+span);k++){ if (ys[k] > v) break; if (ys[k] < mR) mR = ys[k]; }
     if (v - Math.max(mL, mR) >= thr) pk.push(i);
   }
+  let d2 = null; const shSet = new Set();
   /* SEC: a shoulder (a dimer on a tetramer, say) has no peak of its own, only a dip in curvature on the flank of a bigger peak */
-  if (sec && pk.length) { const sw = Math.max(3, Math.round(n*0.006)), sm = sgSmooth(ys, 2*sw + 1), d2 = new Float64Array(n);
+  if (sec && pk.length) { const sw = Math.max(3, Math.round(n*0.006)), sm = sgSmooth(ys, 2*sw + 1); d2 = new Float64Array(n);
     for (let i=sw;i<n-sw;i++) d2[i] = sm[i-sw] - 2*sm[i] + sm[i+sw];
     const d2n = (() => { const a = Array.from(d2).map(Math.abs).sort((p, q) => p - q); return a[a.length >> 1] || 1e-9; })();
     const extra = [];
@@ -3647,7 +3650,7 @@ function autoIntegrate(run){
       const near = pk.filter(j => Math.abs(j - i) < span).sort((p, q) => Math.abs(p - i) - Math.abs(q - i))[0]; if (near === undefined || ys[near] < 1.3*ys[i]) continue;
       let sep = false; for (let k=Math.max(sw,Math.min(i,near));k<=Math.min(n-sw-1,Math.max(i,near));k++) if (d2[k] > 0.25*d2[i]) { sep = true; break; } if (!sep) continue;
       extra.push(i); }
-    extra.forEach(i => pk.push(i)); pk.sort((p, q) => p - q); }
+    extra.forEach(i => { shSet.add(i); pk.push(i); }); pk.sort((p, q) => p - q); }
   const by = n > 500 ? sgSmooth(ys, 9) : ys, d = []; for (let i=1;i<n;i+=Math.max(1, Math.floor(n/2000))) d.push(Math.abs(ys[i] - ys[i-1])); d.sort((p,q)=>p-q);
   const noise = (d[Math.floor(d.length/2)] || 0)*4;
   const bound = (i, dir, stop) => { let j = i, m = i;
@@ -3655,15 +3658,51 @@ function autoIntegrate(run){
       if (by[j] < by[m]) m = j; const hgt = by[i] - by[m];
       if (by[j] - by[m] > Math.max(noise, 0.03*hgt, 0.001*range)) break; /* the 0.1% floor stops a noise-free trace ending its region on the smoothed apex's last-digit wobble */ if (by[m] - mn <= 0.01*range) break; }
     return m; };
-  const regs = pk.map((i, k) => ({i, l: bound(i, -1, k > 0 ? pk[k-1] : undefined), r: bound(i, 1, k < pk.length-1 ? pk[k+1] : undefined)}));
+  const regs = pk.map((i, k) => { const l = bound(i, -1, k > 0 ? pk[k-1] : undefined), r = bound(i, 1, k < pk.length-1 ? pk[k+1] : undefined); return {i, l, r, l0: l, r0: r, sh: shSet.has(i)}; });
   for (let k=1;k<regs.length;k++) {
     let m = regs[k-1].i; for (let j=regs[k-1].i;j<=regs[k].i;j++) if (ys[j] < ys[m]) m = j;
+    if ((regs[k].sh || regs[k-1].sh) && (m === regs[k-1].i || m === regs[k].i) && d2) {
+      /* split shoulder from its parent at the inflection point (local max of d2) and preserve the shoulder's outer foot */
+      let dm = Math.floor((regs[k-1].i + regs[k].i) / 2);
+      if (regs[k].i - regs[k-1].i > 2) { dm = regs[k-1].i + 1; for (let j=regs[k-1].i+1;j<regs[k].i;j++) if (d2[j] > d2[dm]) dm = j; }
+      m = dm;
+      if (regs[k].sh) regs[k].r = Math.max(regs[k].r, regs[k].r0);
+      if (regs[k-1].sh) regs[k-1].l = Math.min(regs[k-1].l, regs[k-1].l0);
+    }
     /* overlapping regions, or neighbours whose valley never returns near baseline, share the valley as their boundary */
     if (regs[k].l < regs[k-1].r || ys[m] - mn > 0.05*range) { regs[k-1].r = m; regs[k].l = m; }
   }
-  const keep = regs.filter(g => g.r - g.l > 3).slice(0, 12);
-  run.integ = (run.integ || []).filter(r => !r.auto).concat(keep.map(g => ({a: xs[g.l], b: xs[g.r], auto: true})));
-  return keep.length;
+  const uv = uvOf(run), cand = regs.filter(g => g.r - g.l > 3), keep = [];
+  const mergeDrop = (g, prev, next) => {
+    const tP = prev && (g.sh || Math.abs(g.l - prev.r) <= 1), tN = next && (g.sh || Math.abs(next.l - g.r) <= 1);
+    if (tP && (!tN || ys[prev.i] >= ys[next.i])) prev.r = Math.max(prev.r, g.r);
+    else if (tN) next.l = Math.min(next.l, g.l);
+  };
+  for (let k=0;k<cand.length;k++) {
+    const g = cand[k];
+    if (opt.intMethod === 'trap') {
+      const ir = integrateRegion(uv.xs, uv.ys, xs[g.l], xs[g.r], opt.intBase) || integrateRegion(xs, ys, xs[g.l], xs[g.r], opt.intBase);
+      if (!ir || !(ir.area > 0) || !(ir.apex > ir.a + 1e-9 && ir.apex < ir.b - 1e-9)) { mergeDrop(g, keep[keep.length - 1], cand[k + 1]); continue; }
+    }
+    keep.push(g);
+  }
+  const manual = (run.integ || []).filter(r => !r.auto), cap = keep.slice(0, 12);
+  let autoRegs = cap.map(g => ({a: xs[g.l], b: xs[g.r], auto: true}));
+  run.integ = manual.concat(autoRegs);
+  if ((opt.intMethod === 'gauss' || opt.intMethod === 'tail') && cap.length) {
+    const dead = new Set(integRows(run).filter(r => r.reg && r.reg.auto && !(r.area > 0)).map(r => r.reg));
+    if (dead.size) {
+      const keep2 = [];
+      for (let k=0;k<cap.length;k++) {
+        if (dead.has(autoRegs[k])) { mergeDrop(cap[k], keep2[keep2.length - 1], cap[k + 1]); continue; }
+        keep2.push(cap[k]);
+      }
+      autoRegs = keep2.map(g => ({a: xs[g.l], b: xs[g.r], auto: true}));
+      run.integ = manual.concat(autoRegs);
+      return keep2.length;
+    }
+  }
+  return cap.length;
 }
 
 /* ---------- figure: shared bits ---------- */
@@ -8866,6 +8905,7 @@ function setOpt(e){
   if (['peakDec', 'path', 'eps', 'extinction', 'protSeq', 'tagSeq', 'tagPreset', 'tagPos'].includes(k)) { renderList(); syncAllChargeWarnings(); }
   if (k === 'uiTheme') { applyUiTheme(); syncControls(); saveOpt(); }
   if (k === 'qcPassport') cur = v && runs.some(r => r && r.inWf && !r.isStd) ? 'passport' : 'workflow';
+  if (['intMethod', 'intBase'].includes(k)) runs.forEach(r => { if (r && r.integ && r.integ.length && r.integ.every(g => g.auto)) autoIntegrate(r); });
   if (['runCond', 'gelPos', 'gelAlign', 'gelSide', 'gelGap', 'connectors'].includes(k)) syncControls();
   render();
 }
