@@ -12701,7 +12701,7 @@ function fitSummaryHtml(f, a, fits){
   if (fits) return fits.map(s => `<div class="af-series"><b>${esc(s.name)}</b> ${s.fit ? fitSummaryHtml(s.fit, a) : `<div class="assay-fit ${s.why ? 'warnc' : 'muted'}">${esc(s.why || 'Insufficient points for fit')}</div>`}</div>`).join('');
   if (!f) { const why = a && assayFitWhy.get(a); return why ? `<div class="assay-fit"><span class="af-warn warnc">${esc(why)}</span></div>` : `<div class="assay-fit muted">Insufficient points for fit</div>`; }
   const kLbl = f.model === 'hill' ? 'K₀.₅' : 'Km';
-  return `<div class="assay-fit" data-model="${esc(f.model)}"><span class="af-vmax">Vmax ${fmt(f.Vmax, 4)}${f.seVmax != null ? ` ± ${fmt(f.seVmax, 4)}` : ''}${f.vUnit ? ` ${esc(String(f.vUnit).replace(/^u(?=M)/, 'µ'))}` : ''}</span> <span class="af-km">${kLbl} ${fmt(f.Km, 6)}${f.seKm != null ? ` ± ${fmt(f.seKm, 6)}` : ''}${f.sUnit ? ` ${concUnitTxt(f.sUnit)}` : ''}</span>` +
+  return `<div class="assay-fit" data-model="${esc(f.model)}"><span class="af-vmax">Vmax ${fmt(f.Vmax, 4)}${f.seVmax != null ? ` ± ${fmt(f.seVmax, 4)}` : ''}${f.vUnit ? ` ${esc(String(f.vUnit).replace(/^u(?=M)/, 'µ'))}` : ''}</span> <span class="af-km">${kLbl} ${fmt(f.Km, 6)}${f.seKm != null ? ` ± ${fmt(f.seKm, 6)}` : ''}${f.sUnit ? ` ${esc(concUnitTxt(f.sUnit))}` : ''}</span>` +
     (f.hillN != null ? ` <span class="af-hill">n ${fmt(f.hillN, 4)}${f.seHillN != null ? ` ± ${fmt(f.seHillN, 4)}` : ''}</span>` : '') +
     (f.kiOut ? ` <span class="af-ki muted">no substrate inhibition detected in range (Ki > max [S])</span>` : f.Ki != null ? ` <span class="af-ki">Ki ${fmt(f.Ki, 4)}${f.seKi != null ? ` ± ${fmt(f.seKi, 4)}` : ''}</span>` : '') +
     /* a slow enzyme keeps its digits: two decimals hide kcat 0.004 as 0.00 (#2049) */
