@@ -72,6 +72,7 @@ After running tests, read the output of `node failures.js`, not the full logs.
 | `2080_step_picker.js` | Step Picker | Choosing which upstream steps a project uses: skipping Construct, Transformation, Expression or Lysis leaves its panel and Methods text out without changing any number. |
 | `2234_assay_import_errors.js` | Assay Import Errors | A short or header-less assay paste shows a toast explaining the problem instead of throwing, and keeps the pasted text. |
 | `2243_assay_vmax_unit.js` | Assay Vmax Unit | The assay figure's fit-parameter text and multi-series legend give Vmax with the y-axis rate unit (#2243). |
+| `2244_assay_fig_layout.js` | Assay Figure Layout | The single-series fit text stays off the data points (a substrate-inhibition fit), and rotated step labels stay clear of the x-axis title, measured on the exported SVG (#2244). |
 | `2247_assay_rate_digits.js` | Assay Rate Digits | Small rates (0.001–0.05 ΔA/min) and their SDs keep three significant figures in the assay card's Rate and SD cells, on first draw and after a live edit, instead of reading 0.00. |
 | `2248_assay_unit_escape.js` | Assay Unit Escape | A substrate concentration unit carrying markup in an imported project shows as text on the kinetics card's fit line, never as HTML. |
 
