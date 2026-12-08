@@ -2974,7 +2974,41 @@ function fracNotes(run){
   if (asm.length) t.push(`The end of ${nm(asm)} was not logged, so it is taken as one median fraction width.`);
   return t.length ? `<br>${t.join(' ')}` : '';
 }
-const uvOf = run => { if (!run.uvs || !run.uvs.length) return { xs: new Float64Array([0]), ys: new Float64Array([0]), yu: 'mAU', name: 'None' }; run.uvs.forEach(c => { if (/^au$/i.test(String(c.yu || '').trim())) { c.ys = c.ys.map(v => v*1000); c.yu = 'mAU'; } }); return run.uvs[run.uvi] || run.uvs[0]; };
+const rawUvOf = run => { if (!run || !run.uvs || !run.uvs.length) return { xs: new Float64Array([0]), ys: new Float64Array([0]), yu: 'mAU', name: 'None' }; run.uvs.forEach(c => { if (/^au$/i.test(String(c.yu || '').trim())) { c.ys = c.ys.map(v => v*1000); c.yu = 'mAU'; } }); return run.uvs[run.uvi] || run.uvs[0]; };
+const blankAxisUnit = run => { const u = String((run && (run.xUnit || run.xu)) || '').trim(); if (/^s(ec(ond)?s?)?$/i.test(u)) return {dim: 'time', toBase: 1/60, u: 's'}; if (/min/i.test(u)) return {dim: 'time', toBase: 1, u: 'min'}; if (/µl|ul/i.test(u)) return {dim: 'vol', toBase: 1e-3, u: 'µL'}; return {dim: 'vol', toBase: 1, u: 'mL'}; };
+const blankMemo = new WeakMap();
+function blankInfo(run){
+  if (!run || !run.blankId) return null;
+  const bRun = (typeof runs !== 'undefined' && Array.isArray(runs)) ? runs.find(x => x && x.id === run.blankId && x.id !== run.id) : null;
+  if (!bRun) return {active: false, missing: true, warn: 'Selected blank run is no longer in this project.'};
+  const raw = rawUvOf(run), bDef = rawUvOf(bRun), wl = typeof uvWl === 'function' ? uvWl(raw) : '';
+  const buv = (wl && Array.isArray(bRun.uvs) && bRun.uvs.find(u => uvWl(u) === wl)) || bDef;
+  const uS = blankAxisUnit(run), uB = blankAxisUnit(bRun);
+  if (uS.dim !== uB.dim) return {active: false, blank: bRun, warn: `Blank not subtracted: ${bRun.name} uses ${uB.u} while this run uses ${uS.u}.`};
+  const scale = uB.toBase / uS.toBase, sXs = raw.xs, sYs = raw.ys, bXs = buv.xs, bYs = buv.ys;
+  if (!sXs || !bXs || sXs.length < 2 || bXs.length < 2) return {active: false, blank: bRun, warn: `Blank not subtracted: ${bRun.name} has too few UV points.`};
+  const sLo = sXs[0], sHi = sXs[sXs.length - 1], bLo = bXs[0] * scale, bHi = bXs[bXs.length - 1] * scale, ovLo = Math.max(sLo, bLo), ovHi = Math.min(sHi, bHi), tol = Math.max(1e-6, (sHi - sLo) * 1e-4);
+  if (!(ovHi > ovLo + tol)) return {active: false, blank: bRun, warn: `Blank not subtracted: ${bRun.name} (${fmt(bLo, 2)}–${fmt(bHi, 2)} ${uS.u}) does not overlap this run (${fmt(sLo, 2)}–${fmt(sHi, 2)} ${uS.u}).`};
+  const partial = bLo > sLo + tol || bHi < sHi - tol, warn = partial ? `Partial blank overlap (${fmt(ovLo, 2)}–${fmt(ovHi, 2)} ${uS.u}); points outside ${bRun.name} are left unsubtracted.` : '';
+  const k = `${scale}|${sXs.length}|${sLo}|${sHi}|${bXs.length}|${bXs[0]}|${bXs[bXs.length - 1]}`;
+  let m = blankMemo.get(sYs);
+  if (!m || m.bYs !== bYs || m.sXs !== sXs || m.bXs !== bXs || m.k !== k) {
+    const ys = new Array(sYs.length); let j = 0;
+    for (let i = 0; i < sXs.length; i++) {
+      const x = sXs[i];
+      if (x < bLo - 1e-9 || x > bHi + 1e-9) { ys[i] = sYs[i]; continue; }
+      const xb = Math.min(bXs[bXs.length - 1], Math.max(bXs[0], x / scale));
+      if (bXs[j] > xb) j = 0;
+      while (j + 1 < bXs.length - 1 && bXs[j + 1] < xb) j++;
+      const dx = bXs[j + 1] - bXs[j], t = dx > 0 ? (xb - bXs[j]) / dx : 0;
+      ys[i] = sYs[i] - (bYs[j] + t * (bYs[j + 1] - bYs[j]));
+    }
+    m = {bYs, sXs, bXs, k, out: {xs: sXs, ys, yu: raw.yu || 'mAU', name: raw.name}};
+    blankMemo.set(sYs, m);
+  }
+  return {active: true, blank: bRun, buv, uv: m.out, partial, ovLo, ovHi, unit: uS.u, warn};
+}
+const uvOf = run => { const raw = rawUvOf(run), bi = blankInfo(run); return bi && bi.active ? bi.uv : raw; };
 function runAuto(run){
   const uv = uvOf(run), dMin = uv.xs[0], dMax = uv.xs[uv.xs.length-1];
   const segs = fracSegments(run, dMax).filter(s => !s.waste);
@@ -7850,6 +7884,7 @@ function runCondLines(r, mode){
     else if (phTxt) out.push(`Buffer: ${phTxt}`);
     if (c.mBufB && !isSec(r)) out.push(`Buffer B: ${c.mBufB}`);
     const g = [c.mGrad, c.mLoad ? `load ${c.mLoad}` : ''].filter(Boolean).join(', '); if (g) out.push(g.replace(/^./, x => x.toUpperCase())); }
+  const bi = blankInfo(r); if (bi && bi.active) out.push(`Blank subtracted: ${bi.blank.name}${bi.partial ? ` (${fmt(bi.ovLo, 2)}–${fmt(bi.ovHi, 2)} ${bi.unit})` : ''}`);
   return out.map(nbsp);
 }
 /* a methods paragraph for the whole workflow, from everything entered */
@@ -7905,6 +7940,7 @@ function methodsText(){
     if (c.mFrac) { const f = unitIf(c.mFrac, 'mL'); t += `, collecting ${/ to /.test(f) ? `fractions of ${f}` : `${f} fractions`}`; } t += '.';
     if (c.mBufB && !sec) { const bm = bufMismatch(r, c); t += ` Buffer B was ${lc(c.mBufB)}${bm ? ` [differs from buffer A in ${bm}, check]` : ''}.`; }
     if (hasTxt(r.mOther)) t += ` ${v(r.mOther).replace(/^./, x => x.toUpperCase()).replace(/\.?$/, '.')}`;
+    { const bi = blankInfo(r); if (bi && bi.active) t += ` The UV trace of blank run ${bi.blank.name} was subtracted by ${xUnit(r) === 'min' ? 'elution time' : 'elution volume'}${bi.partial ? ` over ${fmt(bi.ovLo, 2)} to ${fmt(bi.ovHi, 2)} ${bi.unit}` : ''} before integration.`; }
     if (sec && opt.secStds) { const cal = secCalFor(r), fit = secFit(cal); if (fit && fit.mw) { const u = (cal && cal.unit) || xUnit(r), fv = z => String(+(+z).toFixed(2)), kitName = cal && cal.set && cal.set !== 'custom' && SEC_STD_SETS[cal.set] ? SEC_STD_SETS[cal.set].name : 'molecular weight standards', usedStds = fit.pts.map(s => `${v(s.name) ? `${v(s.name)}, ` : ''}${+s.kda} kDa`).join('; ');
       t += ` The column was calibrated with ${kitName} (${usedStds}; ${fit.useKav ? `${secVTxt('V₀', fit.v0, u, r)}${cal && cal.v0est ? ' (estimated as 0.36 Vt)' : ''}, ${secVTxt('Vt', fit.vt, u, r)}, linear fit of log₁₀(MW) vs Kav` : `linear fit of log₁₀(MW) vs Ve`}, R² = ${fmt(fit.r2, 3)}).`; } }
     const pool = poolLabel(r), pr = poolRows(r), vol = pr && xUnit(r) !== 'min' && pr.vol > 0 ? ` (${fmt(pr.vol, 1)} ${xUnit(r)})` : '';
@@ -8503,8 +8539,8 @@ const runFolds = new WeakMap(), traceFolds = new WeakMap(), MORE_COND_KEYS = ['m
     const secAxField = `<label class="f">Right axis<select id="sa${r.id}" data-k="secAxis" title="Right axis for this run alone. Auto follows the figure-wide Right axis setting"><option value=""${!r.secAxis ? ' selected' : ''}>Auto</option><option value="grad"${r.secAxis === 'grad' ? ' selected' : ''}>Buffer B (%)</option><option value="cond"${r.secAxis === 'cond' ? ' selected' : ''}>Conductivity</option><option value="none"${r.secAxis === 'none' ? ' selected' : ''}>None</option></select></label>`;
     const nGel = gels.filter(g => lanesFor(g, r.id).length).length;
     const wfOpt = `<label class="eye"><input type="checkbox" id="wf${r.id}" data-k="inWf" ${r.inWf ? 'checked' : ''}>In workflow</label>`, secOpt = `<label class="eye" title="Treat this run as size exclusion: peaks are found and labelled by elution volume"><input type="checkbox" id="sec${r.id}" data-k="secOn" ${isSec(r) ? 'checked' : ''}>Size exclusion</label>`;
-    const c = runCond(r), filled = COND_KEYS.some(k => hasTxt(r[k])) || (r.mPh == null && hasTxt(r.mPH)), moreFilled = hasMoreCond(r), miss = runNeeds(r).filter(n => !/UV path/.test(n));
-    const autoFolds = {runcond: PROJ ? !!(miss.length || moreFilled) : filled, more: moreFilled, figtext: !!(r.poolCap || r.note), layout: false};
+    const bi = blankInfo(r), c = runCond(r), filled = COND_KEYS.some(k => hasTxt(r[k])) || (r.mPh == null && hasTxt(r.mPH)) || !!r.blankId, moreFilled = hasMoreCond(r), miss = runNeeds(r).filter(n => !/UV path/.test(n));
+    const autoFolds = {runcond: (PROJ ? !!(miss.length || moreFilled) : filled) || !!r.blankId, more: moreFilled, figtext: !!(r.poolCap || r.note), layout: false};
     const prev = runFolds.get(r), keep = prev && prev.proj === !!PROJ, openMap = {}, foldOpen = k => { const a = !!autoFolds[k], v = keep && k in prev.open ? ((!prev.auto[k] && a) ? true : prev.open[k]) : a; openMap[k] = v; return v ? ' open' : ''; };
     const html = `<div class="trace run" data-id="${r.id}" data-kind="run">
       <div class="thead r">
@@ -8533,6 +8569,7 @@ const runFolds = new WeakMap(), traceFolds = new WeakMap(), MORE_COND_KEYS = ['m
         ${f('mFlow', 'Flow (mL/min)', isSec(r) ? 'e.g. 0.5' : 'e.g. 1')}
         ${f('mGrad', isSec(r) ? 'Elution' : 'Gradient or elution', isSec(r) ? 'e.g. isocratic, 1.2 CV' : 'e.g. linear 0 to 100% B over 20 CV')}
         <label class="f">UV optical cell<select id="uc${r.id}" data-k="pathCell" title="Choose the UV flow cell optical path length (standard ÄKTA U9-M / U9-L is 2 mm / 0.2 cm). Sets this run's UV path"><option value=""${cellV === '' ? ' selected' : ''}>Default (${esc(fmtAuto(defP))} mm / ${esc(fmtAuto(defP/10))} cm, assumed)</option>${UV_CELLS.map(o => `<option value="${esc(o.mm)}"${cellV === String(o.mm) ? ' selected' : ''}>${esc(o.label)}</option>`).join('')}${cellV === 'custom' ? `<option value="custom" selected>Custom (${esc(fmtAuto(numOr(r.path, 0)))} mm / ${esc(fmtAuto(numOr(r.path, 0)/10))} cm)</option>` : ''}</select></label>
+        <label class="f">Subtract blank run<select id="blk${r.id}" data-k="blankId" title="Subtract another run's UV curve by volume or time before integrating peaks, pools and protein mass"><option value=""${!r.blankId ? ' selected' : ''}>None</option>${runs.filter(x => x.id !== r.id).map(x => `<option value="${esc(x.id)}"${r.blankId === x.id ? ' selected' : ''}>${esc(x.name)}</option>`).join('')}</select>${bi && bi.warn ? `<span class="condwarn blank-warn">${esc(bi.warn)}</span>` : ''}</label>
         <details class="cardtext runcond-more" data-fold="more"${foldOpen('more')}><summary>More protocol details (optional)</summary>
         <div class="row">${f('mCV', 'Column volume (mL)', 'e.g. 5', {num: 1})}${f('mFrac', 'Fraction size (mL)', 'e.g. 1')}</div>
         ${f('mPh', 'Measured buffer pH', 'e.g. 7.5')}
@@ -8595,7 +8632,7 @@ const itemOf = el => { const c = el.closest('.trace'); if (!c) return null; cons
   return k === 'run' ? runs.find(r => r.id === c.dataset.id) : k === 'gel' ? gels.find(g => g.id === c.dataset.id) : traces.find(t => t.id === +c.dataset.id); };
 list.addEventListener('input', e => {
   const el = e.target, t = itemOf(el), k = el.dataset.k; if (!t || !k) return;
-  const was = runs.includes(t) && ['shade', 'path', 'pathCell'].includes(k) ? pickOf(t, RUN_UNDO) : null;
+  const was = runs.includes(t) && ['shade', 'path', 'pathCell', 'blankId'].includes(k) ? pickOf(t, RUN_UNDO) : null;
   if (k === 'plabel') t.peaks[+el.dataset.p].label = el.value;
   else if (k === 'peaks') { const sh = +t.xshift || 0; t.peaks = parsePeaks(el.value).map(p => ({x: p.x - sh, label: p.label})); if (!opt.showPeaks && t.peaks.length) { opt.showPeaks = true; syncControls(); } }
   else if (k === 'visible' || k === 'inWf') t[k] = el.checked;
@@ -8609,12 +8646,13 @@ list.addEventListener('input', e => {
   else if (k === 'scale') t[k] = numOr(el.value, 1);
   else if (k === 'runId' && t.src) { const asg = gelLabels(t).map((_, i) => laneAssign(t, i)); t.runId = el.value; t.assign = asg.map(a => a === 'marker' ? 'marker' : el.value); if (curGel() === t) renderLaneTable(); }
   else if (k === 'pathCell') { if (el.value === 'custom') return; t.path = el.value; delete t.pathFromFile; const pi = el.closest('.trace') && el.closest('.trace').querySelector('[data-k="path"]'); if (pi) pi.value = t.path; }
+  else if (k === 'blankId') { t.blankId = el.value; if (t.integ && t.integ.length && t.integ.every(g => g.auto)) autoIntegrate(t); }
   else { t[k] = el.value; if (k === 'mPh') delete t.mPH; if (!document.body.classList.contains('searching') && MORE_COND_KEYS.includes(k)) { const st = runFolds.get(t); if (st) { st.auto.more = hasMoreCond(t); if (PROJ && st.auto.more) st.auto.runcond = true; } } if (k === 'path') { delete t.pathFromFile; const cs = el.closest('.trace') && el.closest('.trace').querySelector('[data-k="pathCell"]'); if (cs) { const ck = uvCellKey(t); if (ck !== 'custom') cs.value = ck; } } }
   if (runs.includes(t) && (k === 'name' || COND_KEYS.includes(k))) { syncImacCondWarnings(t, el.closest('.trace')); syncChargeWarnings(t, el.closest('.trace')); }
   if (k === 'crop') { t.xmin = t.xmax = ''; }
   if (k === 'name') { const tb = $('#figtabs'); tb._h = null; const sn = runs.includes(t) && document.getElementById('sn' + t.id); if (sn) sn.placeholder = opt.wfTitle === 'name' ? t.name : guessStep(t) || t.name; }
-  if (k === 'runId' || k === 'inWf') { renderList(); if (document.body.classList.contains('searching') && $('#panelSearch')) $('#panelSearch').dispatchEvent(new Event('input')); }
-  if (was) recordSet(t, was, 'run:' + k + ':' + t.id, k === 'shade' ? 'pooled fractions' : 'UV path');
+  if (k === 'runId' || k === 'inWf' || k === 'blankId') { const af = k === 'blankId' && document.activeElement === el ? el.id : ''; renderList(); if (document.body.classList.contains('searching') && $('#panelSearch')) $('#panelSearch').dispatchEvent(new Event('input')); if (af) { const nf = document.getElementById(af); if (nf) nf.focus(); } }
+  if (was) recordSet(t, was, 'run:' + k + ':' + t.id, k === 'shade' ? 'pooled fractions' : k === 'blankId' ? 'blank run' : 'UV path');
   render();
 });
 list.addEventListener('change', e => {
@@ -8645,7 +8683,7 @@ list.addEventListener('click', e => {
       const savedGels = gels.map(g => ({g, runId: g.runId, assign: g.assign ? g.assign.slice() : null, _auto: g._auto, _prepA: g._prepA}));
       const savedSrcDiag = Object.assign({}, srcDiag);
       const savedManualAfter = (prep.manual || []).map(m => ({m, after: m.after, wfFrom: m.wfFrom}));
-      const savedWfFrom = runs.map(r => ({r, wfFrom: r.wfFrom}));
+      const savedWfFrom = runs.map(r => ({r, wfFrom: r.wfFrom})), savedBlanks = runs.map(r => ({r, blankId: r.blankId}));
       const savedStepMeta = prep.stepMeta ? JSON.parse(JSON.stringify(prep.stepMeta)) : null;
       const savedCurStep = (typeof curStep !== 'undefined') ? curStep : null;
       const savedCur = cur;
@@ -8654,7 +8692,7 @@ list.addEventListener('click', e => {
       if (prep.btw && prep.btw[t.id]) { const wf = runs.filter(r => r.inWf), k = wf.indexOf(t), to = wf.slice(0, Math.max(0, k)).reverse().find(r => !prep.btw[r.id]);
         if (to) { prep.btw[to.id] = prep.btw[t.id]; ndSamples.forEach(x => { if (x.stage === 'conc' && x.runId === t.id) x.runId = to.id; }); const mv = o => { if (o && o.wfFrom === 'nc:' + t.id) o.wfFrom = 'nc:' + to.id; }; runs.forEach(mv); (prep.manual || []).forEach(mv); Object.keys(prep.btw).forEach(q => mv(prep.btw[q])); }
         else { wfUnlink('nc:' + t.id); ndSamples = ndSamples.filter(x => !(x.stage === 'conc' && x.runId === t.id)); } }
-      runs.splice(i, 1); const srcK = t.source || t.file; if (srcK && !runs.some(r => (r.source || r.file) === srcK)) clearSourceDiag(srcK); gels.forEach(g => { if (g.runId === t.id) g.runId = ''; if (g.assign) g.assign = g.assign.map(a => a === t.id ? '' : a); g._auto = g._prepA = null; }); ndSamples.forEach(x => { if (x.runId === t.id) x.runId = ''; }); if ($('#ndList')) $('#ndList')._n = -1; if (prep.btw) delete prep.btw[t.id]; delete prepObj['nc:' + t.id]; if (prep.cleaveAfter === t.id) prep.cleaveAfter = ''; if (prep.stepMeta) { delete prep.stepMeta['run:' + t.id]; delete prep.stepMeta['btw:' + t.id]; } if (PROJ && (curStep === 'run:' + t.id || curStep === 'btw:' + t.id)) curStep = 'figure';
+      runs.splice(i, 1); runs.forEach(r => { if (r.blankId === t.id) r.blankId = ''; }); const srcK = t.source || t.file; if (srcK && !runs.some(r => (r.source || r.file) === srcK)) clearSourceDiag(srcK); gels.forEach(g => { if (g.runId === t.id) g.runId = ''; if (g.assign) g.assign = g.assign.map(a => a === t.id ? '' : a); g._auto = g._prepA = null; }); ndSamples.forEach(x => { if (x.runId === t.id) x.runId = ''; }); if ($('#ndList')) $('#ndList')._n = -1; if (prep.btw) delete prep.btw[t.id]; delete prepObj['nc:' + t.id]; if (prep.cleaveAfter === t.id) prep.cleaveAfter = ''; if (prep.stepMeta) { delete prep.stepMeta['run:' + t.id]; delete prep.stepMeta['btw:' + t.id]; } if (PROJ && (curStep === 'run:' + t.id || curStep === 'btw:' + t.id)) curStep = 'figure';
       toast(`Removed ${t.name}`, {label: 'Undo', fn: () => {
         const insIdx = Math.min(runs.length, Math.max(0, savedIdx));
         runs.splice(insIdx, 0, savedRun);
@@ -8676,6 +8714,9 @@ list.addEventListener('click', e => {
         });
         savedWfFrom.forEach(({r, wfFrom}) => {
           if (wfFrom != null) r.wfFrom = wfFrom; else delete r.wfFrom;
+        });
+        savedBlanks.forEach(({r, blankId}) => {
+          if (blankId != null) r.blankId = blankId; else delete r.blankId;
         });
         if (savedStepMeta) prep.stepMeta = JSON.parse(JSON.stringify(savedStepMeta));
         if (PROJ && savedCurStep) curStep = savedCurStep;
@@ -8854,7 +8895,7 @@ document.addEventListener('change', e => { const el = e.target; if (!el || el.ty
   const v = saneNum(el, +el.value, key); if (v !== null && v !== +el.value) el.value = v; }, true);
 /* a change to a figure or analysis setting, or to a run's pool or UV path, can be undone (#2200). It is recorded here, where every such change passes:
    the values before it are kept, then whatever differs afterwards is what Undo puts back. Changes to one control within a moment are one step */
-const UNDO_NOT = new Set(['uiTheme', 'panelW', 'panelHidden', 'npSkip', 'npClone', 'qcPassport', 'dpi']), RUN_UNDO = ['shade', 'path', 'pathFromFile'];
+const UNDO_NOT = new Set(['uiTheme', 'panelW', 'panelHidden', 'npSkip', 'npClone', 'qcPassport', 'dpi']), RUN_UNDO = ['shade', 'path', 'pathFromFile', 'blankId'];
 let setUndo = null;
 const pickOf = (o, ks) => Object.fromEntries(ks.map(k => [k, o[k]]));
 const ctlName = el => { const l = el.closest('label') || (el.id && document.querySelector(`label[for="${el.id}"]`)), t = el.getAttribute('aria-label') || (l ? [...l.childNodes].filter(n => n.nodeType === 3 || (n.nodeType === 1 && n !== el && !n.matches('select, input, .joined, output') && !n.querySelector('select, input'))).map(n => n.textContent).join(' ') : ''); return t.replace(/\s+/g, ' ').trim().slice(0, 40) || 'a setting'; };
@@ -9591,7 +9632,7 @@ function renderSumTable(){
   $('#sumTable').innerHTML = `<tr><th>Step</th><th>Pool</th><th>Volume (mL)</th><th>A₂₈₀ area (mAU·mL)</th>${mgAny ? '<th>Protein (mg)</th>' : ''}${nd ? '<th class="ndc" title="Mean of the NanoDrop readings for this step (final stage when there is one)">NanoDrop mg/mL</th><th title="Mean concentration times the pool or final volume">NanoDrop mg</th>' : ''}${molB ? '<th title="Which form of the protein is in this step: tagged before the tag is cut, cleaved after">Form</th><th title="Protein in moles, so steps before and after the tag is cut compare directly">Protein (nmol)</th>' : ''}<th>Yield (%)</th><th title="Protein in this step's pool as a share of the step before">Step yield (%)</th>${perL ? `<th title="Protein in this step's pool per liter of the ${fmtAuto(cL)} L culture">mg per L</th>` : ''}${perG ? `<th title="Protein in this step's pool per gram of the ${fmtAuto(cG)} g of wet cells">mg per g cells</th>` : ''}<th>Purity (%)</th>${actHead}</tr>` +
     (actInfo ? actInfo.preRows.map(standaloneActRow).join('') : '') +
     disp.map((d, di) => { const ac = actInfo ? actCells(actInfo.byDispIdx.get(di)) : '';
-      return !d.man && d.conc ? `<tr class="manrow"><td>${esc(d.name)}</td><td><span class="muted">NanoDrop</span></td><td>${d.vol ? fmtAuto(d.vol) : ''}</td><td></td>${mgAny ? `<td title="${d.mgml ? `${fmt(d.mgml, 2)}${d.sd != null ? ` ± ${fmt(d.sd, 2)}` : ''} mg/mL by NanoDrop` : ''}">${d.mg > 0 ? fmt(d.mg, 2) : ''}</td>` : ''}${nd ? `${ndCell(d.mgml || null, d.sd, d.n)}<td>${d.mg > 0 ? fmt(d.mg, 2) : ''}</td>` : ''}${molB ? (q => `<td>${q[0]}</td><td>${q[1]}</td>`)(sumMolCells(d.conc.r, d.mg)) : ''}<td${d.yld > 100 ? ' class="warnc"' : ''}>${d.yld == null ? '' : fmt(d.yld, 0)}</td><td${d.stepY > 105 ? ' class="warnc"' : ''}>${d.stepY == null ? '' : fmt(d.stepY, 0)}</td>${perL ? `<td>${d.mg > 0 ? sig2(d.mg/cL) : ''}</td>` : ''}${perG ? `<td>${d.mg > 0 ? sig2(d.mg/cG) : ''}</td>` : ''}<td></td>${ac}</tr>` : d.man ? (m => `<tr class="manrow"><td><span title="A step without a chromatogram">${esc(m.name)}</span></td><td><span class="muted">no chromatogram</span></td><td>${d.vol ? fmt(d.vol, 1) : ''}</td><td></td>${mgAny ? `<td>${d.mg > 0 ? fmt(d.mg, 2) : ''}</td>` : ''}${nd ? '<td class="ndc"></td><td></td>' : ''}${molB ? '<td></td><td></td>' : ''}<td${d.yld > 100 ? ' class="warnc"' : ''}>${d.yld == null ? '' : fmt(d.yld, 0)}</td><td${d.stepY > 105 ? ' class="warnc"' : ''}>${d.stepY == null ? '' : fmt(d.stepY, 0)}</td>${perL ? `<td>${d.mg > 0 ? sig2(d.mg/cL) : ''}</td>` : ''}${perG ? `<td>${d.mg > 0 ? sig2(d.mg/cG) : ''}</td>` : ''}<td></td>${ac}</tr>`)(d.man) : (x => (k => `<tr><td><span title="${esc(x.r.name)}">${k + 1}. ${esc(stepTitle(x.r) !== x.r.name ? stepTitle(x.r) : shortRunName(x.r))}</span></td><td>${esc(x.p.label)}</td><td>${x.vol == null ? '' : fmt(x.vol, 1)}</td><td>${x.p.none ? '<span class="muted">no pool</span>' : x.p.area == null ? '' : x.p.area > 0 ? fmtAuto(x.p.area) : '<span title="The pool sits below the baseline drawn across it">below baseline</span>'}</td>${mgAny ? `<td${x.p.measured ? ` title="Measured: ${fmt(x.p.conc, 2)} mg/mL in ${fmt(x.p.measVol, 1)} mL"` : ' title="Estimated from the UV area of the pool"'}>${x.p.mg == null || !(x.p.mg > 0) ? '' : (!x.p.measured && anyMeas ? '≈' : '') + fmt(x.p.mg, 2)}</td>` : ''}${nd ? ((st => ndCell(x.nd ? x.nd.mgml : null, st && st.sd, st && st.n))(x.nd && (x.nd.fmg != null ? x.nd.F : x.nd.P || x.nd.F))) : ''}${nd ? `<td${x.nd && x.nd.mg > 0 && x.p.mg > 0 && Math.max(x.nd.mg/x.p.mg, x.p.mg/x.nd.mg) > 2 ? ` class="warnc" title="NanoDrop and the A280 area disagree more than 2-fold (${fmt(x.p.mg, 2)} mg from the area). Check the pool volume, the dilution, or the extinction coefficient"` : ''}>${x.nd && x.nd.mg != null ? fmt(x.nd.mg, 2) : ''}</td>` : ''}${molB ? (E => `<td>${ndForm(x.r) === 'tagged' ? 'tagged' : 'cleaved'}</td><td>${E && E.kda > 0 && rows.mgOf(x) > 0 ? sig2(1000*rows.mgOf(x)/E.kda) : ''}</td>`)(ndEpsFor(x.r.id)) : ''}${(() => { const effStepY = x.stepY != null ? x.stepY/(x.prevSplitF || 1) : null, up = x.stepY > 105, low = effStepY != null && Math.round(effStepY) < 20, hi = x.yld > 100, splitRef = rows.baseMan ? `the ${rows.baseMan.name} step` : 'step 1', splitTip = x.yld != null && x.cumSplit > 0 && x.cumSplit < 1 - 1e-9 ? `${fmt(x.yld, 0)}% of ${splitRef} along this route (${fmt(x.yld/x.cumSplit, 0)}% split-adjusted accounting for kept-back aliquots)` : '', t = [splitTip, x.stepY != null && `${fmt(x.stepY, 0)}% of the step before`, hi && 'Above 100%. Check each run\'s UV path (mm) on its card first, then the basis and volumes', !hi && up && 'More protein than the step before. Check each run\'s UV path (mm) on its card first, then the pool volume and dilution'].filter(Boolean).join('. ');
+      return !d.man && d.conc ? `<tr class="manrow"><td>${esc(d.name)}</td><td><span class="muted">NanoDrop</span></td><td>${d.vol ? fmtAuto(d.vol) : ''}</td><td></td>${mgAny ? `<td title="${d.mgml ? `${fmt(d.mgml, 2)}${d.sd != null ? ` ± ${fmt(d.sd, 2)}` : ''} mg/mL by NanoDrop` : ''}">${d.mg > 0 ? fmt(d.mg, 2) : ''}</td>` : ''}${nd ? `${ndCell(d.mgml || null, d.sd, d.n)}<td>${d.mg > 0 ? fmt(d.mg, 2) : ''}</td>` : ''}${molB ? (q => `<td>${q[0]}</td><td>${q[1]}</td>`)(sumMolCells(d.conc.r, d.mg)) : ''}<td${d.yld > 100 ? ' class="warnc"' : ''}>${d.yld == null ? '' : fmt(d.yld, 0)}</td><td${d.stepY > 105 ? ' class="warnc"' : ''}>${d.stepY == null ? '' : fmt(d.stepY, 0)}</td>${perL ? `<td>${d.mg > 0 ? sig2(d.mg/cL) : ''}</td>` : ''}${perG ? `<td>${d.mg > 0 ? sig2(d.mg/cG) : ''}</td>` : ''}<td></td>${ac}</tr>` : d.man ? (m => `<tr class="manrow"><td><span title="A step without a chromatogram">${esc(m.name)}</span></td><td><span class="muted">no chromatogram</span></td><td>${d.vol ? fmt(d.vol, 1) : ''}</td><td></td>${mgAny ? `<td>${d.mg > 0 ? fmt(d.mg, 2) : ''}</td>` : ''}${nd ? '<td class="ndc"></td><td></td>' : ''}${molB ? '<td></td><td></td>' : ''}<td${d.yld > 100 ? ' class="warnc"' : ''}>${d.yld == null ? '' : fmt(d.yld, 0)}</td><td${d.stepY > 105 ? ' class="warnc"' : ''}>${d.stepY == null ? '' : fmt(d.stepY, 0)}</td>${perL ? `<td>${d.mg > 0 ? sig2(d.mg/cL) : ''}</td>` : ''}${perG ? `<td>${d.mg > 0 ? sig2(d.mg/cG) : ''}</td>` : ''}<td></td>${ac}</tr>`)(d.man) : (x => (k => `<tr><td><span title="${esc(x.r.name)}">${k + 1}. ${esc(stepTitle(x.r) !== x.r.name ? stepTitle(x.r) : shortRunName(x.r))}</span>${(bi => bi && bi.active ? ` <span class="muted">(blank: ${esc(bi.blank.name)})</span>` : '')(blankInfo(x.r))}</td><td>${esc(x.p.label)}</td><td>${x.vol == null ? '' : fmt(x.vol, 1)}</td><td>${x.p.none ? '<span class="muted">no pool</span>' : x.p.area == null ? '' : x.p.area > 0 ? fmtAuto(x.p.area) : '<span title="The pool sits below the baseline drawn across it">below baseline</span>'}</td>${mgAny ? `<td${x.p.measured ? ` title="Measured: ${fmt(x.p.conc, 2)} mg/mL in ${fmt(x.p.measVol, 1)} mL"` : ' title="Estimated from the UV area of the pool"'}>${x.p.mg == null || !(x.p.mg > 0) ? '' : (!x.p.measured && anyMeas ? '≈' : '') + fmt(x.p.mg, 2)}</td>` : ''}${nd ? ((st => ndCell(x.nd ? x.nd.mgml : null, st && st.sd, st && st.n))(x.nd && (x.nd.fmg != null ? x.nd.F : x.nd.P || x.nd.F))) : ''}${nd ? `<td${x.nd && x.nd.mg > 0 && x.p.mg > 0 && Math.max(x.nd.mg/x.p.mg, x.p.mg/x.nd.mg) > 2 ? ` class="warnc" title="NanoDrop and the A280 area disagree more than 2-fold (${fmt(x.p.mg, 2)} mg from the area). Check the pool volume, the dilution, or the extinction coefficient"` : ''}>${x.nd && x.nd.mg != null ? fmt(x.nd.mg, 2) : ''}</td>` : ''}${molB ? (E => `<td>${ndForm(x.r) === 'tagged' ? 'tagged' : 'cleaved'}</td><td>${E && E.kda > 0 && rows.mgOf(x) > 0 ? sig2(1000*rows.mgOf(x)/E.kda) : ''}</td>`)(ndEpsFor(x.r.id)) : ''}${(() => { const effStepY = x.stepY != null ? x.stepY/(x.prevSplitF || 1) : null, up = x.stepY > 105, low = effStepY != null && Math.round(effStepY) < 20, hi = x.yld > 100, splitRef = rows.baseMan ? `the ${rows.baseMan.name} step` : 'step 1', splitTip = x.yld != null && x.cumSplit > 0 && x.cumSplit < 1 - 1e-9 ? `${fmt(x.yld, 0)}% of ${splitRef} along this route (${fmt(x.yld/x.cumSplit, 0)}% split-adjusted accounting for kept-back aliquots)` : '', t = [splitTip, x.stepY != null && `${fmt(x.stepY, 0)}% of the step before`, hi && 'Above 100%. Check each run\'s UV path (mm) on its card first, then the basis and volumes', !hi && up && 'More protein than the step before. Check each run\'s UV path (mm) on its card first, then the pool volume and dilution'].filter(Boolean).join('. ');
       return `<td${hi ? ' class="warnc"' : ''}${t ? ` title="${esc(t)}"` : ''}>${x.yld == null ? '' : fmt(x.yld, 0)}</td><td${up || low ? ' class="warnc"' : ''}${low ? ' title="Most protein was lost at this step"' : ''}>${x.stepY == null ? '' : fmt(x.stepY, 0)}</td>${perL ? `<td>${rows.mgOf(x) > 0 ? sig2(rows.mgOf(x)/cL) : ''}</td>` : ''}${perG ? `<td>${rows.mgOf(x) > 0 ? sig2(rows.mgOf(x)/cG) : ''}</td>` : ''}`; })()}<td title="${esc([x.purLab && `From gel lane ${x.purLab}`, x.pur != null && opt.purBase === 'tagged' && 'Purity of marked bands only (unmarked lane stain excluded)', x.pur != null && x.purRem > 0 && `${x.purRem} detected ${x.purRem === 1 ? 'band' : 'bands'} manually excluded`, x.purEst && 'Estimated: bands within 8% of the expected tagged and cleaved sizes, as a share of the lane. Mark the target band on the gel to confirm'].filter(Boolean).join('. '))}">${x.pur == null ? `<span class="muted">n.d.${x.satL.length ? '*' : ''}</span>` : x.purEst && x.pur < 15 ? '<span class="muted" title="Too little signal at the expected size to estimate purity">unclear</span>' : (x.purEst ? '≈' : '') + fmt(x.pur, 0)}</td>${ac}</tr>`)(d.k))(d.run); }).join('') +
     (actInfo ? actInfo.postRows.map(standaloneActRow).join('') : '');
   /* the reason for every flag, printed under the table so it travels with a screenshot */
@@ -9600,6 +9641,7 @@ function renderSumTable(){
     { const wf = runs.filter(r => r.inWf), c = cutAfterIndex(), pNote = s => PROT_NOTE.test(s) && !PROT_NOT.test(s); if (c >= 0 && !prep.cleave && !wf.some(r => pNote(String(r.note || '')) || pNote(wfFromNoteOf(r)))) assumptions.push(!wf.some(x => wfFromOf(x)) ? `The tag is assumed to be cut before step ${c + 2} (${stepTitle(wf[c + 1])}), so steps up to ${c + 1} use the tagged form. Add a cleavage step to set where it happens.` : 'The tag is assumed to be cut at Reverse IMAC, so only Reverse IMAC and steps downstream of it use the cleaved form. Add a cleavage step to set where it happens.'); wf.forEach(r => { if ((String(r.stepName || '').trim() || guessStep(r)) === 'Reverse IMAC' && c >= 0 && !isCleavedStep(r)) notes.push(`Step ${rows.findIndex(x => x.r === r) + 1} (Reverse IMAC) comes before the tag is cut, so the tagged protein would bind. Move the cleavage step before it.`); }); }
     const q = prep.on ? exprQuant() : {}; if (q.level || q.sol) assumptions.push(`Expression gel: ${q.level ? `the tagged protein is ≈${fmt(q.level.pct, 0)}% of the stain in lane ${q.level.lane}` : ''}${q.level && q.sol ? ', and ' : ''}${q.sol ? `≈${fmt(q.sol.pct, 0)}% of it is soluble (${q.sol.s} against ${q.sol.p}, assuming both were loaded from equal culture volumes)` : ''}. Bands within 8% of the tagged size are counted, so a co-migrating host protein adds to it.`); }
   rows.forEach((x, k) => { const nm = `Step ${k + 1} (${stepTitle(x.r) !== x.r.name ? stepTitle(x.r) : shortRunName(x.r)})`;
+    { const bi = blankInfo(x.r); if (bi && bi.active) assumptions.push(`${nm}: blank run ${bi.blank.name} subtracted by ${xUnit(x.r) === 'min' ? 'time' : 'volume'}${bi.partial ? ` over ${fmt(bi.ovLo, 2)}–${fmt(bi.ovHi, 2)} ${bi.unit} (points outside left unsubtracted)` : ''}.`); }
     if (!x.p.none && !x.p.measured && massWhy(x.r)) notes.push(`${nm}: no protein mg or area yield from the UV area, because ${massWhy(x.r)}. A NanoDrop concentration with a measured volume can still give mg.`);
     else if (!x.p.none && !x.p.measured && pathAssumed(x.r) && x.p.mg > 0) pathSteps.push(nm);
     if (x.yld > 100) notes.push(`${nm}: above 100% of ${rows.baseMan ? `the ${rows.baseMan.name} step` : 'step 1'}. Check each run's UV path (mm), then the yield basis and volumes.`);
@@ -9823,7 +9865,8 @@ function renderIntTable(run){
   const bpNote = hasMw && rows.some(r => r.sec && r.sec.byproduct) ? `<tr><td colspan="${cols}" class="empty-row">Post-cleavage SEC peaks within ±15% of expected cleavage byproducts (cleaved tag, protease, or uncut precursor) are annotated alongside their theoretical mass.</td></tr>` : '';
   const tailNote = tailed && rows.some(r => r.gauss && !r.gauss.shape) ? `<tr><td colspan="${cols}" class="empty-row">${esc(rows.filter(r => r.gauss && !r.gauss.shape).map(r => r.name).join(', '))}: the tailing fit was no better or did not settle, so this is the Gaussian fit.</td></tr>` : '';
   const skewNote = gs && !tailed && rows.some(r => r.r2 != null && r.r2 < 0.96) ? `<tr><td colspan="${cols}" class="empty-row warnc">Gaussian fit R² &lt; 0.96: fitted peak center shifts from the empirical apex on skewed or tailed peaks; switch Peak areas from to trapezoid for empirical apex values.</td></tr>` : '';
-  $('#intTable').innerHTML = head + (body + pr || `<tr><td colspan="${cols}" class="empty-row">No regions yet. Drag across the chromatogram, or click Detect peaks.</td></tr>`) + note + mgNote + scaleNote + bpNote + tailNote + skewNote + (flats.length ? `<tr><td colspan="${cols}" class="hint flatnote">${esc(flats.join(', '))}: flat top, so the UV detector was probably saturated. Area and mass are lower bounds (shown with ≥).</td></tr>` : '');
+  const bi = blankInfo(run), blankNote = bi && bi.active ? `<tr><td colspan="${cols}" class="empty-row">Blank run subtracted: ${esc(bi.blank.name)}${bi.partial ? ` (${esc(fmt(bi.ovLo, 2))}–${esc(fmt(bi.ovHi, 2))} ${esc(bi.unit)}; outside left unsubtracted)` : ''}.</td></tr>` : '';
+  $('#intTable').innerHTML = head + (body + pr || `<tr><td colspan="${cols}" class="empty-row">No regions yet. Drag across the chromatogram, or click Detect peaks.</td></tr>`) + note + mgNote + scaleNote + bpNote + tailNote + skewNote + blankNote + (flats.length ? `<tr><td colspan="${cols}" class="hint flatnote">${esc(flats.join(', '))}: flat top, so the UV detector was probably saturated. Area and mass are lower bounds (shown with ≥).</td></tr>` : '');
   /* FWHM, suitability metrics and fit quality wait behind More columns; A260/A280 stays visible */
   { const tb = $('#intTable'), hd = [...(tb.rows[0] || {cells: []}).cells].map(c => c.textContent), extra = hd.map(t => /^(FWHM\b|Fit R|Height\b|As$|Tf$|Plates$|Rs$)/.test(t));
     [...tb.rows].forEach(r => { if (r.cells.length !== hd.length) return; [...r.cells].forEach((c, i) => c.classList.toggle('xc', !!extra[i])); });
@@ -13513,7 +13556,7 @@ function clonePlain(v){
 /* Co-located entity defaults, serialization, and deserialization (Run, Gel, Prep, NanoDrop, SecCal, Trace) */
 const ENTITY_CODECS = {
   Run: {
-    def: {color: RUN_COLORS.uv, uvi: 0, xmin: '', xmax: '', ymin: '', ymax: '', shade: '', inWf: true, integ: [], secMode: 'auto', show260: false, secAxis: '', fracs: [], shift: 0},
+    def: {color: RUN_COLORS.uv, uvi: 0, xmin: '', xmax: '', ymin: '', ymax: '', shade: '', inWf: true, integ: [], secMode: 'auto', show260: false, secAxis: '', fracs: [], shift: 0, blankId: ''},
     toJSON(r, forFile){
       const c = plain(r); if (forFile) delete c.blobId;
       ['shift', 'injX', 'injShift', 'pathFromFile', 'isStd', 'poolConc', 'poolFinalVol', 'ndFinalVol'].forEach(k => {
@@ -13523,6 +13566,7 @@ const ENTITY_CODECS = {
     },
     fromJSON(r){
       const rc = Object.assign({}, ENTITY_CODECS.Run.def, clonePlain(r));
+      rc.blankId = r && typeof r.blankId === 'string' ? r.blankId : '';
       rc.fracs = Array.isArray(r.fracs) ? clonePlain(r.fracs) : r.fracs ? [clonePlain(r.fracs)] : [];
       rc.integ = Array.isArray(r.integ) ? clonePlain(r.integ) : [];
       /* phase marks and extra curves from a file (#1821): a partial, hand-edited or older project could carry them in a shape the
