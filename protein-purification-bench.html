@@ -12568,7 +12568,8 @@ function parseAssayText(text, modeHint){
       protSource: (cProtC >= 0 || cProtM >= 0) ? 'bradford' : 'auto'
     });
   });
-  return {mode, blanks, entries};
+  /* sure: the header itself names the mode (a substrate, fraction, group or step column), so an import into an assay of another mode starts a new one (#2235) */
+  return {mode, blanks, entries, sure: hasHeader && [cConc, cFrac, cGroup, cStep].some(i => i >= 0)};
 }
 const assayProtoOpen = new Set(), assayBlankOpen = new Set();
 let activeAssayId = '';
@@ -12730,7 +12731,9 @@ function createNewAssay(opts){
 }
 function applyImportedAssayText(text, fileName){
   let target = assays.find(x => x.id === activeAssayId) || assays[assays.length - 1];
-  const parsed = parseAssayText(text, target && (target.entries.length || target._modeTouched) ? target.mode : '');
+  let parsed = parseAssayText(text, target && (target.entries.length || target._modeTouched) ? target.mode : '');
+  /* a file whose header says it is another mode (a kinetics table into a steps assay) becomes a new assay instead of rows forced into this one (#2235) */
+  if (target && target.entries.length) { const own = parseAssayText(text, ''); if (own.sure && own.mode !== target.mode && (own.entries.length || own.blanks.length)) { toast(`This file has ${own.mode} columns, so it went into a new ${own.mode} assay; the ${target.mode} assay is unchanged`); parsed = own; target = null; } }
   if (!parsed.entries.length && !parsed.blanks.length) { toast('No assay rows found'); return; }
   if (!target) {
     target = makeAssay({name: fileName ? fileName.replace(/\.[^.]+$/, '') : `Assay ${assays.length + 1}`, mode: parsed.mode, runId: parsed.mode === 'fractions' && curRun() ? curRun().id : ''});
