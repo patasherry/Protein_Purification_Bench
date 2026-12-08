@@ -24,6 +24,7 @@ const MAP = [
   [/^(composite|editing the workflow figure)/, ['24_workflow_branches', '31_wf_full', '41_workflow_drag_hint', '84_copy_table', '45_yield_semantic', '49_step_glyphs', '1666_workflow_summary_subcategories', '68_panel_title_fit']],
   [/^(upstream steps|construct and expression|protein:)/, ['12_genbank', '22_protein', '32_project_ux', '49_step_glyphs', '1402_cloning_engine', '1661_construct_protein_subcategories', '1662_upstream_steps_subcategories', '38_charge_guard', '61_formats', '68_struct_figure']],
   [/^(run conditions|quick fill)/, ['21_methods', '32_project_ux', '23_provenance', '1663_run_card_subcategories', '38_charge_guard', '70_field_values_fit']],
+  [/^(projects: everything|UI$)/, ['93_settings_check']],
   [/^NanoDrop/, ['16_nanodrop']],
   [/^activity assays/, ['89_series_fits']],
   [/^activity assays/, ['19_assays', '21_methods']],
