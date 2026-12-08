@@ -6442,7 +6442,7 @@ function assembleQcPassport(){
         unit: xUnit(r),
         shade: String(r.shade || '').trim(),
         window: winA != null && winB != null ? [+winA.toFixed(4), +winB.toFixed(4)] : null,
-        pool: pool ? {label: pool.label, a: +pool.a.toFixed(4), b: +pool.b.toFixed(4), vol: pool.vol, volMl: pool.volMl, area: pool.area, mg: pool.mg, measured: !!pool.measured} : null,
+        pool: pool ? (viaConc => ({label: pool.label, a: +pool.a.toFixed(4), b: +pool.b.toFixed(4), vol: pool.vol, volMl: pool.volMl, area: pool.area, mg: viaConc ? pool.mgArea : pool.mg, measured: !viaConc && !!pool.measured}))(!!(pool.measured && pool.src === 'btw')) : null,
         integ,
         points: thumbPts
       },
