@@ -12439,7 +12439,7 @@ function hanesWoolfInit(pts){
 const assayFitWhy = new WeakMap();
 function fitAssayKinetics(assayOrPoints, fitOpts){
   if (assayOrPoints && typeof assayOrPoints === 'object' && !Array.isArray(assayOrPoints)) assayFitWhy.delete(assayOrPoints);
-  let toWell = null, pts = [], cfg = Object.assign({}, ASSAY_FIT_DEF, fitOpts || {}), vUnit = String((fitOpts && fitOpts.vUnit) || '').trim(), sUnit = String((fitOpts && (fitOpts.sUnit || fitOpts.concUnit)) || '').trim();
+  let toWell = null, pts = [], cfg = Object.assign({}, ASSAY_FIT_DEF, fitOpts || {}), vUnit = String((fitOpts && fitOpts.vUnit) || '').trim(), sUnit = String((fitOpts && (fitOpts.sUnit || fitOpts.concUnit)) || '').trim(), unitMixNote = '';
   if (Array.isArray(assayOrPoints)) {
     pts = assayOrPoints.flatMap(p => {
       if (Array.isArray(p)) { const x = assayNum(p[0]), y = assayNum(p[1]); return x != null && y != null ? [{x, y, sd: assayNum(p[2])}] : []; }
@@ -12458,7 +12458,7 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
     const a = assayOrPoints; cfg = Object.assign({}, ASSAY_FIT_DEF, a.fit || {}, fitOpts || {});
     if (!sUnit) sUnit = String((a.entries && a.entries[0] && a.entries[0].concUnit) || (a.kinetics && a.kinetics.unit) || 'mM').trim();
     const seriesFilter = cfg.series ? String(cfg.series) : '';
-    const B = assayBlankStats(a), prot = a.protocol || {};
+    const B = assayBlankStats(a), prot = a.protocol || {}, entryUnits = new Set();
     (a.entries || []).forEach(e => {
       if (!e || e.excluded || (seriesFilter && String(e.series || '').trim() !== seriesFilter)) return;
       const x = assayNum(e.conc ?? e.x); if (x == null || x < 0) return;
@@ -12470,17 +12470,20 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
       const useBlank = B.n > 0 && e.subtractBlank !== false;
       const eps = assayNum(e.eps_mM) ?? assayNum(prot.eps_mM), pathCm = (assayNum(e.pathCm) ?? assayNum(prot.pathCm) ?? 1) || 1;
       const rxnV = assayNum(e.rxnVolMl) ?? assayNum(prot.rxnVolMl), enzV = assayNum(e.enzVolMl) ?? assayNum(prot.enzVolMl);
-      const scale = ru === 'dA/min' && eps > 0 && pathCm > 0 && rxnV > 0 && enzV > 0 ? (rxnV*df)/(eps*pathCm*enzV)
+      const beerConv = ru === 'dA/min' && eps > 0 && pathCm > 0 && rxnV > 0 && enzV > 0;
+      const scale = beerConv ? (rxnV*df)/(eps*pathCm*enzV)
         : /^nkat\/mL$/i.test(ru) ? df/KAT_PER_U : df;
       /* the Beer-Lambert path gives U per mL of the enzyme added; [E] is the concentration in the assay, so kcat takes it back to the well (#2044) */
-      if (ru === 'dA/min' && eps > 0 && pathCm > 0 && rxnV > 0 && enzV > 0) toWell = enzV/rxnV;
-      if ((ru === 'dA/min' && eps > 0 && pathCm > 0 && rxnV > 0 && enzV > 0) || /^nkat\/mL$/i.test(ru)) vUnit = 'U/mL';
+      if (beerConv) toWell = enzV/rxnV;
+      if (beerConv || /^nkat\/mL$/i.test(ru)) vUnit = 'U/mL';
+      entryUnits.add(beerConv || /^nkat\/mL$/i.test(ru) ? 'U/mL' : (assayNormUnit(ru) || ru || 'dA/min'));
       const conv = vs.map(v => (v - (useBlank ? B.mean : 0))*scale);
       const m = conv.reduce((s, v) => s + v, 0)/conv.length;
       const sdSample = conv.length > 1 ? Math.sqrt(conv.reduce((t, v) => t + (v - m)**2, 0)/(conv.length - 1)) : (assayNum(e.rawSd) != null ? Math.abs(assayNum(e.rawSd))*Math.abs(scale) : null);
       const sd = sdSample != null || (useBlank && B.n > 1) ? Math.sqrt((sdSample || 0)**2 + (useBlank ? (B.sd*Math.abs(scale))**2 : 0)) : null;
       conv.forEach(y => pts.push({x, y, sd}));
     });
+    if (entryUnits.size > 1) unitMixNote = `Mixed rate units in one fit (${[...entryUnits].join(', ')}): convert all rows to the same unit.`;
   }
   const cleanPts = pts.filter(p => p && isFinite(p.x) && isFinite(p.y) && p.x >= 0);
   /* plate readers export a falling signal (NADH consumed in a coupled assay) as negative slopes: when most rates are negative, fit their size and say so (#2045) */
@@ -12489,7 +12492,7 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
   const pDim = modelName === 'mm' ? 2 : 3, n = cleanPts.length;
   const distinctS = new Set(cleanPts.map(q => q.x)).size;
   if (n < pDim || distinctS < pDim) return null;
-  const warn = [n === pDim ? '0 degrees of freedom (exact interpolation; add substrate concentrations or replicates)' : '', flipNote].filter(Boolean).join(' ');
+  const warn = [n === pDim ? '0 degrees of freedom (exact interpolation; add substrate concentrations or replicates)' : '', flipNote, unitMixNote].filter(Boolean).join(' ');
   let sdByX = null, medSd = null;
   if (cfg.weight === 'sd') {
     const grp = new Map();
