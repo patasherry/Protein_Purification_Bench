@@ -184,10 +184,10 @@ body{background:var(--bg);color:var(--ink);font:14px/1.45 "Instrument Sans",syst
 .np-steps{grid-column:1/-1;font-size:13px;color:var(--ink)} .np-steps > summary{cursor:pointer;display:inline-flex;flex-wrap:wrap;align-items:center;gap:4px 10px;min-height:28px;user-select:none;font-weight:500}
 .np-steps > summary::-webkit-details-marker{display:none} .np-steps > summary::before{content:'\25B8';color:var(--muted);font-size:11px} .np-steps[open] > summary::before{content:'\25BE'}
 .np-steps > summary .hint{margin:0;font-weight:400} .np-steps-g{display:flex;flex-wrap:wrap;gap:4px 16px;padding:4px 0 2px} .np-steps-g label{display:inline-flex;align-items:center;gap:6px;min-height:28px;cursor:pointer}
-.steps-pick{margin:0 0 8px} .steps-pick > .hint{margin:2px 0 0}
-/* Steps in this project (#2129) sits in the Steps heading, so it costs no height until opened */
-#stepsPanel > h2 .steps-pick-btn{margin-left:auto;flex:none;font-size:12px;font-weight:400;font-variant-caps:normal;letter-spacing:0;text-transform:none;white-space:nowrap}
-#panel > #stepsPanel > h2[role="button"]::after{margin-left:8px} .grp.collapsed > h2 .steps-pick-btn{display:none}
+.steps-pick{margin:0 0 8px 36px;padding:10px 12px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--field)} .steps-pick > p{margin:0 0 6px} .steps-pick > .hint{margin:8px 0 0}
+/* Choose steps (#2129) sits in the Upstream heading, beside the steps it controls, so it costs no height until opened */
+.steps-pick .np-steps-g{display:grid;gap:2px;padding:0} .steps-pick label{display:flex} .steps-pick .sp-st{margin-left:auto;color:var(--muted);font-size:12px} .steps-pick .btn{margin-top:10px}
+.tl .tl-h > .steps-pick-btn{margin:0 10px 0 auto;min-height:24px;font-size:12px;letter-spacing:0;white-space:nowrap}
 /* Include Cloning switch (#1433): one on/off control, a real button so Space and Enter work */
 .tgl{display:inline-flex;align-items:center;gap:8px;font:inherit;font-size:13px;color:var(--ink);background:transparent;border:0;padding:2px 0;cursor:pointer}
 .tgl .tgl-t{position:relative;flex:none;width:30px;height:17px;border-radius:9px;background:var(--line2);transition:background .15s}
@@ -1044,8 +1044,8 @@ button,input,select,textarea{font-family:inherit}
     <div class="psearch"><div class="psearch-row"><input type="search" id="panelSearch" placeholder="Search settings/data/files" aria-label="Search settings" autocomplete="off"><button type="button" class="icon panel-tog" id="keysBtn" aria-haspopup="dialog" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button><button type="button" class="icon panel-tog" id="panelToggle" aria-controls="panel" aria-expanded="true" aria-label="Collapse side menu" title="Collapse side menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M6 2.5v11"/><path class="pt-arr" d="M10.5 6 8.5 8l2 2"/></svg></button></div><p class="hint" id="searchEmpty" hidden>No matching settings, traces or readings.</p></div>
     <section class="grp steps" id="stepsPanel" hidden>
       <h2>Steps<span class="steps-prog" id="stepsProg"></span></h2>
-      <div class="np-steps steps-pick" id="stepsPick" hidden><div class="np-steps-g" role="group" aria-label="Upstream steps in this project"><label><input type="checkbox" data-pickstep="construct">Construct</label><label><input type="checkbox" data-pickstep="transform">Transformation</label><label><input type="checkbox" data-pickstep="expr">Expression</label><label><input type="checkbox" data-pickstep="lysis">Lysis</label></div>
-        <p class="hint">A step switched off is skipped: left out of the figure and methods, with nothing deleted.</p></div>
+      <div class="np-steps steps-pick" id="stepsPick" hidden><p id="stepsPickT">Switch off any step you did not do or do not want to report.</p><div class="np-steps-g" role="group" aria-labelledby="stepsPickT"><label><input type="checkbox" data-pickstep="construct">Construct<span class="sp-st"></span></label><label><input type="checkbox" data-pickstep="transform">Transformation<span class="sp-st"></span></label><label><input type="checkbox" data-pickstep="expr">Expression<span class="sp-st"></span></label><label><input type="checkbox" data-pickstep="lysis">Lysis<span class="sp-st"></span></label></div>
+        <p class="hint">A skipped step is left out of the figure and methods. What you entered is kept, so you can switch it back on. To add a purification step, use <b>Add run</b>.</p><button type="button" class="btn" id="stepsPickDone">Done</button></div>
       <ol class="tl" id="tl"></ol>
     </section>
     <section class="grp stepsheet" id="stepSheet" hidden>
@@ -17728,6 +17728,7 @@ const STEP_WHAT = {construct: 'Paste the protein sequence, or load the plasmid\'
   final: 'Concentration, volume, storage and quality checks.',
   figure: 'The workflow figure, summary table and methods text.'};
 let tlHtml = '';
+const stepsPick = $('#stepsPick');
 /* Folding the cloning stages (#1436). Folded, the Cloning group shows its workflow row, the stage being worked on, the next
    stage not yet done, any stage with a flag, and one row standing for the finished and skipped ones. clAll shows every stage.
    Both are view state for this visit only: nothing is saved, and the step list (stepList) itself is never changed. */
@@ -17751,13 +17752,16 @@ function pushMan(kind){ const L = wfList(), last = L[L.length - 1], id = nextUid
 function addMan(kind){ selectStep('man:' + pushMan(kind)); }
 function renderSteps(){
   if (!PROJ) return; const L = stepList(), key = curStep, fp = clFoldPlan(L, key), act = L.filter(s => !s.add), sp = $('#stepsProg');
-  document.querySelectorAll('#stepsPick [data-pickstep]').forEach(b => { b.checked = !skipped(b.dataset.pickstep); });
+  const nSkip = SKIPPABLE.filter(skipped).length, pkOpen = !stepsPick.hidden;
+  stepsPick.querySelectorAll('[data-pickstep]').forEach(b => { const off = skipped(b.dataset.pickstep); b.checked = !off; b.parentElement.querySelector('.sp-st').textContent = off ? 'Skipped' : 'Included'; });
   if (sp) sp.textContent = `${act.filter(s => s.done && !s.warn).length} of ${act.length} steps done`;
   const fold = s => !fp ? '' : s.k === 'clone:setup' && !clAll && fp.done ? `<li class="tl-fold"><button type="button" data-cldone="1" aria-expanded="${clDoneOpen}">${clDoneOpen ? 'Hide' : 'Show'} ${fp.done} done</button></li>`
     : s.k === fp.last ? `<li class="tl-fold"><button type="button" data-clall="${clAll ? 0 : 1}">${clAll ? 'Fold stages' : `Show all stages (${fp.all})`}</button></li>` : '';
-  const h = L.map(s => fp && fp.hide.has(s.k) ? fold(s) : (s.g ? `<li class="tl-head"><p class="tl-h"><span>${esc(s.g)}</span>${s.g === 'Upstream' || s.g === 'Cloning' ? `<button type="button" class="tl-stage-add" data-addstage="1" title="Add a biological stage" aria-label="Add a biological stage">+</button>` : ''}</p></li>` : '') + (s.add ? `<li class="tl-addrow">${addRowHtml()}</li>` : `<li class="${s.done ? 'done' : ''}${s.warn ? ' warn' : ''}${s.sub ? ' sub' : ''}${s.k === key ? ' cur' : ''}"><button type="button" class="tl-i" data-step="${esc(s.k)}"${s.k === key ? ' aria-current="step"' : ''}${s.gt || s.s ? ` title="${esc(s.gt || s.s)}"` : ''}>
+  const h = L.map(s => fp && fp.hide.has(s.k) ? fold(s) : (s.g ? `<li class="tl-head"><p class="tl-h"><span>${esc(s.g)}</span>${s.g === 'Upstream' ? `<button type="button" class="linkbtn steps-pick-btn" id="stepsPickBtn" aria-controls="stepsPick" aria-expanded="${pkOpen}" title="Choose which upstream steps are in the figure and methods">Choose steps${nSkip ? ` (${nSkip} skipped)` : ''}</button>` : ''}${s.g === 'Upstream' || s.g === 'Cloning' ? `<button type="button" class="tl-stage-add" data-addstage="1" title="Add a biological stage" aria-label="Add a biological stage">+</button>` : ''}</p>${s.g === 'Upstream' ? '<div data-pickslot></div>' : ''}</li>` : '') + (s.add ? `<li class="tl-addrow">${addRowHtml()}</li>` : `<li class="${s.done ? 'done' : ''}${s.warn ? ' warn' : ''}${s.sub ? ' sub' : ''}${s.skip ? ' skip' : ''}${s.k === key ? ' cur' : ''}"><button type="button" class="tl-i" data-step="${esc(s.k)}"${s.k === key ? ' aria-current="step"' : ''}${s.gt || s.s ? ` title="${esc(s.gt || s.s)}"` : ''}>
     <span class="mk" aria-hidden="true">${s.warn ? '!' : s.done ? '✓' : ''}</span><span class="tt">${esc(s.t)}</span><span class="td">${esc(stepMeta(s.k).date ? fmtWhen(new Date(stepMeta(s.k).date + 'T12:00').getTime()) : '')}</span><span class="ts">${esc(s.s || '')}</span>${s.gn ? `<span class="tg">${esc(s.gn)}</span>` : ''}</button></li>`) + fold(s)).join('');
-  if (h !== tlHtml) { tlHtml = h; $('#tl').innerHTML = h; }
+  /* the menu is one lasting element, put back under the Upstream heading after each redraw with its focus kept */
+  if (h !== tlHtml) { const a = document.activeElement, f = a && (stepsPick.contains(a) || a.id === 'stepsPickBtn') ? a : null; tlHtml = h; $('#tl').innerHTML = h;
+    const slot = $('#tl [data-pickslot]'); if (slot) slot.append(stepsPick); if (f) { const t = f.id === 'stepsPickBtn' ? $('#stepsPickBtn') : f; if (t) t.focus({preventScroll: true}); } }
   renderStepSheet(L);
 }
 function renderStepSheet(L){
@@ -17938,13 +17942,10 @@ function moveStep(k, d){ const kind = k.split(':')[0], id = k.slice(4);
     /* take the step out, hand its followers on, then put it one place up or down */
     relinkAfter(id); const keep = prep.manual; prep.manual = keep.filter(x => x !== m); const Lx = wfList(); prep.manual = keep;
     const ni = Math.max(0, Math.min(Lx.length, i + d)); m.after = ni > 0 ? Lx[ni - 1].id : ''; if (!m.after) prep.manual = [m].concat(prep.manual.filter(x => x !== m)); render(); } }
-/* skip or include an upstream step: the step sheet's button and Steps in this project (#2129) both come here */
+/* skip or include an upstream step: the step sheet's button and Choose steps (#2129) both come here */
 function setSkip(k, on){ if (!SKIPPABLE.includes(k)) return; prep.skip = Object.assign({}, prep.skip, {[k]: !!on}); gels.forEach(g => { g._prepA = null; }); render(); }
-/* the button goes into the Steps heading here, after the collapsible sections have read the heading's text for their remembered state */
-{ const b = document.createElement('button'); b.type = 'button'; b.className = 'linkbtn steps-pick-btn'; b.id = 'stepsPickBtn'; b.textContent = 'Steps in this project'; b.setAttribute('aria-controls', 'stepsPick'); b.setAttribute('aria-expanded', 'false');
-  $('#stepsProg').after(b); b.addEventListener('keydown', e => e.stopPropagation());
-  b.addEventListener('click', e => { e.stopPropagation(); const pk = $('#stepsPick'); pk.hidden = !pk.hidden; b.setAttribute('aria-expanded', String(!pk.hidden)); }); }
-$('#stepsPick').addEventListener('change', e => { const b = e.target.closest('[data-pickstep]'); if (b) setSkip(b.dataset.pickstep, !b.checked); });
+function showStepsPick(on){ stepsPick.hidden = !on; renderSteps(); const b = $('#stepsPickBtn'); if (b) b.focus({preventScroll: true}); }
+stepsPick.addEventListener('change', e => { const b = e.target.closest('[data-pickstep]'); if (b) setSkip(b.dataset.pickstep, !b.checked); });
 $('#ssActs').addEventListener('click', e => { const b = e.target.closest('button'); if (!b || b.disabled) return; const k = curStep;
   if (b.dataset.move) { moveStep(k, +b.dataset.move); return; }
   if (b.dataset.skip) { setSkip(k, !skipped(k)); return; }
@@ -17973,6 +17974,7 @@ $('#ssGels').addEventListener('click', e => { const b = e.target.closest('button
   if (b.dataset.gelfor) { gelTarget = b.dataset.gelfor; $('#gelFile').click(); } });
 $('#tl').addEventListener('click', e => { const fo = e.target.closest('[data-cldone], [data-clall]');
   if (fo) { if (fo.dataset.cldone) clDoneOpen = !clDoneOpen; else { clAll = fo.dataset.clall === '1'; clDoneOpen = false; } tlHtml = ''; renderSteps(); return; }
+  if (e.target.closest('#stepsPickBtn, #stepsPickDone')) { showStepsPick(stepsPick.hidden); return; }
   const stg = e.target.closest('[data-addstage]');
   if (stg) { if (!prep.includeCloning) setCloning(true); else selectStep('clone:setup');
     const sel = document.querySelector('[data-cadd]'); if (sel) { sel.scrollIntoView({behavior: smooth(), block: 'center'}); setTimeout(() => sel.focus(), 50); } return; }
