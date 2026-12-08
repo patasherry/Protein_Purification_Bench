@@ -3645,16 +3645,27 @@ function measToStep(r){ const b = prep.btw && prep.btw[r.id], c = numOr(r.poolCo
   const vu = x => xUnit(r) !== 'µL' || numOr(x, null) === null ? x : String(+(numOr(x, 0)*1000).toPrecision(12));
   prep.btw = prep.btw || {}; prep.btw[r.id] = Object.assign({how: 'conc'}, b, {conc: 'poolConc' in r ? r.poolConc : (b && b.conc) ?? '', vOut: 'poolFinalVol' in r ? vu(r.poolFinalVol) : (b && b.vOut) ?? ''}); delete r.poolConc; delete r.poolFinalVol; if (typeof renderSteps === 'function') renderSteps(); }
 /* pooled UV uses the same baseline choice as the peak regions: a line across each pooled block, or 0 mAU */
+const poolStatMemo = new WeakMap();
 function poolRows(run){
   const uv = uvOf(run), xs = uv.xs, ys = uv.ys, B = poolBlocks(run); if (!B.length) return null;
   const a = B[0].a, b = B[B.length - 1].b, ia = Math.max(0, lowerBound(xs, a)), ib = Math.min(xs.length - 1, lowerBound(xs, b)); if (xs.length < 2 || !(b > a) || b <= xs[0] || a >= xs[xs.length - 1]) return null;
-  /* baseline: zero, or a line between the lowest points just outside the pool, walking out while the trace keeps falling */
-  const rng = (arrMax(ys) - arrMin(ys)) || 1, tol = rng*0.003, w = Math.max(1, Math.round(xs.length*0.002));
-  const walk = (i, d) => footWalk(ys, i, d, w, tol, xs.length);
+  /* baseline: zero, or a line between the outer cluster feet outside the pool; a pool ending on a flank or valley walks past the peak cluster (#2012) */
+  let st = poolStatMemo.get(ys);
+  if (!st || st.n !== ys.length || st.y0 !== ys[0] || st.ym !== ys[ys.length >> 1]) {
+    const rng0 = (arrMax(ys) - arrMin(ys)) || 1, step = Math.max(1, ys.length >> 11), m = Math.ceil(ys.length/step), sy = new Float64Array(m);
+    for (let i = 0, k = 0; i < ys.length; i += step) sy[k++] = ys[i];
+    sy.sort(); st = {n: ys.length, y0: ys[0], ym: ys[ys.length >> 1], rng: rng0, bFloor: sy[Math.floor(m*0.05)] ?? sy[0] ?? 0}; poolStatMemo.set(ys, st);
+  }
+  const rng = st.rng, bFloor = st.bFloor, tol = rng*0.003, w = Math.max(1, Math.round(xs.length*0.002));
+  const walk = (i, d) => { let f = footWalk(ys, i, d, w, tol, xs.length);
+    for (let pass = 0; pass < 3 && ys[f] - bFloor > 0.05*rng; pass++) { let n = f, pk = f;
+      while (n + d*w >= 0 && n + d*w < ys.length) { n += d*w; if (ys[n] > ys[pk]) pk = n; else if (ys[pk] - ys[n] > tol) break; }
+      if (n === f || !(ys[pk] >= ys[f])) break; const f2 = footWalk(ys, n, d, w, tol, xs.length); if (ys[f2] < ys[f] - tol) f = f2; else break; }
+    return f; };
   const il = walk(ia, -1), ir = walk(ib, 1), base = opt.intBase === 'zero' ? () => 0 : x => ys[il] + (ys[ir] - ys[il])*(x - xs[il])/((xs[ir] - xs[il]) || 1);
   /* signed area: a stretch below the baseline takes area away, as in a region (#770); the baseline stays the outward walk */
   let area = 0; B.forEach(k => { const q = clipXY(xs, ys, k.a, k.b); area += trapArea(q.xs, q.ys, base); });
-  const vol = B.reduce((t, k) => t + k.b - k.a, 0), volM = xUnit(run) === 'min' ? (uvFlow(run) > 0 ? vol*uvFlow(run) : null) : volMl(vol, run), areaM = xUnit(run) === 'min' ? (uvFlow(run) > 0 ? area*uvFlow(run) : null) : volMl(area, run), mgA = massOf(area, run), ms = poolMeas(run), pc = ms.c, fv = ms.v, mv = ms.vMl !== null && ms.vMl >= 0 ? ms.vMl : (volM || 0), btwNeedsVol = ms.src === 'btw';
+  const vol = B.reduce((t, k) => t + k.b - k.a, 0), volM = xUnit(run) === 'min' ? (uvFlow(run) > 0 ? vol*uvFlow(run) : null) : volMl(vol, run), areaM = xUnit(run) === 'min' ? (uvFlow(run) > 0 ? area*uvFlow(run) : null) : volMl(area, run), mgA = area > 0 ? massOf(area, run) : null, ms = poolMeas(run), pc = ms.c, fv = ms.v, mv = ms.vMl !== null && ms.vMl >= 0 ? ms.vMl : (volM || 0), btwNeedsVol = ms.src === 'btw';
   /* a NanoDrop reading of the pool, often after it was concentrated, beats the estimate from the UV area; its volume is the one measured */
   /* a reading on the Concentrated step needs the volume after concentrating, never the pool volume */
   const meas = pc !== null && mv > 0 && !(btwNeedsVol && !(fv > 0)), mg = meas ? pc*mv : mgA;
