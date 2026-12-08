@@ -1,4 +1,4 @@
-const {open, H, suite, path, DATA, fs} = require('../lib/harness');
+const {open, H, suite, path, DATA, fs, src} = require('../lib/harness');
 const F = require('../data/gen_import_sec');
 const T = suite('16_nanodrop');
 const SEL = {quick: '#homeQuick', project: '#projFile', save: '#projSave', file: '#file', nd: '#ndFile',
@@ -759,6 +759,71 @@ async function fresh(id, fn){
     const stdRow = p.locator(SEL.row).filter({has: p.locator('input[data-ndk="name"][value="Standard Sample"]')});
     await stdRow.waitFor();
     T.check(id + '/standard-turbid-visible', await stdRow.locator('.nd-turbid').isVisible(), 'Expected .nd-turbid warning when Baseline Correction (nm) precedes Baseline Absorbance at 340 nm');
+  });
+
+  // #2034: NanoDrop One dsDNA/RNA/ssDNA .tsv exports without Concentration or Type column use Application preamble or filename prefix.
+  await fresh('nucleic-tsv-application-and-single-exports', async (p, h) => {
+    const id = 'nd/nucleic-tsv';
+    await h.newProject('Nucleic TSV detection');
+    await h.addRun(src('his'));
+    await h.pool('T1-T6');
+    await h.step('final');
+    await h.wait(250);
+
+    const spec = (a260, a280) => Array.from({length: 13}, (_, k) => {
+      const w = 220 + k * 10;
+      const v = w === 260 ? a260 : w === 280 ? a280 : +(a260 * Math.exp(-0.5 * ((w - 260) / 18) ** 2)).toFixed(3);
+      return `${w}\t${v.toFixed(3)}`;
+    });
+
+    const tableTsv = [
+      'Application:\tdsDNA',
+      'Date\tSample Name\tA260\tA280\t260/280\t260/230',
+      '5/13/2025\tIMAC plasmid\t1.000\t0.500\t2.00\t2.10'
+    ].join('\n');
+    const dsSingle = [
+      'pET28 vector', '5/13/2025 9:07:33 PM',
+      'Wavelength (nm)\t10mm Absorbance', '// calibration comment',
+      'A260/A280\t1.53', 'A260/A230\t2.10', 'A260\t1.206', 'A280\t0.786',
+      ...spec(1.206, 0.786)
+    ].join('\n');
+    const rnaSingle = [
+      'Total RNA', '5/13/2025 9:10:00 PM',
+      'Wavelength (nm)\t10mm Absorbance',
+      'A260/A280\t2.00', 'A260\t1.000', 'A280\t0.500',
+      ...spec(1.000, 0.500)
+    ].join('\n');
+    const ssSingle = [
+      'Fwd primer', '5/13/2025 9:12:00 PM',
+      'Wavelength (nm)\t10mm Absorbance',
+      'A260/A280\t1.82', 'A260\t1.000', 'A280\t0.550',
+      ...spec(1.000, 0.550)
+    ].join('\n');
+
+    await p.setInputFiles(SEL.nd, {name: 'dsdna_table.tsv', mimeType: 'text/tab-separated-values', buffer: Buffer.from(tableTsv)});
+    await h.wait(250);
+    await p.setInputFiles(SEL.nd, {name: 'dsDNA 5_13_2025 9_07_33 PM.tsv', mimeType: 'text/tab-separated-values', buffer: Buffer.from(dsSingle)});
+    await h.wait(250);
+    await p.setInputFiles(SEL.nd, {name: 'RNA 5_13_2025.tsv', mimeType: 'text/tab-separated-values', buffer: Buffer.from(rnaSingle)});
+    await h.wait(250);
+    await p.setInputFiles(SEL.nd, {name: 'ssDNA_primer.tsv', mimeType: 'text/tab-separated-values', buffer: Buffer.from(ssSingle)});
+    await p.locator(SEL.row).nth(3).waitFor();
+
+    const rows = await p.$$eval(SEL.row, els => els.map(el => ({
+      name: el.querySelector('input[data-ndk="name"]')?.value?.trim() || '',
+      val: el.querySelector('.nd-v')?.textContent?.trim() || '',
+      pureWarn: el.querySelectorAll('.nd-pure').length,
+      hasRunSel: !!el.querySelector('select[data-ndk="runId"]')
+    })));
+    const assignedGroups = await p.$$eval('#ndList [data-ndrun]', els => els.length);
+
+    const byName = nm => rows.find(r => r.name === nm) || {};
+    T.check(id + '/dsdna-table-ng-ul', byName('IMAC plasmid').val === '50.0 ng/µL', JSON.stringify(rows));
+    T.check(id + '/dsdna-single-ng-ul', byName('pET28 vector').val === '60.3 ng/µL', JSON.stringify(rows));
+    T.check(id + '/rna-single-ng-ul', byName('Total RNA').val === '40.0 ng/µL', JSON.stringify(rows));
+    T.check(id + '/ssdna-single-ng-ul', byName('Fwd primer').val === '33.0 ng/µL', JSON.stringify(rows));
+    T.check(id + '/no-mg-ml-or-protein-warn', rows.length === 4 && rows.every(r => !/mg\/mL/.test(r.val) && r.pureWarn === 0), JSON.stringify(rows));
+    T.check(id + '/never-offered-as-protein-yield', rows.length === 4 && rows.every(r => !r.hasRunSel) && assignedGroups === 0, JSON.stringify({assignedGroups, rows}));
   });
 
   T.done();
