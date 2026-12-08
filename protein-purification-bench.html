@@ -8178,7 +8178,10 @@ function buildFig(f, screen){ const was = FIG_SCREEN; FIG_SCREEN = !!screen;
     if (f.kind === 'nd') return buildNDSVG();
     if (f.kind === 'conc') return buildConcFig(f.run);
     if (f.kind === 'growth') return buildGrowthFig();
-    if (f.kind === 'assay') return buildAssaySVG(f.assay);
+    if (f.kind === 'assay') { const a = f.assay, d = a.display || {}, lr = PROJ && curStep === f.id && a.mode === 'fractions' && d.visible !== false && d.placement !== 'panel' && a.runId ? runs.find(r => r.id === a.runId) : null;
+      if (!lr) return buildAssaySVG(a);
+      /* activity drawn along a column's fractions: its step shows that chromatogram, view only, so the track can be adjusted where it is seen */
+      const b = buildRunFig(lr); return {svg: b.svg, geo: b.geo ? {W: b.geo.W, H: b.geo.H} : null}; }
     return buildSVG();
   } finally { FIG_SCREEN = was; }
 }

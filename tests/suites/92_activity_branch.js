@@ -33,6 +33,10 @@ const {open, H, suite, src} = require('../lib/harness');
       await card.locator('[data-ak="mode"]').selectOption('fractions'); await h.wait(150);
       await card.locator('[data-ak="runId"]').selectOption(runs[0].slice(4)); await h.wait(250);
       T.check('linked-fractions-stays', await vis('#assayPanel') && (await p.getAttribute('#tl li.cur [data-step]', 'data-step')) === st);
+      await p.click('#assayPasteToggle'); await p.fill('#assayPaste', 'Fraction,Rep1,Rep2\nT3,0.12,0.14\nT4,0.32,0.30\nT5,0.10,0.11'); await p.click('#assayPasteGo'); await h.wait(400);
+      const tr = await h.svgBoxes(await h.exportSvg(), '.assay-track'), tx = tr.texts.map(t => t.t.trim());
+      T.check('linked-fractions-shows-chromatogram', !!tr.box && tx.some(t => /Absorbance|A280|mAU/.test(t)), JSON.stringify(tx));
+      { const b = await p.locator('#paper svg').boundingBox(); await p.mouse.move(b.x + b.width*0.4, b.y + b.height*0.5); await p.mouse.down(); await p.mouse.move(b.x + b.width*0.6, b.y + b.height*0.5, {steps: 4}); await p.mouse.up(); await h.wait(200); }
       await p.locator('#assayPanel [data-ad="visible"]').first().uncheck(); await h.wait(250);
       await h.step(runs[0]); await h.wait(200); await h.step(st); await h.wait(250);
       T.check('hidden-from-figure-stays-reachable', await vis('#assayPanel'));
