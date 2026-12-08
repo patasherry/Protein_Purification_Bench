@@ -3883,7 +3883,7 @@ function assayEntryMgMl(e, a, run, x){
   const pm = assayNum(e && e.protMgMl) ?? assayNum(a && a.proteinOverride);
   if (pm != null && pm > 0) return pm;
   if (e && e.stepRef) { const sp = assayStepProt(e.stepRef); if (sp && sp.mgMl > 0) return sp.mgMl; }
-  if (run && !run.prep) {
+  if ((!a || a.mode === 'fractions') && run && !run.prep) {
     if (x != null) {
       const uv = uvOf(run);
       if (uv && uv.xs.length) {
@@ -12892,11 +12892,11 @@ function renderAssays(){
   }).join('');
 }
 function createNewAssay(opts){
-  const r = curRun();
+  const r = curRun(), m = (opts && opts.mode) || (r ? 'fractions' : 'steps');
   const a = makeAssay(Object.assign({
     name: `Assay ${assays.length + 1}`,
-    mode: r ? 'fractions' : 'steps',
-    runId: r ? r.id : '',
+    mode: m,
+    runId: m === 'fractions' && r ? r.id : '',
     entries: []
   }, opts || {}));
   assays.push(a);
@@ -12922,7 +12922,7 @@ function applyImportedAssayText(text, fileName){
     assays.push(target);
   } else if (!target.entries.length) {
     target.mode = parsed.mode;
-    if (parsed.mode === 'kinetics' || parsed.mode === 'profile') target.runId = '';
+    if (parsed.mode !== 'fractions') target.runId = '';
     target.display = Object.assign({}, ASSAY_DISPLAY_DEF, target.display || {}, {placement: parsed.mode === 'fractions' ? 'track' : 'panel'});
   }
   if (parsed.blanks.length) target.blanks = (target.blanks || []).concat(parsed.blanks);
@@ -12993,7 +12993,7 @@ $('#assayCalcList').addEventListener('change', e => {
     a.display[t.dataset.ad] = t.type === 'checkbox' ? t.checked : t.value;
   } else if (t.dataset.ak) {
     a[t.dataset.ak] = t.value;
-    if (t.dataset.ak === 'mode') { a._modeTouched = true; a.display = Object.assign({}, ASSAY_DISPLAY_DEF, a.display || {}, {placement: t.value === 'fractions' ? 'track' : 'panel'}); }
+    if (t.dataset.ak === 'mode') { a._modeTouched = true; if (t.value !== 'fractions') a.runId = ''; a.display = Object.assign({}, ASSAY_DISPLAY_DEF, a.display || {}, {placement: t.value === 'fractions' ? 'track' : 'panel'}); }
   } else if (t.dataset.sunit) { (a.entries || []).forEach(en => { if (en) en.concUnit = t.value; }); if (a.kinetics) a.kinetics.unit = t.value; }
   else if (t.dataset.af) a.fit[t.dataset.af] = t.value;
   else if (t.dataset.ek) {
