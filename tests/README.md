@@ -71,6 +71,7 @@ After running tests, read the output of `node failures.js`, not the full logs.
 | `1673_home_folders.js` | Home Folders | Home screen folder organization, filtering, and project grouping. |
 | `2080_step_picker.js` | Step Picker | Choosing which upstream steps a project uses: skipping Construct, Transformation, Expression or Lysis leaves its panel and Methods text out without changing any number. |
 | `2237_assay_fit_design.js` | Assay Fit Design | The kinetics card warns when the [S] design leaves a fit poorly determined (Km above max [S], lowest [S] above Km, relative SE over 50%, fewer than 5 distinct [S], Ki over 10× max [S]), and stays quiet for a well-designed set. |
+| `2247_assay_rate_digits.js` | Assay Rate Digits | Small rates (0.001–0.05 ΔA/min) and their SDs keep three significant figures in the assay card's Rate and SD cells, on first draw and after a live edit, instead of reading 0.00. |
 
 ## Usability Scopes (`tests/ux/`)
 
