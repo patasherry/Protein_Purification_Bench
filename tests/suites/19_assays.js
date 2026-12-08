@@ -600,13 +600,16 @@ async function txt(root, sel) {
       });
       await h.wait(500);
 
-      const addRunAssayBtn = p.locator('[data-addassay="r1"]');
+      const addRunAssayBtn = p.locator('#tl [data-addassay]');
       const hasBtn = (await addRunAssayBtn.count()) > 0 && await addRunAssayBtn.isVisible();
       T.check('frac/open-btn', hasBtn, 'Expected visible [data-addassay="r1"] button on run step');
       if (hasBtn) {
         await addRunAssayBtn.click();
         await h.wait(200);
         const card = p.locator('#assayPanel .assay-card').first();
+        await card.locator('[data-ak="mode"]').selectOption('fractions');
+        await card.locator('[data-ak="runId"]').selectOption('r1');
+        await h.wait(150);
         await p.click('#assayPasteToggle');
         await p.fill('#assayPaste', 'Fraction,Rep1,Rep2\nT3,0.12,0.14\nNO_SUCH_FRAC,0.05,0.06');
         await p.click('#assayPasteGo');
@@ -663,6 +666,8 @@ async function txt(root, sel) {
       T.check('track/default-axis-label-upml', mTrack.texts.some(t => t.t.trim() === 'Activity (U/mL)'), JSON.stringify(mTrack.texts.map(t => t.t)));
       T.check('track/sd-error-bars-shown', !!mErrSd.box && mErrSd.box.h > 4, JSON.stringify(mErrSd.box));
 
+      /* the assay's controls are on its own step (Enzyme activity), which draws the column's chromatogram with the track */
+      if (await p.locator('#tl [data-step="assay:a1"]').count()) await h.step('assay:a1');
       const errSel = p.locator('#assayPanel [data-assay-id="a1"] select[data-ad="showErr"]');
       const unitSel = p.locator('#assayPanel [data-assay-id="a1"] select[data-ad="yUnit"]');
       const placeSel = p.locator('#assayPanel [data-assay-id="a1"] select[data-ad="placement"]');
@@ -712,6 +717,7 @@ async function txt(root, sel) {
         await placeSel.selectOption('panel');
         await h.wait(300);
       }
+      await h.step('run:r1');
       const svgComp = await h.exportSvg();
       const mRun = await h.svgBoxes(svgComp, '[data-wfp="r1"]');
       const mAssay = await h.svgBoxes(svgComp, '[data-wfp="assay:a1"]');
@@ -885,9 +891,13 @@ async function txt(root, sel) {
 
       await p.$eval('#methodsBox', d => { d.open = true; d.dispatchEvent(new Event('toggle')); });
       if (await p.$('#assayPanel details.assay-proto')) {
+        const aStep = p.locator('#tl [data-step^="assay:"]').first();
+        if (await aStep.count()) { await aStep.click(); await h.wait(250); }
         await p.$eval('#assayPanel details.assay-proto', d => { d.open = true; });
         await p.fill('#assayPanel [data-ap="substrate"]', '');
         await h.wait(100);
+        await h.step('figure');
+        await p.$eval('#methodsBox', d => { d.open = true; d.dispatchEvent(new Event('toggle')); });
       }
       const mGapTxt = await h.methods();
       T.check('gap-placeholder-inserted', mGapTxt.includes('[substrate not entered]'), mGapTxt);
@@ -1171,7 +1181,7 @@ async function txt(root, sel) {
         texts.some(t => t.startsWith('Km = 0.40 uM')) && texts.some(t => t.includes('kcat/Km = 5.00e+8')) && texts.some(t => t.startsWith('K₀.₅ = 2.00 mM')) && boxes.clipped.length === 0,
         JSON.stringify({texts, clipped: boxes.clipped}));
       // #1708: Project-mode standalone assay navigation via #tl assay:<id> and [data-assay-act="view"] with More options closed
-      const anaHeads = await p.$$eval('#tl .tl-h > span:first-child', els => els.map(e => e.textContent.trim()).filter(t => t === 'Analysis'));
+      const anaHeads = await p.$$eval('#tl .tl-h > span:first-child', els => els.map(e => e.textContent.trim()).filter(t => t === 'Enzyme activity'));
       const tlMm = p.locator('#tl [data-step="assay:ak_mm"]');
       const hasTlAssay = (await tlMm.count()) === 1 && await tlMm.isVisible();
       T.check('proj-nav/single-analysis-head-and-assay-step', anaHeads.length === 1 && hasTlAssay, JSON.stringify({anaHeads, hasTlAssay}));
