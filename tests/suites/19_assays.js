@@ -600,13 +600,16 @@ async function txt(root, sel) {
       });
       await h.wait(500);
 
-      const addRunAssayBtn = p.locator('[data-addassay="r1"]');
+      const addRunAssayBtn = p.locator('#tl [data-addassay]');
       const hasBtn = (await addRunAssayBtn.count()) > 0 && await addRunAssayBtn.isVisible();
-      T.check('frac/open-btn', hasBtn, 'Expected visible [data-addassay="r1"] button on run step');
+      T.check('frac/open-btn', hasBtn, 'Expected a visible Add activity assay button in the Enzyme activity group of the step list');
       if (hasBtn) {
         await addRunAssayBtn.click();
         await h.wait(200);
         const card = p.locator('#assayPanel .assay-card').first();
+        await card.locator('[data-ak="mode"]').selectOption('fractions');
+        await card.locator('[data-ak="runId"]').selectOption('r1');
+        await h.wait(150);
         await p.click('#assayPasteToggle');
         await p.fill('#assayPaste', 'Fraction,Rep1,Rep2\nT3,0.12,0.14\nNO_SUCH_FRAC,0.05,0.06');
         await p.click('#assayPasteGo');
