@@ -4003,13 +4003,13 @@ function buildAssaySVG(assay, ov){
     : mode === 'profile' ? ((assay.entries && assay.entries[0] && ({pH: 'pH', temp: 'Temperature (°C)', substrate: 'Substrate', additive: 'Condition'})[assay.entries[0].group]) || 'Condition')
     : 'Purification step';
   const seriesNames = [];
-  pts.forEach(q => { const sn = String(q.series || '').trim(); if (sn && !seriesNames.includes(sn)) seriesNames.push(sn); });
+  pts.forEach(q => { const sn = String(q.series || '').trim(); if (!seriesNames.includes(sn)) seriesNames.push(sn); });
   const isMulti = seriesNames.length >= 2, shapes = ['circle', 'rect', 'tri'];
   const groups = isMulti ? seriesNames.map((sName, si) => {
     const gPts = pts.filter(q => String(q.series || '').trim() === sName);
     const gScale = ser.yUnit === 'rel%' ? ser.fitScale : (gPts[0] ? gPts[0].mul : ser.fitScale);
     const gFit = mode === 'kinetics' ? fitAssayKinetics(assay, {series: sName}) : null;
-    return {name: sName, color: PAL.okabe[si % PAL.okabe.length], shape: shapes[si % shapes.length], pts: gPts, scale: gScale, fit: gFit};
+    return {name: sName || '(unlabelled)', color: PAL.okabe[si % PAL.okabe.length], shape: shapes[si % shapes.length], pts: gPts, scale: gScale, fit: gFit};
   }) : null;
   const errNote = assayErrNote(pts, ser.showErr);
   const allLow = pts.length ? pts.flatMap(q => ser.showErr === 'points' && q.pts.length ? q.pts : [q.y - (q.err || 0)]) : [0];
@@ -12482,10 +12482,10 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
   } else if (assayOrPoints && typeof assayOrPoints === 'object') {
     const a = assayOrPoints; cfg = Object.assign({}, ASSAY_FIT_DEF, a.fit || {}, fitOpts || {});
     if (!sUnit) sUnit = String((a.entries && a.entries[0] && a.entries[0].concUnit) || (a.kinetics && a.kinetics.unit) || 'mM').trim();
-    const seriesFilter = cfg.series ? String(cfg.series) : '';
+    const hasSeries = cfg.series !== undefined && cfg.series !== null, seriesFilter = hasSeries ? String(cfg.series).trim() : '';
     const B = assayBlankStats(a), prot = a.protocol || {};
     (a.entries || []).forEach(e => {
-      if (!e || e.excluded || (seriesFilter && String(e.series || '').trim() !== seriesFilter)) return;
+      if (!e || e.excluded || (hasSeries && String(e.series || '').trim() !== seriesFilter)) return;
       const x = assayNum(e.conc ?? e.x); if (x == null || x < 0) return;
       const ru = String(e.rawUnit || prot.readoutUnit || '').trim();
       if (!vUnit && ru) vUnit = ru;
@@ -12625,10 +12625,14 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
     seVmax: se[0], seKm: se[1], seHillN: modelName === 'hill' ? se[2] : null, seKi: modelName === 'subInhib' ? se[2] : null,
     kcat, seKcat, kcatKm, seKcatKm, n, p: pDim, rss, wrss: ssrW, r2, rmse, aic, aicc, warn: [warn, designWarn].filter(Boolean).join(' '), sUnit: sUnit || 'mM', vUnit: vUnit || null, predict: x => evalF(bestP, x)};
 }
-/* two or more named series (wild type and a mutant, or orthologs) are separate enzymes: one fit each, as the figure draws them. null for a single series */
+/* two or more series (named or unlabelled) are separate enzymes: one fit each, as the figure draws them. null for a single series */
 function assaySeriesFits(a){
-  const names = [...new Set((a.entries || []).filter(e => e && !e.excluded).map(e => String(e.series || '').trim()).filter(Boolean))]; if (names.length < 2) return null;
-  return names.map(name => { const fit = fitAssayKinetics(a, {series: name}); return {name, fit, why: assayFitWhy.get(a) || ''}; });
+  const names = [...new Set((a.entries || []).filter(e => {
+    if (!e || e.excluded) return false;
+    const x = assayNum(e.conc ?? e.x); if (x == null || x < 0) return false;
+    return (Array.isArray(e.rawVals) ? e.rawVals : e.val !== undefined ? [e.val] : []).some(v => assayNum(v) != null);
+  }).map(e => String(e.series || '').trim()))]; if (names.length < 2) return null;
+  return names.map(name => { const fit = fitAssayKinetics(a, {series: name}); return {name: name || '(unlabelled)', fit, why: assayFitWhy.get(a) || ''}; });
 }
 function assayCalc(a){
   if (!a || typeof a !== 'object') return null;
@@ -13641,7 +13645,7 @@ $('#nextHide').addEventListener('click', () => { const k = $('#nextBar').dataset
 const SCHEMA_VERSION = 1;
 /* the build a figure or project came from (#1844): shown on Home and written into every saved and exported project as appVersion,
    so results made before a scientific fix can be told apart. Calendar version; bump it when a change to reported numbers merges. */
-const APP_VERSION = '2026.12.07';
+const APP_VERSION = '2026.12.08';
 { const v = document.getElementById('appVersion'); if (v) v.textContent = 'Version ' + APP_VERSION; }
 const plain = o => { const out = {}; Object.keys(o).forEach(k => { if (k[0] === '_' || typeof o[k] === 'function') return; if ((k === 'injX' || k === 'injShift' || k === 'pathFromFile' || k === 'shift' || k === 'poolConc' || k === 'poolFinalVol' || k === 'ndFinalVol') && !Object.prototype.hasOwnProperty.call(o, k)) return; out[k] = o[k]; }); return out; };
 function clonePlain(v){
