@@ -12724,6 +12724,67 @@ function parseAssayText(text, modeHint){
   const cProtM0 = hasHeader ? col(/^(total\s*prot|prot[^/]*\bmg\b(?!\s*\/)|protein\s*\(mg\))/i) : -1, cProtM = cProtM0 === cProtC ? -1 : cProtM0;
   const cSd = hasHeader ? col(/^(sd|std|stdev|se|sem)$/i) : -1;
   const cUnit = hasHeader ? col(/^(unit|raw\s*unit|rate\s*unit)$/i) : -1;
+  if (hasHeader && dataRows.length >= 4 && /^(?:time(?:\s*[\[(][^)\]]+[\])])?|elapsed(?:\s*time)?(?:\s*[\[(][^)\]]+[\])])?|t\s*[\[(]\s*(?:s|sec|secs|second|seconds|min|mins|minute|minutes|h|hr|hrs|hour|hours)\s*[\])])$/i.test(head[0])) {
+    const tH = String(head[0] || ''), tScale = /(?:[\[(]\s*|\b|_)(?:s|sec|secs|second|seconds)(?:\s*[\])]|$)/i.test(tH) ? 1/60 : /(?:[\[(]\s*|\b|_)(?:h|hr|hrs|hour|hours)(?:\s*[\])]|$)/i.test(tH) ? 60 : 1;
+    const tCol = dataRows.map(r => parseAssayCell(r[0], dc)), tOk = tCol.filter(v => v != null);
+    if (tOk.length >= 4 && Math.max(...tOk) > Math.min(...tOk)) {
+      const blanks = [], rawCols = [], skipped = [], tcFit = pts => {
+        pts.sort((a, b) => a.t - b.t); const N = pts.length, ts = pts.map(q => q.t), ys = pts.map(q => q.a);
+        const span = Math.max(...ys) - Math.min(...ys), wMin = N >= 8 ? Math.max(4, Math.min(6, Math.round(N*0.2))) : Math.min(N, Math.max(3, N - 1));
+        const fitWin = (lo, hi) => {
+          const k = hi - lo + 1; let sx = 0, sy = 0; for (let u = lo; u <= hi; u++) { sx += ts[u]; sy += ys[u]; }
+          const mx = sx/k, my = sy/k; let sxx = 0, sxy = 0, syy = 0;
+          for (let u = lo; u <= hi; u++) { const dx = ts[u] - mx, dy = ys[u] - my; sxx += dx*dx; sxy += dx*dy; syy += dy*dy; }
+          if (!(sxx > 0)) return null;
+          const b1 = sxy/sxx, b0 = my - b1*mx; let ssr = 0;
+          for (let u = lo; u <= hi; u++) { const d1 = ys[u] - (b0 + b1*ts[u]); ssr += d1*d1; }
+          const r2 = syy > 0 ? 1 - ssr/syy : 1, se = k > 2 ? Math.sqrt(Math.max(0, ssr/((k - 2)*sxx))) : 0;
+          const conv = span > 1e-9 ? Math.abs(ys[hi] - ys[lo])/span : 0;
+          return {lo, hi, k, slope: b1, se, r2, conv, t0: ts[lo], t1: ts[hi]};
+        };
+        const qual = []; let bestR2 = null;
+        for (let i = 0; i <= N - wMin; i++) for (let j = i + wMin - 1; j < N; j++) {
+          const w = fitWin(i, j); if (!w) continue;
+          if (!bestR2 || w.r2 > bestR2.r2) bestR2 = w;
+          if (w.r2 > 0.98 || (w.conv > 0 && w.conv < 0.10 && w.r2 > 0.90)) qual.push(w);
+        }
+        if (qual.length) {
+          const top = Math.max(...qual.map(w => Math.abs(w.slope)));
+          return qual.filter(w => Math.abs(w.slope) >= top*0.998).sort((a, b) => (b.k - a.k) || (Math.abs(b.slope) - Math.abs(a.slope)) || (a.lo - b.lo))[0];
+        }
+        const full = fitWin(0, N - 1);
+        return (full && full.r2 < 0.5) ? full : (bestR2 || full);
+      };
+      const maxC = Math.max(head.length, ...dataRows.map(r => r.length));
+      for (let c = 1; c < maxC; c++) {
+        const hdr = String(head[c] ?? '').trim() || `Well ${c}`, pts = [];
+        dataRows.forEach((r, ri) => {
+          const tv = tCol[ri]; if (tv == null) return;
+          const rawC = clean(String(r[c] ?? '')), av = parseAssayCell(rawC, dc);
+          if (av != null) pts.push({t: tv*tScale, a: av}); else if (rawC) skipped.push(rawC);
+        });
+        if (pts.length < 3) continue;
+        const w = tcFit(pts); if (!w) continue;
+        const sl = +w.slope.toPrecision(6), se = w.se > 0 ? +w.se.toPrecision(4) : null;
+        const note = `Initial rate from A vs time: ${sl}${se != null ? ` ± ${se}` : ''} dA/min (${fmt(w.t0, 2)}–${fmt(w.t1, 2)} min, n = ${w.k}, R² = ${fmt(w.r2, 4)})`;
+        if (/^(?:blank|blk|buffer\s*blank|no\s*enz(?:yme)?)$/i.test(hdr)) blanks.push({val: sl, note: `${hdr}: ${note}`});
+        else rawCols.push({hdr, sl, se, note});
+      }
+      if (rawCols.length || blanks.length) {
+        const parseConcH = s => { const m = s.match(/^(?:\[\s*s\s*\]\s*=?\s*)?([-+]?\d+(?:[.,]\d+)?(?:[eE][-+]?\d+)?)\s*([pnuµμm]?M)\b/i); if (!m) return null; const u = m[2].length === 1 ? 'M' : ({m:'mM', u:'uM', 'µ':'µM', 'μ':'µM', n:'nM', p:'pM'})[m[2][0].toLowerCase()] || 'mM'; return {conc: +m[1].replace(',', '.'), concUnit: u}; };
+        const isKin = rawCols.length >= 2 && rawCols.every(x => !!parseConcH(x.hdr));
+        const outMode = isKin ? 'kinetics' : (modeHint || 'steps');
+        const entries = rawCols.map((x, idx) => {
+          if (outMode === 'kinetics') { const ch = parseConcH(x.hdr); return {conc: ch ? ch.conc : parseAssayCell(x.hdr, dc), concUnit: ch ? ch.concUnit : 'mM', rawVals: [x.sl], rawSd: x.se, rawUnit: 'dA/min', dil: 1, series: '', rateNote: x.note}; }
+          if (outMode === 'fractions') return {fracLabel: x.hdr || `F${idx + 1}`, rawVals: [x.sl], rawSd: x.se, rawUnit: 'dA/min', dil: 1, volMl: null, excluded: false, rateNote: x.note};
+          if (outMode === 'profile') return {group: 'pH', xLabel: x.hdr, xNum: parseAssayCell(x.hdr, dc), series: '', rawVals: [x.sl], rawSd: x.se, rawUnit: 'dA/min', rateNote: x.note};
+          const gRun = ndGuessRun(x.hdr);
+          return {stepRef: gRun.id || (/^lysis|crude/i.test(x.hdr) ? 'lysis' : /^final/i.test(x.hdr) ? 'final' : ''), name: x.hdr, rawVals: [x.sl], rawSd: x.se, rawUnit: 'dA/min', dil: 1, volMl: null, protMgMl: null, protTotalMg: null, protSource: 'auto', rateNote: x.note};
+        }).filter(e => outMode !== 'kinetics' || e.conc != null);
+        return {mode: outMode, blanks, entries, skipped, sure: isKin};
+      }
+    }
+  }
   const mode = modeHint || (cConc >= 0 ? 'kinetics' : cFrac >= 0 ? 'fractions' : cGroup >= 0 ? 'profile' : 'steps'), sConcUnit = (cConc >= 0 && concUnitFromHeader(head[cConc])) || 'mM';
   const cLabel = mode === 'fractions' ? (cFrac >= 0 ? cFrac : cStep >= 0 ? cStep : 0)
     : mode === 'kinetics' ? (cConc >= 0 ? cConc : 0)
@@ -12915,7 +12976,8 @@ function renderAssays(){
     const blanksHtml = `<details class="cardtext assay-blanks"${assayBlankOpen.has(a.id) || (a.blanks && a.blanks.length) ? ' open' : ''}><summary>Blanks (${(a.blanks || []).length})</summary><div class="assay-blanks-body">` +
       (a.blanks || []).map((b, bi) => { const bv = b && typeof b === 'object' ? (b.val ?? '') : (b ?? ''), bn = b && typeof b === 'object' ? (b.note ?? '') : '';
         return `<div class="assay-blank-row" data-blank-idx="${bi}"><input type="number" step="any" data-bk="val" value="${esc(bv)}" placeholder="Blank reading" aria-label="Blank value"><input type="text" data-bk="note" value="${esc(bn)}" placeholder="Note" aria-label="Blank note"><button type="button" class="xbtn" data-blank-del="${bi}" aria-label="Remove blank">×</button></div>`; }).join('') +
-      `<div class="btns" style="margin-top:4px"><button type="button" class="btn mini quiet" data-blank-add="${esc(a.id)}">+ Add blank</button></div></div></details>`;
+      `<div class="btns" style="margin-top:4px"><button type="button" class="btn mini quiet" data-blank-add="${esc(a.id)}">+ Add blank</button></div></div></details>` +
+      ((a.entries || []).some(e => e && !e.excluded && e.rateNote) ? `<p class="hint assay-tc-note">${esc((() => { const te = (a.entries || []).filter(e => e && !e.excluded && e.rateNote); return te.length === 1 ? `${te[0].name || te[0].fracLabel || (te[0].conc != null ? `[S] ${te[0].conc}` : 'Trace')}: ${te[0].rateNote}` : `Initial rates from A vs time (${te.length} traces; e.g. ${te[0].name || te[0].fracLabel || `[S] ${te[0].conc}`}: ${te[0].rateNote.replace(/^Initial rate from A vs time:\s*/, '')})`; })())}</p>` : '');
     const headHtml = `<div class="assay-head"><input type="text" class="assay-title" data-ak="name" value="${esc(a.name || '')}" placeholder="Assay name" aria-label="Assay name">` +
       `<select data-ak="mode" aria-label="Assay mode"><option value="steps"${c.mode === 'steps' ? ' selected' : ''}>Steps</option><option value="fractions"${c.mode === 'fractions' ? ' selected' : ''}>Fractions</option><option value="kinetics"${c.mode === 'kinetics' ? ' selected' : ''}>Kinetics</option><option value="profile"${c.mode === 'profile' ? ' selected' : ''}>Profile</option></select>` +
       ((c.mode === 'fractions' || c.mode === 'steps') && runs.length ? `<select data-ak="runId" aria-label="Linked run"><option value="">No run</option>${runs.map(r => `<option value="${esc(r.id)}"${a.runId === r.id ? ' selected' : ''}>${esc(shortRunName(r))}</option>`).join('')}</select>` : `<span></span>`) +
