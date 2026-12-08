@@ -2197,7 +2197,7 @@ const PRESETS = {single:{w:3.5,h:2.6,fs:8,lw:0.75}, onehalf:{w:5,h:3.2,fs:8,lw:0
   acs1:{w:3.25,h:2.4,fs:7,lw:0.5}, acs2:{w:7,h:3.4,fs:7,lw:0.5}};
 const FONTS = {Arial:"Arial, Helvetica, sans-serif", Helvetica:"Helvetica, Arial, sans-serif",
   Calibri:"Calibri, Carlito, Arial, sans-serif", Times:"'Times New Roman', Times, serif"};
-const PAL = {okabe:['#1a1a1a','#D55E00','#0072B2','#009E73','#CC79A7','#E69F00','#56B4E9','#8C564B'],
+const PAL = {okabe:['#1a1a1a','#D55E00','#0072B2','#009E73','#CC79A7','#E69F00','#56B4E9'],
   gray:['#000000','#5a5a5a','#8f8f8f','#2e2e2e','#737373','#b0b0b0']};
 const RUN_COLORS = {uv:'#0072B2', uv260:'#CC79A7', grad:'#009E73', cond:'#D55E00', shade:'#e9e9e9', frac:'#444444', phase:'#8a8a8a', link:'#9a9a9a'};
 const LADDERS = {
@@ -4009,7 +4009,7 @@ function buildAssaySVG(assay, ov){
     const gPts = pts.filter(q => String(q.series || '').trim() === sName);
     const gScale = ser.yUnit === 'rel%' ? ser.fitScale : (gPts[0] ? gPts[0].mul : ser.fitScale);
     const gFit = mode === 'kinetics' ? fitAssayKinetics(assay, {series: sName}) : null;
-    return {name: sName, color: PAL.okabe[si % 8], shape: shapes[si % shapes.length], pts: gPts, scale: gScale, fit: gFit};
+    return {name: sName, color: PAL.okabe[si % PAL.okabe.length], shape: shapes[si % shapes.length], pts: gPts, scale: gScale, fit: gFit};
   }) : null;
   const errNote = assayErrNote(pts, ser.showErr);
   const allLow = pts.length ? pts.flatMap(q => ser.showErr === 'points' && q.pts.length ? q.pts : [q.y - (q.err || 0)]) : [0];
@@ -7523,7 +7523,7 @@ function growthValidReadings(list){
   const a = Array.isArray(list) ? list : (Array.isArray(prep.growth) ? prep.growth : []);
   return a.filter(r => r && r.elapsed != null && isFinite(+r.elapsed) && r.correctedOd != null && isFinite(+r.correctedOd));
 }
-function growthPalette(){ const p = PAL[opt.palette] || PAL.okabe; return p === PAL.okabe ? ['#0072B2', '#D55E00', '#009E73', '#CC79A7', '#E69F00', '#56B4E9', '#8C564B', '#1a1a1a'] : p; }
+function growthPalette(){ const p = PAL[opt.palette] || PAL.okabe; return p === PAL.okabe ? ['#0072B2', '#D55E00', '#009E73', '#CC79A7', '#E69F00', '#56B4E9', '#1a1a1a'] : p; }
 function buildGrowthCurveBody(o){
   const ox = o.ox || 0, oy = o.oy || 0, W = o.W || 360, H = o.H || 210, fs = o.fs || 10, aw = Math.max(0.6, o.aw || 0.85), tl = fs*0.42;
   const valid = growthValidReadings(o.readings);
