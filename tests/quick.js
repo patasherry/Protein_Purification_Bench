@@ -20,6 +20,7 @@ const MAP = [
   [/^(size exclusion|SEC panel)/, ['15_import_sec', '26_sec_calibration', '27_sec_mass_calculation', '28_sec_figure']],
   [/^figure: zoom inset/, ['43_zoom_inset', '87_readout']],
   [/^(figure:|figures$)/, ['42_figures', '19_assays', '50_export']],
+  [/^figure: shared bits$/, ['2244_assay_fig_layout']],
   [/^(peak integration|traces and runs)/, ['88_baseline_tail']],
   [/^(gels$|auto crop|gel densitometry|band tags)/, ['25_gels', '1664_gel_and_moreopts_subcategories', '73_render_speed', '89_lane_profiles']],
   [/^UI$/, ['97_run_actions']],

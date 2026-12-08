@@ -3926,7 +3926,10 @@ function buildAssaySVG(assay, ov){
   }
   const maxCatLen = !numX && pts.length ? Math.max(...pts.map(q => q.xLabel.length)) : 0;
   const rotCat = !numX && pts.length > 3 && maxCatLen > 5;
-  const catExtra = rotCat ? Math.min(fs*3.2, maxCatLen*fs*0.42) : 0;
+  /* a rotated label hangs (width + descent)·sin 45° below the axis; the title sits fs·1.18 + 4 lower than an unrotated label, so the
+     old guess (capped at 3.2·fs) is kept and only raised when a long, wide label needs more (#2244) */
+  const rotNeed = rotCat ? Math.max(...pts.map(q => { const l = q.xLabel.length > 12 ? q.xLabel.slice(0, 11) + '…' : q.xLabel; return (textW(l, fs*0.78) + fs*0.2)*Math.SQRT1_2; })) - fs*1.18 + 2 : 0;
+  const catExtra = rotCat ? Math.max(Math.min(fs*3.2, maxCatLen*fs*0.42), rotNeed) : 0;
   const mT = Math.max(fs*0.75, 5) + titleH, mB = tOut + 3 + fs + catExtra + 4 + fs*1.25;
   const T = mT, B = Math.max(T + 24, H - mB), plotH = Math.max(12, B - T);
   const legF = fs*0.72, errF = Math.max(5.2, fs*0.7);
@@ -4036,8 +4039,18 @@ function buildAssaySVG(assay, ov){
     if (fit) {
       const kLbl = fit.model === 'hill' ? 'K₀.₅' : 'Km';
       const kf = fs*0.76, lines = [`${kLbl} = ${sig2(fit.Km)} ${cUnit}`, fit.kcat != null ? `kcat = ${sig2(fit.kcat)} s⁻¹` : `Vmax = ${sig2(fit.Vmax*ser.fitScale)}`, fit.kcatKm != null ? `kcat/Km = ${fmtKcatKm(fit.kcatKm)} M⁻¹ s⁻¹` : '', fit.r2 != null ? `R² = ${fmt(fit.r2, 3)}` : ''].filter(Boolean);
-      const boxY0 = Math.max(T + kf + (errNote ? errF*1.3 : 0), B - fs*0.4 - (lines.length - 1)*kf*1.2);
-      lines.forEach((ln, li) => s.push(`<text x="${r2(R - fs*0.35)}" y="${r2(boxY0 + li*kf*1.2)}" text-anchor="end" font-size="${r2(kf)}" fill="#333333">${esc(ln)}</text>`));
+      const topY = T + kf + (errNote ? errF*1.3 : 0), botY = Math.max(topY, B - fs*0.4 - (lines.length - 1)*kf*1.2);
+      /* the first corner clear of the data, bottom right first as before: a substrate-inhibition curve falls into the bottom right (#2244).
+         A point (with its error bar) costs far more than a stretch of the fitted curve. */
+      const bw = Math.max(...lines.map(ln => textW(ln, kf))), pad = Math.max(1.8, fs*0.3) + 1.5;
+      const obs = pts.map(q => [px(q.x), py(q.y + (q.err || 0)), py(q.y - (q.err || 0))]), crv = [];
+      for (let j = 0; j <= 60; j++) { const xx = xlo + (xhi - xlo)*j/60; crv.push([px(xx), py(fit.predict(xx)*ser.fitScale)]); }
+      const cands = [[R - fs*0.35, botY, 'end'], [R - fs*0.35, topY, 'end'], [L + fs*0.35, topY, 'start'], [L + fs*0.35, botY, 'start']];
+      const cost = ([x, y, a]) => { const x0 = (a === 'end' ? x - bw : x) - pad, x1 = (a === 'end' ? x : x + bw) + pad, y0 = y - kf*0.8 - pad, y1 = y + (lines.length - 1)*kf*1.2 + kf*0.25 + pad;
+        return obs.filter(([ox, oa, ob]) => ox >= x0 && ox <= x1 && Math.min(oa, ob) <= y1 && Math.max(oa, ob) >= y0).length*100 + crv.filter(([cx, cy]) => cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1).length; };
+      let best = cands[0], bc = cost(best);
+      cands.slice(1).forEach(c => { const k = cost(c); if (k < bc) { best = c; bc = k; } });
+      lines.forEach((ln, li) => s.push(`<text x="${r2(best[0])}" y="${r2(best[1] + li*kf*1.2)}" text-anchor="${best[2]}" font-size="${r2(kf)}" fill="#333333">${esc(ln)}</text>`));
     }
     if (errNote) s.push(`<text class="assay-err-def" x="${r2(L + fs*0.35)}" y="${r2(T + errF*0.95)}" font-size="${r2(errF)}" fill="#555555">${esc(errNote)}</text>`);
   }

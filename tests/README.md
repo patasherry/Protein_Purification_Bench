@@ -70,6 +70,7 @@ After running tests, read the output of `node failures.js`, not the full logs.
 | `1661`–`1666_*_subcategories.js` | Panel Subcategories | Collapsible subcategory organization across construct/protein, upstream steps, run cards, SDS-PAGE/agarose gels, and workflow summary panels. |
 | `1673_home_folders.js` | Home Folders | Home screen folder organization, filtering, and project grouping. |
 | `2080_step_picker.js` | Step Picker | Choosing which upstream steps a project uses: skipping Construct, Transformation, Expression or Lysis leaves its panel and Methods text out without changing any number. |
+| `2244_assay_fig_layout.js` | Assay Figure Layout | The single-series fit text stays off the data points (a substrate-inhibition fit), and rotated step labels stay clear of the x-axis title, measured on the exported SVG (#2244). |
 
 ## Usability Scopes (`tests/ux/`)
 
