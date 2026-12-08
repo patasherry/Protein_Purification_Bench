@@ -70,6 +70,7 @@ After running tests, read the output of `node failures.js`, not the full logs.
 | `1661`–`1666_*_subcategories.js` | Panel Subcategories | Collapsible subcategory organization across construct/protein, upstream steps, run cards, SDS-PAGE/agarose gels, and workflow summary panels. |
 | `1673_home_folders.js` | Home Folders | Home screen folder organization, filtering, and project grouping. |
 | `2080_step_picker.js` | Step Picker | Choosing which upstream steps a project uses: skipping Construct, Transformation, Expression or Lysis leaves its panel and Methods text out without changing any number. |
+| `2236_assay_preamble.js` | Assay Preamble | Plate-reader metadata lines (Gen5, BMG) before an assay table's header are skipped, so the table imports the same rows as without them. |
 
 ## Usability Scopes (`tests/ux/`)
 
