@@ -71,6 +71,7 @@ After running tests, read the output of `node failures.js`, not the full logs.
 | `1673_home_folders.js` | Home Folders | Home screen folder organization, filtering, and project grouping. |
 | `2080_step_picker.js` | Step Picker | Choosing which upstream steps a project uses: skipping Construct, Transformation, Expression or Lysis leaves its panel and Methods text out without changing any number. |
 | `2235_assay_import_mode.js` | Assay Import Mode | A file whose header names another mode (a kinetics table into a steps assay) starts a new assay and leaves the active one unchanged; a same-mode file still appends. |
+| `2247_assay_rate_digits.js` | Assay Rate Digits | Small rates (0.001–0.05 ΔA/min) and their SDs keep three significant figures in the assay card's Rate and SD cells, on first draw and after a live edit, instead of reading 0.00. |
 
 ## Usability Scopes (`tests/ux/`)
 
