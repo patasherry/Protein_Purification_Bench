@@ -12525,10 +12525,11 @@ function parseAssayText(text, modeHint){
     if (metaCols.has(c)) continue;
     if (dataRows.some(r => parseAssayCell(r[c], dc) != null || /^(?:ovrflw|overflow|masked|[<>])/i.test(clean(String(r[c] ?? ''))))) repCols.push(c);
   }
-  const blanks = [], entries = [], kinMap = new Map();
+  const blanks = [], entries = [], kinMap = new Map(), skipped = [];
   dataRows.forEach((r, idx) => {
     const lab = String(r[cLabel] ?? '').trim();
     const vals = repCols.map(c => parseAssayCell(r[c], dc)).filter(v => v != null);
+    repCols.forEach(c => { const v = clean(String(r[c] ?? '')); if (v && parseAssayCell(v, dc) == null) skipped.push(v); }); /* OVRFLW, >3.5, n.d.: counted for the import summary (#2251) */
     if (/^(?:blank|blk|buffer\s*blank|no\s*enz(?:yme)?)$/i.test(lab)) {
       vals.forEach(v => blanks.push({val: v, note: lab}));
       return;
@@ -12568,7 +12569,7 @@ function parseAssayText(text, modeHint){
       protSource: (cProtC >= 0 || cProtM >= 0) ? 'bradford' : 'auto'
     });
   });
-  return {mode, blanks, entries};
+  return {mode, blanks, entries, skipped};
 }
 const assayProtoOpen = new Set(), assayBlankOpen = new Set();
 let activeAssayId = '';
@@ -12745,6 +12746,9 @@ function applyImportedAssayText(text, fileName){
   activeAssayId = target.id;
   render();
   if (PROJ) queueSave();
+  /* say what came in and what was left out, so an OVRFLW or masked well is not lost without notice (#2251) */
+  const sk = parsed.skipped || [], pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, kinds = [...new Set(sk)];
+  toast(`Imported ${pl(parsed.entries.length, 'row')}${parsed.blanks.length ? `, ${pl(parsed.blanks.length, 'blank')}` : ''}` + (sk.length ? `; skipped ${pl(sk.length, 'cell')} (${kinds.slice(0, 4).join(', ')}${kinds.length > 4 ? ', …' : ''})` : ''));
 }
 $('#assayOpenBtn').addEventListener('click', () => { const a = createNewAssay(); const el = $(`#assayPanel [data-assay-id="${a.id}"] input`); if (el) el.focus(); });
 /* the Final sample step offers activity assays too, so a purified enzyme with plate-reader rates needs no chromatogram first (#2048) */
