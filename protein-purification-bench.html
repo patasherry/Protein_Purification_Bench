@@ -12090,7 +12090,8 @@ function fitKineticsLM(assayOrPoints, fitOpts){
       }
       if (conv) break;
       if (!accepted) {
-        if (lam >= 1e11) { conv = true; break; }
+        if (Math.max(...JtWr.map(Math.abs)) < 1e-12) { conv = true; break; }
+        if (lam >= 1e11) break;
       }
     }
     return {th, ssr, conv};
@@ -12187,8 +12188,16 @@ function fitKineticsLM(assayOrPoints, fitOpts){
       seKcatKm = kcatKm * Math.sqrt(Math.max(0, relVar));
     }
   }
+  const nonPos = !obs.some(o => o.y > 0);
+  const onBound = th.some(x => x <= 1.05e-15 || x >= 0.95e15) || (model === 'hill' && (th[2] <= 0.0505 || th[2] >= 19.95));
+  if (nonPos) warnings.push('All observed rates are non-positive');
+  if (onBound) warnings.push('A fitted parameter sits on its boundary constraint');
+  if (!best.conv) warnings.push('Nonlinear fit did not converge');
+  if (r2 != null && r2 < 0) warnings.push('Fit is worse than a horizontal line (R² < 0)');
+  const fitOk = !(nonPos || onBound);
   return {
-    ok: true, model, weight: weightMode, weightFallback,
+    ok: fitOk, model, weight: weightMode, weightFallback,
+    error: !fitOk ? warnings[0] : undefined,
     n: obs.length, p: pCount, df,
     vUnit, sUnit,
     params, se,
