@@ -12228,9 +12228,10 @@ function syncUid(){
   ndUid = uid;
   return uid;
 }
+const normAssayMinus = str => str.replace(/[\u2212\u2012\u2013]\s*(?=\d|\.\d)/g, '-').replace(/([\d.,][eE])[\u2212\u2012\u2013](?=\d)/g, '$1-');
 function assayNum(v){
   if (typeof v === 'number') return isFinite(v) ? v : null;
-  const s = clean(String(v ?? '')); if (!s || /^[<>]|^(?:ovrflw|overflow|masked|nan|nd|n\.d\.|---)$/i.test(s)) return null;
+  const s = normAssayMinus(clean(String(v ?? ''))); if (!s || /^[<>]|^(?:ovrflw|overflow|masked|nan|nd|n\.d\.|---)$/i.test(s) || /[*#]$/.test(s)) return null;
   const r = parseMeas(s); return r && !r.sat && isFinite(r.v) ? r.v : null;
 }
 function assayBlankStats(assay){
@@ -12623,52 +12624,66 @@ function assayFracMatch(run, e){
   return {matched: true, x: sg ? (sg.a + sg.b)/2 : run.fracs[idx].x, idx};
 }
 function parseAssayCell(v, dc){
-  const s = clean(String(v ?? '')); if (!s || /^[<>]|^(?:ovrflw|overflow|masked|nan|nd|n\.d\.|---)$/i.test(s)) return null;
+  const s = normAssayMinus(clean(String(v ?? ''))); if (!s || /^[<>]|^(?:ovrflw|overflow|masked|nan|nd|n\.d\.|---)$/i.test(s) || /[*#]$/.test(s)) return null;
   let norm = s;
-  if (dc) norm = norm.replace(/^[-+]?\d+,\d+(?:[eE][-+]?\d+)?$/, m => m.replace(',', '.'));
-  else if (/^[-+]?\d+,\d+$/.test(norm) && !/^[1-9]\d{0,2},\d{3}$/.test(norm)) norm = norm.replace(',', '.');
-  if (/[*#]$/.test(norm)) return null;
-  return measurementNumber(norm);
+  if (dc) {
+    if (/^[-+]?\d{1,3}(?:\.\d{3})+,\d+(?:[eE][-+]?\d+)?$/.test(norm)) norm = norm.replace(/\./g, '').replace(',', '.');
+    else norm = norm.replace(/^[-+]?\d+,\d+(?:[eE][-+]?\d+)?$/, m => m.replace(',', '.'));
+  } else if (dc === undefined && /^[-+]?\d+,\d+(?:[eE][-+]?\d+)?$/.test(norm) && !/^[1-9]\d{0,2},\d{3}$/.test(norm)) norm = norm.replace(',', '.');
+  else if (/^[-+]?[1-9]\d{0,2}(?:,\d{3})+(?:\.\d+)?(?:[eE][-+]?\d+)?$/.test(norm)) norm = norm.replace(/,/g, '');
+  const r = parseMeas(norm); return r && !r.sat && isFinite(r.v) ? r.v : null;
 }
 function parseRawValsInput(str){
-  return String(str ?? '').split(/[,;\t]+|\s{2,}/).map(t => clean(t)).filter(Boolean).map(t => {
-    const n = parseAssayCell(t, false);
+  const raw = normAssayMinus(String(str ?? '')).trim(); if (!raw) return [];
+  const dc = !/\d\.\d/.test(raw) && /[;\s]/.test(raw) && /(?:^|[;\s])[-+]?\d+,\d+(?=$|[;\s])/.test(raw);
+  return raw.split(dc ? /[;\s]+/ : /[,;\s]+/).map(t => clean(t)).filter(Boolean).map(t => {
+    const n = parseAssayCell(t, dc);
     return n != null ? n : t;
   });
 }
-/* CSV/TSV/plate-reader assay import reusing splitFields, parseText() and measurementNumber(), preserving 0 and scrubbing OVRFLW/Masked/>3.5 */
+/* CSV/TSV/plate-reader assay import reusing splitFields, parseAssayCell() and file-wide decimal-comma detection, preserving 0 and scrubbing OVRFLW/Masked/>3.5 */
 function parseAssayText(text, modeHint){
   const raw = String(text ?? '').replace(/^\uFEFF/, '');
   let lines = raw.split(/\r\n|\n|\r/).map(l => l.trim()).filter(l => l && !l.startsWith('#') && !l.startsWith('//'));
   if (!lines.length) return {mode: modeHint || 'steps', blanks: [], entries: []};
   const delimOf = l => (l.match(/\t/g) || []).length >= 1 ? '\t' : (l.match(/;/g) || []).length > (l.match(/,/g) || []).length ? ';' : (l.includes(',') ? ',' : 'ws');
+  const isDecComma = (rs, dl) => {
+    const cs = rs.flat().map(c => normAssayMinus(clean(String(c ?? ''))).replace(/\s/g, '')).filter(Boolean);
+    if (dl === ';') return !cs.some(x => /^[-+]?\d*\.\d+(?:[eE][-+]?\d+)?$/.test(x));
+    if (cs.some(x => /^[-+]?\d*\.\d+(?:[eE][-+]?\d+)?$/.test(x) || /^[-+]?\d{1,3}(?:,\d{3})+\.\d+$/.test(x) || /^[-+]?\d{1,3}(?:,\d{3}){2,}$/.test(x))) return false;
+    return cs.some(x => { const m = x.match(/^[-+]?(\d+),(\d+)(?:[eE][-+]?\d+)?$/); return !!m && (m[2].length !== 3 || /^0+$/.test(m[1])); });
+  };
   /* plate-reader preamble (Gen5, BMG, SoftMax: software, path, plate, date lines): skip leading lines until the delimiter and column count settle
      on an all-text header row followed by rows of the same shape (#2236) */
   const shape = l => { const dd = delimOf(l); return dd + splitFields(l, dd).length; };
   for (let i = 1; i < Math.min(lines.length - 1, 40); i++) {
-    const sh = shape(lines[i]), dd = delimOf(lines[i]), hf = splitFields(lines[i], dd).map(clean), blk = lines.slice(i, i + 4);
+    const sh = shape(lines[i]), dd = delimOf(lines[i]), hf = splitFields(lines[i], dd).map(clean), blk = lines.slice(i, i + 4), bdc = isDecComma(blk.map(l => splitFields(l, dd)), dd);
     if (shape(lines[i - 1]) === sh || hf.length < 2 || !blk.every(l => shape(l) === sh)) continue;
     /* every skipped line is shorter than the header, so a mid-table text row ("IMAC,n.d.,n.d.") never drops the real header above it */
-    if (hf.every(c => !c || (/[A-Za-z]/.test(c) && parseAssayCell(c, dd === ';') == null)) && lines.slice(0, i).every(l => splitFields(l, dd).length < hf.length)) lines = lines.slice(i);
+    if (hf.every(c => !c || (/[A-Za-z]/.test(c) && parseAssayCell(c, bdc) == null)) && lines.slice(0, i).every(l => splitFields(l, dd).length < hf.length)) lines = lines.slice(i);
     break;
   }
   const l0 = lines[0], d = delimOf(l0);
-  const dc = d === ';';
-  const rows = lines.map(l => splitFields(l, d).map(clean));
-  const head = rows[0], hasHeader = head.some(h => /[A-Za-z]/.test(h) && parseAssayCell(h, dc) == null && !/^(?:ovrflw|overflow|masked)$/i.test(h));
+  const rows = lines.map(l => splitFields(l, d).map(clean)), dc = isDecComma(rows, d);
+  const head = rows[0], hasHeader = head.some(h => /[A-Za-z]/.test(h) && parseAssayCell(h, dc) == null && !/^(?:[<>]|ovrflw|overflow|masked|nan|nd|n\.d\.|---)/i.test(h) && !/[*#]$/.test(h));
   if (!hasHeader) {
-    const pt = parseText(raw);
-    if (pt && Array.isArray(pt.rows) && pt.rows.length) {
-      const m = modeHint || 'kinetics';
-      const entries = pt.rows.map((r, idx) => {
-        const vals = r.slice(1).map(v => v != null && isFinite(v) ? v : null).filter(v => v != null);
-        if (m === 'kinetics') return {conc: r[0], rawVals: vals, rawUnit: 'dA/min'};
-        if (m === 'fractions') return {fracLabel: String(r[0] ?? `F${idx + 1}`), rawVals: vals};
-        if (m === 'profile') return {group: 'pH', xLabel: String(r[0] ?? ''), xNum: r[0], rawVals: vals};
-        return {stepRef: '', name: `Step ${idx + 1}`, rawVals: vals.length ? vals : (r[0] != null ? [r[0]] : []), rawUnit: 'dA/min'};
-      });
-      return {mode: m, blanks: [], entries};
-    }
+    if (rows.length < 2) throw new Error('No numeric columns found');
+    const m = modeHint || 'kinetics', skipped = [], entries = [];
+    rows.forEach((r, idx) => {
+      const c0 = parseAssayCell(r[0], dc), vals = [];
+      for (let c = 1; c < r.length; c++) {
+        const rawC = clean(String(r[c] ?? '')), v = parseAssayCell(rawC, dc);
+        if (v != null) vals.push(v);
+        else if (rawC) skipped.push(rawC);
+      }
+      if (m === 'kinetics') { if (c0 != null) entries.push({conc: c0, rawVals: vals, rawUnit: 'dA/min'}); return; }
+      if (m === 'fractions') { const lab = String(r[0] ?? '').trim(); if (lab || vals.length) entries.push({fracLabel: lab || `F${idx + 1}`, rawVals: vals}); return; }
+      if (m === 'profile') { const lab = String(r[0] ?? '').trim(); if (lab || vals.length) entries.push({group: 'pH', xLabel: lab, xNum: c0, rawVals: vals}); return; }
+      if (r.length === 1) { if (c0 != null) entries.push({stepRef: '', name: `Step ${idx + 1}`, rawVals: [c0], rawUnit: 'dA/min'}); else if (clean(r[0])) skipped.push(clean(r[0])); return; }
+      if (vals.length || c0 != null) entries.push({stepRef: '', name: `Step ${idx + 1}`, rawVals: vals.length ? vals : [c0], rawUnit: 'dA/min'});
+    });
+    if (!entries.some(e => e.rawVals && e.rawVals.length)) throw new Error('No numeric columns found');
+    return {mode: m, blanks: [], entries, skipped};
   }
   const hn = head.map(h => h.toLowerCase().replace(/\s+/g, ' ')), dataRows = hasHeader ? rows.slice(1) : rows;
   const col = re => hn.findIndex(h => re.test(h));
