@@ -12600,6 +12600,18 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
     seVmax: se[0], seKm: se[1], seHillN: modelName === 'hill' ? se[2] : null, seKi: modelName === 'subInhib' ? se[2] : null,
     kcat, seKcat, kcatKm, seKcatKm, n, p: pDim, rss, wrss: ssrW, r2, rmse, aic, aicc, warn: [warn, designWarn].filter(Boolean).join(' '), sUnit: sUnit || 'mM', vUnit: vUnit || null, predict: x => evalF(bestP, x)};
 }
+const _fitAssayKinetics = fitAssayKinetics, assayFitCache = new WeakMap();
+fitAssayKinetics = function(assayOrPoints, fitOpts){
+  if (!assayOrPoints || typeof assayOrPoints !== 'object' || Array.isArray(assayOrPoints)) return _fitAssayKinetics(assayOrPoints, fitOpts);
+  const a = assayOrPoints, protKda = assayResolveProtein(a).kda;
+  const sig = JSON.stringify([fitOpts || null, a.fit || null, a.protocol || null, a.blanks || null, a.kinetics || null, a.dilutions || null, a.entries || null, protKda]);
+  let m = assayFitCache.get(a);
+  if (m && m.has(sig)) { const hit = m.get(sig); if (hit.why) assayFitWhy.set(a, hit.why); else assayFitWhy.delete(a); return hit.res; }
+  const res = _fitAssayKinetics(a, fitOpts), why = assayFitWhy.get(a) || '';
+  if (!m) { m = new Map(); assayFitCache.set(a, m); } else if (m.size >= 12) m.delete(m.keys().next().value);
+  m.set(sig, {res, why});
+  return res;
+};
 /* two or more named series (wild type and a mutant, or orthologs) are separate enzymes: one fit each, as the figure draws them. null for a single series */
 function assaySeriesFits(a){
   const names = [...new Set((a.entries || []).filter(e => e && !e.excluded).map(e => String(e.series || '').trim()).filter(Boolean))]; if (names.length < 2) return null;
@@ -12608,7 +12620,7 @@ function assaySeriesFits(a){
 function assayCalc(a){
   if (!a || typeof a !== 'object') return null;
   const mode = a.mode || 'steps';
-  if (mode === 'kinetics') return {mode, fits: assaySeriesFits(a), fit: fitAssayKinetics(a), entries: (a.entries || []).map(e => ({entry: e, rate: assayRate(e, a)}))};
+  if (mode === 'kinetics') { const fits = assaySeriesFits(a); return {mode, fits, fit: fits ? null : fitAssayKinetics(a), entries: (a.entries || []).map(e => ({entry: e, rate: assayRate(e, a)}))}; }
   if (mode === 'fractions' || mode === 'profile') return {mode, entries: (a.entries || []).map(e => ({entry: e, rate: assayRate(e, a)}))};
   return {mode: 'steps', steps: assayStepSummary(a), rate: (!a.entries || !a.entries.length) && Array.isArray(a.replicates) && a.replicates.length ? assayRate(a, a) : null};
 }
@@ -12765,8 +12777,8 @@ function fitSummaryHtml(f, a, fits){
     (f.aicc != null ? ` <span class="af-aicc">AICc ${fmt(f.aicc, 2)}</span>` : '') +
     (f.warn ? ` <span class="af-warn warnc">${esc(f.warn)}</span>` : '') + `</div>`;
 }
-function updateAssayLive(card, a){
-  syncAssayDerived();
+function updateAssayLive(card, a, skipDerived){
+  if (!skipDerived) syncAssayDerived();
   if (!card || !a) return;
   const c = assayCalc(a); if (!c) return;
   if (c.mode === 'kinetics') {
@@ -12948,29 +12960,33 @@ $('#assayCalcList').addEventListener('toggle', e => {
   if (e.target.classList.contains('assay-blanks')) { if (e.target.open) assayBlankOpen.add(id); else assayBlankOpen.delete(id); }
 }, true);
 $('#assayCalcList').addEventListener('focusin', e => { const card = e.target.closest('.assay-card'); if (card) activeAssayId = card.dataset.assayId; });
+let assayRefreshTm = 0;
+function flushAssayRefresh(){ if (!assayRefreshTm) return; clearTimeout(assayRefreshTm); assayRefreshTm = 0; syncAssayDerived(); refreshPaperFig(); }
+function scheduleAssayRefresh(){ if (assayRefreshTm) clearTimeout(assayRefreshTm); assayRefreshTm = setTimeout(() => { assayRefreshTm = 0; syncAssayDerived(); refreshPaperFig(); }, 120); }
+$('#assayCalcList').addEventListener('focusout', flushAssayRefresh);
 $('#assayCalcList').addEventListener('input', e => {
   const t = e.target; if (t.tagName === 'SELECT' || t.type === 'checkbox') return;
   const card = t.closest('.assay-card'); if (!card) return;
   const a = assays.find(x => x.id === card.dataset.assayId); if (!a) return;
   activeAssayId = a.id;
-  if (t.dataset.ak === 'name') { a.name = t.value; refreshPaperFig(); if (PROJ) queueSave(); return; }
-  if (t.dataset.ad === 'color') { a.display = Object.assign({}, ASSAY_DISPLAY_DEF, a.display || {}, {color: t.value}); refreshPaperFig(); if (PROJ) queueSave(); return; }
+  if (t.dataset.ak === 'name') { a.name = t.value; scheduleAssayRefresh(); if (PROJ) queueSave(); return; }
+  if (t.dataset.ad === 'color') { a.display = Object.assign({}, ASSAY_DISPLAY_DEF, a.display || {}, {color: t.value}); scheduleAssayRefresh(); if (PROJ) queueSave(); return; }
   if (t.dataset.ap) {
     const k = t.dataset.ap;
     a.protocol[k] = t.type === 'number' ? (t.value === '' ? null : +t.value) : t.value;
-    updateAssayLive(card, a); refreshPaperFig(); if (PROJ) queueSave(); return;
+    updateAssayLive(card, a, true); scheduleAssayRefresh(); if (PROJ) queueSave(); return;
   }
   if (t.dataset.af) {
     const k = t.dataset.af;
     a.fit[k] = t.type === 'number' ? (t.value === '' ? null : +t.value) : t.value;
-    updateAssayLive(card, a); refreshPaperFig(); if (PROJ) queueSave(); return;
+    updateAssayLive(card, a, true); scheduleAssayRefresh(); if (PROJ) queueSave(); return;
   }
   if (t.dataset.bk) {
     const row = t.closest('[data-blank-idx]'), bi = row ? +row.dataset.blankIdx : -1; if (bi < 0) return;
     if (!a.blanks[bi] || typeof a.blanks[bi] !== 'object') a.blanks[bi] = {val: a.blanks[bi] ?? null, note: ''};
     if (t.dataset.bk === 'val') a.blanks[bi].val = t.value === '' ? null : +t.value;
     else a.blanks[bi].note = t.value;
-    updateAssayLive(card, a); refreshPaperFig(); if (PROJ) queueSave(); return;
+    updateAssayLive(card, a, true); scheduleAssayRefresh(); if (PROJ) queueSave(); return;
   }
   if (t.dataset.ek) {
     const row = t.closest('[data-entry-idx]'), ei = row ? +row.dataset.entryIdx : -1; if (ei < 0) return;
@@ -12980,7 +12996,7 @@ $('#assayCalcList').addEventListener('input', e => {
     if (k === 'rawVals') ent.rawVals = parseRawValsInput(t.value);
     else if (t.type === 'number') ent[k] = t.value === '' ? null : +t.value;
     else { ent[k] = t.value; if (k === 'xLabel') ent.xNum = parseAssayCell(t.value, false); }
-    updateAssayLive(card, a); refreshPaperFig(); if (PROJ) queueSave();
+    updateAssayLive(card, a, true); scheduleAssayRefresh(); if (PROJ) queueSave();
   }
 });
 $('#assayCalcList').addEventListener('change', e => {
