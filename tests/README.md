@@ -71,6 +71,7 @@ After running tests, read the output of `node failures.js`, not the full logs.
 | `1673_home_folders.js` | Home Folders | Home screen folder organization, filtering, and project grouping. |
 | `2080_step_picker.js` | Step Picker | Choosing which upstream steps a project uses: skipping Construct, Transformation, Expression or Lysis leaves its panel and Methods text out without changing any number. |
 | `2234_assay_import_errors.js` | Assay Import Errors | A short or header-less assay paste shows a toast explaining the problem instead of throwing, and keeps the pasted text. |
+| `2235_assay_import_mode.js` | Assay Import Mode | A file whose header names another mode (a kinetics table into a steps assay) starts a new assay and leaves the active one unchanged; a same-mode file still appends. |
 | `2236_assay_preamble.js` | Assay Preamble | Plate-reader metadata lines (Gen5, BMG) before an assay table's header are skipped, so the table imports the same rows as without them. |
 | `2237_assay_fit_design.js` | Assay Fit Design | The kinetics card warns when the [S] design leaves a fit poorly determined (Km above max [S], lowest [S] above Km, relative SE over 50%, fewer than 5 distinct [S], Ki over 10× max [S]), and stays quiet for a well-designed set. |
 | `2243_assay_vmax_unit.js` | Assay Vmax Unit | The assay figure's fit-parameter text and multi-series legend give Vmax with the y-axis rate unit (#2243). |
