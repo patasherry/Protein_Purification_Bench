@@ -940,6 +940,106 @@ async function intClearUndoTest() {
   }
 }
 
+async function secShoulderTrapNonNegative() {
+  const {RES} = require('../lib/harness');
+  const csvPath = path.join(RES, 'Superdex_200_shoulder_2014.csv');
+  const lines = ['Chrom.1,,Chrom.1,', 'UV 1_280,,Gradient Concentration,', 'ml,mAU,ml,%B'];
+  for (let i = 0; i <= 1200; i++) {
+    const x = +(i * 0.02).toFixed(4);
+    const uv = 500 * Math.exp(-0.5 * ((x - 12.0) / 1.0) ** 2) + 75 * Math.exp(-0.5 * ((x - 13.2) / 0.4) ** 2);
+    lines.push(`${x},${uv.toFixed(6)},${x},0`);
+  }
+  fs.writeFileSync(csvPath, lines.join('\r\n') + '\r\n');
+
+  const signedNum = s => {
+    const t = String(s == null ? '' : s).replace(/,/g, '').replace(/\u2212/g, '-').trim();
+    const m = t.match(/-?\d+(?:\.\d+)?/);
+    return m ? +m[0] : NaN;
+  };
+  const showAllCols = async p => {
+    await p.evaluate(() => {
+      const tb = document.getElementById('intTable'), b = document.getElementById('intMore');
+      if (tb && !tb.classList.contains('all') && b && !b.hidden) b.click();
+    });
+    await p.waitForTimeout(150);
+  };
+  const inspectRows = (tbl) => {
+    const head = tbl[0] || [];
+    const idx = re => head.findIndex(c => re.test(c));
+    const iStart = idx(/^Start\b/), iEnd = idx(/^End\b/), iVe = idx(/^(Ve|Center|Apex|Elution time)\b/), iH = idx(/^Height\b/), iArea = idx(/^Area\b/), iPct = idx(/^% of regions/), iMg = idx(/^Protein \(mg\)/);
+    return tbl.slice(1).filter(r => /^P\d+$/.test(r[0] || '')).map(r => ({
+      name: r[0],
+      start: signedNum(r[iStart]),
+      end: signedNum(r[iEnd]),
+      ve: signedNum(r[iVe]),
+      heightStr: iH >= 0 ? String(r[iH] || '').trim() : '',
+      height: iH >= 0 ? signedNum(r[iH]) : NaN,
+      area: signedNum(r[iArea]),
+      pctStr: iPct >= 0 ? String(r[iPct] || '').trim() : '',
+      pct: iPct >= 0 ? signedNum(r[iPct]) : NaN,
+      mgStr: iMg >= 0 ? String(r[iMg] || '').trim() : ''
+    }));
+  };
+
+  const {p, errs, close} = await open(), h = H(p);
+  try {
+    await h.newProject('SEC shoulder 2014');
+    await setOpt(p, 'o-eps', '1.0');
+    await h.addRun(csvPath);
+    await p.waitForTimeout(300);
+
+    // Check A: trap + Detect peaks
+    await setOpt(p, 'o-intMethod', 'trap');
+    await detect(p);
+    await showAllCols(p);
+    const rowsA = inspectRows(await h.peakTable());
+    const okA = rowsA.length >= 1 && rowsA.every(r =>
+      Number.isFinite(r.area) && r.area >= 0 &&
+      Number.isFinite(r.pct) && r.pct >= 0 &&
+      r.ve > r.start && r.ve < r.end &&
+      !/[-\u2212]/.test(r.mgStr) &&
+      !/^0\.0{4,}/.test(r.heightStr)
+    );
+    T.check('sec_shoulder/trap_auto_positive_and_ve_inside', okA, JSON.stringify(rowsA));
+
+    // Check B: gauss -> Detect peaks -> switch back to trap
+    await setOpt(p, 'o-intMethod', 'gauss');
+    await detect(p);
+    await setOpt(p, 'o-intMethod', 'trap');
+    await p.waitForTimeout(350);
+    await showAllCols(p);
+    const rowsB = inspectRows(await h.peakTable());
+    const okB = rowsB.length >= 1 && rowsB.every(r =>
+      Number.isFinite(r.area) && r.area >= 0 &&
+      Number.isFinite(r.pct) && r.pct >= 0 &&
+      r.ve > r.start && r.ve < r.end &&
+      !/[-\u2212]/.test(r.mgStr) &&
+      !/^0\.0{4,}/.test(r.heightStr)
+    );
+    T.check('sec_shoulder/gauss_to_trap_switch_no_negative_rows', okB, JSON.stringify(rowsB));
+
+    // Check C: manual concave flank [13.00, 14.86] gives h ~ 2.13e-14 on main; must clamp to 0 ('0.0') and omit negative % and mg
+    await p.evaluate(() => {
+      const ia = document.getElementById('ia0');
+      if (ia) { ia.value = '13.00'; ia.dispatchEvent(new Event('change', {bubbles: true})); }
+    });
+    await p.waitForTimeout(150);
+    await p.evaluate(() => {
+      const ib = document.getElementById('ib0');
+      if (ib) { ib.value = '14.86'; ib.dispatchEvent(new Event('change', {bubbles: true})); }
+    });
+    await p.waitForTimeout(250);
+    await showAllCols(p);
+    const rowsC = inspectRows(await h.peakTable());
+    const r0 = rowsC[0] || {};
+    const okC = rowsC.length === 1 && r0.heightStr === '0.0' && r0.height === 0 && r0.pctStr === '' && !/[-\u2212]/.test(r0.mgStr || '');
+    T.check('sec_shoulder/flank_dust_height_zero_and_no_neg_pct_mg', okC, JSON.stringify(rowsC));
+  } finally {
+    T.check('sec_shoulder/no_page_errors', !errs.length, errs.join(' | '));
+    await close();
+  }
+}
+
 (async () => {
   await T.t('overlap', overlap);
   await T.t('axis_tick_collision', axisTickCollision);
@@ -956,5 +1056,6 @@ async function intClearUndoTest() {
   await T.t('suitability_and_dual_uv_and_sec_axis', suitabilityAndDualUvAndSecAxis);
   await T.t('int_clear_undo', intClearUndoTest);
   await T.t('overlay_area_display_independent', overlayAreaDisplayIndependent);
+  await T.t('sec_shoulder_trap_non_negative', secShoulderTrapNonNegative);
   T.done();
 })();
