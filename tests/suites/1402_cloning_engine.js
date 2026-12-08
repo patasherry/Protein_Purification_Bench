@@ -455,6 +455,27 @@ const {open, H, suite, fs, path, DATA} = require('../lib/harness');
     } finally { await close(); }
   });
 
+  // #2003: Q5 standard cycler chip matches NEB guidance (lower primer Tm 65 °C + 3 °C = 68 °C)
+  await T.t('q5-cycler-annealing-68', async () => {
+    const {p, errs, close} = await open(), h = H(p);
+    try {
+      p.setDefaultTimeout(15000);
+      await h.newProject('Q5 Ta 68 check', 'cloning');
+      await cl(p).locator('[data-cl=tpl][data-v=ath]').click(); await h.wait(400);
+      await go(h, 'Forward and reverse primer design');
+      await p.locator('#ssQuick .qchip', {hasText: 'Tm 65 °C each (Q5)'}).click(); await h.wait(200);
+      const fTm = await field(p, 'Forward melting temperature').inputValue();
+      await go(h, 'Thermocycler program');
+      const cycChip = p.locator('#ssQuick .qchip:not(.mine)').first();
+      const cycName = (await cycChip.innerText()).trim();
+      await cycChip.click(); await h.wait(200);
+      const anneal = await field(p, 'Annealing temperature').inputValue();
+      const cycles = await field(p, 'Cycle count').inputValue();
+      T.check('q5-cycler/annealing-68-with-65-primers', fTm === '65' && anneal === '68' && cycName.includes('68 °C') && cycles === '30', `fTm=${fTm}, anneal=${anneal}, cycles=${cycles}, chip=${cycName}`);
+      T.check('q5-cycler/no page errors', errs.length === 0, errs.join(' | '));
+    } finally { await close(); }
+  });
+
   /* #1433/#1434: Include Cloning switch keyboard/settings, confirmation modal, migration, archival progress & restore (deduplicated against entry above) */
   await T.t('include-cloning-lifecycle', async () => {
     const {p, errs, close} = await open(), h = H(p);
