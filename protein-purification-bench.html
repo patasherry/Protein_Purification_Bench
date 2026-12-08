@@ -12730,8 +12730,10 @@ function createNewAssay(opts){
 }
 function applyImportedAssayText(text, fileName){
   let target = assays.find(x => x.id === activeAssayId) || assays[assays.length - 1];
-  const parsed = parseAssayText(text, target && (target.entries.length || target._modeTouched) ? target.mode : '');
-  if (!parsed.entries.length && !parsed.blanks.length) { toast('No assay rows found'); return; }
+  /* a short or header-less paste can make parseText() throw ('No numeric columns found'): say so instead of dying silently (#2234) */
+  let parsed; try { parsed = parseAssayText(text, target && (target.entries.length || target._modeTouched) ? target.mode : ''); }
+  catch (err) { toast(`Could not read the assay data: ${err && err.message || err}. Paste a header row and at least two rows of numbers.`); return false; }
+  if (!parsed.entries.length && !parsed.blanks.length) { toast('No assay rows found'); return false; }
   if (!target) {
     target = makeAssay({name: fileName ? fileName.replace(/\.[^.]+$/, '') : `Assay ${assays.length + 1}`, mode: parsed.mode, runId: parsed.mode === 'fractions' && curRun() ? curRun().id : ''});
     assays.push(target);
@@ -12753,7 +12755,7 @@ $('#assayAdd').addEventListener('click', () => { const a = createNewAssay(); con
 $('#assayImportBtn').addEventListener('click', () => $('#assayFile').click());
 $('#assayFile').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (f) applyImportedAssayText(decode(await f.arrayBuffer()), f.name); });
 $('#assayPasteToggle').addEventListener('click', () => { const b = $('#assayPasteBox'); b.hidden = !b.hidden; if (!b.hidden) $('#assayPaste').focus(); });
-$('#assayPasteGo').addEventListener('click', () => { const ta = $('#assayPaste'); if (!ta.value.trim()) return; applyImportedAssayText(ta.value, ''); ta.value = ''; $('#assayPasteBox').hidden = true; });
+$('#assayPasteGo').addEventListener('click', () => { const ta = $('#assayPaste'); if (!ta.value.trim()) return; if (applyImportedAssayText(ta.value, '') === false) return; ta.value = ''; $('#assayPasteBox').hidden = true; });
 $('#assayCalcList').addEventListener('toggle', e => {
   const card = e.target.closest('.assay-card'); if (!card) return; const id = card.dataset.assayId;
   if (e.target.classList.contains('assay-proto')) { if (e.target.open) assayProtoOpen.add(id); else assayProtoOpen.delete(id); }
