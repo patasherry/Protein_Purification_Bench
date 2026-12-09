@@ -508,7 +508,7 @@ def check_paths(files):
             if p is None:
                 continue
             if '..' in p.split('/') or p.startswith('/') or not ALLOWED.match(p):
-                raise Bad('reply', f'the diff touches "{p}", which is outside the app, tests/, docs/ and README.md')
+                raise Bad('reply', f'the diff touches "{p}", which is outside the files the gate accepts (.github/rules.json)')
 
 
 def same_sha(a, b):

@@ -1537,7 +1537,7 @@ def gate(s):
             if s.setdefault('passed', {}).get(str(n)) != sha and not already_passed:  # announce once per commit
                 s['passed'][str(n)] = sha
                 label(n, add=['ready-for-lead'] + (['needs-owner'] if needs else []))
-                post(n, '**Passed the automatic review:** only the app and tests change, no regressions, at least one check fails on main and passes here, no existing check removed, and no test reaches into the app.' + (' Waiting for Patrick\'s OK on the issue before merging.' if needs else (' It may change a reported number, so the lead reviews the science before merging.' if numeric else ' It comes from a board idea or an approved request, so the lead reviews it before merging. It does not change how any number is worked out.') if science else ' It will be merged on a later pass.') + SIGN.format(rv.MODEL))
+                post(n, '**Passed the automatic review:** only files the gate accepts change, no regressions, at least one check fails on main and passes here, no existing check removed, and no test reaches into the app.' + (' Waiting for Patrick\'s OK on the issue before merging.' if needs else (' It may change a reported number, so the lead reviews the science before merging.' if numeric else ' It comes from a board idea or an approved request, so the lead reviews it before merging. It does not change how any number is worked out.') if science else ' It will be merged on a later pass.') + SIGN.format(rv.MODEL))
             if not science and AUTO_MERGE:
                 continue  # not marked done: it is merged on a later pass, one at a time
             log(f'PR #{n} passed the gate')
@@ -4405,7 +4405,7 @@ def self_update(s):
     if before != after:
         changed = git('diff', '--name-only', before, after).stdout.split()
         log(f'self-update: pulled {after[:7]} ({len(changed)} files)')
-        if any(f.startswith(('tools/local-manager/', 'tools/local-reviewer/')) for f in changed):
+        if any(f.startswith(('tools/local-manager/', 'tools/local-reviewer/', '.github/rules.json')) for f in changed):  # rules.json: RULES is read once at start (#1839)
             save(s)
             log('self-update: my code changed, restarting')
             sys.exit(0)

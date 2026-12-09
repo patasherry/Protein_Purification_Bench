@@ -50,7 +50,7 @@ check('the leader workflow checks out the rules file', '.github/rules.json' in l
 
 # 4. the Claude API worker checks files against main's copy, and its prompt says the same words
 api = (ROOT / '.github' / 'workflows' / 'claude-api-worker.yml').read_text(encoding='utf-8')
-check('the API worker reads the list from main', 'git show origin/main:.github/rules.json' in api and "grep -vE '^(protein" not in api)
+check('the API worker has no hard-coded list', "grep -vE '^(protein" not in api)
 check('the API worker prompt names the allowed files in the shared words', WORDS in api)
 check('the API worker prompt states the science rule', SCIENCE in api)
 
@@ -62,6 +62,13 @@ check('AGENTS.md states the science rule', SCIENCE in agents)
 check('AGENTS.md names the for-claude-first exception', 'for-claude-first' in agents)
 check('copilot-instructions.md names the allowed files in the shared words', WORDS in copilot)
 check('copilot-instructions.md states the science rule', SCIENCE in copilot)
+antigravity = (ROOT / 'docs' / 'ANTIGRAVITY.md').read_text(encoding='utf-8')
+check('the scheduled Antigravity prompts name the allowed files in the shared words', antigravity.count(WORDS) == 2 and 'files under tests/. Never' not in antigravity)
+check('the lead handoff states the science rule', SCIENCE in (ROOT / 'docs' / 'LEAD_HANDOFF.md').read_text(encoding='utf-8'))
+check('the API worker fetches the list from GitHub, not from its own checkout', 'contents/.github/rules.json?ref=main' in api and 'git show origin/main:.github/rules.json' not in api)
+check('the API worker refuses the push when the pattern is invalid', 'grep -vE -- "$allowed") || rc=$?' in api and '[ "$rc" -gt 1 ]' in api)
+mgr = (HERE / 'manager.py').read_text(encoding='utf-8')
+check('the manager restarts when rules.json changes', "'.github/rules.json')) for f in changed" in mgr)
 check('the preflight suite reads the rules file', 'rules.json' in (ROOT / 'tests' / 'suites' / '00_preflight.js').read_text(encoding='utf-8'))
 
 print(f'{len(bad)} failed' if bad else 'all passed')

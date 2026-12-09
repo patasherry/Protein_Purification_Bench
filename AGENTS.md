@@ -119,7 +119,7 @@ In every PR description, say exactly what you tested and how. Do not claim testi
 4. **Update `README.md`** when user-visible behavior, supported formats, exports or network dependencies change.
 5. **Never commit real lab data** (chromatograms, gel images, sequences). The owner's results may be unpublished.
 6. **Explain the change** in the PR description, in the form of `.github/pull_request_template.md`: the `Closes #N.` line first, then what changed and why, the check that fails on main and passes here, exactly what you ran, whether any reported number changes, and anything uncertain.
-7. Do not merge. The local manager merges PRs that pass the Test suite and the review gate and do not change a reported number (the owner's choice, `auto_merge`). Changes to reported numbers, after the owner's OK (or the board's strong consensus), are reviewed by the AI lead reviewer the owner picks (see **AI lead review**), and by the coordinator (Claude) when he picks Claude or the reviewer is unsure.
+7. Do not merge. The local manager merges PRs that pass the Test suite and the review gate and do not change a reported number (the owner's choice, `auto_merge`). Changes to reported numbers, after the owner's OK (or the board's strong consensus, except for a scientific constant, which always needs Patrick's OK), are reviewed by the AI lead reviewer the owner picks (see **AI lead review**), and by the coordinator (Claude) when he picks Claude or the reviewer is unsure.
 
 ## How agents divide the work
 

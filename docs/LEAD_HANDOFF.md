@@ -44,7 +44,7 @@ Apply this to every PR that changes a reported number.
    - no check is weakened with `||`, deleted or commented out
 5. **Merge only if all of that holds.** Merge with a squash. Otherwise comment with the file, the line and the reason, and leave it open.
 
-Never change scientific constants (`LADDERS`, `KNOWN_DEFAULT`, extinction coefficients, SEC math, integration) without a cited source. When unsure, comment and ask Patrick on the issue. Don't guess.
+Do not change a scientific constant without a cited source in the PR description and Patrick's OK before merging. Scientific constants include `LADDERS`, `KNOWN_DEFAULT`, extinction coefficients, SEC math and integration. When unsure, comment and ask Patrick on the issue. Don't guess.
 
 ## How to handle `for-coordinator` items
 
