@@ -2,13 +2,17 @@ name: Code map
 
 # Keeps the line ranges in docs/CODEMAP.md true. Every agent is told to read that table before opening the 7,700-line app
 # file, and by 2026-11-12 it had drifted by about a thousand lines. Runs after any push to main that changes the app,
-# rewrites the ranges in place and commits the result. No AI, no tokens.
+# rewrites the ranges in place and commits the result. Since #2291 it also re-splits src/ from the HTML once src/ is on main,
+# and retries when main moves under it (the old commit step lost such a race on 2026-12-08). No AI, no tokens.
 on:
   push:
     branches: [main]
     paths:
       - 'protein-purification-bench.html'
       - 'tests/tools/codemap.js'
+      - 'src/**'
+      - 'tools/build.js'
+      - 'tools/mirror.sh'
   workflow_dispatch:
 
 permissions:
@@ -27,14 +31,6 @@ jobs:
       - uses: actions/setup-node@v4
         with:
           node-version: 22
-      - name: Rewrite the line ranges and symbol lines
-        run: node tests/tools/codemap.js --write
-      - name: Commit if they changed
-        run: |
-          if git diff --quiet -- docs/CODEMAP.md; then echo "up to date"; exit 0; fi
-          git config user.name "github-actions[bot]"
-          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-          git add docs/CODEMAP.md
-          git commit -m "Code map: line ranges after the latest app change"
-          git pull --rebase -q origin main
-          git push origin HEAD:main
+      - name: Code map and src/ follow the HTML
+        # a copy, because the script resets the checkout to the newest main as it runs, and bash reads a script as it goes
+        run: cp tools/mirror.sh "$RUNNER_TEMP/mirror.sh" && bash "$RUNNER_TEMP/mirror.sh"

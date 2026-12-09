@@ -19,6 +19,8 @@ jobs:
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # build.js --stale compares src/ with the merge base of main (#2291)
       - uses: actions/setup-python@v5
         with:
           python-version: '3.12'
@@ -35,6 +37,13 @@ jobs:
       - name: Build script tests
         # tools/build.js keeps src/ and the app the same (#2290). Its tests run in temporary folders, on a small made-up app and on the real one.
         run: node tools/test_build.js
+      - name: src/ is built
+        # A src/ edit pushed without node tools/build.js shows as a failed check, because the tests read the HTML (#2291)
+        if: github.event_name == 'pull_request'
+        run: |
+          if [ ! -d src ]; then echo "no src/ yet"; exit 0; fi
+          git fetch -q origin main
+          node tools/build.js --stale
       - name: Manager tests
         run: |
           cd tools/local-manager

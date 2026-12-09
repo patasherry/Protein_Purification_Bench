@@ -131,6 +131,8 @@ jobs:
         id: claude
         if: steps.pick.outputs.issue
         continue-on-error: true
+        env:
+          PPB_WORKER: 1  # the tests here read the HTML built from src/, not the HTML as committed (tests/lib/app.js, #2291)
         uses: anthropics/claude-code-action@79726e053e92242dd7646f03bbe761ca2a2a6aa6  # v1, pinned to a commit (security review, 2026-12-02)
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -145,7 +147,7 @@ jobs:
             3. Add a check driven only through the UI and DOM that fails on main and passes with your change. Never weaken, skip or delete an existing check. Run every suite you touched (`node tests/suites/NN_name.js`, Playwright and Chromium are installed). Give every step a time limit, and if something fails twice the same way, stop retrying it and record it.
             4. Do not commit, push, open a PR or change labels: the workflow does that after you. Leave your changes uncommitted.
             5. When done, write the PR description to `${{ runner.temp }}/pr_body.md`: what changed and why, the check that fails on main and passes here, exactly what you ran with pass and fail counts, and anything uncertain. Do not include "Closes", the workflow adds it.
-            6. If you cannot finish (unclear, too large, or checks won't pass), revert your changes with `git checkout -- . && git clean -fd tests docs`, and write what you found and what blocks it to `${{ runner.temp }}/blocked.md` instead.
+            6. If you cannot finish (unclear, too large, or checks won't pass), revert your changes with `git checkout -- . && git clean -fd tests docs src`, and write what you found and what blocks it to `${{ runner.temp }}/blocked.md` instead.
 
       - name: Ship the change
         if: always() && steps.pick.outputs.issue
@@ -158,6 +160,12 @@ jobs:
           done_with() { gh api -X DELETE repos/$REPO/issues/$N/labels/claude-cloud-running >/dev/null 2>&1 || true; }
           next=for-coordinator; [ "$FIRST" = true ] && next=queued  # a first try on an audit finding goes back to the queue
           fail() { gh api repos/$REPO/issues/$N/comments -f body="$1" >/dev/null; gh api repos/$REPO/issues/$N/labels -X POST -f "labels[]=$next" >/dev/null; done_with; exit 0; }
+          # src/ and the HTML carry the same change before anything is staged (#2291). build.js comes from main, not from this
+          # checkout, which Claude has just edited, and runs without the token. It does nothing until src/ is on main.
+          if [ ! -f "$T/blocked.md" ]; then
+            git show origin/main:tools/build.js > "$T/build.js"
+            msg=$(env -u GH_TOKEN PPB_ROOT="$PWD" node "$T/build.js" --ship 2>&1) || fail "The Claude API worker's change was not pushed: $msg"
+          fi
           git add -A
           files=$(git diff --cached --name-only)
           if [ -f "$T/blocked.md" ] || [ -z "$files" ]; then
