@@ -1,0 +1,11 @@
+{
+  "about": "One place for what the automation lets a worker change, and the rule for scientific constants (#1839, Patrick's decision of 2026-12-01). manager.py, relay.py, queue-leader.js, the Claude API worker and tests/suites/00_preflight.js read this file. AGENTS.md, .github/copilot-instructions.md and the worker prompts quote the two sentences, and tools/local-manager/test_rules.py fails if any of them stops matching. The file is under .github/ on purpose: the gate never accepts a change there, so no worker can widen its own list.",
+  "allowed": "^(protein-purification-bench\\.html$|README\\.md$|tests/(suites|data|lib|ux)/|tests/README\\.md$|docs/|\\.gitignore$|tests/\\.gitignore$)",
+  "allowed_in_words": "only `protein-purification-bench.html`, files under `tests/suites/`, `tests/data/`, `tests/lib/` and `tests/ux/`, `tests/README.md`, files under `docs/`, `README.md` and `.gitignore`",
+  "merge_without_review": {
+    "about": "What the queue leader may merge on its own when a pull request touches nothing else (security reviews of 2026-11-27 and 2026-12-02). Narrower than allowed: never the app, and never the docs sent to agents as standing instructions or priorities.",
+    "allowed": "^(tests/(suites|data|lib|ux)/|docs/|README\\.md$|tests/README\\.md$)",
+    "except": ["docs/LOCAL_AI_BRIEF.md", "docs/REVIEW_LESSONS.md", "docs/GOALS.md"]
+  },
+  "science_rule": "Do not change a scientific constant without a cited source in the PR description and Patrick's OK before merging."
+}

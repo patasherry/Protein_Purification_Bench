@@ -17,21 +17,18 @@ const { suite } = require('../lib/harness');
     }
 
     const files = [...new Set([...untracked, ...changed])];
-    const ALLOWED = /^(protein-purification-bench\.html|README\.md|tests\/(suites|data|lib)\/|tests\/README\.md|docs\/)/;
-    const SAFE = /^(tests\/|docs\/|\.github\/ISSUE_TEMPLATE\/)/;
+    // the gate's own list (#1839): a file it would refuse is caught here, before the pull request
+    const ALLOWED = new RegExp(JSON.parse(require('fs').readFileSync(require('path').resolve(__dirname, '../../.github/rules.json'), 'utf8')).allowed);
 
     const badFiles = [];
     for (const f of files) {
-      // Exact match for specific allowed workflow modifications (like test.yml matrices) or AGENTS.md / CLAUDE.md edits
-      if (f === '.github/workflows/tests.yml' || f === 'AGENTS.md' || f === 'CLAUDE.md') continue;
-
-      if (ALLOWED.test(f) || SAFE.test(f)) continue;
+      if (ALLOWED.test(f)) continue;
 
       badFiles.push(f);
     }
 
     if (badFiles.length > 0) {
-      const msg = `Stray files detected outside allowed scope: ${badFiles.join(', ')}\nRemediation: Remove scratch scripts, test logs, or patch files. Commit only protein-purification-bench.html, README.md, docs/, or tests/ folders as permitted by AGENTS.md.`;
+      const msg = `Stray files detected outside allowed scope: ${badFiles.join(', ')}\nRemediation: Remove scratch scripts, test logs, or patch files. Commit only the files the gate accepts: see allowed_in_words in .github/rules.json.`;
       T.check('files in allowlist', false, msg);
     } else {
       T.check('files in allowlist', true, '');

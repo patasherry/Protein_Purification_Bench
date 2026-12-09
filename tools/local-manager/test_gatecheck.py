@@ -1,6 +1,6 @@
 """Gate checks from the dark mode trace (gatecheck.py): PR #1531's spelling-only test and respelled colours, the first pass's
 blocking line, and which changes count as numerical."""
-import sys
+import json, sys
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE))
@@ -47,7 +47,7 @@ check('a changed operator keeps the words it joins', 'a + b' in fr('x = a+b;', '
 check('an added line is kept whole', gk.changed_fragments(adiff([], ['const k = 1000;']), APP) == ['const k = 1000;'])
 
 import re
-ALLOW = re.compile(r'^(protein-purification-bench\.html|README\.md|tests/(suites|data|lib|ux)/|tests/README\.md|docs/|\.gitignore$|tests/\.gitignore$)')
+ALLOW = re.compile(json.loads((HERE.parents[1] / '.github' / 'rules.json').read_text(encoding='utf-8'))['allowed'])  # the gate's list (#1839)
 keep, stray = gk.rebuild_paths([
     {'filename': '.gitignore'},
     {'filename': 'docs/archive/perf-audit.md', 'previous_filename': 'docs/perf-audit.md'},
