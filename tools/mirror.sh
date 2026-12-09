@@ -1,26 +1,32 @@
 #!/usr/bin/env bash
 # Run by the code map workflow after a push to main: src/ (once it is on main) and docs/CODEMAP.md follow the HTML.
-# BEFORE is the commit main was at before the push (github.event.before), HEAD~1 when it is not given.
 set -u
 git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
-# True when src/ has edits the HTML lacks since $1: src/ and the HTML of this checkout, judged against that commit. On main alone this
-# cannot be told from a mirror that is late, because both make the committed src/ and HTML differ, so the base is the commit before the push.
-pushed_src_edit() {
-  local b=$1 d r
-  git cat-file -e "$b:src" 2>/dev/null || return 1
-  d=$(mktemp -d) && git worktree add -q --detach "$d/w" "$b" || return 1
-  rm -rf "$d/w/src" && cp -R src "$d/w/src" && cp protein-purification-bench.html "$d/w/"
-  PPB_ROOT="$d/w" node tools/build.js --stale >/dev/null 2>&1; r=$?
+A=protein-purification-bench.html
+# The newest commit on main's first-parent line whose src/, joined, is its HTML: where the two last agreed.
+in_step() {
+  local c
+  for c in $(git rev-list --first-parent -n 50 HEAD); do
+    git cat-file -e "$c:src" 2>/dev/null || return 1
+    cmp -s <(git ls-tree --name-only "$c" src/ | LC_ALL=C sort | while read -r f; do git show "$c:$f"; done) <(git show "$c:$A") && { echo "$c"; return 0; }
+  done
+  return 1
+}
+# 0: src/ has edits the HTML lacks since the two last agreed (or that cannot be judged), so it must not be overwritten. 1: it may follow the HTML.
+# Plain node tools/build.js cannot settle this on main, where it takes the HTML's side: the edit has to reach the HTML by hand.
+# Judged from the last agreement, not from the commit before this push: after a red run, that commit already holds the unbuilt edit.
+src_edit_kept() {
+  local b d r
+  b=$(in_step) || { echo "no commit in the last 50 has src/ and the HTML in step"; return 0; }
+  d=$(mktemp -d) && git worktree add -q --detach "$d/w" "$b" || { echo "could not check src/ against $b"; return 0; }
+  rm -rf "$d/w/src" && cp -R src "$d/w/src" && cp "$A" "$d/w/" && PPB_ROOT="$d/w" node tools/build.js --stale >/dev/null 2>&1; r=$?
   git worktree remove --force "$d/w"; rm -rf "$d"
   [ $r -ne 0 ]
 }
-base=${BEFORE:-}
-case "$base" in ''|0000000000000000000000000000000000000000) base=$(git rev-parse -q --verify HEAD~1 || echo none);; esac
 for try in 1 2 3 4 5; do
   git fetch -q origin main && git reset -q --hard FETCH_HEAD && git clean -fdq -- src || exit 1
   bad=0 keep=1
-  # src/ edits the HTML lacks are never overwritten: the run goes red and leaves them for a person (node tools/build.js)
-  if [ -d src ] && [ "$base" != none ] && pushed_src_edit "$base"; then bad=1 keep=0; echo "src/ has edits the HTML lacks: left as they are. Run node tools/build.js"
+  if [ -d src ] && src_edit_kept; then bad=1 keep=0; echo "src/ on main has edits the HTML lacks: left as they are. Make the same edit in $A (or undo it in src/), and push."
   elif [ -d src ] && ! node tools/build.js --split; then bad=1; git checkout -q -- src; git clean -fdq -- src; fi
   if node tests/tools/codemap.js --write; then git add -A -- docs/CODEMAP.md; else bad=1; git checkout -q -- docs/CODEMAP.md; fi
   [ -d src ] && [ $keep -eq 1 ] && git add -A -- src

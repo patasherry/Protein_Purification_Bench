@@ -116,6 +116,12 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.PPB_TOKEN || secrets.HFB_TOKEN }}
           persist-credentials: false  # the token is not left in .git/config while Claude runs; the Ship step pushes with it explicitly
+      - name: Note the starting commit
+        # Claude is told not to commit. If it did, its commits would sit under HEAD, out of sight of every check that compares with
+        # HEAD, and would still be pushed. The steps after Claude compare with this commit instead, and refuse a moved HEAD (#2291).
+        id: base
+        if: steps.pick.outputs.issue
+        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         if: steps.pick.outputs.issue
         with:
@@ -157,10 +163,12 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
           T: ${{ runner.temp }}
+          BASE: ${{ steps.base.outputs.sha }}
         run: |
           rm -f "$T/src_error.txt"
           [ -f "$T/blocked.md" ] && exit 0
-          if ! git ls-tree -d HEAD src | grep -q .; then rm -rf src; exit 0; fi  # src/ is not on main yet: one Claude made is stray
+          if [ -z "$BASE" ] || [ "$(git rev-parse HEAD)" != "$BASE" ]; then echo "Claude made a commit of its own, which the workflow does not push." > "$T/src_error.txt"; exit 0; fi
+          if ! git ls-tree -d "$BASE" src | grep -q .; then rm -rf src; exit 0; fi  # src/ is not on main yet: one Claude made is stray
           gh api "repos/$REPO/contents/tools/build.js?ref=main" -H 'Accept: application/vnd.github.raw' > "$T/build.js" 2>/dev/null && [ -s "$T/build.js" ] \
             || { echo "could not read tools/build.js from main (run ${{ github.run_id }})" > "$T/src_error.txt"; exit 0; }
           env -u GH_TOKEN PPB_ROOT="$PWD" node "$T/build.js" --ship > "$T/src_out.txt" 2>&1 || cp "$T/src_out.txt" "$T/src_error.txt"
@@ -172,10 +180,12 @@ jobs:
           N: ${{ steps.pick.outputs.issue }}
           FIRST: ${{ steps.pick.outputs.first }}
           T: ${{ runner.temp }}
+          BASE: ${{ steps.base.outputs.sha }}
         run: |
           done_with() { gh api -X DELETE repos/$REPO/issues/$N/labels/claude-cloud-running >/dev/null 2>&1 || true; }
           next=for-coordinator; [ "$FIRST" = true ] && next=queued  # a first try on an audit finding goes back to the queue
           fail() { gh api repos/$REPO/issues/$N/comments -f body="$1" >/dev/null; gh api repos/$REPO/issues/$N/labels -X POST -f "labels[]=$next" >/dev/null; done_with; exit 0; }
+          if [ -z "$BASE" ] || [ "$(git rev-parse HEAD)" != "$BASE" ]; then fail "The Claude API worker made a commit of its own, so nothing was pushed (run ${{ github.run_id }})."; fi
           if [ -f "$T/src_error.txt" ]; then fail "The Claude API worker's change was not pushed: $(head -c 1500 "$T/src_error.txt")"; fi
           git add -A
           files=$(git diff --cached --name-only)

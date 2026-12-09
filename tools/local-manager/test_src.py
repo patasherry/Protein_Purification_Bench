@@ -224,6 +224,13 @@ for i, (name, fn, base, want) in enumerate(GATE):
     except Exception as e:
         ok, asks = False, repr(e)[:200]
     check(f'gate: {name} is {"asked to build, once per commit" if want else "not asked"}', ok, asks)
+posted.clear()
+s = {}
+m.gh = gate_gh(199, ['src/0340_gels.js'], 'abc')  # no refs/pull/199/head on the remote: the fetch fails
+m.gate(s)
+m.gate(s)
+check('gate: a PR whose src/ cannot be read is neither commented on nor gated, and is logged once',
+      not posted and '199' not in s.get('gated', {}) and sum('#199: could not read' in l for l in logs) == 1, (posted, logs[-3:]))
 m.post = lambda *a, **k: None
 
 # ---------- 3. clean_rebuild: rebuilt only when the PR's src/, joined, is its own HTML ----------
@@ -396,7 +403,9 @@ check('app.js does not stop once built', app_js() == 0)
 # ---------- 8. the src/ step and the Ship check of the Claude API worker, run in a shell ----------
 step = wf.split('      - name: Carry the edit to src/\n', 1)[1].split('\n\n', 1)[0]
 step = '\n'.join(l[10:] for l in step.split('        run: |\n', 1)[1].splitlines()).replace('${{ github.run_id }}', '1')
-shipline = next(l.strip() for l in wf.splitlines() if 'src_error.txt' in l and 'fail ' in l)
+shiptext = wf.split('      - name: Ship the change\n', 1)[1]
+shipline = '\n'.join(l.strip() for l in shiptext.splitlines() if 'fail "' in l and ('src_error.txt' in l or '$BASE' in l)).replace('${{ github.run_id }}', '1')
+check('the Ship step checks the starting commit and the src/ step\'s result', shipline.count('\n') == 1, shipline)
 check('the src/ step holds no secret', 'secrets.' not in wf.split('      - name: Carry the edit to src/\n', 1)[1].split('      - name: Ship the change', 1)[0])
 fakebin = T / 'bin'
 fakebin.mkdir()
@@ -410,9 +419,10 @@ def ship_run(fn, blocked=False, base=None, **env):
     wt, t = T / f'sh{j}', T / f'sht{j}'
     t.mkdir()
     must('git', 'worktree', 'add', '-q', '--detach', str(wt), base or MAIN2, c=W)
+    base_sha = must('git', 'rev-parse', 'HEAD', c=wt)
     fn(wt)
     blocked and (t / 'blocked.md').write_text('x')
-    e = {**os.environ, 'T': str(t), 'REPO': 'o/r', 'GH_TOKEN': 'readonly', 'FAKE_BUILD': str(W / 'tools' / 'build.js'), 'PATH': f'{fakebin}:{os.environ["PATH"]}', **env}
+    e = {**os.environ, 'T': str(t), 'BASE': base_sha, 'REPO': 'o/r', 'GH_TOKEN': 'readonly', 'FAKE_BUILD': str(W / 'tools' / 'build.js'), 'PATH': f'{fakebin}:{os.environ["PATH"]}', **env}
     r1 = sh('bash', '-e', '-c', step, c=wt, env=e)
     r = sh('bash', '-c', 'fail() { echo "FAIL:$1"; exit 3; }\n' + shipline + '\necho SHIPPED', c=wt, env=e)
     return r1, r, wt
@@ -422,6 +432,18 @@ r1, r, wt = ship_run(edit(G, GELS, 'let shipped;\n'))
 check('API worker: a src/ edit is built into the HTML and ships', r1.returncode == 0 and 'SHIPPED' in r.stdout and 'let shipped;' in (wt / A).read_text(), r1.stderr + r.stdout)
 r1, r, wt = ship_run(both(edit(G, GELS, 'let a1;\n'), edit(A, GELS, 'let b1;\n')))
 check('API worker: a conflict stops the Ship step', r1.returncode == 0 and r.returncode == 3 and 'FAIL:' in r.stdout, r1.stderr + r.stdout)
+def claude_commits(w):
+    edit(A, GELS, 'let sneaky;\n')(w)
+    must('git', 'commit', '-qam', 'sneaky', c=w)
+    edit(A, HOME, 'let visible;\n')(w)
+
+
+r1, r, wt = ship_run(claude_commits)
+(Path(T) / f'sht{j}' / 'src_error.txt').unlink(missing_ok=True)
+r = sh('bash', '-c', 'fail() { echo "FAIL:$1"; exit 3; }\n' + shipline + '\necho SHIPPED', c=wt, env={**os.environ, 'T': str(T / f'sht{j}'), 'BASE': must('git', 'rev-parse', 'HEAD~1', c=wt), 'REPO': 'o/r'})
+check('API worker: the Ship step refuses a moved HEAD by itself too', r.returncode == 3 and 'commit of its own' in r.stdout, r.stdout)
+r1, r, wt = ship_run(claude_commits)
+check('API worker: a commit Claude made itself is refused, nothing ships', r.returncode == 3 and 'commit of its own' in r.stdout, r1.stderr + r.stdout)
 r1, r, wt = ship_run(edit(G, GELS, 'let blocked;\n'), blocked=True)
 check('API worker: nothing is built when the job was blocked', 'let blocked;' not in (wt / A).read_text() and 'SHIPPED' in r.stdout)
 r1, r, wt = ship_run(edit(G, GELS, 'let nogh;\n'), FAKE_GH_FAIL='1')
@@ -478,7 +500,7 @@ def stray(up):
 
 r, up = mirror_clone('m2', stray)
 cm_new = must('git', 'diff', '--name-only', 'HEAD', 'origin/main', c=up).split()
-check('mirror.sh still commits the code map when --split fails, and reports failure',
+check('mirror.sh leaves a stray file committed in src/ alone, still commits the code map, and reports failure',
       r.returncode == 1 and cm_new == ['docs/CODEMAP.md'], (r.returncode, cm_new, r.stdout[-300:], r.stderr[-300:]))
 must('git', 'reset', '-q', '--hard', 'origin/main', c=up)
 must('git', 'rm', '-q', 'src/notes.txt', c=up)
@@ -509,6 +531,35 @@ kept = 'let pushed_unbuilt;' in must('git', 'show', f'origin/main:{G}', c=up)
 cm_new = must('git', 'diff', '--name-only', 'HEAD', 'origin/main', c=up).split()
 check('mirror.sh leaves a pushed, unbuilt src/ edit as it is, and reports failure', r.returncode == 1 and kept and not any(f.startswith('src/') for f in cm_new), (r.returncode, kept, cm_new, r.stdout[-300:]))
 check('mirror.sh still commits the code map then', cm_new == ['docs/CODEMAP.md'], cm_new)
+must('git', 'reset', '-q', '--hard', 'origin/main', c=up)
+
+# the next push, an unrelated HTML edit: the unbuilt edit is still kept, and the run is still red until someone builds
+r, up = mirror_clone('m5', lambda up: edit(A, EXPORT, '// mirror 5\n')(up))
+kept = 'let pushed_unbuilt;' in must('git', 'show', f'origin/main:{G}', c=up)
+check('mirror.sh keeps the unbuilt src/ edit on the next push too, and stays red', r.returncode == 1 and kept, (r.returncode, kept, r.stdout[-200:]))
+
+
+# someone carries the edit into the HTML, as the red run says: the mirror is green again
+def builds(up):
+    edit(A, GELS, 'let pushed_unbuilt;\n')(up)
+
+
+r, up = mirror_clone('m6', builds)
+html = must('git', 'show', f'origin/main:{A}', c=up)
+check('mirror.sh is green again once the edit is built', r.returncode == 0 and 'let pushed_unbuilt;' in html and '// mirror 5' in html, (r.returncode, r.stdout[-200:], r.stderr[-200:]))
+
+
+# --split itself fails (the HTML lost its <style> line): src/ is not touched, and the run is red
+def no_style(up):
+    must('git', 'reset', '-q', '--hard', 'origin/main', c=up)
+    p = up / A
+    p.write_text(p.read_text().replace('<style>\n', '', 1))
+
+
+before_src = must('git', 'rev-parse', 'origin/main:src', c=T / 'm6-up')
+r, up = mirror_clone('m7', no_style)
+check('mirror.sh leaves src/ as it was when --split fails, and reports failure',
+      r.returncode == 1 and must('git', 'rev-parse', 'origin/main:src', c=up) == before_src, (r.returncode, r.stdout[-200:], r.stderr[-300:]))
 
 # today: a repository with no src/ gets the code map only
 O2 = T / 'nosrc.git'

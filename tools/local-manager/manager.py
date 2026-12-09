@@ -1447,10 +1447,16 @@ def gate(s):
             # The tests read the HTML, so an unbuilt src/ edit goes untested, a src/-only PR starts no Test suite at all, and the mirror
             # would later overwrite the edit from the HTML. So src/, joined, must be the PR's own HTML. Ask once per commit.
             try:
-                git('fetch', '-q', 'origin', f'+refs/pull/{n}/head:refs/remotes/pr/{n}')
+                git('fetch', '-q', 'origin', f'+refs/pull/{n}/head:refs/remotes/pr/{n}', timeout=120)
                 built = src_matches_app(f'pr/{n}')
-            except RuntimeError as e:
-                log(f'PR #{n}: could not read its src/ ({e}), trying again next pass')
+            except Exception as e:  # a timeout too: one PR must not stop the gate pass for every PR after it
+                built, why = None, str(e)[:200]
+            else:
+                why = 'git could not read it'
+            if built is None:
+                if s.setdefault('src_unread', {}).get(str(n)) != sha:
+                    s['src_unread'][str(n)] = sha
+                    log(f'PR #{n}: could not read its src/ ({why}), trying again each pass')
                 continue
             if not built:
                 s['gated'][str(n)] = sha
@@ -2340,7 +2346,8 @@ def antigravity_stall(s):
 
 
 def src_matches_app(ref):
-    """True when src/ at ref, joined, is the HTML at ref: the HTML alone then carries every change, and src/ can be rebuilt from it."""
+    """True when src/ at ref, joined, is the HTML at ref: the HTML alone then carries every change, and src/ can be rebuilt from it.
+    False when they differ or ref has no src/. None when git could not read them, so the caller can try again later."""
     try:
         rows = sorted((l.split('\t', 1)[1], l.split()[2]) for l in git('ls-tree', ref, 'src/').splitlines() if l.strip())
         if not rows:
@@ -2352,10 +2359,12 @@ def src_matches_app(ref):
             size = int(out[p:nl].split()[2])
             parts.append(out[nl + 1:nl + 1 + size])
             p = nl + 2 + size
+        if r.returncode:
+            return None
         crlf = lambda b: b.replace(b'\r\n', b'\n')
-        return r.returncode == 0 and crlf(b''.join(parts[:-1])) == crlf(parts[-1])
-    except (RuntimeError, ValueError, IndexError, subprocess.SubprocessError):
-        return False
+        return crlf(b''.join(parts[:-1])) == crlf(parts[-1])
+    except (RuntimeError, ValueError, IndexError, OSError, subprocess.SubprocessError):
+        return None
 
 
 def src_repeats_app(diff):
