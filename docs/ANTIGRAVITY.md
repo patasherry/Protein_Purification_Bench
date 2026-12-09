@@ -26,9 +26,9 @@ Each run, work at most ONE job:
    map of the app. Follow them on every later run too.
 
 2. List the queue. Prefer:
-     gh issue list --repo patasherry/protein-purification-bench --label for-antigravity --state open --limit 50
+     gh issue list --repo patasherry/Protein_Purification_Bench --label for-antigravity --state open --limit 50
    If gh is not available, the repository is public, so an unauthenticated read works:
-     curl -s "https://api.github.com/repos/patasherry/protein-purification-bench/issues?labels=for-antigravity&state=open&per_page=50"
+     curl -s "https://api.github.com/repos/patasherry/Protein_Purification_Bench/issues?labels=for-antigravity&state=open&per_page=50"
    That endpoint returns pull requests as well as issues. Skip any entry that has a "pull_request" field:
    a pull request is work already done, not a job. `gh issue list` drops them for you.
 
@@ -70,7 +70,7 @@ If you would rather it empty the queue now and stop, without a schedule, paste t
 own work and keeps going until the queue is empty.
 
 ```
-You are working in this repository (patasherry/protein-purification-bench). Work through the queue of issues
+You are working in this repository (patasherry/Protein_Purification_Bench). Work through the queue of issues
 labelled for-antigravity, one at a time, until none are left or you have opened 5 pull requests.
 
 Setup, once:
@@ -80,9 +80,9 @@ Setup, once:
 For each job:
 
 1. List the queue. Prefer:
-     gh issue list --repo patasherry/protein-purification-bench --label for-antigravity --state open --limit 50
+     gh issue list --repo patasherry/Protein_Purification_Bench --label for-antigravity --state open --limit 50
    If gh is not available, the repository is public, so an unauthenticated read works:
-     curl -s "https://api.github.com/repos/patasherry/protein-purification-bench/issues?labels=for-antigravity&state=open&per_page=50"
+     curl -s "https://api.github.com/repos/patasherry/Protein_Purification_Bench/issues?labels=for-antigravity&state=open&per_page=50"
    That endpoint returns pull requests as well as issues. Skip any entry that has a "pull_request" field:
    a pull request is work already done, not a job. `gh issue list` drops them for you.
 

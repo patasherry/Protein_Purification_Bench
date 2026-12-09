@@ -10,7 +10,7 @@ It is advisory only. It never merges, pushes, approves, edits files, or runs cod
 2. Make a fine-grained GitHub token for this repository only, with **Contents: Read**, **Pull requests: Read and write** and **Issues: Read and write**, and nothing else.
 3. Create `C:\Users\<you>\.ppb-reviewer.json` (existing `.hfb-reviewer.json` continues to work automatically), outside the repository so the token is never committed:
    ```json
-   {"token": "github_pat_...", "repo": "patasherry/protein-purification-bench", "model": "qwen3-coder:30b"}
+   {"token": "github_pat_...", "repo": "patasherry/Protein_Purification_Bench", "model": "qwen3-coder:30b"}
    ```
 4. Test on one PR: `python tools\local-reviewer\reviewer.py --pr <number>`.
 5. Keep it running: `python tools\local-reviewer\reviewer.py` checks every 5 minutes. Use Task Scheduler to start it at log-on.
