@@ -1,3 +1,7 @@
 # Test fixtures are byte-exact inputs. Some exist to test Windows line endings (CRLF), a UTF-8 BOM or other encodings,
 # so git must not normalise them (#1831).
 tests/data/** -text
+
+# The app and its src/ sections are joined byte for byte by tools/build.js, so they stay LF on every system (#2290).
+src/** text eol=lf
+protein-purification-bench.html text eol=lf

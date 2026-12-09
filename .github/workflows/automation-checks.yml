@@ -32,6 +32,9 @@ jobs:
           pip install -q pyflakes
           out=$(python -m pyflakes tools/local-manager/*.py tools/local-reviewer/*.py tools/dashboard/*.py | grep "undefined name" || true)
           if [ -n "$out" ]; then echo "$out"; exit 1; fi
+      - name: Build script tests
+        # tools/build.js keeps src/ and the app the same (#2290). Its tests run in temporary folders, on a small made-up app and on the real one.
+        run: node tools/test_build.js
       - name: Manager tests
         run: |
           cd tools/local-manager

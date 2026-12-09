@@ -8,3 +8,5 @@ tests/tests_log.txt
 .env
 .env.*
 .ppb_board_prompt_*.md
+# tools/build.js keeps a note of its last run here (#2290)
+.ppb-sync
