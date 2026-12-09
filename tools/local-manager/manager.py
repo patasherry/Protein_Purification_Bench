@@ -2351,7 +2351,7 @@ def src_matches_app(ref):
     try:
         rows = sorted((l.split('\t', 1)[1], l.split()[2]) for l in git('ls-tree', ref, 'src/').splitlines() if l.strip())
         if not rows:
-            return False
+            return False  # on purpose: a PR that deletes all of src/ (a revert of part 4) is asked about, not merged quietly
         r = subprocess.run(['git', '-C', str(ROOT), 'cat-file', '--batch'], input=''.join(f'{o}\n' for _, o in rows).encode() + f'{ref}:{APP_}\n'.encode(), capture_output=True, timeout=120)
         out, p, parts = r.stdout, 0, []
         for _ in range(len(rows) + 1):

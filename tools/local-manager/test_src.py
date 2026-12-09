@@ -579,6 +579,39 @@ check('mirror.sh without src/ on main commits only the code map, as today', r.re
 r = sh('bash', str(REAL / 'tools' / 'mirror.sh'), c=n2, env=os.environ)
 check('mirror.sh says up to date when nothing changed', r.returncode == 0 and 'up to date' in r.stdout, r.stdout + r.stderr)
 
+
+# part 4's src/ arrives out of step (split from an older HTML, merged after main moved): the mirror brings it up, and stays green
+O3 = T / 'arrive.git'
+must('git', 'init', '-q', '--bare', '-b', 'main', str(O3), c=T)
+must('git', 'push', '-q', str(O3), f'{NOSRC}:refs/heads/main', c=W)
+a1, a2 = T / 'a1', T / 'a2'
+must('git', 'clone', '-q', str(O3), str(a1), c=T)
+must('git', 'clone', '-q', str(O3), str(a2), c=T)
+build(a2, '--split')  # part 4's branch, split from the HTML of its day
+must('git', 'add', '-A', c=a2)
+must('git', 'commit', '-qm', 'part 4', c=a2)
+edit(A, EXPORT, '// moved before part 4 merged\n')(a1)
+must('git', 'commit', '-qam', 'main moves', c=a1)
+must('git', 'push', '-q', 'origin', 'main', c=a1)
+must('git', 'pull', '-q', '--no-rebase', '--no-edit', 'origin', 'main', c=a2)  # (a merge, not first-parent of the squash, so squash it)
+must('git', 'reset', '-q', '--soft', 'origin/main', c=a2)
+must('git', 'commit', '-qm', 'part 4 (squashed)', c=a2)
+must('git', 'push', '-q', 'origin', 'HEAD:main', c=a2)
+a3 = T / 'a3'
+must('git', 'clone', '-q', str(O3), str(a3), c=T)
+check('setup: src/ arrived out of step', build(a3, '--check').returncode != 0)
+r = sh('bash', str(REAL / 'tools' / 'mirror.sh'), c=a3, env=os.environ)
+must('git', 'fetch', '-q', 'origin', c=a3)
+must('git', 'reset', '-q', '--hard', 'origin/main', c=a3)
+check('mirror.sh brings a src/ that arrived out of step up to the HTML, and is green', r.returncode == 0 and build(a3, '--check').returncode == 0, (r.returncode, r.stdout[-300:]))
+edit(G, GELS, 'let after_arrival;\n')(a3)
+must('git', 'commit', '-qam', 'unbuilt src/ edit', c=a3)
+must('git', 'push', '-q', 'origin', 'main', c=a3)
+a4 = T / 'a4'
+must('git', 'clone', '-q', str(O3), str(a4), c=T)
+r = sh('bash', str(REAL / 'tools' / 'mirror.sh'), c=a4, env=os.environ)
+check('mirror.sh still keeps an unbuilt src/ edit made after that', r.returncode == 1 and 'let after_arrival;' in must('git', 'show', f'origin/main:{G}', c=a4), (r.returncode, r.stdout[-200:]))
+
 shutil.rmtree(T, ignore_errors=True)
 print('all passed' if not FAILS else f'{len(FAILS)} FAILED')
 sys.exit(1 if FAILS else 0)

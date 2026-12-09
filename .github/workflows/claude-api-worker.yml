@@ -121,7 +121,7 @@ jobs:
         # HEAD, and would still be pushed. The steps after Claude compare with this commit instead, and refuse a moved HEAD (#2291).
         id: base
         if: steps.pick.outputs.issue
-        run: echo "sha=$(git rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        run: sha=$(git rev-parse HEAD) && echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         if: steps.pick.outputs.issue
         with:

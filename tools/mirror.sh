@@ -3,12 +3,14 @@
 set -u
 git config user.name "github-actions[bot]"; git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
 A=protein-purification-bench.html
-# The newest commit on main's first-parent line whose src/, joined, is its HTML: where the two last agreed.
+# The newest commit on main's first-parent line whose src/, joined, is its HTML: where the two last agreed. If src/ arrived out of
+# step (part 4 merged after the HTML moved), the commit where it arrived: src/ then counts as edited only if it changed since.
 in_step() {
-  local c
+  local c last=
   for c in $(git rev-list --first-parent -n 50 HEAD); do
-    git cat-file -e "$c:src" 2>/dev/null || return 1
+    git cat-file -e "$c:src" 2>/dev/null || { [ -n "$last" ] && echo "$last"; [ -n "$last" ]; return; }
     cmp -s <(git ls-tree --name-only "$c" src/ | LC_ALL=C sort | while read -r f; do git show "$c:$f"; done) <(git show "$c:$A") && { echo "$c"; return 0; }
+    last=$c
   done
   return 1
 }
