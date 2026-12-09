@@ -13175,6 +13175,7 @@ $('#assayCalcList').addEventListener('change', e => {
   else if (t.dataset.af) a.fit[t.dataset.af] = t.value;
   else if (t.dataset.ek) {
     const row = t.closest('[data-entry-idx]'), ei = row ? +row.dataset.entryIdx : -1;
+    if (ei >= 0 && !a.entries.length && Array.isArray(a.replicates) && a.replicates.length) a.entries = [{stepRef: a.stepId || a.runId || '', name: 'Step 1', rawVals: a.replicates.slice(), rawUnit: 'dA/min', dil: 1}];
     if (ei >= 0 && a.entries[ei]) a.entries[ei][t.dataset.ek] = t.value;
   }
   render(); if (PROJ) queueSave();
@@ -13208,7 +13209,7 @@ $('#assayCalcList').addEventListener('click', e => {
     render(); if (PROJ) queueSave(); return;
   }
   const delE = e.target.closest('[data-entry-del]');
-  if (delE) { const card = delE.closest('.assay-card'), a = card && assays.find(x => x.id === card.dataset.assayId); if (!a) return; a.entries.splice(+delE.dataset.entryDel, 1); render(); if (PROJ) queueSave(); }
+  if (delE) { const card = delE.closest('.assay-card'), a = card && assays.find(x => x.id === card.dataset.assayId); if (!a) return; if (!a.entries.length && Array.isArray(a.replicates) && a.replicates.length) { a.entries = [{stepRef: a.stepId || a.runId || '', name: 'Step 1', rawVals: a.replicates.slice(), rawUnit: 'dA/min', dil: 1}]; a.replicates = []; } a.entries.splice(+delE.dataset.entryDel, 1); render(); if (PROJ) queueSave(); }
 });
 const splitRow = (line, d) => { const out = []; let cur = '', q = false; for (let i = 0; i < line.length; i++) { const c = line[i];
   if (q) { if (c === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; } else if (c === '"') q = true; else if (c === d) { out.push(cur); cur = ''; } else cur += c; } out.push(cur); return out.map(v => v.trim()); };
