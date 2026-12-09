@@ -25,7 +25,7 @@ def _pick_home(new_name, old_name):
 
 
 APP = 'protein-purification-bench.html'
-REPO_NEW, REPO_OLD = 'patasherry/protein-purification-bench', 'patasherry/hplc-figure-bench'
+REPO_NAME = 'patasherry/Protein_Purification_Bench'
 MARK = '<!-- local-first-pass -->'
 CONF = _pick_home('.ppb-reviewer.json', '.hfb-reviewer.json')
 STATE = _pick_home('.ppb-reviewer-state.json', '.hfb-reviewer-state.json')
@@ -38,7 +38,7 @@ LEARNED = _pick_home('.ppb-lessons.txt', '.hfb-lessons.txt')  # one line per pul
 
 cfg = json.loads(CONF.read_text(encoding='utf-8-sig')) if CONF.exists() else {}
 TOKEN = cfg.get('token') or os.environ.get('GITHUB_TOKEN', '')
-REPO = os.environ.get('GITHUB_REPOSITORY') or cfg.get('repo', REPO_NEW)
+REPO = os.environ.get('GITHUB_REPOSITORY') or cfg.get('repo', REPO_NAME)
 MODEL = cfg.get('model', 'qwen3:30b-a3b')
 OLLAMA = cfg.get('ollama', 'http://localhost:11434')
 
@@ -57,7 +57,6 @@ _OPENER = urllib.request.build_opener(_MethodPreservingRedirect)
 
 
 def gh(path, method='GET', body=None, accept='application/vnd.github+json'):
-    global REPO
     payload = json.dumps(body).encode() if body is not None else None
     hdrs = {'Authorization': 'Bearer ' + TOKEN, 'Accept': accept,
             'X-GitHub-Api-Version': '2022-11-28', 'User-Agent': 'ppb-local-reviewer'}
@@ -65,18 +64,6 @@ def gh(path, method='GET', body=None, accept='application/vnd.github+json'):
     try:
         r = _OPENER.open(req, timeout=60)
     except urllib.error.HTTPError as e:
-        if e.code == 404 and REPO_NEW in path:
-            alt = path.replace(REPO_NEW, REPO_OLD, 1)
-            try:
-                r = _OPENER.open(urllib.request.Request('https://api.github.com/' + alt, method=method, data=payload, headers=hdrs), timeout=60)
-                if REPO == REPO_NEW:
-                    REPO = REPO_OLD
-            except urllib.error.HTTPError as e2:
-                e = e2
-            else:
-                with r:
-                    t = r.read().decode('utf-8', 'replace')
-                    return t if accept.endswith('diff') else (json.loads(t) if t else {})
         why = e.read().decode('utf-8', 'replace')[:300]
         hint = ' Check the token has Contents: Read, Pull requests: Read and write, and Issues: Read and write, for this repository.' if e.code in (401, 403, 404) else ''
         raise RuntimeError(f'GitHub {e.code} on {method} {path}: {why}.{hint}') from None

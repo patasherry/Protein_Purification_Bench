@@ -7,7 +7,7 @@ authors:
   - given-names: Patrick
     family-names: Sherry
     affiliation: "San Francisco State University"
-repository-code: "https://github.com/patasherry/hplc-figure-bench"
+repository-code: "https://github.com/patasherry/Protein_Purification_Bench"
 license: MIT
 keywords:
   - protein purification

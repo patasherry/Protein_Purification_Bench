@@ -16,9 +16,6 @@ const defaultPaths = [
   path.resolve(__dirname, '../../protein-purification-bench.html'),
   path.resolve(process.cwd(), 'protein-purification-bench.html'),
   path.resolve(__dirname, '../protein-purification-bench.html'),
-  path.resolve(__dirname, '../../hplc-figure-bench(WF1.13).html'),
-  path.resolve(process.cwd(), 'hplc-figure-bench(WF1.13).html'),
-  path.resolve(__dirname, '../hplc-figure-bench(WF1.13).html')
 ];
 
 let appPath = process.argv.slice(2).find(arg => !arg.startsWith('--'));

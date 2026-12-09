@@ -78,7 +78,7 @@ if (has('--check')) {
   problems.forEach(x => console.error(x)); if (!problems.length) console.log(`The quick map covers ${sections.length} app sections and ${mapped.size} suites.`); process.exit(problems.length ? 1 : 0);
 }
 const sectionAt = n => { let s = 'markup and styles'; for (const m of marks) { if (m.at <= n) s = m.name; else break; } return s; };
-const touched = new Set(); for (const m of git('diff', '-M', '-U0', base, '--', rel, 'hplc-figure-bench(WF1.13).html').matchAll(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/gm)) { const a = +m[1], c = m[2] === undefined ? 1 : +m[2]; for (let n = a; n < a + Math.max(c, 1); n++) touched.add(sectionAt(n)); }
+const touched = new Set(); for (const m of git('diff', '-M', '-U0', base, '--', rel).matchAll(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/gm)) { const a = +m[1], c = m[2] === undefined ? 1 : +m[2]; for (let n = a; n < a + Math.max(c, 1); n++) touched.add(sectionAt(n)); }
 let unmapped = false; for (const s of touched) { const hits = RULES.filter(([re]) => re.test(s)); if (!hits.length) unmapped = true; hits.forEach(([, names]) => names.forEach(n => { if (all.includes(n)) { if (!pick.has(n)) why.push(`${n}: section "${s}"`); pick.add(n); } })); }
 /* 3. anything named on the command line */
 const listOnly = has('--list'); args.filter(a => !a.startsWith('--')).forEach(a => all.filter(n => n.includes(a.replace(/\.js$/, ''))).forEach(n => { if (!pick.has(n)) why.push(`${n}: asked for`); pick.add(n); }));

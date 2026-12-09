@@ -1218,7 +1218,7 @@ def relay_collect(n, issue, s=None):
 APP_ = 'protein-purification-bench.html'
 # .gitignore is allowed: PR #1378 carried a correct fix and was penalised for adding node_modules/ to it,
 # while PR #1380 committed 414 node_modules files because the root .gitignore did not cover them.
-ALLOWED = re.compile(r'^(protein-purification-bench\.html|hplc-figure-bench\(WF1\.13\)\.html|README\.md|tests/(suites|data|lib|ux)/|tests/README\.md|docs/|\.gitignore$|tests/\.gitignore$)')
+ALLOWED = re.compile(r'^(protein-purification-bench\.html|README\.md|tests/(suites|data|lib|ux)/|tests/README\.md|docs/|\.gitignore$|tests/\.gitignore$)')
 MAX_SENDBACKS = 2
 # Docs that are sent to agents as standing instructions or priorities: a PR that changes one is never auto-merged, it waits for
 # the lead like a workflow change (security review, 2026-12-02). The queue leader keeps the same list for tests/docs-only PRs.

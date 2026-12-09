@@ -47,7 +47,7 @@ check('a changed operator keeps the words it joins', 'a + b' in fr('x = a+b;', '
 check('an added line is kept whole', gk.changed_fragments(adiff([], ['const k = 1000;']), APP) == ['const k = 1000;'])
 
 import re
-ALLOW = re.compile(r'^(protein-purification-bench\.html|hplc-figure-bench\(WF1\.13\)\.html|README\.md|tests/(suites|data|lib|ux)/|tests/README\.md|docs/|\.gitignore$|tests/\.gitignore$)')
+ALLOW = re.compile(r'^(protein-purification-bench\.html|README\.md|tests/(suites|data|lib|ux)/|tests/README\.md|docs/|\.gitignore$|tests/\.gitignore$)')
 keep, stray = gk.rebuild_paths([
     {'filename': '.gitignore'},
     {'filename': 'docs/archive/perf-audit.md', 'previous_filename': 'docs/perf-audit.md'},

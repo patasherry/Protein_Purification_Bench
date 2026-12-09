@@ -9,9 +9,8 @@ Run:  python3 tools/dashboard/snapshot.py out/
 import datetime as dt, json, os, re, subprocess, sys
 from pathlib import Path
 
-REPO_NEW, REPO_OLD = 'patasherry/protein-purification-bench', 'patasherry/hplc-figure-bench'
-REPO = REPO_NEW
-APPS = {'protein-purification-bench.html', 'hplc-figure-bench(WF1.13).html'}
+REPO = 'patasherry/Protein_Purification_Bench'
+APPS = {'protein-purification-bench.html'}
 TRACK = 17
 OWNER = REPO.split('/')[0]
 NOW = dt.datetime.now(dt.timezone.utc)
@@ -19,14 +18,7 @@ ENV = {k: v for k, v in os.environ.items() if k != 'GH_TOKEN'}
 
 
 def gh(path):
-    global REPO
     out = subprocess.run(['gh', 'api', path], capture_output=True, text=True, env=ENV)
-    if out.returncode and REPO_NEW in path and '404' in (out.stderr or ''):
-        alt = path.replace(REPO_NEW, REPO_OLD, 1)
-        out2 = subprocess.run(['gh', 'api', alt], capture_output=True, text=True, env=ENV)
-        if not out2.returncode:
-            REPO = REPO_OLD
-            return json.loads(out2.stdout or 'null')
     if out.returncode:
         raise RuntimeError(f'gh api {path}: {out.stderr.strip()[:200]}')
     return json.loads(out.stdout or 'null')

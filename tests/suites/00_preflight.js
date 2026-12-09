@@ -17,7 +17,7 @@ const { suite } = require('../lib/harness');
     }
 
     const files = [...new Set([...untracked, ...changed])];
-    const ALLOWED = /^(protein-purification-bench\.html|hplc-figure-bench\(WF1\.13\)\.html|README\.md|tests\/(suites|data|lib)\/|tests\/README\.md|docs\/)/;
+    const ALLOWED = /^(protein-purification-bench\.html|README\.md|tests\/(suites|data|lib)\/|tests\/README\.md|docs\/)/;
     const SAFE = /^(tests\/|docs\/|\.github\/ISSUE_TEMPLATE\/)/;
 
     const badFiles = [];
