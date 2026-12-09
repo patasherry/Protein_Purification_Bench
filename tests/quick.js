@@ -1,14 +1,20 @@
 // The fast path for a worker: compare only the suites that the change can plausibly break, in minutes rather than the hour
 // the full comparison takes. The Test suite workflow still runs every suite on every pull request, so this is for finding
 // problems before the PR is opened, not for proving there are none.
-// Usage: node quick.js [--list] [extra suite names...]
+// Usage: node quick.js [--list] [extra suite names...]    node quick.js --check    node quick.js --suites
 //   Picks: preflight and smoke, every suite file you added or changed, and the suites mapped to the app sections you touched
 //   (the diff of the app against origin/main, or BASE=<git ref>). --list prints the choice and runs nothing.
+//   --check: every app section and every two-digit suite is mapped, every mapped suite exists, every pattern is valid (Automation checks runs it).
+//   --suites: every suite and the patterns that pick it.
+// A new suite maps itself: near its top (in its first 30 lines), one line per pattern, `// quick: <pattern>`, where the pattern is the body
+// of a regular expression without slashes, matched against section names like the MAP below. Example: `// quick: ^(size exclusion|SEC panel)`.
+// The MAP is frozen (#2289): every new suite used to add a line to it, so open pull requests kept conflicting here.
 const { spawnSync } = require('child_process'); const fs = require('fs'); const path = require('path');
 const repo = path.resolve(__dirname, '..'), APPF = require('./lib/app'), rel = path.relative(repo, APPF).split(path.sep).join('/'), base = process.env.BASE || 'origin/main';
 const git = (...a) => { const r = spawnSync('git', ['-C', repo, ...a], {encoding: 'utf8', maxBuffer: 1 << 28}); return r.status === 0 ? r.stdout : ''; };
 /* section name (as in the app's `---------- name ----------` markers) -> suites. First match wins per rule, all matching rules add up.
-   Coarse on purpose: a wrong guess costs a few minutes here, and the full run on the PR catches what this misses. */
+   Coarse on purpose: a wrong guess costs a few minutes here, and the full run on the PR catches what this misses.
+   Frozen: do not add lines. A new suite carries its own `// quick:` lines (see the top of this file). */
 const MAP = [
   [/^markup and styles$/, ['01_name', '40_visual', '44_panel_more', '31_wf_full', '1664_gel_and_moreopts_subcategories', '51_readme_labels', '52_csp', '55_version', '69_heading_status_caps', '86_shortcuts']],
   [/^markup and styles$/, ['57_mobile_preview', '79_file_labels_case']],
@@ -52,20 +58,34 @@ const MAP = [
   [/^markup and styles$/, ['58_touch_targets', '80_home_grid_no_dash']]
 ];
 const all = fs.readdirSync(path.join(__dirname, 'suites')).filter(f => f.endsWith('.js')).map(f => f.replace(/\.js$/, ''));
+/* the suites' own `// quick:` lines, added to MAP */
+const QUICK = /^\s*\/\/\s*quick:\s*(.*?)\s*$/, bad = [], RULES = MAP.concat(all.flatMap(n => fs.readFileSync(path.join(__dirname, 'suites', n + '.js'), 'utf8').split('\n').slice(0, 30)
+  .map((l, i) => [QUICK.exec(l), i + 1]).filter(([m]) => m).flatMap(([m, at]) => { try { if (!m[1]) throw new Error('empty pattern'); return [[new RegExp(m[1]), [n]]]; } catch (e) { bad.push(`tests/suites/${n}.js line ${at}: ${e.message}`); return []; } })));
 const pick = new Set(['00_preflight', '00_smoke']), why = [];
 /* 1. suites added or changed in the working tree or on this branch */
 (git('diff', '--name-only', base, '--', 'tests/suites') + git('ls-files', '--others', '--exclude-standard', '--', 'tests/suites')).split('\n').map(f => path.basename(f).replace(/\.js$/, '')).filter(n => all.includes(n)).forEach(n => { pick.add(n); why.push(`${n}: the suite itself changed`); });
 /* 2. the app sections the diff touches */
 const lines = fs.readFileSync(APPF, 'utf8').split('\n'), marks = []; lines.forEach((l, i) => { const m = /\/\*\s*----------\s*(.*?)\s*----------\s*\*\//.exec(l); if (m) marks.push({at: i + 1, name: m[1].trim()}); });
+const args = process.argv.slice(2), has = a => args.includes(a);
+if (has('--suites')) { all.forEach(n => { const pats = RULES.filter(([, ns]) => ns.includes(n)).map(([re]) => re.source); console.log(`${n}: ${pats.length ? pats.join('   ') : (/^00_|^60_perf$/.test(n) ? 'always runs' : 'not mapped, runs only in the full comparison')}`); }); process.exit(0); }
+if (has('--check')) {
+  const problems = [], mapped = new Set(RULES.flatMap(([, ns]) => ns)), sections = ['markup and styles', ...marks.map(m => m.name)];
+  bad.forEach(b => problems.push('Invalid `// quick:` pattern in ' + b));
+  const missing = [...mapped].filter(n => !all.includes(n)); if (missing.length) problems.push('MAP names suites that do not exist: ' + missing.join(', '));
+  const unSec = sections.filter(sec => !RULES.some(([re]) => re.test(sec))); if (unSec.length) problems.push('App sections no suite is mapped to: ' + unSec.join(' | ') + '. Add a `// quick:` line to the suite that covers each.');
+  const unCore = all.filter(n => /^\d\d_/.test(n) && !/^00_|^60_perf$/.test(n) && !mapped.has(n)); if (unCore.length) problems.push('Two-digit suites with no mapping: ' + unCore.join(', ') + '. Add a `// quick:` line to each.');
+  const unOther = all.filter(n => !/^00_|^60_perf$/.test(n) && !mapped.has(n)); if (unOther.length && !unCore.length) console.log('Note: suites not mapped, which run only in the full comparison: ' + unOther.join(', '));
+  problems.forEach(x => console.error(x)); if (!problems.length) console.log(`The quick map covers ${sections.length} app sections and ${mapped.size} suites.`); process.exit(problems.length ? 1 : 0);
+}
 const sectionAt = n => { let s = 'markup and styles'; for (const m of marks) { if (m.at <= n) s = m.name; else break; } return s; };
 const touched = new Set(); for (const m of git('diff', '-M', '-U0', base, '--', rel, 'hplc-figure-bench(WF1.13).html').matchAll(/^@@ -\d+(?:,\d+)? \+(\d+)(?:,(\d+))? @@/gm)) { const a = +m[1], c = m[2] === undefined ? 1 : +m[2]; for (let n = a; n < a + Math.max(c, 1); n++) touched.add(sectionAt(n)); }
-let unmapped = false; for (const s of touched) { const hits = MAP.filter(([re]) => re.test(s)); if (!hits.length) unmapped = true; hits.forEach(([, names]) => names.forEach(n => { if (all.includes(n)) { if (!pick.has(n)) why.push(`${n}: section "${s}"`); pick.add(n); } })); }
+let unmapped = false; for (const s of touched) { const hits = RULES.filter(([re]) => re.test(s)); if (!hits.length) unmapped = true; hits.forEach(([, names]) => names.forEach(n => { if (all.includes(n)) { if (!pick.has(n)) why.push(`${n}: section "${s}"`); pick.add(n); } })); }
 /* 3. anything named on the command line */
-const args = process.argv.slice(2), listOnly = args.includes('--list'); args.filter(a => a !== '--list').forEach(a => all.filter(n => n.includes(a.replace(/\.js$/, ''))).forEach(n => { if (!pick.has(n)) why.push(`${n}: asked for`); pick.add(n); }));
+const listOnly = has('--list'); args.filter(a => !a.startsWith('--')).forEach(a => all.filter(n => n.includes(a.replace(/\.js$/, ''))).forEach(n => { if (!pick.has(n)) why.push(`${n}: asked for`); pick.add(n); }));
 const chosen = [...pick].filter(n => all.includes(n)).sort();
 console.log(`Sections touched against ${base}: ${[...touched].join(' | ') || 'none (the app is unchanged)'}`);
 console.log(`Quick set: ${chosen.length} of ${all.length} suites\n` + why.map(w => '  ' + w).join('\n'));
-if (unmapped) console.log('  A touched section has no mapping in tests/quick.js: add one, and consider running the full `node compare.js`.');
+if (unmapped) console.log('  A touched section has no mapping in tests/quick.js: add a `// quick:` line to the suite that covers it, and consider running the full `node compare.js`.');
 if (listOnly) process.exit(0);
 const r = spawnSync('node', [path.join(__dirname, 'compare.js'), ...chosen.map(n => n + '.js')], {stdio: 'inherit', env: process.env});
 console.log('\nThis was the quick set. The Test suite workflow runs every suite on the pull request.'); process.exit(r.status || 0);

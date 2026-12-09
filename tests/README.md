@@ -19,13 +19,15 @@ node run.js 00_ 10_                # run specific suites passed as arguments
 
 - `APP=/path/to/other.html node run.js` tests a different build.
 - `ONLY=<pattern> node run.js` filters tests using a pattern or regular expression matching suite files or checks.
-- `node quick.js` is the fast path before a pull request: it compares only preflight, smoke, the suites you changed and the suites mapped to the app sections your diff touches. `node quick.js --list` shows the choice. The mapping lives at the top of `quick.js`: add a line there when you add a suite or an app section.
+- `node quick.js` is the fast path before a pull request: it compares only preflight, smoke, the suites you changed and the suites mapped to the app sections your diff touches. `node quick.js --list` shows the choice. A new suite maps itself: near its top, one line per app section pattern, for example `// quick: ^(size exclusion|SEC panel)`. Do not add lines to the `MAP` at the top of `quick.js`, which is frozen. `node quick.js --check` says whether every app section and suite is mapped, and `node quick.js --suites` lists every suite with the patterns that pick it.
 - `node compare.js` runs all suites on your working copy and on `origin/main` baseline, writing `results/compare.md` listing regressions, fixes, and invariant failures. `BASE=<file or git ref>` sets a custom baseline. A regression is a check that passed on the baseline and fails on the new build, a check that passed on the baseline and is missing on the new build (its block threw, or its suite crashed or stopped early), or a new `:threw`, `crashed` or `time-budget` failure. A suite that exits without writing results is recorded by `run.js` as one failed check, `<suite>/crashed`.
 - Test logs and screenshots go to `results/` (not committed).
 
 After running tests, read the output of `node failures.js`, not the full logs.
 
 ## Suites
+
+This table is frozen (#2289): every new suite used to add a row here, so open pull requests kept conflicting. Do not add rows. A new suite says what it checks in its own opening comment. `node quick.js --suites` lists every suite.
 
 | File | Area | What it checks |
 |---|---|---|

@@ -83,7 +83,7 @@ Figure defaults follow publication conventions: the Okabe-Ito colorblind-safe pa
 2. Paste the summary into the PR description: pass and fail counts per suite, and every regression (a check that passed on `main` and fails on your branch).
 3. A regression is either fixed, or explained in the PR as intended.
 4. When you fix a bug or add a feature, add a check for it to the suite it belongs to.
-5. A new suite is a file `tests/suites/NN_name.js` (where `NN` may be any number of digits, or `test_name.js`). The Test suite workflow, `compare.js`, and the review gate discover every matching file automatically, so do not edit `.github/workflows/tests.yml` to register a new suite.
+5. A new suite is a file `tests/suites/NN_name.js` (where `NN` may be any number of digits, or `test_name.js`). The Test suite workflow, `compare.js`, and the review gate discover every matching file automatically, so do not edit `.github/workflows/tests.yml` to register a new suite. Map it for `quick.js` with a line near its top, one per app section pattern, such as `// quick: ^NanoDrop`. Do not add it to the frozen `MAP` in `quick.js` or to the frozen table in `tests/README.md` (#2289).
 
 The `Test suite` GitHub Action also runs this comparison on every PR that touches the app or the tests, and posts a results table on every PR. A PR with regressions shows a failed check. Running it yourself first is still expected, so problems are found before the PR is opened.
 
