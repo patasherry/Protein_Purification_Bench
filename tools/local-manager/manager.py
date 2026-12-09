@@ -1443,12 +1443,20 @@ def gate(s):
             else:
                 log(f'PR #{n}: empty, closed (no linked issue)')
             continue
-        if any(f.startswith('src/') for f in files) and rv.APP not in files:
-            # The tests read the HTML, so they would not see this change, and a src/-only PR starts no Test suite at all: ask once per commit
-            s['gated'][str(n)] = sha
-            post(n, 'This pull request changes `src/` but not `protein-purification-bench.html`, so the app was not rebuilt and the tests, which read the HTML, cannot see the change. Run `node tools/build.js`, commit the HTML with `src/`, and push.' + SIGN.format(rv.MODEL))
-            log(f'PR #{n}: src/ changed without the app, asked for a build')
-            continue
+        if any(f.startswith('src/') for f in files):
+            # The tests read the HTML, so an unbuilt src/ edit goes untested, a src/-only PR starts no Test suite at all, and the mirror
+            # would later overwrite the edit from the HTML. So src/, joined, must be the PR's own HTML. Ask once per commit.
+            try:
+                git('fetch', '-q', 'origin', f'+refs/pull/{n}/head:refs/remotes/pr/{n}')
+                built = src_matches_app(f'pr/{n}')
+            except RuntimeError as e:
+                log(f'PR #{n}: could not read its src/ ({e}), trying again next pass')
+                continue
+            if not built:
+                s['gated'][str(n)] = sha
+                post(n, 'This pull request changes `src/`, but `protein-purification-bench.html` does not carry the same change, so the tests, which read the HTML, cannot see it. Run `node tools/build.js`, commit the HTML with `src/`, and push.' + SIGN.format(rv.MODEL))
+                log(f'PR #{n}: src/ differs from its app, asked for a build')
+                continue
         runs = gh(f'repos/{REPO}/actions/runs?head_sha={sha}').get('workflow_runs', [])
         t = next((r for r in runs if r['name'] == 'Test suite'), None)
         stuck_conflict, waits_approval = False, cop_done  # the API can't approve Copilot's runs: rebuild it on our own branch, where the tests run
@@ -1706,8 +1714,14 @@ def sync_src(wt):
     try:
         git('cat-file', '-e', 'HEAD:src', cwd=wt)
     except RuntimeError:
+        # src/ is not on main yet: a src/ the worker made (node tools/build.js) is stray, or it would reach main before part 4
+        p = Path(wt) / 'src'
+        shutil.rmtree(p, ignore_errors=True) if p.is_dir() and not p.is_symlink() else (p.unlink() if os.path.lexists(p) else None)
         return
-    r = subprocess.run(['node', str(ROOT / 'tools' / 'build.js'), '--ship'], env={**{k: v for k, v in os.environ.items() if not re.search('TOKEN|KEY|SECRET|^GIT_CONFIG', k, re.I)}, 'PPB_ROOT': str(wt)}, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=120)
+    try:
+        r = subprocess.run(['node', str(ROOT / 'tools' / 'build.js'), '--ship'], env={**{k: v for k, v in os.environ.items() if not re.search('TOKEN|KEY|SECRET|^GIT_CONFIG', k, re.I)}, 'PPB_ROOT': str(wt)}, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=120)
+    except (OSError, subprocess.SubprocessError) as e:
+        raise RuntimeError(f'could not run tools/build.js: {e}')
     if r.returncode:
         raise RuntimeError('src/ and the app disagree: ' + (r.stderr or r.stdout).strip()[:400])
 

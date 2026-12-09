@@ -28,9 +28,13 @@ jobs:
     timeout-minutes: 5
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0  # mirror.sh judges src/ against the commit before the push
       - uses: actions/setup-node@v4
         with:
           node-version: 22
       - name: Code map and src/ follow the HTML
         # a copy, because the script resets the checkout to the newest main as it runs, and bash reads a script as it goes
+        env:
+          BEFORE: ${{ github.event.before }}
         run: cp tools/mirror.sh "$RUNNER_TEMP/mirror.sh" && bash "$RUNNER_TEMP/mirror.sh"

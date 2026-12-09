@@ -138,6 +138,9 @@ case('late mirror: an HTML edit keeps the newer HTML and brings src/ up', edit(A
 case('late mirror: a src/ edit keeps the newer HTML', edit(G, GELS, 'let zz;\n'), [A, G, H], LATE,
      after=lambda wt: '// newer on main' in (wt / A).read_text() and 'let zz;' in (wt / A).read_text() and in_step(wt))
 case('without src/ on main it behaves as today', edit(A, GELS, 'let zz;\n'), [A], NONE)
+case('without src/ on main, a src/ the worker made with build.js is dropped, so it cannot reach main before part 4',
+     both(edit(A, GELS, 'let zz;\n'), lambda w: build(w), lambda w: (w / 'src').exists() or build(w, '--split')), [A], NONE,
+     after=lambda wt: not (wt / 'src').exists())
 
 
 def link(w):
@@ -161,13 +164,24 @@ except Exception as e:
     af = repr(e)
 check('already_fixed_on_main: src/ brought up by the worker on a late mirror is not a change', af is True, af)
 
-# ---------- 2. gate(): a src/ change without the HTML is asked to build, once per commit ----------
-posted = []
+# ---------- 2. gate(): a PR whose src/ is not its own HTML is asked to build, once per commit ----------
+def pr_branch(n, fn, base=MAIN):
+    wt = T / f'pr{n}'
+    must('git', 'worktree', 'add', '-q', '--detach', str(wt), base, c=W)
+    fn(wt)
+    must('git', 'add', '-A', c=wt)
+    must('git', 'commit', '-qm', f'pr{n}', c=wt)
+    must('git', 'push', '-q', 'origin', f'HEAD:refs/pull/{n}/head', c=wt)
+    return sorted(must('git', 'diff', '--name-only', base, 'HEAD', c=wt).split())
+
+
+posted, logs = [], []
 m.post = lambda n, b: posted.append(b)
+m.log = logs.append
 
 
-def gate_gh(files, sha):
-    pr = {'number': 7, 'head': {'sha': sha, 'repo': {'full_name': m.REPO}, 'ref': 'x'}, 'labels': [], 'user': {'login': 'patasherry'}, 'title': 't',
+def gate_gh(n, files, sha):
+    pr = {'number': n, 'head': {'sha': sha, 'repo': {'full_name': m.REPO}, 'ref': 'x'}, 'labels': [], 'user': {'login': 'patasherry'}, 'title': 't',
           'draft': False, 'author_association': 'OWNER', 'created_at': '2026-12-09T00:00:00Z', 'body': 'Closes #5.'}
 
     def gh(p, *a, **k):
@@ -183,20 +197,29 @@ def gate_gh(files, sha):
     return gh
 
 
-for name, files, want in [('a src/-only PR', ['src/0340_gels.js'], True),
-                          ('a src/ plus tests PR', ['src/0340_gels.js', 'tests/suites/14_peaks.js'], True),
-                          ('a PR with the HTML and src/', [A, 'src/0340_gels.js'], False),
-                          ('a tests-only PR', ['tests/suites/14_peaks.js'], False)]:
+def part4(w):  # part 4's own PR: src/ added, already built, the HTML untouched
+    build(w, '--split')
+
+
+GATE = [('a src/-only PR, never built', edit(G, GELS, 'let gx;\n'), MAIN, True),
+        ('a src/ plus tests PR, never built', both(edit(G, GELS, 'let gx;\n'), lambda w: (w / 'tests' / 'suites').mkdir(parents=True) or (w / 'tests' / 'suites' / '14_peaks.js').write_text('x\n')), MAIN, True),
+        ('a PR with the HTML and an unrelated unbuilt src/ edit', both(edit(G, GELS, 'let gx;\n'), edit(A, EXPORT, 'let hx;\n')), MAIN, True),
+        ('a built PR with the HTML and src/', both(edit(G, GELS, 'let gx;\n'), lambda w: build(w)), MAIN, False),
+        ("part 4's own PR, src/ added and built with no HTML change", part4, NOSRC, False),
+        ('a tests-only PR', lambda w: (w / 'docs' / 'y.md').write_text('y\n'), MAIN, False)]
+for i, (name, fn, base, want) in enumerate(GATE):
+    n = 101 + i
+    files = pr_branch(n, fn, base)
     posted.clear()
     s = {}
-    m.gh = gate_gh(files, 'abc')
+    m.gh = gate_gh(n, files, 'abc')
     try:
         m.gate(s)
         m.gate(s)
-        asks = sum('not rebuilt' in p for p in posted)
-        m.gh = gate_gh(files, 'def')  # a new commit is asked again
+        asks = sum('not carry the same change' in p for p in posted)
+        m.gh = gate_gh(n, files, 'def')  # a new commit is asked again
         m.gate(s)
-        asks2 = sum('not rebuilt' in p for p in posted)
+        asks2 = sum('not carry the same change' in p for p in posted)
         ok = (asks == 1 and asks2 == 2) if want else (asks == 0 and asks2 == 0)
     except Exception as e:
         ok, asks = False, repr(e)[:200]
@@ -204,14 +227,6 @@ for name, files, want in [('a src/-only PR', ['src/0340_gels.js'], True),
 m.post = lambda *a, **k: None
 
 # ---------- 3. clean_rebuild: rebuilt only when the PR's src/, joined, is its own HTML ----------
-def pr_branch(n, fn):
-    wt = T / f'pr{n}'
-    must('git', 'worktree', 'add', '-q', '--detach', str(wt), MAIN, c=W)
-    fn(wt)
-    must('git', 'add', '-A', c=wt)
-    must('git', 'commit', '-qm', f'pr{n}', c=wt)
-    must('git', 'push', '-q', 'origin', f'HEAD:refs/pull/{n}/head', c=wt)
-    return sorted(must('git', 'diff', '--name-only', MAIN, 'HEAD', c=wt).split())
 
 
 def new_section(w):
@@ -256,6 +271,7 @@ def cr_gh(p, method=None, body=None, **k):
 m.gh = cr_gh
 for n, (name, _, want) in PRS.items():
     created.clear()
+    logs.clear()
     r = m.clean_rebuild({'number': n, 'title': 't', 'body': ''}, [{'filename': f} for f in files[n]], 50 + n)
     ok = (r is not None) == want
     if ok and want:
@@ -265,6 +281,8 @@ for n, (name, _, want) in PRS.items():
         must('git', 'checkout', '-q', '--detach', f'origin/{created["head"]}', c=wt)
         t = (wt / A).read_text()
         ok = build(wt, '--check').returncode == 0 and 'let moved;' in t and ('prx' in t or 'UI: lists' in t or 'start6' in t)
+    elif ok:
+        ok = not any('clean rebuild failed' in l for l in logs) and not (m.WORK / f'clean-{n}.diff').exists()  # left on purpose, not by an error
     check(f'clean_rebuild: {name} is {"rebuilt, in step, on the new main" if want else "left for its author"}', ok, r)
 
 # ---------- 4. apply_agent_diff ----------
@@ -274,7 +292,7 @@ must('git', 'commit', '-qam', 'mirror', c=W)  # the mirror catches up
 must('git', 'push', '-q', 'origin', 'main', c=W)
 must('git', 'fetch', '-q', 'origin', c=W)
 MAIN2 = must('git', 'rev-parse', 'origin/main', c=W)
-seen = []
+seen, seen_html = [], []
 og = m.git
 
 
@@ -283,6 +301,7 @@ def fake_git(*a, **k):
         return ''
     if 'commit' in a:
         seen.append(sorted(og('diff', '--cached', '--name-only', cwd=k['cwd']).split()))
+        seen_html.append((Path(k['cwd']) / A).read_text())
     return og(*a, **k)
 
 
@@ -324,7 +343,7 @@ run('an edit at the top of a section file ships', d1, has_both)
 d2 = agent(both(edit(G, GELS, 'let gg;\n'), edit(A, HOME, 'let hh;\n')))
 run('one section in src/ and another in the HTML ships both', d2, lambda g: has_both(g) and H in g and G in g)
 run('a src/ half that repeats the HTML half ships even when the src/ half no longer applies',
-    breaksrc(d1, '---------- gels ---------- */\n+let top;', '---------- NOPE ---------- */\n+let top;'), has_both)
+    breaksrc(d1, '---------- gels ---------- */\n+let top;', '---------- NOPE ---------- */\n+let top;'), lambda g: has_both(g) and 'let top;' in seen_html[-1])
 d2u = agent(both(edit(G, GELS, 'let gg;\n'), edit(A, HOME, 'let hh;\n')), built=False)
 run('an unbuilt diff whose src/ half differs from its HTML half and does not apply is refused, never half shipped',
     breaksrc(d2u, '---------- gels ---------- */\n+let gg;', '---------- NOPE ---------- */\n+let gg;'), lambda g: str(g).startswith('refused'))
@@ -374,29 +393,41 @@ check('app.js does not stop when APP is given', app_js(APP=str(w / A)) == 0)
 build(w)
 check('app.js does not stop once built', app_js() == 0)
 
-# ---------- 8. the Ship lines of the Claude API worker ----------
-blk = wf.split('if [ ! -f "$T/blocked.md" ]; then', 1)[1].split('\n          fi\n', 1)[0]
-ship = 'if [ ! -f "$T/blocked.md" ]; then' + blk + '\nfi\necho SHIPPED'
+# ---------- 8. the src/ step and the Ship check of the Claude API worker, run in a shell ----------
+step = wf.split('      - name: Carry the edit to src/\n', 1)[1].split('\n\n', 1)[0]
+step = '\n'.join(l[10:] for l in step.split('        run: |\n', 1)[1].splitlines()).replace('${{ github.run_id }}', '1')
+shipline = next(l.strip() for l in wf.splitlines() if 'src_error.txt' in l and 'fail ' in l)
+check('the src/ step holds no secret', 'secrets.' not in wf.split('      - name: Carry the edit to src/\n', 1)[1].split('      - name: Ship the change', 1)[0])
+fakebin = T / 'bin'
+fakebin.mkdir()
+(fakebin / 'gh').write_text('#!/bin/sh\n[ -n "$FAKE_GH_FAIL" ] && exit 1\ncase "$*" in *contents/tools/build.js*) cat "$FAKE_BUILD";; *) exit 1;; esac\n')
+(fakebin / 'gh').chmod(0o755)
 
 
-def ship_run(fn, blocked=False):
+def ship_run(fn, blocked=False, base=None, **env):
     global j
     j += 1
     wt, t = T / f'sh{j}', T / f'sht{j}'
     t.mkdir()
-    must('git', 'worktree', 'add', '-q', '--detach', str(wt), MAIN2, c=W)
+    must('git', 'worktree', 'add', '-q', '--detach', str(wt), base or MAIN2, c=W)
     fn(wt)
     blocked and (t / 'blocked.md').write_text('x')
-    r = sh('bash', '-c', 'fail() { echo "FAIL:$1"; exit 3; }\n' + ship, c=wt, env={**os.environ, 'T': str(t), 'GH_TOKEN': 'secret'})
-    return r, wt
+    e = {**os.environ, 'T': str(t), 'REPO': 'o/r', 'GH_TOKEN': 'readonly', 'FAKE_BUILD': str(W / 'tools' / 'build.js'), 'PATH': f'{fakebin}:{os.environ["PATH"]}', **env}
+    r1 = sh('bash', '-e', '-c', step, c=wt, env=e)
+    r = sh('bash', '-c', 'fail() { echo "FAIL:$1"; exit 3; }\n' + shipline + '\necho SHIPPED', c=wt, env=e)
+    return r1, r, wt
 
 
-r, wt = ship_run(edit(G, GELS, 'let shipped;\n'))
-check('Ship lines: a src/ edit is built into the HTML', r.returncode == 0 and 'SHIPPED' in r.stdout and 'let shipped;' in (wt / A).read_text(), r.stdout + r.stderr)
-r, wt = ship_run(both(edit(G, GELS, 'let a1;\n'), edit(A, GELS, 'let b1;\n')))
-check('Ship lines: a conflict calls fail', r.returncode == 3 and 'FAIL:' in r.stdout, r.stdout + r.stderr)
-r, wt = ship_run(edit(G, GELS, 'let blocked;\n'), blocked=True)
-check('Ship lines: nothing is built when the job was blocked', r.returncode == 0 and 'let blocked;' not in (wt / A).read_text())
+r1, r, wt = ship_run(edit(G, GELS, 'let shipped;\n'))
+check('API worker: a src/ edit is built into the HTML and ships', r1.returncode == 0 and 'SHIPPED' in r.stdout and 'let shipped;' in (wt / A).read_text(), r1.stderr + r.stdout)
+r1, r, wt = ship_run(both(edit(G, GELS, 'let a1;\n'), edit(A, GELS, 'let b1;\n')))
+check('API worker: a conflict stops the Ship step', r1.returncode == 0 and r.returncode == 3 and 'FAIL:' in r.stdout, r1.stderr + r.stdout)
+r1, r, wt = ship_run(edit(G, GELS, 'let blocked;\n'), blocked=True)
+check('API worker: nothing is built when the job was blocked', 'let blocked;' not in (wt / A).read_text() and 'SHIPPED' in r.stdout)
+r1, r, wt = ship_run(edit(G, GELS, 'let nogh;\n'), FAKE_GH_FAIL='1')
+check("API worker: when main's build.js cannot be read, nothing ships", r.returncode == 3 and 'could not read tools/build.js' in r.stdout, r1.stderr + r.stdout)
+r1, r, wt = ship_run(both(edit(A, GELS, 'let early;\n'), lambda w: build(w, '--split')), base=NOSRC)
+check('API worker: without src/ on main, a src/ Claude made is dropped and the HTML ships', 'SHIPPED' in r.stdout and not (wt / 'src').exists() and 'let early;' in (wt / A).read_text(), r1.stderr + r.stdout)
 
 # ---------- 9. tools/mirror.sh against a local bare remote ----------
 def mirror_clone(name, prep):
@@ -465,6 +496,37 @@ r, up = mirror_clone('m3', broken_codemap)
 cm_new = must('git', 'diff', '--name-only', 'HEAD', 'origin/main', c=up).split()
 check('mirror.sh does not commit the code map when the code map tool fails, and still commits src/',
       r.returncode == 1 and 'docs/CODEMAP.md' not in cm_new and 'src/0900_export.js' in cm_new, (r.returncode, cm_new, r.stderr[-300:]))
+
+
+# a src/-only edit pushed to main (not built): never overwritten from the HTML, the run goes red, and the code map still follows
+def src_only(up):
+    shutil.copy2(REAL / 'tests' / 'tools' / 'codemap.js', up / 'tests' / 'tools' / 'codemap.js')
+    edit(G, GELS, 'let pushed_unbuilt;\n')(up)
+
+
+r, up = mirror_clone('m4', src_only)
+kept = 'let pushed_unbuilt;' in must('git', 'show', f'origin/main:{G}', c=up)
+cm_new = must('git', 'diff', '--name-only', 'HEAD', 'origin/main', c=up).split()
+check('mirror.sh leaves a pushed, unbuilt src/ edit as it is, and reports failure', r.returncode == 1 and kept and not any(f.startswith('src/') for f in cm_new), (r.returncode, kept, cm_new, r.stdout[-300:]))
+check('mirror.sh still commits the code map then', cm_new == ['docs/CODEMAP.md'], cm_new)
+
+# today: a repository with no src/ gets the code map only
+O2 = T / 'nosrc.git'
+must('git', 'init', '-q', '--bare', '-b', 'main', str(O2), c=T)
+must('git', 'push', '-q', str(O2), f'{NOSRC}:refs/heads/main', c=W)
+n1 = T / 'n1'
+must('git', 'clone', '-q', str(O2), str(n1), c=T)
+edit(A, EXPORT, '// no src yet\n' * 4)(n1)
+must('git', 'commit', '-qam', 'app change', c=n1)
+must('git', 'push', '-q', 'origin', 'main', c=n1)
+n2 = T / 'n2'
+must('git', 'clone', '-q', str(O2), str(n2), c=T)
+r = sh('bash', str(REAL / 'tools' / 'mirror.sh'), c=n2, env=os.environ)
+must('git', 'fetch', '-q', 'origin', c=n1)
+cm_new = must('git', 'diff', '--name-only', 'HEAD', 'origin/main', c=n1).split()
+check('mirror.sh without src/ on main commits only the code map, as today', r.returncode == 0 and cm_new == ['docs/CODEMAP.md'], (r.returncode, cm_new, r.stderr[-300:]))
+r = sh('bash', str(REAL / 'tools' / 'mirror.sh'), c=n2, env=os.environ)
+check('mirror.sh says up to date when nothing changed', r.returncode == 0 and 'up to date' in r.stdout, r.stdout + r.stderr)
 
 shutil.rmtree(T, ignore_errors=True)
 print('all passed' if not FAILS else f'{len(FAILS)} FAILED')

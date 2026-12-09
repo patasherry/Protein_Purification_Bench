@@ -149,6 +149,22 @@ jobs:
             5. When done, write the PR description to `${{ runner.temp }}/pr_body.md`: what changed and why, the check that fails on main and passes here, exactly what you ran with pass and fail counts, and anything uncertain. Do not include "Closes", the workflow adds it.
             6. If you cannot finish (unclear, too large, or checks won't pass), revert your changes with `git checkout -- . && git clean -fd tests docs src`, and write what you found and what blocks it to `${{ runner.temp }}/blocked.md` instead.
 
+      - name: Carry the edit to src/
+        # src/ and the HTML carry the same change before the Ship step stages anything (#2291). A step of its own, holding only the
+        # read-only token: build.js runs on files Claude has just written, and PPB_TOKEN lives in the Ship step's environment.
+        # build.js comes from main on GitHub, not from this checkout or its origin/main, both of which Claude could have edited.
+        if: always() && steps.pick.outputs.issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          T: ${{ runner.temp }}
+        run: |
+          rm -f "$T/src_error.txt"
+          [ -f "$T/blocked.md" ] && exit 0
+          if ! git ls-tree -d HEAD src | grep -q .; then rm -rf src; exit 0; fi  # src/ is not on main yet: one Claude made is stray
+          gh api "repos/$REPO/contents/tools/build.js?ref=main" -H 'Accept: application/vnd.github.raw' > "$T/build.js" 2>/dev/null && [ -s "$T/build.js" ] \
+            || { echo "could not read tools/build.js from main (run ${{ github.run_id }})" > "$T/src_error.txt"; exit 0; }
+          env -u GH_TOKEN PPB_ROOT="$PWD" node "$T/build.js" --ship > "$T/src_out.txt" 2>&1 || cp "$T/src_out.txt" "$T/src_error.txt"
+
       - name: Ship the change
         if: always() && steps.pick.outputs.issue
         env:
@@ -160,12 +176,7 @@ jobs:
           done_with() { gh api -X DELETE repos/$REPO/issues/$N/labels/claude-cloud-running >/dev/null 2>&1 || true; }
           next=for-coordinator; [ "$FIRST" = true ] && next=queued  # a first try on an audit finding goes back to the queue
           fail() { gh api repos/$REPO/issues/$N/comments -f body="$1" >/dev/null; gh api repos/$REPO/issues/$N/labels -X POST -f "labels[]=$next" >/dev/null; done_with; exit 0; }
-          # src/ and the HTML carry the same change before anything is staged (#2291). build.js comes from main, not from this
-          # checkout, which Claude has just edited, and runs without the token. It does nothing until src/ is on main.
-          if [ ! -f "$T/blocked.md" ]; then
-            git show origin/main:tools/build.js > "$T/build.js"
-            msg=$(env -u GH_TOKEN PPB_ROOT="$PWD" node "$T/build.js" --ship 2>&1) || fail "The Claude API worker's change was not pushed: $msg"
-          fi
+          if [ -f "$T/src_error.txt" ]; then fail "The Claude API worker's change was not pushed: $(head -c 1500 "$T/src_error.txt")"; fi
           git add -A
           files=$(git diff --cached --name-only)
           if [ -f "$T/blocked.md" ] || [ -z "$files" ]; then
