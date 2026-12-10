@@ -1285,5 +1285,60 @@ async function txt(root, sel) {
     }
   });
 
+  // 10. Step-table kcat divides by activeSitesPerMol (#2231)
+  await T.t('steps-kcat-active-sites-per-mol', async () => {
+    const {p, close, errs} = await open(), h = H(p);
+    try {
+      p.setDefaultTimeout(12000);
+      await p.locator('#projFile').setInputFiles({
+        name: 'steps_kcat_sites.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify({
+          app: 'Protein Purification Bench', version: 1, schemaVersion: 1, name: 'Homodimer Kcat Check',
+          opt: {protKda: 60},
+          prep: {on: true, name: 'Homodimer'},
+          runs: [makeRun('r1', 'SEC', 'SEC', 10, 'F1-F2')], traces: [], gels: [], ndSamples: [],
+          assays: [{
+            id: 'a_dimer', name: 'Dimer activity', mode: 'steps',
+            fit: {model: 'mm', enzConc_uM: null, activeSitesPerMol: 2, weight: 'none'},
+            entries: [{id: 'e1', name: 'SEC pool', stepRef: 'run:r1', volMl: 2, protMgMl: 1.0, dil: 1, rawVals: [12.0], rawUnit: 'U/mL'}]
+          }]
+        }))
+      });
+      await h.wait(500);
+      await h.step('figure');
+
+      // SA = 12.0 U/mg, MW = 60 kDa, activeSitesPerMol = 2 -> kcat = (12.0 * 60) / (60 * 2) = 6.00 s^-1 (main ignores sites -> 12.00)
+      const tbl = await h.sumTable();
+      const hdr = tbl[0] || [];
+      const idxKcat = hdr.indexOf('Apparent kcat (s⁻¹)');
+      const row = tbl.find(r => /SEC/i.test(r[0]));
+      T.check('steps-kcat/sites-2-sum-table', !!row && idxKcat >= 0 && row[idxKcat] === '6.00', JSON.stringify(row));
+
+      const mTxt = await h.methods();
+      T.check('steps-kcat/sites-2-methods', mTxt.includes('apparent kcat = 6.00 s⁻¹'), mTxt);
+
+      const aStep = p.locator('#tl [data-step^="assay:"]').first();
+      await aStep.click();
+      await h.wait(250);
+      const card = p.locator('#assayCalcList .assay-card[data-assay-id="a_dimer"]');
+      const kcat2 = await card.locator('.as-kcat').first().textContent();
+      T.check('steps-kcat/sites-2-card-table', kcat2.trim() === '6.00', kcat2);
+
+      // Change Sites to 1 via UI and verify kcat doubles to 12.00
+      await card.locator('select[data-ak="mode"]').selectOption('kinetics');
+      await h.wait(150);
+      await card.locator('input[data-af="activeSitesPerMol"]').fill('1');
+      await h.wait(150);
+      await card.locator('select[data-ak="mode"]').selectOption('steps');
+      await h.wait(200);
+      const kcat1 = await card.locator('.as-kcat').first().textContent();
+      T.check('steps-kcat/sites-1-doubles-back', kcat1.trim() === '12.00', kcat1);
+      T.check('steps-kcat/no-page-errors', errs.length === 0, errs.join('; '));
+    } finally {
+      await close();
+    }
+  });
+
   T.done();
 })();
