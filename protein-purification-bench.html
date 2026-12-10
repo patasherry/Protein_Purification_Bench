@@ -12710,7 +12710,7 @@ function assayFracMatch(run, e){
   if (!lbl) return {matched: false, x: null, idx: -1};
   const idx = fracIdx(run, lbl);
   if (idx < 0) return {matched: false, x: null, idx: -1};
-  const uv = uvOf(run), segs = fracSegments(run, uv.xs.length ? uv.xs[uv.xs.length - 1] : 0), sg = segs.find(s => s.i === idx) || segs[idx];
+  const uv = uvOf(run), segs = fracSegments(run, uv.xs.length ? uv.xs[uv.xs.length - 1] : 0), sg = segs.find(s => s.i === idx) || null;
   return {matched: true, x: sg ? (sg.a + sg.b)/2 : run.fracs[idx].x, idx};
 }
 function parseAssayCell(v, dc){
@@ -13808,7 +13808,7 @@ $('#nextHide').addEventListener('click', () => { const k = $('#nextBar').dataset
 const SCHEMA_VERSION = 1;
 /* the build a figure or project came from (#1844): shown on Home and written into every saved and exported project as appVersion,
    so results made before a scientific fix can be told apart. Calendar version; bump it when a change to reported numbers merges. */
-const APP_VERSION = '2026.12.08';
+const APP_VERSION = '2026.12.10';
 { const v = document.getElementById('appVersion'); if (v) v.textContent = 'Version ' + APP_VERSION; }
 const plain = o => { const out = {}; Object.keys(o).forEach(k => { if (k[0] === '_' || typeof o[k] === 'function') return; if ((k === 'injX' || k === 'injShift' || k === 'pathFromFile' || k === 'shift' || k === 'poolConc' || k === 'poolFinalVol' || k === 'ndFinalVol') && !Object.prototype.hasOwnProperty.call(o, k)) return; out[k] = o[k]; }); return out; };
 function clonePlain(v){
