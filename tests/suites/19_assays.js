@@ -1285,5 +1285,64 @@ async function txt(root, sel) {
     }
   });
 
+  // 11. Single value + rawSd with unknown n must not report SEM as SD (#2229)
+  await T.t('sem-unknown-n-not-drawn-as-sd', async () => {
+    const {p, close, errs} = await open(), h = H(p);
+    try {
+      p.setDefaultTimeout(12000);
+      await p.locator('#projFile').setInputFiles({
+        name: 'sem_unknown_n.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify({
+          app: 'Protein Purification Bench', version: 1, schemaVersion: 1, saved: new Date().toISOString(),
+          cur: 'workflow', runs: [], traces: [], gels: [], nanodrop: [],
+          assays: [
+            {
+              id: 'a_unk', name: 'Unknown n', mode: 'steps',
+              display: {visible: true, placement: 'panel', showErr: 'sd', yUnit: 'U/mL'},
+              entries: [{id: 'e1', name: 'Pool', rawVals: [10], rawSd: 2, rawUnit: 'U/mL'}]
+            },
+            {
+              id: 'a_known', name: 'Known n4', mode: 'steps',
+              display: {visible: true, placement: 'panel', showErr: 'sd', yUnit: 'U/mL'},
+              entries: [{id: 'e2', name: 'Pool', rawVals: [10], rawSd: 2, n: 4, rawUnit: 'U/mL'}]
+            }
+          ]
+        }))
+      });
+      await h.wait(500);
+
+      // Case A: unknown n -> SD bars drawn, SEM bars withheld (null, not SD)
+      await h.step('assay:a_unk');
+      const mUnkSd = await h.svgBoxes(await h.exportSvg(), '.assay-err');
+      T.check('sem-unknown-n/sd-bars-drawn', !!mUnkSd.box && mUnkSd.box.h > 4, JSON.stringify(mUnkSd.box));
+
+      const errSelUnk = p.locator('#assayPanel [data-assay-id="a_unk"] select[data-ad="showErr"]');
+      await errSelUnk.selectOption('sem');
+      await h.wait(250);
+      const mUnkSem = await h.svgBoxes(await h.exportSvg(), '.assay-err');
+      const unkHasSemDef = mUnkSem.texts.some(t => /Mean\s*±\s*SEM/i.test(t.t));
+      T.check('sem-unknown-n/sem-bars-withheld', mUnkSem.box === null && !unkHasSemDef,
+        JSON.stringify({errBox: mUnkSem.box, texts: mUnkSem.texts.map(t => t.t)}));
+
+      // Case B: known n = 4 -> SEM bars are half of SD and note includes (n = 4)
+      await h.step('assay:a_known');
+      const mKnownSd = await h.svgBoxes(await h.exportSvg(), '.assay-err');
+      const errSelKnown = p.locator('#assayPanel [data-assay-id="a_known"] select[data-ad="showErr"]');
+      await errSelKnown.selectOption('sem');
+      await h.wait(250);
+      const mKnownSem = await h.svgBoxes(await h.exportSvg(), '.assay-err');
+      const knownSemNote = mKnownSem.texts.find(t => /Mean\s*±\s*SEM/i.test(t.t));
+      T.check('sem-known-n/sem-half-sd-and-note-has-n4',
+        !!mKnownSd.box && !!mKnownSem.box && mKnownSem.box.h < mKnownSd.box.h * 0.65 && mKnownSem.box.h > mKnownSd.box.h * 0.35 &&
+        !!knownSemNote && /\(n\s*=\s*4\)/.test(knownSemNote.t),
+        JSON.stringify({sdH: mKnownSd.box && mKnownSd.box.h, semH: mKnownSem.box && mKnownSem.box.h, note: knownSemNote && knownSemNote.t}));
+
+      T.check('sem-unknown-n/no-page-errors', errs.length === 0, errs.join('; '));
+    } finally {
+      await close();
+    }
+  });
+
   T.done();
 })();
