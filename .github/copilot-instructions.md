@@ -8,7 +8,7 @@ Protein Purification Bench is one HTML file, `protein-purification-bench.html`, 
 
 ## When you work on an issue (coding agent)
 
-- Change only `protein-purification-bench.html`, files under `tests/suites/`, `tests/data/`, `tests/lib/` and `tests/ux/`, `tests/README.md`, files under `docs/`, `README.md` and `.gitignore`. Change `README.md` or `docs/` only when the issue asks.
+- Change only `protein-purification-bench.html` and its section files in `src/` (always built together with `node tools/build.js`), files under `tests/suites/`, `tests/data/`, `tests/lib/` and `tests/ux/`, `tests/README.md`, files under `docs/`, `README.md` and `.gitignore`. Change `README.md` or `docs/` only when the issue asks.
 - Never commit scratch scripts, patch files, logs, test results, `node_modules`, `package.json` at the root, or anything else. The review gate closes PRs that do.
 - Never reformat or reindent the HTML file. Keep the compact style of the code around your change.
 - Add a check that **fails on the current main and passes with your change**, in the suite it belongs to. Tests drive the app only through its UI and DOM (see `tests/lib/harness.js` and the helpers at the top of each suite). Never use `window.__HFB`, `window.__PPB`, or other internals in tests.

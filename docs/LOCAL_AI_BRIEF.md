@@ -6,7 +6,7 @@ This page is sent to the local model with every job (review notes, triage, answe
 
 - Protein Purification Bench is one HTML file, `protein-purification-bench.html`, that makes publication figures from protein purification data: HPLC and ÄKTA chromatograms, SDS-PAGE gels with densitometry, SEC calibration, NanoDrop readings, a step-by-step workflow figure, and Methods text. It also tracks cloning work (stages, attempts and lineage).
 - The owner, Patrick, is a biochemistry graduate student who uses it for real lab data. Scientific correctness matters more than new features.
-- All JavaScript sits in one strict-mode function, split into sections marked `/* ---------- name ---------- */`. There are no modules, no build step and no framework. A file path like `src/...` does not exist here.
+- All JavaScript sits in one strict-mode function, split into sections marked `/* ---------- name ---------- */`. There are no modules and no framework. Each section is also a file in `src/` (`src/NNNN_name.js`), and `tools/build.js` joins them into the HTML, so a PR may change both with the same edit. Any other path that is not in the repository, such as `src/workflows/...`, is invented.
 - Settings live in `opt` with defaults in `DEF`. A project's upstream and cloning record lives in `prep`. Chromatograms are `runs` and `traces`, gel images are `gels`.
 - Tests are Playwright suites in `tests/suites/`, one file per topic, each made of `T.check(id, condition, message)` lines.
 

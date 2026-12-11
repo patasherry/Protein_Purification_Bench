@@ -4,7 +4,8 @@
  *
  * Usage:
  *   node tests/tools/codemap.js [--plain] [--write] [--check] [path/to/app.html]
- *   --write updates section ranges and function/symbol line numbers in docs/CODEMAP.md in place.
+ *   --write updates section ranges and function/symbol line numbers in docs/CODEMAP.md in place, and names each section's src/ file
+ *   (the first line of every section file is its marker) at the start of its purpose (#2293).
  *   --check exits 1 if docs/CODEMAP.md is out of date with the HTML file.
  */
 
@@ -91,7 +92,14 @@ if (isWrite || isCheck) {
   let end = head + 2; while (end < doc.length && /^\|/.test(doc[end])) end++;
   const purpose = {};
   doc.slice(head + 2, end).forEach(l => { const m = /^\|[^|]*\|\s*`(.*?)`\s*\|(.*)\|\s*$/.exec(l); if (m) purpose[m[1]] = m[2].trim(); });
-  const rows = sections.map(s => `| ${s.startLine}–${s.endLine} | \`${s.name}\` | ${purpose[s.name] || ''} |`);
+  // Each section's file in src/, from the marker on its first line. The purpose text after it is kept as written.
+  const srcDir = path.resolve(path.dirname(appPath), 'src'), srcOf = {};
+  if (fs.existsSync(srcDir)) fs.readdirSync(srcDir).filter(f => /^\d{4}_[a-z0-9_]+\.(html|css|js)$/.test(f)).sort().forEach(f => {
+    const m = markerRegex.exec(fs.readFileSync(path.join(srcDir, f), 'utf8').split('\n')[0]);
+    if (m && !srcOf[m[1].trim()]) srcOf[m[1].trim()] = 'src/' + f;
+  });
+  const cell = name => { const text = (purpose[name] || '').replace(/^`src\/[^`]+`\s*·\s*/, ''); return srcOf[name] ? `\`${srcOf[name]}\` · ${text}` : text; };
+  const rows = sections.map(s => `| ${s.startLine}–${s.endLine} | \`${s.name}\` | ${cell(s.name)} |`);
   let next = doc.slice(0, head + 2).concat(rows, doc.slice(end)).join('\n');
 
   // Update "| `fn` | Line NNNN |" in Key Functions

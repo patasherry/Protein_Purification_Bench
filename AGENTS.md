@@ -21,10 +21,12 @@ The owner is a biochemistry graduate student who uses it for real lab data. Scie
 - `docs/ORCHESTRATION.md`: how the agents and the automation divide the work. Not needed for an ordinary coding job.
 - `.github/copilot-instructions.md` and `.github/workflows/copilot-setup-steps.yml`: standing instructions for GitHub Copilot (coding agent and code review), and the setup of its workspace so it can run the tests.
 - `tests/`: the automated browser test suite and its synthetic test data.
+- `src/`: the same application as one small file per section. Joined, they are the HTML byte for byte (see **src/ and the build**).
+- `tools/build.js`: keeps `src/` and the HTML the same. Plain Node, nothing to install.
 
 ## How the code is organized
 
-Read docs/CODEMAP.md first. Open only the lines you need from the HTML file. Before writing any browser test or inspection script, read docs/AGENT_TIPS.md: it lists the traps that stall agents (hidden controls, the home-screen-only new-project box, figure tabs hidden inside projects) and the harness helpers to use instead.
+Read docs/CODEMAP.md first. It names each section's file in `src/`: open that small file rather than the whole HTML. Before writing any browser test or inspection script, read docs/AGENT_TIPS.md: it lists the traps that stall agents (hidden controls, the home-screen-only new-project box, figure tabs hidden inside projects) and the harness helpers to use instead.
 
 - One `<style>` block, then one `<script>` block.
 - All JavaScript lives inside a single strict-mode IIFE: `(function(){ "use strict"; ... })();`. There are no modules, no package manager and no framework. Keep it that way.
@@ -38,7 +40,10 @@ The app also lives in `src/`, one small file per section (`src/NNNN_name.html|cs
 - Before merging main into a branch, run `node tools/build.js` and commit.
 - On a merge conflict, resolve the HTML first, then run `node tools/build.js --split` and commit both.
 - `node tools/build.js --check` says whether the two agree.
-- The script is divided into sections marked with comments like `/* ---------- peak integration ---------- */`. Search for these markers to find code. Put new code in the section it belongs to, and add a new marker only for a genuinely new area.
+
+### Sections
+
+- The script is divided into sections marked with comments like `/* ---------- peak integration ---------- */`, and each section's file in `src/` begins with its marker. Search for these markers to find code. Put new code in the section it belongs to, and add a new marker only for a genuinely new area (in the HTML, then run `node tools/build.js --split`, which gives it its own file).
 - Main sections, in order: helpers, parsing (generic, ÄKTA/UNICORN, UNICORN 7 .zip), traces and runs, peak integration, size exclusion (SEC), figures (HPLC overlay, ÄKTA run chart), gels (auto crop, densitometry, band tags and purity), composite workflow figure, upstream steps (construct, expression, lysis, GenBank), run conditions, UI, loading, protein (sequence properties, PDB), NanoDrop, SEC panel, projects, home, step timeline, quick fill, export, example data.
 
 ### Settings
@@ -138,7 +143,7 @@ You are one coding worker among several. A manager program hands you one issue, 
 What a worker needs to know:
 
 - **Order of workers (Patrick's choice, 2026-11-12).** Google Antigravity takes the coding work, and gets a second attempt on a stronger model when its first fails or the gate sends it back. Codex takes only what Antigravity has handed back or what is labelled `for-codex`. Claude is the last resort and reviews changes to reported numbers. One exception: findings from Claude Science (`for-claude-first`) go to Claude first, because it merges most numeric fixes at the first try (Patrick, 2026-12-01). Google Jules was removed on 2026-11-12.
-- **The gate.** Your PR is checked by plain code. Change only `protein-purification-bench.html`, files under `tests/suites/`, `tests/data/`, `tests/lib/` and `tests/ux/`, `tests/README.md`, files under `docs/`, `README.md` and `.gitignore`: that list is kept in `.github/rules.json`, which the gate and every worker prompt read. No regressions. At least one check fails on main and passes on the PR. No check you add fails on the PR. No existing check is deleted or commented out. A new check fails on main because main looks or behaves wrong, not because of how the markup is spelled (comparing `getAttribute('fill')` with `'#fff'` is sent back: read the computed style, the exported SVG or pixels). A change that only rewrites a colour another way is sent back. A blocking problem named by the local first-pass review is sent back to be fixed or answered. No test reaches into `window.__HFB` or `window.__PPB`. `expected.json` is not rewritten. No merge conflict. A PR that fails is closed and the reasons are added to its issue.
+- **The gate.** Your PR is checked by plain code. Change only `protein-purification-bench.html` and its section files in `src/` (always built together with `node tools/build.js`), files under `tests/suites/`, `tests/data/`, `tests/lib/` and `tests/ux/`, `tests/README.md`, files under `docs/`, `README.md` and `.gitignore`: that list is kept in `.github/rules.json`, which the gate and every worker prompt read. No regressions. At least one check fails on main and passes on the PR. No check you add fails on the PR. No existing check is deleted or commented out. A new check fails on main because main looks or behaves wrong, not because of how the markup is spelled (comparing `getAttribute('fill')` with `'#fff'` is sent back: read the computed style, the exported SVG or pixels). A change that only rewrites a colour another way is sent back. A blocking problem named by the local first-pass review is sent back to be fixed or answered. No test reaches into `window.__HFB` or `window.__PPB`. `expected.json` is not rewritten. No merge conflict. A PR that fails is closed and the reasons are added to its issue.
 - **Empty pull requests are never merged.** If the fix is already on main, say so on the issue and close the issue directly, without a PR.
 - **Reported numbers are Patrick's call.** An issue labelled `needs-owner` without `owner-approved` is not yours to start.
 - **A job has a check.** A queued issue follows the job-card form (`.github/ISSUE_TEMPLATE/job.md`): Change, Check, Where, Rules. The Check is how you know you are done. For one of Patrick's own requests, which may not name a check, write the check yourself first.

@@ -42,7 +42,7 @@ Each run, work at most ONE job:
 
 4. Create the branch antigravity/issue-<N> from the main you just pulled.
 
-5. Read the issue and do what it asks, and nothing more. Change only `protein-purification-bench.html`, files under `tests/suites/`, `tests/data/`, `tests/lib/` and `tests/ux/`, `tests/README.md`, files under `docs/`, `README.md` and `.gitignore`.
+5. Read the issue and do what it asks, and nothing more. Change only `protein-purification-bench.html` and its section files in `src/` (always built together with `node tools/build.js`), files under `tests/suites/`, `tests/data/`, `tests/lib/` and `tests/ux/`, `tests/README.md`, files under `docs/`, `README.md` and `.gitignore`.
    Never add real lab data: all test data is synthetic
    and the stand-ins are in tests/lib/harness.js.
 
@@ -94,7 +94,7 @@ For each job:
 
 3. git checkout main && git pull, then create the branch antigravity/issue-<N>.
 
-4. Read the issue and do what it asks, and nothing more. Change only `protein-purification-bench.html`, files under `tests/suites/`, `tests/data/`, `tests/lib/` and `tests/ux/`, `tests/README.md`, files under `docs/`, `README.md` and `.gitignore`.
+4. Read the issue and do what it asks, and nothing more. Change only `protein-purification-bench.html` and its section files in `src/` (always built together with `node tools/build.js`), files under `tests/suites/`, `tests/data/`, `tests/lib/` and `tests/ux/`, `tests/README.md`, files under `docs/`, `README.md` and `.gitignore`.
    Never add real lab data: all test data is synthetic
    and the stand-ins are in tests/lib/harness.js.
 
