@@ -1036,7 +1036,7 @@ button,input,select,textarea{font-family:inherit}
   <p class="home-where" id="homeWhere"></p>
   <div class="home-alt">
     <button class="btn" id="homeImport" type="button">Open project (.json)</button>
-    <button class="btn" id="homeQuick" type="button">Make a quick figure with example data</button><button class="btn" id="homeExample" type="button" title="A full purification project with invented data: construct, expression, three runs, a gel and NanoDrop readings">Open an example project</button>
+    <button class="btn" id="homeQuick" type="button">Make a quick figure with example data</button><button class="btn" id="homeExample" type="button" title="A full project with invented data: PCR/Gibson cloning with agarose gel verification, construct and 3D model, OD600 growth curve, three runs, SDS-PAGE, NanoDrop spectra, SEC calibration and enzyme kinetics">Open an example project</button>
   </div>
 </section>
 
@@ -15365,6 +15365,7 @@ function leaveWorkspace(){
 function showHome(){ document.title = 'Protein Purification Bench'; leaveWorkspace().then(() => { if (MODE === 'home') renderHome(); }); setSaveState(''); document.body.classList.remove('proj'); $('#home').hidden = false; document.querySelector('.app').hidden = true; window.scrollTo(0, 0); applyProjUI(); renderHome(); }
 function enterApp(){ $('#home').hidden = true; document.querySelector('.app').hidden = false; window.scrollTo(0, 0); }
 function resetWorkspace(){ rawFiles = []; runs = []; traces = []; gels = []; struct = null; ndSamples = []; assays = []; srcDiag = {}; uid = 1; ndUid = 1; prep = JSON.parse(JSON.stringify(PREP_DEF)); prep.on = true;
+  if (Array.isArray(opt.secCals) && opt.secCals.some(c => c && (c.ex || c.id === 'sc-example'))) { opt.secCals = opt.secCals.filter(c => c && !c.ex && c.id !== 'sc-example'); if (!opt.secCals.length) opt.secStds = DEF.secStds; saveOpt(); }
   QKEYS.forEach(k => { opt[k] = DEF[k]; }); customTagSeq = ''; cur = 'overlay'; marking = null; tagMode = ''; nextHidden.clear(); projUndo = null; undoStack.length = 0; clAll = false; clDoneOpen = false; tlHtml = ''; }
 const newPid = () => 'p-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 /* skip: the upstream steps to start skipped (#2126), from Choose steps. None skipped writes no prep.skip, as before */
@@ -18974,14 +18975,166 @@ function exGelBlob(){
   x.putImageData(d, 0, 0);
   return new Promise(res => c.toBlob(res, 'image/png'));
 }
+function exAgaroseDataUrl(){
+  const W = 500, H = 320, top = 28, bot = 296, c = document.createElement('canvas'); c.width = W; c.height = H;
+  const x = c.getContext('2d'); x.fillStyle = '#141720'; x.fillRect(0, 0, W, H);
+  /* migration in mm: mig(bp) = 18 + (4 - log10(bp))*32, mapped linearly from well (y = top + 12) across 72 mm of gel */
+  const yBp = bp => top + 12 + (18 + (4 - Math.log10(bp))*32)/72*(bot - top - 18);
+  const nL = 5, lw = W/nL;
+  for (let i = 0; i < nL; i++) { x.fillStyle = '#090b10'; x.strokeStyle = '#2c3242'; x.lineWidth = 1; x.fillRect(i*lw + lw*0.2, top, lw*0.6, 8); x.strokeRect(i*lw + lw*0.2, top, lw*0.6, 8); }
+  const band = (i, bp, a, hh) => { const cx = (i + 0.5)*lw, cy = yBp(bp), h = hh || 4.2, gr = x.createRadialGradient(cx, cy, 1, cx, cy, lw*0.38);
+    gr.addColorStop(0, `rgba(235,248,255,${Math.min(1, a).toFixed(3)})`); gr.addColorStop(0.7, `rgba(180,225,255,${(a*0.55).toFixed(3)})`); gr.addColorStop(1, 'rgba(180,225,255,0)');
+    x.save(); x.translate(cx, cy); x.scale(1, h/(lw*0.36)); x.fillStyle = gr; x.beginPath(); x.arc(0, 0, lw*0.36, 0, 2*Math.PI); x.fill(); x.restore(); };
+  [10000, 8000, 6000, 5000, 4000, 3000, 2000, 1500, 1200, 1000, 900, 800, 700, 600, 500, 400, 300, 200].forEach(bp => band(0, bp, (bp === 3000 || bp === 1000 || bp === 500) ? 0.95 : 0.58, 3.2));
+  band(1, 180, 0.14, 3); /* PCR-1 failed attempt: faint primer-dimer trace only */
+  band(2, 1333, 0.96, 5.2); /* PCR-2 successful 1,333 bp insert amplicon */
+  band(3, 3038, 0.88, 4.8); /* Linearized 3,038 bp pET-28a-SUMO vector backbone */
+  const d = x.getImageData(0, 0, W, H), p = d.data; let s = 19; const r = () => (s = (s*16807) % 2147483647)/2147483647;
+  for (let k = 0; k < p.length; k += 4) { const n = (r() - 0.5)*8; p[k] = Math.max(0, Math.min(255, p[k] + n)); p[k + 1] = Math.max(0, Math.min(255, p[k + 1] + n)); p[k + 2] = Math.max(0, Math.min(255, p[k + 2] + n)); }
+  x.putImageData(d, 0, 0);
+  return c.toDataURL('image/png');
+}
+function exPopulateCloning(){
+  clApply('pcr');
+  const c = CL(), byK = k => c.stages.find(s => s.kind === k), insSeq = (prep.gb && prep.gb.seq ? prep.gb.seq.slice(646, 1939) : '').toUpperCase();
+  const fill = (k, f, extra) => { const s = byK(k); if (!s || !s.at[0]) return null; const a = s.at[0]; a.st = 'done'; Object.assign(a.f, f); if (extra) extra(s, a); return a; };
+  fill('design', {_d: '2026-11-16', _op: 'PS', construct: 'pET28-SUMO-example', target: 'Standin', insert: 'standin', organism: 'Synthetic construct (E. coli codon-optimized)',
+    template: 'Synthetic gene fragment syn-standin-01', insertSeq: insSeq, vector: 'pET-28a-SUMO', method: 'Gibson Assembly', expLen: '4331',
+    frame: 'In-frame C-terminal fusion to His6-SUMO (Ulp1 site IGG↓SLYD)', junctions: '5′ SUMO-insert: ...CAGATTGGCGGC|AGCCTGTATGAT...; 3′ insert-vector: ...AGCATTCGTTAA|GCCGATGCTAAT...'});
+  const aPr = fill('primers', {_d: '2026-11-16', _op: 'PS', fName: 'oEX01_standin_F', fAdd: 'ATCGTGAACAGATTGGCGGC', fBind: 'AGCCTGTATGATGAAACCCAGG', fSeq: 'ATCGTGAACAGATTGGCGGCAGCCTGTATGATGAAACCCAGG',
+    fTm: '64.2', fGC: '52.4', rName: 'oEX02_standin_R', rAdd: 'ATCAGAATATTAGCATCGGC', rBind: 'TTAACGAATGCTGGTATGCACG', rSeq: 'ATCAGAATATTAGCATCGGCTTAACGAATGCTGGTATGCACG',
+    rTm: '63.5', rGC: '45.2', amplicon: '1333', qc: '20 bp Gibson overlaps; no hairpins > 42 °C; unique binding positions 647..668 and 1918..1939.'});
+  const sPcr = byK('pcr_setup');
+  if (sPcr && sPcr.at[0]) {
+    Object.assign(sPcr.at[0], {st: 'fail', from: aPr ? aPr.id : ''});
+    Object.assign(sPcr.at[0].f, {_d: '2026-11-17', _op: 'PS', pol: 'Q5 High-Fidelity 2X Master Mix', tplAmt: '1 ng', primerConc: '0.5', vol: '25', template: 'syn-standin-01',
+      fPrimer: 'oEX01_standin_F', rPrimer: 'oEX02_standin_R', reps: '1', ntc: 'Water NTC (clean)', expSize: '1333', _n: 'Annealing at 68 °C produced no 1,333 bp band (lane PCR-1); repeated at 64 °C with 3% DMSO.'});
+    sPcr.at.push({id: clNextId('a'), st: 'done', from: aPr ? aPr.id : '', ck: {}, f: {_d: '2026-11-18', _op: 'PS', pol: 'Q5 High-Fidelity 2X Master Mix', tplAmt: '2 ng', primerConc: '0.5', vol: '50',
+      template: 'syn-standin-01', fPrimer: 'oEX01_standin_F', rPrimer: 'oEX02_standin_R', reps: '1', additives: '3% DMSO', pos: 'pET28 control amplicon', ntc: 'Water NTC (clean)', expSize: '1333',
+      _n: 'Clean single 1,333 bp amplicon at 64 °C annealing (lane PCR-2).'}});
+  }
+  const aPcr2 = sPcr && sPcr.at[1] ? sPcr.at[1] : null, agUrl = exAgaroseDataUrl(), nb = AG_LADDERS.neb1kbplus;
+  const aGel = fill('gel', {_d: '2026-11-18', _op: 'PS', gel: 'Example_Agarose_PCR.png', ladder: nb.name, pct: '1.0', expSize: '1333'}, (s, a) => {
+    a.from = aPcr2 ? aPcr2.id : '';
+    const lanes = [
+      {label: 'M', type: 'DNA ladder', expected: ''},
+      {label: 'PCR-1', type: 'Sample', expected: '1333 bp'},
+      {label: 'PCR-2', type: 'Sample', expected: '1333 bp', migration: '46.0'},
+      {label: 'Vector', type: 'Sample', expected: '3038 bp', migration: '34.56'},
+      {label: 'NTC', type: 'No-template control', expected: ''}
+    ];
+    agEvenLanes(lanes);
+    s.gel = {name: 'Example_Agarose_PCR.png', image: agUrl, imageId: '', origName: 'Example_Agarose_PCR.png', origImage: agUrl, origImageId: '', rawId: '', origRawId: '', replaced: false,
+      figGenerated: true, date: '2026-11-18', operator: 'PS', experiment: 'standin insert PCR & pET-28a-SUMO backbone verification',
+      ladderPreset: 'neb1kbplus', ladderProduct: nb.name, ladderManufacturer: nb.manufacturer, ladderCat: nb.catalog, ladderSizes: nb.sizes,
+      calPoints: [{y: '18.0', bp: 10000}, {y: '34.73', bp: 3000}, {y: '44.37', bp: 1500}, {y: '50.0', bp: 1000}, {y: '59.63', bp: 500}],
+      pct: '1.0', buffer: '1× TAE', stain: 'SYBR Safe', voltage: '110 V', duration: '40 min', orientation: 'top-to-bottom', bottomToTop: false, showMigration: false,
+      instrument: 'Bio-Rad GelDoc Go', exposure: '420 ms (auto)', brightness: '', contrast: '', adjustments: {}, adj: null, adjImage: null,
+      adjBrightnessContrast: false, lanesCroppedRearranged: false, notes: 'PCR-1 (68 °C) negative; PCR-2 (64 °C + 3% DMSO) clean 1,333 bp product excised for assembly.',
+      deviations: '', annotations: [], lanes, bands: [
+        canonAgBand({lane: 2, sampleId: 'PCR-2', migration: '46.0', expected: '1333 bp', observed: '', category: 'Expected product', intensity: 'High', selected: true, confidence: 'Confirmed', notes: 'Excised for gel extraction'}),
+        canonAgBand({lane: 3, sampleId: 'Vector', migration: '34.56', expected: '3038 bp', observed: '', category: 'Linear plasmid', intensity: 'High', selected: true, confidence: 'Confirmed', notes: 'DpnI-treated pET-28a-SUMO backbone'})
+      ], publicationView: false, results: {}};
+    agSyncBandSizes(s.gel); agSyncLaneBands(s.gel);
+  });
+  const aCln = fill('cleanup', {_d: '2026-11-18', _op: 'PS', method: 'Gel extraction', kit: 'Monarch DNA Gel Extraction Kit (NEB T1020), lot 10194412', eluBuf: '10 mM Tris-HCl pH 8.5', eluVol: '20', recovery: '42 ng/µL (A260/A280 1.86), 840 ng'}, (_, a) => { a.from = aGel ? aGel.id : ''; });
+  fill('vector_prep', {_d: '2026-11-18', _op: 'PS', source: 'pET-28a-SUMO stock', how: 'Inverse PCR + DpnI digest', enz: 'Q5 inverse PCR + DpnI (37 °C, 1 h)', expSize: '3038', dephos: 'No', cleanup: 'Gel extraction', conc: '55', gel: 'Example_Agarose_PCR.png'});
+  const aAsm = fill('assembly', {_d: '2026-11-19', _op: 'PS', method: 'Gibson Assembly', vector: 'Linearized pET-28a-SUMO (3,038 bp, 55 ng)', inserts: 'standin amplicon PCR-2 (1,333 bp, 48 ng)', conc: 'Vector 55 ng/µL; insert 42 ng/µL',
+    ratio: '2:1 insert:vector', total: '20', kit: 'NEBuilder HiFi DNA Assembly Master Mix (NEB E2621)', inc: '50 °C, 15 min', controls: 'Vector-only control (2 colonies)', outcome: 'Assembled pET28-SUMO-example (4,331 bp)'}, (_, a) => { a.from = aCln ? aCln.id : ''; });
+  const aTr = fill('transform', {_d: '2026-11-19', _op: 'PS', dna: '2', host: 'NEB 5-alpha', cells: 'NEB 5-alpha C2987H, lot 10214835, aliquot #4', method: 'Heat shock', recovery: '950 µL SOC, 37 °C, 60 min',
+    antibiotic: 'Kanamycin (50 µg/mL)', plate: 'LB-Kan-20261119-A', plated: '100 µL neat + remainder', inc: '37 °C, 16 h', colonies: '148', ctrl: 'Vector-only: 2 colonies'}, (_, a) => { a.from = aAsm ? aAsm.id : ''; });
+  const aScr = fill('screen', {_d: '2026-11-20', _op: 'PS', ids: 'Colony 1, Colony 2, Colony 3, Colony 4', plate: 'LB-Kan-20261119-A', method: 'Colony PCR', primers: 'T7_fwd / T7_term_rev',
+    expected: '1,847 bp cassette', observed: 'Colonies 1, 3, 4: 1.85 kb; Colony 2: 0.55 kb (empty vector)', result: 'Positive', kept: 'Colony 1, Colony 3', stock: 'Box 1, A1 & A3 (−80 °C)'}, (_, a) => { a.from = aTr ? aTr.id : ''; });
+  const aMp = fill('miniprep', {_d: '2026-11-21', _op: 'PS', colony: 'Colony 3 (5 mL LB + Kan)', cultVol: '5', spin: '6,800 × g, 3 min; 17,900 × g, 10 min', p1: '250', p2: '250', n3: '350',
+    washes: '500 µL PB, 750 µL PE + 1 min dry spin', elu: '10 mM Tris-HCl pH 8.5', eluVol: '50', conc: '186', r280: '1.88', r230: '2.15', sampleId: 'MP-pET28-SUMO-ex-c3',
+    loc: '−20 °C plasmid box 2, C4', seqSub: '10 µL at 30 ng/µL to Plasmidsaurus'}, (_, a) => { a.from = aScr ? aScr.id : ''; for (let k = 0; k < 11; k++) a.ck[k] = 1; });
+  const aSeq = fill('seq', {_d: '2026-11-22', _op: 'PS', provider: 'Plasmidsaurus', method: 'Whole-plasmid sequencing (nanopore)', primers: 'Primer-free nanopore consensus', order: 'PS-2026-88412',
+    file: 'MP-pET28-SUMO-ex-c3.gbk', aln: '4,331 / 4,331 bp exact match (100% identity across T7 promoter, His6-SUMO, Ulp1 site and standin ORF)', coverage: '410× mean depth',
+    expMut: 'Not applicable', unexpected: 'None', reviewer: 'PS', reviewed: '2026-11-22'}, (_, a) => { a.from = aMp ? aMp.id : ''; });
+  const aSel = fill('select', {_d: '2026-11-22', _op: 'PS', clone: 'Colony 3', plasmid: 'pET28-SUMO-example', stock: 'Box 1, A3 (−80 °C)', ver: 'Sequence verified'}, (_, a) => { a.from = aSeq ? aSeq.id : ''; });
+  fill('transfer', {_d: '2026-11-23', _op: 'PS', plasmid: 'pET28-SUMO-example', clone: 'Colony 3', host: 'E. coli BL21(DE3)', marker: 'Kanamycin, 50 µg/mL', _sync: 1}, (_, a) => { a.from = aSel ? aSel.id : ''; });
+}
+function exNanoDropTsv(){
+  const wls = []; for (let w = 220; w <= 350; w += 5) wls.push(w);
+  const g = (w, c, s) => Math.exp(-0.5*((w - c)/s)**2);
+  /* realistic aromatic Trp/Tyr UV band peaking at 280 nm with peptide rise below 240 nm, normalized so A(280) = a280 and A(260)/A(280) = r260 */
+  const shape = (w, kPep) => 0.86*g(w, 280, 11.2) + 0.22*g(w, 289, 5.2) + kPep*Math.exp(-(w - 220)/9.2) + 0.0005;
+  const row = (nm, a280, r260) => {
+    const s280Base = shape(280, 0), e280 = Math.exp(-(280 - 220)/9.2), s260Base = shape(260, 0), e260 = Math.exp(-(260 - 220)/9.2);
+    const kPep = Math.max(0.2, (r260*s280Base - s260Base)/(e260 - r260*e280)), norm = a280/shape(280, kPep);
+    const abs = wls.map(w => (w >= 335 ? 0.002 : Math.max(0, shape(w, kPep)*norm)).toFixed(3));
+    return [nm, 'Protein A280', a280.toFixed(2), (a280*r260).toFixed(2), r260.toFixed(2), '2.08', ...abs].join('\t');
+  };
+  return [['Sample Name', 'Sample Type', 'A280', 'A260', 'A260/A280', 'A260/A230', ...wls].join('\t'),
+    row('IMAC pool A8-A10', 2.43, 0.58), row('Reverse IMAC pool B2-B6', 0.67, 0.57),
+    row('SEC pool C11-D1 #1', 6.76, 0.56), row('SEC pool C11-D1 #2', 6.84, 0.56)].join('\n') + '\n';
+}
+function exPdbText(seq){
+  const to3 = {}; Object.entries(AA3).slice(0, 20).forEach(([a3, a1]) => { to3[a1] = a3; });
+  const L = ['TITLE     SYNTHETIC ALPHA-BETA ROSSMANN-LIKE MODEL OF CLEAVED STANDIN MONOMER',
+    'COMPND    MOL_ID: 1;', 'COMPND   2 MOLECULE: STANDIN;', 'COMPND   3 CHAIN: A;'];
+  /* 8-stranded curved central beta-sheet flanked by alpha-helices on both faces (~3.8 A Ca-Ca spacing) */
+  let x = -18, y = -10, z = -12;
+  for (let i = 0; i < seq.length; i++) {
+    const blk = Math.floor(i / 27), k = i % 27, sgn = blk % 2 ? -1 : 1;
+    if (k < 8) { /* beta-strand */
+      const bx = (blk - 3.5)*4.6;
+      x = bx + 0.35*Math.sin(blk*0.7); y = sgn*(-11 + k*3.1) + ((k % 2) ? 0.45 : -0.45); z = -2.2 + 2.8*Math.cos((blk - 3.5)*0.32) + ((k % 2) ? 0.55 : -0.55);
+    } else if (k < 12) { /* beta-alpha loop */
+      const t = (k - 7)/5, hx0 = (blk - 3.2)*4.8, hz0 = (blk % 2 ? 1 : -1)*9.5;
+      x = x*(1 - t) + hx0*t; y = y*(1 - t) + (sgn*12.5)*t; z = z*(1 - t) + hz0*t;
+    } else if (k < 24) { /* alpha-helix: 3.6 res/turn, 1.5 A rise/res, 2.3 A radius */
+      const hj = k - 12, ang = hj*(2*Math.PI/3.6), face = blk % 2 ? 1 : -1;
+      x = (blk - 3.2)*4.8 + 2.3*Math.cos(ang); y = sgn*(11.5 - hj*1.5); z = face*9.5 + 2.3*Math.sin(ang);
+    } else { /* alpha-beta turn */
+      const t = (k - 23)/4, nx = (blk + 1 - 3.5)*4.6;
+      x = x*(1 - t) + nx*t; y = y*(1 - t) + (-sgn*-11)*t; z = z*(1 - t) + (-2.2)*t;
+    }
+    const r3 = to3[seq[i]] || 'ALA', sn = String(i + 1).padStart(5), rn = String(i + 1).padStart(4);
+    L.push(`ATOM  ${sn}  CA  ${r3} A${rn}    ${x.toFixed(3).padStart(8)}${y.toFixed(3).padStart(8)}${z.toFixed(3).padStart(8)}  1.00 88.50           C`);
+  }
+  L.push('TER', 'END');
+  return L.join('\n') + '\n';
+}
+function exMutantPrepSnapshot(baseOpt){
+  const mp = JSON.parse(JSON.stringify(PREP_DEF)); mp.on = true; mp.includeCloning = true;
+  Object.assign(mp, {name: 'pET28-SUMO-standin-K142A', backbone: 'pET-28a-SUMO', parentConstructId: 'pET28-SUMO-example',
+    trPlasmid: 'pET28-SUMO-standin-K142A', trMethod: 'Heat shock', trSel: 'Kanamycin, 50 µg/mL', strain: 'E. coli BL21(DE3)'});
+  canonCloning(mp); mp.cloning.type = 'cloning'; mp.cloning.tpl = 'ath';
+  const stgs = [['s1', 'design_mut', '', 'done', {_d: '2026-11-27', _op: 'PS', parent: 'pET28-SUMO-example', mutType: 'Substitution', pos: 'K142A (active-site lysine)', codonFrom: 'AAA', codonTo: 'GCG', expLen: '4331'}],
+    ['s2', 'primers', '', 'done', {_d: '2026-11-27', _op: 'PS', fName: 'oEX05_K142A_F', fSeq: 'GCGAACATTGTGGTGACCATGATTTATC', fTm: '63.8', rName: 'oEX06_K142A_R', rSeq: 'GGTTTTATCCAGGGTCGCCACAAAG', rTm: '64.1', amplicon: '4331'}],
+    ['s3', 'pcr_setup', '', 'done', {_d: '2026-11-28', _op: 'PS', pol: 'Q5 High-Fidelity 2X Master Mix', tplAmt: '0.5 ng', primerConc: '0.5', vol: '25', template: 'pET28-SUMO-example', expSize: '4331'}],
+    ['s4', 'kld', '', 'todo', {}], ['s5', 'transform', '', 'todo', {}], ['s6', 'miniprep', '', 'todo', {}], ['s7', 'seq', '', 'todo', {}], ['s8', 'select', '', 'todo', {}], ['s9', 'transfer', '', 'todo', {}]];
+  mp.cloning.stages = stgs.map(([id, kind, name, st, f], i) => ({id, kind, name, skip: false, at: [{id: 'a' + (i + 1), st, from: i === 2 ? 'a2' : '', f, ck: {}}]}));
+  const o = plain(baseOpt); o.targetName = 'Standin K142A';
+  return {schemaVersion: SCHEMA_VERSION, runs: [], traces: [], gels: [], struct: null, ndSamples: [], assays: [], rawFiles: [], srcDiag: {}, prep: mp, curStep: 'clone:s4', cur: 'step:clone:s4', opt: o};
+}
 async function openExampleProject(){
-  await newProject('Example project: His-SUMO protein purification', 'standin');
+  await newProject('Example project: His-SUMO protein purification', 'Standin', 'cloning');
   loadGenBankText(EX_GB, 'pET28-SUMO-example.gb');
-  Object.assign(prep, {trPlasmid: 'pET28-SUMO-example', trMethod: 'Heat shock', trSel: 'Kanamycin, 50 µg/mL', trCol: 'Single colony', trStock: 'Glycerol stock, −80 °C',
+  exPopulateCloning();
+  Object.assign(prep, {name: 'pET28-SUMO-example', backbone: 'pET-28a-SUMO', cMethod: 'overlap', cOverlap: '20', cDetails: {digest: {}, overlap: {overlapBp: '20'}, recomb: {}},
+    derivedConstructIds: ['pET28-SUMO-standin-K142A'],
+    trPlasmid: 'pET28-SUMO-example', trMethod: 'Heat shock', trSel: 'Kanamycin, 50 µg/mL', trCol: 'Single colony (Colony 3)', trStock: 'Box 1, A3 (−80 °C)',
+    clones: [{id: 'cl1', name: 'Colony 1', status: 'verified', stock: 'Box 1, A1 (−80 °C)'}, {id: 'cl2', name: 'Colony 2', status: 'failed', stock: ''}, {id: 'cl3', name: 'Colony 3', status: 'verified', stock: 'Box 1, A3 (−80 °C)'}],
+    selectedCloneId: 'cl3',
     strain: 'E. coli BL21(DE3)', medium: 'LB, 50 µg/mL kanamycin', cultureL: '2', od: '0.6', indKind: 'IPTG', inducer: '0.5 mM', temp: '18 °C', time: '16 h', pellet: '9.4 g',
-    lysMethod: 'Sonication', lysBuffer: '50 mM Tris-HCl pH 8.0, 300 mM NaCl, 20 mM imidazole, 1 mM TCEP', clarify: '30,000 × g, 45 min, 4 °C', lysVol: '40 mL',
+    exStarter: '25 mL LB with 50 µg/mL kanamycin, 37 °C overnight', exHarvest: '4,500 × g, 20 min, 4 °C',
+    growth: [
+      {id: 'gr1', timestamp: '2026-11-23 09:00', elapsed: 0, cultureId: 'E. coli BL21(DE3) culture', rawOd: 0.052, dilution: 1, blank: '0.000', instrument: 'Cary 60 UV-Vis', operator: 'PS', marker: 'inoculation', notes: '1:100 from overnight starter'},
+      {id: 'gr2', timestamp: '2026-11-23 10:30', elapsed: 1.5, cultureId: 'E. coli BL21(DE3) culture', rawOd: 0.184, dilution: 1, blank: '0.000', instrument: 'Cary 60 UV-Vis', operator: 'PS', marker: '', notes: ''},
+      {id: 'gr3', timestamp: '2026-11-23 11:30', elapsed: 2.5, cultureId: 'E. coli BL21(DE3) culture', rawOd: 0.392, dilution: 1, blank: '0.000', instrument: 'Cary 60 UV-Vis', operator: 'PS', marker: '', notes: ''},
+      {id: 'gr4', timestamp: '2026-11-23 12:10', elapsed: 3.17, cultureId: 'E. coli BL21(DE3) culture', rawOd: 0.604, dilution: 1, blank: '0.000', instrument: 'Cary 60 UV-Vis', operator: 'PS', marker: 'induction', notes: '0.5 mM IPTG added; shifted 37 °C → 18 °C'},
+      {id: 'gr5', timestamp: '2026-11-23 15:00', elapsed: 6.0, cultureId: 'E. coli BL21(DE3) culture', rawOd: 0.296, dilution: 5, blank: '0.000', instrument: 'Cary 60 UV-Vis', operator: 'PS', marker: 'sampling', notes: '1:5 dilution in LB'},
+      {id: 'gr6', timestamp: '2026-11-23 21:00', elapsed: 12.0, cultureId: 'E. coli BL21(DE3) culture', rawOd: 0.314, dilution: 10, blank: '0.000', instrument: 'Cary 60 UV-Vis', operator: 'PS', marker: '', notes: '1:10 dilution in LB'},
+      {id: 'gr7', timestamp: '2026-11-24 04:10', elapsed: 19.17, cultureId: 'E. coli BL21(DE3) culture', rawOd: 0.418, dilution: 10, blank: '0.000', instrument: 'Cary 60 UV-Vis', operator: 'PS', marker: 'harvest', notes: '9.4 g wet cell pellet from 2 L'}
+    ],
+    lysMethod: 'Sonication', lysBuffer: '50 mM Tris-HCl pH 8.0, 300 mM NaCl, 20 mM imidazole, 1 mM TCEP', lysAdd: '10 µg/mL DNase I, 2 mM MgCl₂, EDTA-free protease inhibitor',
+    lysSet: '40% amplitude, 5 s on / 10 s off, 6 min total on ice', clarify: '30,000 × g, 45 min, 4 °C', lysVol: '40 mL',
     cleave: true, protease: 'His6-SUMO protease (Ulp1)', ratio: '1:100', clvTemp: '4 °C', clvTime: 'Overnight', dialBuffer: '50 mM Tris-HCl pH 8.0, 300 mM NaCl', mwco: '10 kDa',
-    finVol: '1.5 mL', finBuffer: '20 mM HEPES pH 7.5, 150 mM NaCl, 1 mM TCEP', store: 'Flash-frozen in liquid nitrogen, −80 °C'});
+    finVol: '1.5 mL', finBuffer: '20 mM HEPES pH 7.5, 150 mM NaCl, 1 mM TCEP', store: 'Flash-frozen in liquid nitrogen, −80 °C',
+    qcMass: '50,412 Da by intact LC-ESI-MS (expected 50,412 Da)'});
+  canonClones(prep); canonGrowth(prep);
   const before = runs.length;
   await loadFiles(exRuns().map(([n, t]) => new File([t], n, {type: 'text/csv'})));
   const R = runs.slice(before);
@@ -18990,13 +19143,47 @@ async function openExampleProject(){
     Object.assign({stepName: 'Reverse IMAC', shade: 'B2-B6', poolCap: 'Flow-through', mBufA: imA, mBufB: imB, bufB: '500 mM imidazole', mFlow: '5', mFrac: '4'}, run),
     Object.assign({stepName: 'Size exclusion', shade: 'C11-D1', mBufA: '20 mM HEPES pH 7.5, 150 mM NaCl, 1 mM TCEP', mFlow: '0.5', mFrac: '0.5'}, run)];
   R.forEach((r, i) => { if (set[i]) Object.assign(r, set[i]); });
-  if (R[0]) prep.cleaveAfter = R[0].id;
-  if (R[0]) gelTarget = R[0].id;
+  if (R[0]) { prep.cleaveAfter = R[0].id; gelTarget = R[0].id; }
+  if (R[2]) {
+    const exCal = Object.assign({}, ENTITY_CODECS.SecCal.def, {id: 'sc-example', ex: true, name: 'Superdex 200 Increase 10/300 GL', col: 's200i', unit: 'mL', set: 'cyLMW', v0: 8.2, vt: 24, v0est: false,
+      stds: [{name: 'Conalbumin', kda: 75, ve: 12.28, off: false}, {name: 'Ovalbumin', kda: 44, ve: 13.74, off: false}, {name: 'Carbonic anhydrase', kda: 29, ve: 14.88, off: false},
+        {name: 'Ribonuclease A', kda: 13.7, ve: 16.94, off: false}, {name: 'Aprotinin', kda: 6.5, ve: 18.99, off: false}]});
+    opt.secCals = secCals().filter(c => c.id !== 'sc-example').concat([exCal]);
+    opt.secStds = true; R[2].secCal = exCal.id;
+  }
   await addGelFiles([new File([await exGelBlob()], 'Example_SDS-PAGE.png', {type: 'image/png'})]);
   const G = gels[gels.length - 1];
   if (G && R.length === 3) { G.nLanes = EX_LANES.length; G.labels = EX_LANES.join(', '); G.name = 'SDS-PAGE, all steps';
     G.assign = ['marker', R[0].id, R[0].id, R[0].id, R[0].id, R[0].id, 'cleave', R[1].id, R[1].id, R[2].id, R[2].id, R[2].id]; G.stain = 'coomassie_g250'; processGel(G); }
-  addNanoDrop(parseNanoDrop('Sample Name\tA280\tA260/A280\nIMAC pool A8-A10\t2.43\t0.58\nReverse IMAC pool B2-B6\t0.67\t0.57\nSEC pool C11-D1\t6.80\t0.56\n'), 'Example_NanoDrop.tsv');
+  addNanoDrop(parseNanoDrop(exNanoDropTsv(), 'Example_NanoDrop.tsv'), 'Example_NanoDrop.tsv');
+  if (R[2]) {
+    const kPts = [[0.025, [0.0325, 0.0338, 0.0331]], [0.05, [0.0568, 0.0584, 0.0575]], [0.1, [0.0938, 0.0956, 0.0942]],
+      [0.2, [0.1372, 0.1401, 0.1385]], [0.5, [0.1918, 0.1952, 0.1934]], [1.0, [0.2215, 0.2248, 0.2230]], [2.0, [0.2398, 0.2435, 0.2414]]];
+    assays.push(makeAssay({name: 'Steady-state kinetics (SEC pool)', mode: 'kinetics', stepId: R[2].id, runId: R[2].id, stage: 'pool',
+      blanks: [0.0012, 0.0010, 0.0011], fit: {model: 'mm', enzConc_uM: 0.05, activeSitesPerMol: 1, weight: 'none'},
+      display: {visible: true, placement: 'track', color: '#D55E00', showErr: 'sd', yUnit: 'U/mL', logX: false},
+      protocol: {substrate: 'substrate S', substrateConc: '0.025–2.0 mM', buffer: '50 mM HEPES, 100 mM NaCl, 5 mM MgCl₂, 0.25 mM NADH', pH: 7.5, pHTemp: 25, tempC: 25,
+        wavelengthNm: 340, eps_mM: 6.22, pathCm: 1, rxnVolMl: 0.2, enzVolMl: 0.01, unitDef: '1 µmol of product formed per min at 25 °C', readoutKind: 'abs'},
+      entries: kPts.map(([conc, rawVals]) => ({conc, concUnit: 'mM', rawVals, rawUnit: 'dA/min', subtractBlank: true}))}));
+  }
+  { const cm = constructModel(); if (cm && cm.protSeq) setStruct(parseStructure(exPdbText(cm.protSeq), 'Standin-model.pdb', 'file'), true); }
+  prep.stepMeta = Object.assign({}, prep.stepMeta, {construct: {date: '2026-11-22', notes: 'Sequence-verified Colony 3 plasmid pET28-SUMO-example.'},
+    transform: {date: '2026-11-23', notes: 'Heat-shocked into BL21(DE3); single colony picked for 25 mL overnight starter.'},
+    expr: {date: '2026-11-23', notes: 'Induced at OD600 = 0.60 with 0.5 mM IPTG, expressed 16 h at 18 °C.'},
+    lysis: {date: '2026-11-24', notes: 'Sonicated on ice and clarified at 30,000 × g for 45 min.'},
+    ...(R[0] ? {['run:' + R[0].id]: {date: '2026-11-24', notes: 'Pooled peak fractions A8–A10 (6.0 mL) for overnight Ulp1 cleavage.'}} : {}),
+    cleave: {date: '2026-11-24', notes: 'Dialyzed overnight at 4 °C with His6-SUMO protease (1:100 w/w).'},
+    ...(R[1] ? {['run:' + R[1].id]: {date: '2026-11-25', notes: 'Collected cleaved untagged Standin in flow-through fractions B2–B6.'}} : {}),
+    ...(R[2] ? {['run:' + R[2].id]: {date: '2026-11-26', notes: 'Monodisperse monomer peak at 13.3 mL; pooled C11–D1.'}} : {}),
+    final: {date: '2026-11-26', notes: 'Aliquoted in storage buffer, flash-frozen in LN₂ and stored at −80 °C.'}});
+  if (PROJ && PROJ.directory) {
+    const now = Date.now(), p0 = PROJ.directory.preparations[0], fid = 'f-ex-cloning', gbF = new File([EX_GB], 'pET28-SUMO-example.gb', {type: 'text/plain'});
+    if (p0) { p0.name = 'WT His-SUMO (2 L)'; p0.updated = now; }
+    PROJ.directory.folders.push({id: fid, name: 'Cloning & maps', parentId: 'root', created: now, updated: now, archived: false});
+    PROJ.directory.files.push({id: 'file-ex-gb', name: gbF.name, size: gbF.size, type: gbF.type, mod: now, time: now, created: now, updated: now, folderId: fid, archived: false, localOnly: false, _f: gbF, _dataUrl: 'data:text/plain;base64,' + btoa(EX_GB)});
+    PROJ.directory.preparations.push({id: 'prep-ex-k142a', name: 'K142A mutant (ATH)', folderId: 'root', created: now, updated: now, archived: false, data: exMutantPrepSnapshot(opt)});
+    renderProjDirBar();
+  }
   renderList(); syncControls(); render(); selectStep('figure'); await flushSave(true);
   { const tb = $('#toast'); if (tb) tb.replaceChildren(); }
   if (innerWidth < 700) { const pp = $('#paper'); if (pp) pp.scrollIntoView({block: 'start'}); }
