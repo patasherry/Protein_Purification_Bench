@@ -26,6 +26,7 @@ await h.step('figure');                              // show the workflow figure
 5. **Downloads need the event first.** Use `const [dl] = await Promise.all([p.waitForEvent('download', {timeout: 10000}), p.click('#saveSvg')])`, as `50_export.js` does (`#saveSvg`, `#savePng`, `#projSave`). Clicking first and waiting afterwards misses the event.
 6. **SVG shapes are poor click targets.** Click panels by position (`p.mouse.click(x, y)` from the SVG's bounding box), as `tests/suites/40_visual.js` does.
 7. **Synthetic data only.** `src()` always gives the stand-ins in `tests/data`. Never point a script at real lab files.
+8. **The tests read the HTML, not the files in `src/`.** After editing a file in `src/`, run `node tools/build.js` before any test. Otherwise `tests/lib/app.js` stops with "src/ has edits the app lacks", so a test never passes against an edit it did not see. (The harness's `src()` above is test data, not this folder.)
 
 ## Don't stall
 
