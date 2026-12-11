@@ -1071,7 +1071,7 @@ function assayFracMatch(run, e){
   if (!lbl) return {matched: false, x: null, idx: -1};
   const idx = fracIdx(run, lbl);
   if (idx < 0) return {matched: false, x: null, idx: -1};
-  const uv = uvOf(run), segs = fracSegments(run, uv.xs.length ? uv.xs[uv.xs.length - 1] : 0), sg = segs.find(s => s.i === idx) || segs[idx];
+  const uv = uvOf(run), segs = fracSegments(run, uv.xs.length ? uv.xs[uv.xs.length - 1] : 0), sg = segs.find(s => s.i === idx) || null;
   return {matched: true, x: sg ? (sg.a + sg.b)/2 : run.fracs[idx].x, idx};
 }
 function parseAssayCell(v, dc){
