@@ -148,6 +148,20 @@ function assayEntryMgMl(e, a, run, x){
   }
   return 1;
 }
+function assayEntryRelProt(e, a, run, mgMl){
+  if (!(mgMl > 0)) return 0;
+  const eSd = assayNum(e && (e.protSd ?? e.protMgMlSd ?? e.concSd));
+  if (eSd != null && eSd >= 0) return eSd / mgMl;
+  const hasExplicit = assayNum(e && e.protMgMl) != null;
+  if (!hasExplicit) {
+    const ov = a && a.proteinOverride && typeof a.proteinOverride === 'object' ? a.proteinOverride : null;
+    if (ov && assayNum(ov.concSd) != null && +ov.concSd >= 0) return +ov.concSd / mgMl;
+    if (e && e.stepRef) { const sp = assayStepProt(e.stepRef); if (sp && sp.mgMlSd != null && sp.mgMlSd >= 0) return sp.mgMlSd / mgMl; }
+    if (run && !run.prep) { const nd = ndForRun(run), st = nd && (nd.fmg != null ? nd.F : (nd.P || nd.F)); if (st && st.sd != null && st.sd >= 0) return st.sd / mgMl; }
+  }
+  const cv = assayNum(e && e.protCvPct) ?? assayNum(a && a.protocol && a.protocol.protCvPct) ?? assayNum(a && a.protCvPct);
+  return cv > 0 ? cv / 100 : 0;
+}
 function assaySeriesData(a, run){
   if (!a || typeof a !== 'object') return null;
   const disp = Object.assign({}, ASSAY_DISPLAY_DEF, a.display || {});
@@ -181,11 +195,15 @@ function assaySeriesData(a, run){
     const baseU = rc.uPerMl != null ? rc.uPerMl : rc.rate;
     const sdU = rc.uPerMl != null ? rc.sdUPerMl : rc.sdRate;
     const semU = rc.uPerMl != null ? rc.semUPerMl : rc.semRate;
-    let mul = 1;
-    if (yUnit === 'nkat/mL') mul = rc.rawUnit === 'U/mg' ? mgMl*KAT_PER_U : KAT_PER_U;
-    else if (yUnit === 'U/mg') mul = rc.sa != null && rc.rawUnit === 'U/mg' ? 1 : 1/mgMl;
-    else if (yUnit === 'U/mL' && rc.rawUnit === 'U/mg') mul = mgMl;
-    const y = baseU*mul, sd = sdU != null ? sdU*mul : null, sem = semU != null ? semU*mul : null, pts = ptsU.map(v => v*mul);
+    let mul = 1, useProt = false;
+    if (yUnit === 'nkat/mL') { mul = rc.rawUnit === 'U/mg' ? mgMl*KAT_PER_U : KAT_PER_U; useProt = rc.rawUnit === 'U/mg'; }
+    else if (yUnit === 'U/mg') { mul = rc.sa != null && rc.rawUnit === 'U/mg' ? 1 : 1/mgMl; useProt = !(rc.sa != null && rc.rawUnit === 'U/mg'); }
+    else if (yUnit === 'U/mL' && rc.rawUnit === 'U/mg') { mul = mgMl; useProt = true; }
+    const relProt = useProt ? assayEntryRelProt(e, a, run, mgMl) : 0;
+    const y = baseU*mul;
+    const sd = sdU != null ? Math.hypot(sdU*mul, relProt > 0 ? y*relProt : 0) : null;
+    const sem = semU != null ? Math.hypot(semU*mul, relProt > 0 ? y*relProt : 0) : null;
+    const pts = ptsU.map(v => v*mul);
     items.push({x, xLabel, y, sd, sem, pts, idx: i, fracIdx: fracIdxVal, matched, mul, series: String(e.series || '')});
   });
   let fitScale = items.length ? items[0].mul : (yUnit === 'nkat/mL' ? KAT_PER_U : yUnit === 'U/mg' ? 1/assayEntryMgMl(null, a, run, null) : 1);
