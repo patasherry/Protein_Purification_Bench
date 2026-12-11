@@ -36,8 +36,10 @@ missing = [n for a, z, n, p in rows if not re.match(r'\s*`src/\d{4}_[a-z0-9_]+\.
 check('every section row names its src/ file first', not missing, missing[:3])
 named = [re.match(r'\s*`(src/[^`]+)`', p).group(1) for a, z, n, p in rows if re.match(r'\s*`(src/[^`]+)`', p)]
 check('every src/ file the code map names exists', all((ROOT / f).exists() for f in named))
-r = subprocess.run(['node', 'tests/tools/codemap.js', '--check'], cwd=ROOT, capture_output=True, text=True)
-check('codemap.js --check passes, so --write keeps the names', r.returncode == 0, r.stdout + r.stderr)
+# --names: line numbers shift with every app PR and the Code map workflow rewrites them on main after the merge. Checking them here
+# failed Automation checks on every app PR that added lines, and since #1947 every merge waits for it (7 PRs stuck on 2026-12-11).
+r = subprocess.run(['node', 'tests/tools/codemap.js', '--check', '--names'], cwd=ROOT, capture_output=True, text=True)
+check('codemap.js --check --names passes, so --write keeps the names', r.returncode == 0, r.stdout + r.stderr)
 
 # no worker instruction says to change only the HTML, or that src/ does not exist (the relay's stay HTML-only on purpose)
 J = json.loads((ROOT / '.github' / 'rules.json').read_text())

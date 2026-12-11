@@ -7,6 +7,9 @@
  *   --write updates section ranges and function/symbol line numbers in docs/CODEMAP.md in place, and names each section's src/ file
  *   (the first line of every section file is its marker) at the start of its purpose (#2293).
  *   --check exits 1 if docs/CODEMAP.md is out of date with the HTML file.
+ *   --check --names compares everything but line numbers: section names, their order, src/ files and symbols. A pull request that
+ *     adds lines shifts every range below it, and the Code map workflow rewrites the numbers on main after each merge, so a PR is
+ *     checked this way (tools/local-manager/test_src_layout.py).
  */
 
 const fs = require('fs');
@@ -115,7 +118,8 @@ if (isWrite || isCheck) {
   });
 
   if (isCheck) {
-    if (next === rawDoc) {
+    const noLines = s => s.replace(/^\|\s*\d+–\d+\s*\|/gm, '| |').replace(/(Line\s+)\d+/g, '$1N');
+    if (process.argv.includes('--names') ? noLines(next) === noLines(rawDoc) : next === rawDoc) {
       console.log('docs/CODEMAP.md is up to date');
       process.exit(0);
     }
