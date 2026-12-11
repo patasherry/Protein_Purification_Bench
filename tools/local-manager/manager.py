@@ -1246,6 +1246,71 @@ def held(s, pr, ilabels):
     return True
 
 
+CHECKS = ('Test suite', 'Automation checks')  # every merge waits for both on the PR's current commit (#1947, Patrick 2026-12-09)
+CHECK_FINE = ('success', 'neutral', 'skipped')
+
+
+def checks_state(sha):
+    """'ok', 'wait' or 'fail' from the newest run of each workflow in CHECKS on this commit. A workflow that did not run on it counts as
+    fine (a docs-only PR starts no Test suite). Done in this code, not in Settings, Rules: required checks there would refuse the code
+    map workflow's pushes to main and block every PR the Test suite does not run on (#1947)."""
+    runs = gh(f'repos/{REPO}/actions/runs?head_sha={sha}&per_page=50').get('workflow_runs', [])
+    st = 'ok'
+    for name in CHECKS:
+        r = max((r for r in runs if r.get('name') == name), key=lambda r: r.get('created_at') or '', default=None)
+        if not r:
+            continue
+        if r.get('status') != 'completed' or r.get('conclusion') == 'action_required':
+            st = 'wait'
+        elif r.get('conclusion') not in CHECK_FINE:
+            return 'fail'
+    return st
+
+
+def merge_when_checked(s, n, sha, msg, what):
+    """Squash-merge PR n at exactly this commit once CHECKS pass (#1947), or keep it in s['merge_wait'] for waiting_merges, so a
+    decision already made (Patrick's OK, a lead review, the gate) is not lost while a check runs. True when it merged now."""
+    if DRY:
+        log(f'[dry] would merge #{n} ({what}) once its checks pass')
+        return False
+    st = checks_state(sha)
+    if st == 'ok':
+        gh(f'repos/{REPO}/pulls/{n}/merge', 'PUT', {'merge_method': 'squash', 'sha': sha})  # sha: GitHub refuses if the PR moved since
+        s.get('merge_wait', {}).pop(str(n), None)
+        if msg:
+            post(n, msg)
+        log(f'PR #{n} merged ({what})')
+        return True
+    w = s.setdefault('merge_wait', {}).get(str(n))
+    if not w or w.get('sha') != sha:
+        s['merge_wait'][str(n)] = w = {'sha': sha, 'msg': msg, 'what': what, 'at': time.time()}
+        log(f'PR #{n}: ready to merge ({what}), waiting for the Test suite and Automation checks')
+    if st == 'fail' and not w.get('told'):
+        w['told'] = 1
+        post(n, f'Ready to merge ({what}), but the Test suite or Automation checks failed on this commit, so it waits. It merges on its own once both pass here (a re-run counts). A new push needs the gate again.' + SIGN.format(rv.MODEL))
+    return False
+
+
+def waiting_merges(s):
+    """Merge the PRs merge_when_checked is holding, once their checks pass on the same commit. A new commit, a closed PR or a week
+    without passing drops the wait: a new commit goes through the gate again."""
+    for n, w in list(s.get('merge_wait', {}).items()):
+        try:
+            pr = gh(f'repos/{REPO}/pulls/{n}')
+        except Exception as e:
+            log(f'PR #{n}: could not read it ({str(e)[:100]}), still waiting to merge')
+            continue
+        if pr.get('state') != 'open' or pr['head']['sha'] != w['sha'] or time.time() - w.get('at', 0) > 7 * 86400:
+            s['merge_wait'].pop(n, None)
+            continue
+        try:
+            merge_when_checked(s, int(n), w['sha'], w.get('msg'), w.get('what', 'waited for its checks'))
+        except Exception as e:  # a conflict, for example: the PR goes back to the gate
+            s['merge_wait'].pop(n, None)
+            s.get('gated', {}).pop(n, None)
+            post(int(n), f'This was ready to merge, but it could not ({str(e)[:150]}). The gate looks at it again.' + SIGN.format(rv.MODEL))
+
+
 def owner_merge_replies(s):
     """Patrick's OK or No on a board PR that waits for him."""
     s.setdefault('owner', {})
@@ -1261,8 +1326,8 @@ def owner_merge_replies(s):
         if YES.match(reply['body']):
             label(n, add=['merge-ok'], remove=['awaiting-owner'])
             try:
-                gh(f'repos/{REPO}/pulls/{n}/merge', 'PUT', {'merge_method': 'squash'})
-                post(n, 'Merged after Patrick\'s OK.' + SIGN.format(rv.MODEL)); log(f'PR #{n} merged after Patrick\'s OK')
+                if not merge_when_checked(s, n, pr['head']['sha'], 'Merged after Patrick\'s OK.' + SIGN.format(rv.MODEL), 'Patrick\'s OK'):
+                    post(n, 'Patrick OKed this. It merges once the Test suite and Automation checks pass on this commit.' + SIGN.format(rv.MODEL))
             except Exception as e:  # a conflict, for example: the gate looks at it again, now with his OK
                 s.get('gated', {}).pop(str(n), None); s.get('passed', {}).pop(str(n), None)
                 post(n, f'Patrick OKed this, but it could not merge yet ({str(e)[:150]}). The gate retries it.' + SIGN.format(rv.MODEL))
@@ -1550,12 +1615,9 @@ def gate(s):
                 continue
             rules = bool(RULE_DOCS & set(files))  # it changes what every agent is told: the lead reads it before it merges
             if AUTO_MERGE and not science and not rules and not merged_now and t.get('conclusion') == 'success' and full.get('mergeable_state') in ('clean', 'unstable', 'has_hooks'):
-                if not DRY:
-                    gh(f'repos/{REPO}/pulls/{n}/merge', 'PUT', {'merge_method': 'squash'})
-                    post(n, '**Merged by the local manager:** it passed the tests and the automatic review, and it does not change a number the app reports.' + SIGN.format(rv.MODEL))
+                merge_when_checked(s, n, sha, '**Merged by the local manager:** it passed the tests and the automatic review, and it does not change a number the app reports.' + SIGN.format(rv.MODEL), 'safe, passed the gate')
                 merged_now = True
                 s['gated'][str(n)] = sha
-                log(f'PR #{n} merged (safe, passed the gate)')
                 continue
             already_passed = 'ready-for-lead' in {l['name'] for l in pr.get('labels', [])} and any('**Passed the automatic review:**' in c['body'] for c in comments(n))
             if s.setdefault('passed', {}).get(str(n)) != sha and not already_passed:  # announce once per commit
@@ -2744,8 +2806,7 @@ def act_on_review(s, pr, issue, who, r):
             post(n, f'{head}: recommends merging.\n\n{summ}' + SIGN.format(rv.MODEL))
             return held(s, pr, il)
         post(n, f'{head}: merge.\n\n{summ}' + SIGN.format(rv.MODEL))
-        gh(f'repos/{REPO}/pulls/{n}/merge', 'PUT', {'merge_method': 'squash'})
-        log(f'PR #{n} merged after the lead review by {who}')
+        merge_when_checked(s, n, sha, None, f'lead review by {who}')
     elif dec == 'send_back' and issue:
         if DRY:
             return log(f'[dry] {who} would send #{n} back')
@@ -4687,7 +4748,7 @@ def one_pass():
     # Patrick is the transport for the relay and the one who answers on PRs, so the duties he waits on come first.
     # Behind 'questions' they used to wait out the whole question ladder, which routinely holds a pass for 20 to 45
     # minutes: #1060 sat on relay-from-board with no request posted because of that, and it reads as a stall.
-    for name, duty in (('relay', relay), ('owner', owner_replies), ('owner merge', owner_merge_replies), ('science inbox', science_inbox),
+    for name, duty in (('relay', relay), ('owner', owner_replies), ('owner merge', owner_merge_replies), ('waiting merges', waiting_merges), ('science inbox', science_inbox),
                        ('review', lambda s: None if DRY else rv.one_pass()), ('gate', gate), ('lead review', lead_review), ('claude jobs', claude_jobs), ('codex jobs', codex_jobs), ('agy jobs', lambda s: bg_worker(s, 'agy')), ('copilot', copilot), ('antigravity', antigravity), ('antigravity app', antigravity_app), ('antigravity stall', antigravity_stall), ('openclaw', openclaw), ('ux', ux_scope), ('board', board), ('creative board', creative_board), ('plan', plan), ('triage', triage), ('stuck', stuck), ('advise', advise), ('digest', digest), ('update', self_update)):
         if CLOUD and name in PC_ONLY:
             continue

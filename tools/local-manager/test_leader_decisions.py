@@ -26,9 +26,18 @@ const PRS = [
   pr(10, []),                                                             // empty: never
   pr(11, ['docs/GOALS.md']),                                             // a doc agents are given as instructions: never (2026-12-02)
   pr(12, ['tests/compare.js']),                                          // the comparer that grades PRs: never (2026-12-02)
+  pr(13, ['docs/a13.md']),                                               // Automation checks failed: never (#1947)
+  pr(14, ['docs/a14.md']),                                               // Automation checks still running: not yet (#1947)
+  pr(15, ['docs/a15.md']),                                               // an older failed run, the newest passed: merge (#1947)
+  pr(16, ['docs/a16.md']),                                               // a docs PR whose Test suite ran and failed: never (#1947)
+  pr(17, ['tests/suites/z.js']),                                         // tests, report fine, Automation checks failed: never (#1947)
 ];
+const ts = {name: 'Test suite', status: 'completed', conclusion: 'success', created_at: '2026-12-10T01:00:00Z'};
+const ac = (status, conclusion, at = '2026-12-10T01:00:00Z') => ({name: 'Automation checks', status, conclusion, created_at: at});
+const RUNS = {s13: [ts, ac('completed', 'failure')], s14: [ts, ac('in_progress', null)], s15: [ts, ac('completed', 'failure', '2026-12-10T00:00:00Z'), ac('completed', 'success', '2026-12-10T02:00:00Z')],
+  s16: [Object.assign({}, ts, {conclusion: 'failure'})], s17: [ts, ac('completed', 'failure')]};
 const report = '<!-- test-suite-report -->\n### ✅ No regressions';
-const comments = {7: [{body: report, user: {login: 'github-actions[bot]'}}], 12: [{body: report, user: {login: 'github-actions[bot]'}}], 8: [{body: report, user: {login: 'stranger'}, author_association: 'NONE'}]};
+const comments = {17: [{body: report, user: {login: 'github-actions[bot]'}}], 7: [{body: report, user: {login: 'github-actions[bot]'}}], 12: [{body: report, user: {login: 'github-actions[bot]'}}], 8: [{body: report, user: {login: 'stranger'}, author_association: 'NONE'}]};
 const merged = [];
 const github = {
   paginate: async (fn, opts) => { const r = await fn(opts); return Array.isArray(r) ? r : r.data; },
@@ -37,7 +46,7 @@ const github = {
       update: async () => {}, createComment: async () => {}, get: async () => ({data: {state: 'closed'}}), addLabels: async () => {}, removeLabel: async () => {}, create: async () => ({data: {}}) },
     pulls: { list: async ({state}) => ({data: state === 'closed' ? [] : PRS}), listFiles: async ({pull_number}) => ({data: PRS.find(p => p.number === pull_number)._files.map(filename => ({filename}))}),
       get: async () => ({data: {mergeable: true, mergeable_state: 'clean'}}), merge: async ({pull_number}) => { merged.push(pull_number); } },
-    actions: { listWorkflowRuns: async () => ({data: {workflow_runs: []}}), listWorkflowRunsForRepo: async () => ({data: {workflow_runs: [{name: 'Test suite', status: 'completed', conclusion: 'success'}]}}), createWorkflowDispatch: async () => {} },
+    actions: { listWorkflowRuns: async () => ({data: {workflow_runs: []}}), listWorkflowRunsForRepo: async ({head_sha}) => ({data: {workflow_runs: (RUNS[head_sha] || [ts]).slice()}}), createWorkflowDispatch: async () => {} },
     search: { issuesAndPullRequests: async () => ({data: {total_count: 0, items: []}}) },
     repos: { getContent: async () => { throw new Error('none'); } },
   } };
@@ -57,5 +66,6 @@ check('SAFE_FILE: docs, README, tests are safe', out.get('safe'))
 check('SAFE_FILE: app, AGENTS.md, workflows, issue templates, tools, .gitignore are not', out.get('unsafe'))
 check('SAFE_FILE: agent instruction docs and test runner/package files are not', out.get('rules'))
 check('trustedBy: owner, collaborator, Actions bot yes; look-alike bot and contributor no', out.get('trust'))
-check('merges exactly: owner docs (1), tests with a trusted report (7), Copilot docs (9)', out.get('merged') == [1, 7, 9], out.get('merged'))
+check('merges exactly: owner docs (1), tests with a trusted report (7), Copilot docs (9), and 15 whose newest Automation checks passed', out.get('merged') == [1, 7, 9, 15], out.get('merged'))
+check('never merges with Automation checks failed (13, 17), running (14), or a failed Test suite (16) (#1947)', not set(out.get('merged') or []) & {13, 14, 16, 17}, out.get('merged'))
 print(f'{len(bad)} failed' if bad else 'all passed'); sys.exit(1 if bad else 0)

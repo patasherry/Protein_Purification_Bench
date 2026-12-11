@@ -35,6 +35,7 @@ const isState = l => /^(for-|needs-|awaiting-|relay|paste-)/.test(l) || /-runnin
    rulebooks too, and the test runner, comparer and package files decide how a PR is graded and what gets installed, so a
    tests-only PR could otherwise grade itself. Those go to the coordinator. What stays safe matches the manager's ALLOWED. */
 /* The list itself lives in .github/rules.json (#1839), with the gate's, so every difference is in one place. */
+const CHECKS = ['Test suite', 'Automation checks'];  /* every merge waits for both on the PR's current commit (#1947) */
 const MERGE_OK = require(require('path').join(__dirname, '..', 'rules.json')).merge_without_review, MERGE_RE = new RegExp(MERGE_OK.allowed), RULE_DOCS = new Set(MERGE_OK.except);
 const SAFE = f => MERGE_RE.test(f) && !RULE_DOCS.has(f);
 const SAFE_FILE = f => SAFE(f.filename);
@@ -126,7 +127,13 @@ module.exports = async ({github, context, core}) => {
       await github.rest.issues.createComment({owner, repo, issue_number: p.number, body: 'This pull request changes no files, so it cannot fix anything, and merging it would close its issue while the bug stays. Flagged for the coordinator instead of merged. If the fix is already on main, say so on the issue and close the issue directly.'});
       say(`PR #${p.number}: empty (no files changed), flagged for the coordinator`); } continue; }
     if (!fobj.every(SAFE_FILE)) { if (!labels.includes(L.fail)) { await setLabels(p.number, [L.fail], []); say(`PR #${p.number}: changes the app or workflows, flagged for the coordinator`); } continue; }
-    const runs = (await github.rest.actions.listWorkflowRunsForRepo({owner, repo, head_sha: p.head.sha, per_page: 20})).data.workflow_runs.filter(r => r.name === 'Test suite');
+    /* Every merge waits for the newest Test suite and Automation checks runs on this commit to pass. A workflow that did not run
+       on it counts as fine. Done here, not as required checks in Settings, which would block the code map pushes (#1947). */
+    const allRuns = (await github.rest.actions.listWorkflowRunsForRepo({owner, repo, head_sha: p.head.sha, per_page: 50})).data.workflow_runs;
+    const newest = name => allRuns.filter(r => r.name === name).sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')))[0];
+    const fine = r => !r || (r.status === 'completed' && ['success', 'neutral', 'skipped'].includes(r.conclusion));
+    if (!CHECKS.every(c => fine(newest(c)))) { say(`PR #${p.number}: waits for the Test suite and Automation checks to pass`); continue; }
+    const runs = allRuns.filter(r => r.name === 'Test suite').sort((a, b) => String(b.created_at || '').localeCompare(String(a.created_at || '')));
     const cs = await github.paginate(github.rest.issues.listComments, {owner, repo, issue_number: p.number, per_page: 100}), rep = cs.reverse().find(c => c.body.includes('<!-- test-suite-report -->') && trusted(c));
     const testsTouched = files.some(f => f.startsWith('tests/'));
     if (testsTouched && !(runs.length && runs[0].status === 'completed' && runs[0].conclusion === 'success' && rep && /No regressions/.test(rep.body))) continue;
