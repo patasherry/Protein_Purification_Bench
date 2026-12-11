@@ -186,7 +186,7 @@ function assaySeriesData(a, run){
     else if (yUnit === 'U/mg') mul = rc.sa != null && rc.rawUnit === 'U/mg' ? 1 : 1/mgMl;
     else if (yUnit === 'U/mL' && rc.rawUnit === 'U/mg') mul = mgMl;
     const y = baseU*mul, sd = sdU != null ? sdU*mul : null, sem = semU != null ? semU*mul : null, pts = ptsU.map(v => v*mul);
-    items.push({x, xLabel, y, sd, sem, pts, idx: i, fracIdx: fracIdxVal, matched, mul, series: String(e.series || '')});
+    items.push({x, xLabel, y, sd, sem, pts, n: rc.n, idx: i, fracIdx: fracIdxVal, matched, mul, series: String(e.series || '')});
   });
   let fitScale = items.length ? items[0].mul : (yUnit === 'nkat/mL' ? KAT_PER_U : yUnit === 'U/mg' ? 1/assayEntryMgMl(null, a, run, null) : 1);
   if (yUnit === 'rel%') {
@@ -202,7 +202,7 @@ function assayErrNote(pts, showErr){
   if (showErr !== 'sd' && showErr !== 'sem') return '';
   const ep = (pts || []).filter(q => q && q.err != null && q.err > 0);
   if (!ep.length) return '';
-  const ns = [...new Set(ep.map(q => Array.isArray(q.pts) ? q.pts.length : 0).filter(n => n > 1))].sort((a, b) => a - b);
+  const ns = [...new Set(ep.map(q => q.n).filter(n => n > 1))].sort((a, b) => a - b);
   const nPart = ns.length === 1 ? ` (n = ${ns[0]})` : ns.length > 1 ? ` (n = ${ns[0]}–${ns[ns.length - 1]})` : '';
   return `Mean ± ${showErr.toUpperCase()}${nPart}`;
 }

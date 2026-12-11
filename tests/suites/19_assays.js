@@ -1285,5 +1285,35 @@ async function txt(root, sel) {
     }
   });
 
+  // #2229: an imported mean with an SD but no replicate count has no SEM; a known n is still labeled and drawn correctly.
+  await T.t('sem-requires-a-known-replicate-count', async () => {
+    const {p, close, errs} = await open(), h = H(p);
+    try {
+      p.setDefaultTimeout(12000);
+      await p.locator('#projFile').setInputFiles({
+        name: 'sem_requires_n.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(baseProject([{
+          id: 'a_sem_n', name: 'SEM requires n', mode: 'kinetics',
+          display: {visible: true, placement: 'panel', yUnit: 'U/mL', showErr: 'sem'},
+          entries: [
+            {conc: 1, concUnit: 'mM', rawVals: [10], rawSd: 4, rawUnit: 'U/mL'},
+            {conc: 2, concUnit: 'mM', rawVals: [15], rawSd: 4, n: 4, rawUnit: 'U/mL'}
+          ]
+        }])))
+      });
+      await h.wait(500);
+      await h.step('assay:a_sem_n');
+      const svg = await h.exportSvg();
+      const semBars = (svg.match(/class="assay-err"/g) || []).length;
+      const semNote = (svg.match(/<text class="assay-err-def"[^>]*>([^<]*)<\/text>/) || [])[1] || '';
+      T.check('sem/unknown-n-does-not-draw-sd-as-sem', semBars === 1, `semBars=${semBars}`);
+      T.check('sem/known-n-is-shown-in-error-note', semNote === 'Mean ± SEM (n = 4)', semNote);
+      T.check('sem/unknown-n-no-page-errors', errs.length === 0, errs.join('; '));
+    } finally {
+      await close();
+    }
+  });
+
   T.done();
 })();

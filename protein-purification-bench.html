@@ -3940,7 +3940,7 @@ function assaySeriesData(a, run){
     else if (yUnit === 'U/mg') mul = rc.sa != null && rc.rawUnit === 'U/mg' ? 1 : 1/mgMl;
     else if (yUnit === 'U/mL' && rc.rawUnit === 'U/mg') mul = mgMl;
     const y = baseU*mul, sd = sdU != null ? sdU*mul : null, sem = semU != null ? semU*mul : null, pts = ptsU.map(v => v*mul);
-    items.push({x, xLabel, y, sd, sem, pts, idx: i, fracIdx: fracIdxVal, matched, mul, series: String(e.series || '')});
+    items.push({x, xLabel, y, sd, sem, pts, n: rc.n, idx: i, fracIdx: fracIdxVal, matched, mul, series: String(e.series || '')});
   });
   let fitScale = items.length ? items[0].mul : (yUnit === 'nkat/mL' ? KAT_PER_U : yUnit === 'U/mg' ? 1/assayEntryMgMl(null, a, run, null) : 1);
   if (yUnit === 'rel%') {
@@ -3956,7 +3956,7 @@ function assayErrNote(pts, showErr){
   if (showErr !== 'sd' && showErr !== 'sem') return '';
   const ep = (pts || []).filter(q => q && q.err != null && q.err > 0);
   if (!ep.length) return '';
-  const ns = [...new Set(ep.map(q => Array.isArray(q.pts) ? q.pts.length : 0).filter(n => n > 1))].sort((a, b) => a - b);
+  const ns = [...new Set(ep.map(q => q.n).filter(n => n > 1))].sort((a, b) => a - b);
   const nPart = ns.length === 1 ? ` (n = ${ns[0]})` : ns.length > 1 ? ` (n = ${ns[0]}–${ns[ns.length - 1]})` : '';
   return `Mean ± ${showErr.toUpperCase()}${nPart}`;
 }
@@ -12318,7 +12318,8 @@ function assayRate(entryOrAssay, parentAssay){
   const expSd = assayNum(e.rawSd);
   const sdRaw = n > 1 ? Math.sqrt(vals.reduce((t, x) => t + (x - meanRaw)**2, 0)/(n - 1)) : (expSd != null ? Math.abs(expSd) : null);
   const repN = assayNum(e.n);
-  const semRaw = sdRaw != null ? (n > 1 ? sdRaw/Math.sqrt(n) : (repN && repN > 1 ? sdRaw/Math.sqrt(repN) : sdRaw)) : null;
+  const semN = n > 1 ? n : (repN > 1 ? repN : null);
+  const semRaw = sdRaw != null && semN != null ? sdRaw/Math.sqrt(semN) : null;
   const prot = (a && a.protocol) || {};
   const rawUnit = String(e.rawUnit || (e === a && a.rawUnit) || prot.readoutUnit || 'dA/min').trim();
   const B = a ? assayBlankStats(a) : {n: 0, mean: 0, sd: 0, sem: 0};
@@ -12327,7 +12328,7 @@ function assayRate(entryOrAssay, parentAssay){
   const netRaw = useBlank ? meanRaw - B.mean : meanRaw;
   const hasSd = sdRaw != null || (useBlank && B.n > 1);
   const sdNet = hasSd ? Math.sqrt((sdRaw || 0)**2 + (useBlank ? B.sd**2 : 0)) : null;
-  const semNet = hasSd ? Math.sqrt((semRaw || 0)**2 + (useBlank ? B.sem**2 : 0)) : null;
+  const semNet = semRaw != null ? Math.sqrt(semRaw**2 + (useBlank ? B.sem**2 : 0)) : null;
   const d0 = assayNum(e.dil) ?? (Array.isArray(a.dilutions) && a.dilutions.length ? assayNum(a.dilutions[0]) : null);
   const df = d0 != null && d0 > 0 ? d0 : 1;
   const epsRaw = assayNum(e.eps_mM) ?? assayNum(prot.eps_mM);
@@ -12363,7 +12364,7 @@ function assayRate(entryOrAssay, parentAssay){
   if (totalU == null && uPerMl != null && volMl > 0) { totalU = uPerMl*volMl; sdTotalU = sdUPerMl != null ? sdUPerMl*volMl : null; }
   const nkatPerMl = uPerMl != null ? uPerMl*KAT_PER_U : null;
   const sdNkatPerMl = sdUPerMl != null ? sdUPerMl*KAT_PER_U : null;
-  return {n, vals, meanRaw, sdRaw, blankMean: useBlank ? B.mean : 0, blankSd: useBlank ? B.sd : 0, netRaw, sdNet, semNet, df, fRate, rawUnit,
+  return {n: semN, vals, meanRaw, sdRaw, blankMean: useBlank ? B.mean : 0, blankSd: useBlank ? B.sd : 0, netRaw, sdNet, semNet, df, fRate, rawUnit,
     uPerMl, sdUPerMl, semUPerMl, nkatPerMl, sdNkatPerMl, totalU, sdTotalU, sa, sdSa, semSa, rate, sdRate, semRate};
 }
 function assayStepMwKda(stepRef){
@@ -13808,7 +13809,7 @@ $('#nextHide').addEventListener('click', () => { const k = $('#nextBar').dataset
 const SCHEMA_VERSION = 1;
 /* the build a figure or project came from (#1844): shown on Home and written into every saved and exported project as appVersion,
    so results made before a scientific fix can be told apart. Calendar version; bump it when a change to reported numbers merges. */
-const APP_VERSION = '2026.12.08';
+const APP_VERSION = '2026.12.10';
 { const v = document.getElementById('appVersion'); if (v) v.textContent = 'Version ' + APP_VERSION; }
 const plain = o => { const out = {}; Object.keys(o).forEach(k => { if (k[0] === '_' || typeof o[k] === 'function') return; if ((k === 'injX' || k === 'injShift' || k === 'pathFromFile' || k === 'shift' || k === 'poolConc' || k === 'poolFinalVol' || k === 'ndFinalVol') && !Object.prototype.hasOwnProperty.call(o, k)) return; out[k] = o[k]; }); return out; };
 function clonePlain(v){
