@@ -1457,6 +1457,7 @@ function applyImportedAssayText(text, fileName){
   let split = false;
   if (target && target.entries.length) { let own = null; try { own = parseAssayText(text, ''); } catch (err) { /* it read in the active mode, so keep that */ } if (own && own.sure && own.mode !== target.mode && (own.entries.length || own.blanks.length)) { toast(`This file has ${own.mode} columns, so it went into a new ${own.mode} assay; the ${target.mode} assay is unchanged`); parsed = own; target = null; split = true; } }
   if (!parsed.entries.length && !parsed.blanks.length) { toast('No assay rows found'); return false; }
+  let created = !target;
   if (!target) {
     target = makeAssay({name: fileName ? fileName.replace(/\.[^.]+$/, '') : `Assay ${assays.length + 1}`, mode: parsed.mode, runId: parsed.mode === 'fractions' && curRun() ? curRun().id : ''});
     assays.push(target);
@@ -1468,15 +1469,17 @@ function applyImportedAssayText(text, fileName){
   if (parsed.blanks.length) target.blanks = (target.blanks || []).concat(parsed.blanks);
   target.entries = (target.entries || []).concat(parsed.entries);
   activeAssayId = target.id;
-  if (split && PROJ) selectStep('assay:' + target.id); else render(); /* in a project the new assay is a step of its own: go to it */
+  if (PROJ && (split || created || curStep !== 'assay:' + target.id)) selectStep('assay:' + target.id); else render(); /* in a project an assay is a step of its own: go to it (#2250) */
   if (PROJ) queueSave();
   /* say what came in and what was left out, so an OVRFLW or masked well is not lost without notice (#2251) */
   const sk = parsed.skipped || [], pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, kinds = [...new Set(sk)];
   toast(`Imported ${pl(parsed.entries.length, 'row')}${parsed.blanks.length ? `, ${pl(parsed.blanks.length, 'blank')}` : ''}` + (sk.length ? `; skipped ${pl(sk.length, 'cell')} (${kinds.slice(0, 4).join(', ')}${kinds.length > 4 ? ', …' : ''})` : ''));
 }
 $('#assayOpenBtn').addEventListener('click', openNewAssay);
-/* the Final sample step offers activity assays too, so a purified enzyme with plate-reader rates needs no chromatogram first (#2048) */
+$('#assayOpenImpBtn').addEventListener('click', () => $('#assayFile').click());
+/* the Final sample step offers activity assays too, so a purified enzyme with plate-reader rates needs no chromatogram first (#2048); offer import alongside (#2250) */
 $('#finAssayBtn').addEventListener('click', openNewAssay);
+$('#finAssayImpBtn').addEventListener('click', () => $('#assayFile').click());
 $('#assayAdd').addEventListener('click', openNewAssay);
 $('#assayImportBtn').addEventListener('click', () => $('#assayFile').click());
 $('#assayFile').addEventListener('change', async e => { const f = e.target.files[0]; e.target.value = ''; if (f) applyImportedAssayText(decode(await f.arrayBuffer()), f.name); });
