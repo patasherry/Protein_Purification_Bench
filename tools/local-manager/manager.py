@@ -1276,16 +1276,17 @@ def holds(n, everyone=None):
     copy and the cloud copy see the same holds."""
     cs = everyone if everyone is not None else comments(n)
     return [(m.group(1), m.group(2), c) for c in cs for m in [re.match(r'<!-- merge-wait ([0-9a-f]{7,40}) (.*?) -->', c['body'])]
-            if m and trusted(c) and '_From the local manager' in c['body']]
+            if m and (c.get('user') or {}).get('login') == REPO.split('/')[0] and '_From the local manager' in c['body']]  # only the manager writes them, with Patrick's token (PC and cloud): not a bot or collaborator
 
 
-def hold(n, sha, what, st):
+def hold(n, sha, what, st, cs=None, labelled=False):
     """Record on the PR that it is to merge at this commit once CHECKS pass: a label waiting_merges looks for, and a marker comment with
-    the commit. Says once per commit when a check failed."""
-    cs = comments(n)
+    the commit. Says once per commit when a check failed. The label is put back if it went missing while the marker stayed."""
+    cs = comments(n) if cs is None else cs
     what = re.sub(r'-->|\n', ' ', what)[:120]
-    if not any(h[0] == sha for h in holds(n, cs)):
+    if not labelled:
         label(n, add=[HOLD_LABEL])
+    if not any(h[0] == sha for h in holds(n, cs)):
         post(n, f'{HOLD_MARK}{sha} {what} -->\n**Ready to merge** ({what}). It merges on its own once the Test suite and Automation checks pass on this commit (#1947).' + SIGN.format(rv.MODEL))
         log(f'PR #{n}: ready to merge ({what}), waiting for the Test suite and Automation checks')
     if st == 'fail' and not any(c['body'].startswith(f'{RED_MARK}{sha}') for c in cs):
@@ -1319,12 +1320,19 @@ def waiting_merges(s):
     passing hands it to the coordinator, a refused merge sends it back to the gate, and any other error keeps it for the next pass."""
     done = False  # one merge per pass, so the next lands on a fresh main; the other holds are still tidied
     for it in gh(f'repos/{REPO}/issues?state=open&labels={HOLD_LABEL}&per_page=50'):
-        if 'pull_request' not in it or DRY:
-            continue
+        if 'pull_request' not in it or DRY or 'for-coordinator' in {l['name'] for l in it.get('labels', [])}:
+            continue  # a coordinator who flags a held PR stops it
         n = it['number']
         try:
-            sha = gh(f'repos/{REPO}/pulls/{n}')['head']['sha']
-            hs = holds(n)
+            pr = gh(f'repos/{REPO}/pulls/{n}')
+            sha = pr['head']['sha']
+            if pr.get('draft'):
+                continue
+            if not trusted(pr) or (pr['head'].get('repo') or {}).get('full_name') != REPO:
+                label(n, remove=[HOLD_LABEL])
+                continue
+            cs = comments(n)
+            hs = holds(n, cs)
             if not hs or hs[-1][0] != sha:
                 label(n, remove=[HOLD_LABEL])
                 log(f'PR #{n}: new commit since it was held, so the gate looks again')
@@ -1340,7 +1348,7 @@ def waiting_merges(s):
             continue
         if st != 'ok' or done:
             if st == 'fail':
-                hold(n, sha, what, st)
+                hold(n, sha, what, st, cs, labelled=True)
             continue
         try:
             gh(f'repos/{REPO}/pulls/{n}/merge', 'PUT', {'merge_method': 'squash', 'sha': sha})
@@ -1348,9 +1356,27 @@ def waiting_merges(s):
             if not REFUSED.match(str(e)):
                 log(f'PR #{n}: merge failed for now ({str(e)[:120]}), trying again next pass')
                 continue
+            try:  # a 405 can be passing ("Base branch was modified"), or the other copy merged it a moment ago
+                now = gh(f'repos/{REPO}/pulls/{n}')
+            except Exception:
+                continue
+            if now.get('merged'):
+                label(n, remove=[HOLD_LABEL])
+                continue
+            tries = s.setdefault('hold_tries', {})
+            key = f'{n}:{sha}'
+            tries[key] = tries.get(key, 0) + 1
+            if now.get('state') == 'open' and now['head']['sha'] == sha and now.get('mergeable_state') != 'dirty' and tries[key] < 3:
+                log(f'PR #{n}: GitHub refused the merge for now ({str(e)[:100]}), trying again next pass')
+                continue
+            tries.pop(key, None)
             label(n, remove=[HOLD_LABEL])
-            s.get('gated', {}).pop(str(n), None)
-            post(n, f'This was ready to merge ({what}), but GitHub refused ({str(e)[:150]}). The gate looks at it again.' + SIGN.format(rv.MODEL))
+            if what.startswith('lead review') or what.startswith("Patrick's OK"):  # the gate never merges these itself: a person must
+                label(n, add=['for-coordinator'])
+                post(n, f'**For the lead:** this was ready to merge ({what}), but GitHub refused ({str(e)[:150]}). The decision stands, so merge it by hand once that is fixed.' + SIGN.format(rv.MODEL))
+            else:
+                s.get('gated', {}).pop(str(n), None)
+                post(n, f'This was ready to merge ({what}), but GitHub refused ({str(e)[:150]}). The gate looks at it again.' + SIGN.format(rv.MODEL))
             continue
         label(n, remove=[HOLD_LABEL])
         post(n, f'**Merged** ({what}): the Test suite and Automation checks passed on this commit.' + SIGN.format(rv.MODEL))
@@ -1374,9 +1400,9 @@ def owner_merge_replies(s):
             label(n, add=['merge-ok'], remove=['awaiting-owner'])
             try:
                 merge_when_checked(s, n, pr['head']['sha'], 'Merged after Patrick\'s OK.' + SIGN.format(rv.MODEL), 'Patrick\'s OK')
-            except Exception as e:  # a conflict, for example: the gate looks at it again, now with his OK
-                s.get('gated', {}).pop(str(n), None); s.get('passed', {}).pop(str(n), None)
-                post(n, f'Patrick OKed this, but it could not merge yet ({str(e)[:150]}). The gate retries it.' + SIGN.format(rv.MODEL))
+            except Exception as e:  # GitHub refused (a conflict, for example): the gate never merges a board PR itself, so a person must
+                label(n, add=['for-coordinator'])
+                post(n, f'**For the lead:** Patrick OKed this, but GitHub refused the merge ({str(e)[:150]}). His OK stands, so merge it by hand once that is fixed.' + SIGN.format(rv.MODEL))
         else:
             label(n, remove=['awaiting-owner'])
             gh(f'repos/{REPO}/pulls/{n}', 'PATCH', {'state': 'closed'})

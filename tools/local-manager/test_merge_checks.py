@@ -43,10 +43,13 @@ def gh(path, method=None, body=None, **k):
         return {}
     mm = re.search(r'pulls/(\d+)$', path)
     if mm:
-        return PRS[int(mm.group(1))]
+        pr = PRS[int(mm.group(1))]
+        pr.setdefault('user', {'login': m.OWNER})
+        pr['head'].setdefault('repo', {'full_name': m.REPO})
+        return pr
     if 'issues?state=open&labels=' in path:
         lab = path.split('labels=')[1].split('&')[0]
-        return [{'number': n, 'pull_request': {}} for n, ls in LABELS.items() if lab in ls]
+        return [{'number': n, 'pull_request': {}, 'labels': [{'name': x} for x in ls]} for n, ls in LABELS.items() if lab in ls]
     mm = re.search(r'issues/(\d+)/comments', path)
     if mm:
         return list(CS.get(int(mm.group(1)), []))
@@ -149,10 +152,64 @@ RUNS['aa00600aa00600aa00600aa00600aa00600aa006'] = [TS(), AC()]
 FAIL['put'] = 'GitHub 502 on PUT repos/x/pulls/6/merge: bad gateway'
 m.waiting_merges({})
 check('waiting_merges: a 502 on the merge keeps the hold', held(6) and not merged)
-FAIL['put'] = 'GitHub 405 on PUT repos/x/pulls/6/merge: Pull Request is not mergeable'
+FAIL['put'] = 'GitHub 405 on PUT repos/x/pulls/6/merge: Base branch was modified'
 st = {'gated': {'6': 'aa00600aa00600aa00600aa00600aa00600aa006'}}
 m.waiting_merges(st)
+check('waiting_merges: a passing 405 (base branch moved) keeps the hold for another pass', held(6) and '6' in st['gated'])
+PRS[6]['mergeable_state'] = 'dirty'
+FAIL['put'] = 'GitHub 405 on PUT repos/x/pulls/6/merge: Pull Request is not mergeable'
+m.waiting_merges(st)
 check('waiting_merges: a refused merge drops the hold, goes back to the gate, and says so', not held(6) and '6' not in st['gated'] and said(6, 'GitHub refused'))
+
+# the other copy merged it a moment ago: quiet
+reset()
+PRS[13] = {'state': 'open', 'head': {'sha': 'cc' * 20}}
+RUNS['cc' * 20] = [TS(None, 'queued')]
+m.merge_when_checked({}, 13, 'cc' * 20, None, 'x')
+RUNS['cc' * 20] = [TS(), AC()]
+FAIL['put'] = 'GitHub 405 on PUT repos/x/pulls/13/merge: Pull Request is not mergeable'
+PRS[13]['merged'] = True
+n0 = len(CS[13])
+m.waiting_merges({})
+check('waiting_merges: when the other copy already merged it, the label goes quietly', not held(13) and len(CS[13]) == n0)
+
+# a lead review GitHub keeps refusing: to the coordinator, never "the gate looks again"
+reset()
+PRS[14] = {'state': 'open', 'head': {'sha': 'dd' * 20}, 'mergeable_state': 'dirty'}
+RUNS['dd' * 20] = [TS(None, 'queued')]
+m.merge_when_checked({}, 14, 'dd' * 20, None, 'lead review by Gemini')
+RUNS['dd' * 20] = [TS(), AC()]
+FAIL['put'] = 'GitHub 405 on PUT repos/x/pulls/14/merge: Pull Request is not mergeable'
+m.waiting_merges({})
+check('waiting_merges: a lead-review hold GitHub refuses goes to the coordinator, the decision kept', 'for-coordinator' in LABELS[14] and said(14, 'The decision stands'))
+
+# the label went missing while the marker stayed: the next hold puts it back
+reset()
+PRS[15] = {'state': 'open', 'head': {'sha': 'ee' * 20}}
+RUNS['ee' * 20] = [TS(), AC('failure')]
+m.merge_when_checked({}, 15, 'ee' * 20, None, 'x')
+LABELS[15].discard(m.HOLD_LABEL)
+m.merge_when_checked({}, 15, 'ee' * 20, None, 'x')
+check('hold: a missing label is put back', held(15))
+
+# guards: coordinator flag, draft, fork, untrusted author
+reset()
+for n, extra in [(16, {}), (17, {'draft': True}), (18, {'head': {'sha': 'f1' * 20, 'repo': {'full_name': 'stranger/fork'}}}), (19, {'user': {'login': 'stranger'}, 'author_association': 'NONE'})]:
+    PRS[n] = dict({'state': 'open', 'head': {'sha': 'f1' * 20}}, **extra)
+    RUNS['f1' * 20] = [TS(), AC()]
+    LABELS[n] = {m.HOLD_LABEL}
+    post(n, f'<!-- merge-wait {"f1" * 20} x -->\n' + m.SIGN.format('m'))
+LABELS[16].add('for-coordinator')
+m.waiting_merges({})
+check('waiting_merges: a held PR the coordinator flagged, or a draft, is not merged', not merged and held(16) and held(17))
+check('waiting_merges: a fork or an untrusted author loses the label and is not merged', not held(18) and not held(19))
+reset()
+PRS[20] = {'state': 'open', 'head': {'sha': 'f2' * 20}}
+RUNS['f2' * 20] = [TS(), AC()]
+LABELS[20] = {m.HOLD_LABEL}
+post(20, f'<!-- merge-wait {"f2" * 20} x -->\n' + m.SIGN.format('m'), who='Copilot')
+m.waiting_merges({})
+check('waiting_merges: a marker written by a trusted bot (Copilot) is ignored: only the manager writes them', not merged)
 
 # a week without passing
 reset()
