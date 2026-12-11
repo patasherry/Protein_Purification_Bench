@@ -1088,6 +1088,18 @@ function parseRawValsInput(str){
     return n != null ? n : t;
   });
 }
+function rateUnitFromHeader(h){
+  const s = String(h || '').trim();
+  if (!s) return null;
+  const m = s.match(/[\[(]\s*([^)\]]+?)\s*[\])]\s*$/);
+  const inner = m ? m[1] : s, norm = assayNormUnit(inner);
+  if (/^(?:dA\/min|dA\/s|mAU\/min|mAU\/s|U\/mL|mU\/mL|nkat\/mL|kat\/L|uM\/min|uM\/s|nM\/s|U\/mg)$/.test(norm)) return norm;
+  if (norm === 'umol/min' || /^(?:total\s*u|total\s*activit)/i.test(s)) return 'U';
+  if (/u\s*\/\s*ml/i.test(s)) return 'U/mL';
+  if (/nkat\s*\/\s*ml/i.test(s)) return 'nkat/mL';
+  if (/(?:dA|ΔA|delta\s*A)\s*\/\s*min/i.test(s)) return 'dA/min';
+  return null;
+}
 /* CSV/TSV/plate-reader assay import reusing splitFields, parseText() and measurementNumber(), preserving 0 and scrubbing OVRFLW/Masked/>3.5 */
 function parseAssayText(text, modeHint){
   const raw = String(text ?? '').replace(/^\uFEFF/, '');
@@ -1139,6 +1151,12 @@ function parseAssayText(text, modeHint){
   const cProtM0 = hasHeader ? col(/^(total\s*prot|prot[^/]*\bmg\b(?!\s*\/)|protein\s*\(mg\))/i) : -1, cProtM = cProtM0 === cProtC ? -1 : cProtM0;
   const cSd = hasHeader ? col(/^(sd|std|stdev|se|sem)$/i) : -1;
   const cUnit = hasHeader ? col(/^(unit|raw\s*unit|rate\s*unit)$/i) : -1;
+  const cSa = hasHeader ? col(/^(?:sa\b|specific\s*activit|spec\.?\s*act)/i) : -1;
+  const cYield = hasHeader ? col(/^(?:yield|recovery|step\s*yield)\b/i) : -1;
+  const cFold = hasHeader ? col(/^(?:fold\b|purif(?:ication)?\s*fold|enrichment\b)/i) : -1;
+  const cTotU = hasHeader ? col(/^(?:total\s*(?:u|units?|activit(?:y|ies))|activit(?:y|ies)\s*[\[(]\s*I?U\s*[\])]|units?\s*[\[(]\s*I?U\s*[\])])(?:\s*[\[(][^)\]]+[\])])?$/i) : -1;
+  const cAct = hasHeader ? col(/^(?:(?:volumetric\s*)?(?:enzyme\s*)?activit(?:y|ies)(?:\s*[\[(][^)\]]+[\])])?|(?:rate|slope)\s*[\[(][^)\]]+[\])]|u\s*\/\s*ml|nkat\s*\/\s*ml)$/i) : -1;
+  const skipColRe = /^(?:mean|avg|average|sd|std|stdev|std\.?\s*dev|se|sem|cv|%?\s*cv|rsd|time|t\s*\(|duration|elapsed|temp|temperature|ph)\b/i;
   if (hasHeader && dataRows.length >= 4 && /^(?:time(?:\s*[\[(][^)\]]+[\])])?|elapsed(?:\s*time)?(?:\s*[\[(][^)\]]+[\])])?|t\s*[\[(]\s*(?:s|sec|secs|second|seconds|min|mins|minute|minutes|h|hr|hrs|hour|hours)\s*[\])])$/i.test(head[0])) {
     const tH = String(head[0] || ''), tScale = /(?:[\[(]\s*|\b|_)(?:s|sec|secs|second|seconds)(?:\s*[\])]|$)/i.test(tH) ? 1/60 : /(?:[\[(]\s*|\b|_)(?:h|hr|hrs|hour|hours)(?:\s*[\])]|$)/i.test(tH) ? 60 : 1;
     const tCol = dataRows.map(r => parseAssayCell(r[0], dc)), tOk = tCol.filter(v => v != null);
@@ -1196,7 +1214,7 @@ function parseAssayText(text, modeHint){
           const gRun = ndGuessRun(x.hdr);
           return {stepRef: gRun.id || (/^lysis|crude/i.test(x.hdr) ? 'lysis' : /^final/i.test(x.hdr) ? 'final' : ''), name: x.hdr, rawVals: [x.sl], rawSd: x.se, rawUnit: 'dA/min', dil: 1, volMl: null, protMgMl: null, protTotalMg: null, protSource: 'auto', rateNote: x.note};
         }).filter(e => outMode !== 'kinetics' || e.conc != null);
-        return {mode: outMode, blanks, entries, skipped, sure: isKin};
+        return {mode: outMode, blanks, entries, skipped, skippedCols: [], sure: isKin};
       }
     }
   }
@@ -1204,13 +1222,25 @@ function parseAssayText(text, modeHint){
   const cLabel = mode === 'fractions' ? (cFrac >= 0 ? cFrac : cStep >= 0 ? cStep : 0)
     : mode === 'kinetics' ? (cConc >= 0 ? cConc : 0)
     : (cStep >= 0 ? cStep : cFrac >= 0 ? cFrac : 0);
-  const metaCols = new Set([cSeries, cGroup, cConc, cFrac, cStep, cDil, cVol, cProtC, cProtM, cSd, cUnit, cLabel].filter(i => i >= 0));
+  const metaCols = new Set([cSeries, cGroup, cConc, cFrac, cStep, cDil, cVol, cProtC, cProtM, mode === 'profile' ? cSd : -1, cUnit, cSa, cYield, cFold, cLabel].filter(i => i >= 0));
   const maxCols = Math.max(head.length, ...dataRows.map(r => r.length));
-  const repCols = [];
-  for (let c = 0; c < maxCols; c++) {
-    if (metaCols.has(c)) continue;
-    if (dataRows.some(r => parseAssayCell(r[c], dc) != null || /^(?:ovrflw|overflow|masked|[<>])/i.test(clean(String(r[c] ?? ''))))) repCols.push(c);
+  const repCols = [], skippedCols = [];
+  if (cAct >= 0) {
+    repCols.push(cAct);
+    if (cTotU >= 0 && cTotU !== cAct && !metaCols.has(cTotU)) skippedCols.push(head[cTotU] || `Col ${cTotU + 1}`);
+  } else if (cTotU >= 0) {
+    repCols.push(cTotU);
   }
+  for (let c = 0; c < maxCols; c++) {
+    if (metaCols.has(c) || c === cAct || c === cTotU) continue;
+    const h = String(head[c] ?? '').trim();
+    if (hasHeader && skipColRe.test(h)) { skippedCols.push(h); continue; }
+    if (hasHeader && /^(?:sa\b|specific\s*activit|spec\.?\s*act|yield|recovery|step\s*yield|fold\b|purif(?:ication)?\s*fold|enrichment)\b/i.test(h)) { skippedCols.push(h); continue; }
+    if (!repCols.length || (cAct < 0 && cTotU < 0)) {
+      if (dataRows.some(r => parseAssayCell(r[c], dc) != null || /^(?:ovrflw|overflow|masked|[<>])/i.test(clean(String(r[c] ?? ''))))) repCols.push(c);
+    }
+  }
+  const hdrUnit = repCols.map(c => hasHeader ? rateUnitFromHeader(head[c]) : null).find(Boolean) || (cTotU >= 0 && cAct < 0 ? 'U' : null);
   const blanks = [], entries = [], kinMap = new Map(), skipped = [];
   dataRows.forEach((r, idx) => {
     const lab = String(r[cLabel] ?? '').trim();
@@ -1222,7 +1252,7 @@ function parseAssayText(text, modeHint){
     }
     const dil = cDil >= 0 ? parseAssayCell(r[cDil], dc) : null;
     const volMl = cVol >= 0 ? parseAssayCell(r[cVol], dc) : null;
-    const rawUnit = cUnit >= 0 && r[cUnit] ? String(r[cUnit]).trim() : 'dA/min';
+    const rawUnit = cUnit >= 0 && r[cUnit] ? String(r[cUnit]).trim() : (hdrUnit || 'dA/min');
     if (mode === 'kinetics') {
       const conc = parseAssayCell(r[cConc >= 0 ? cConc : cLabel], dc); if (conc == null) return;
       const series = cSeries >= 0 ? String(r[cSeries] || '').trim() : '';
@@ -1243,7 +1273,10 @@ function parseAssayText(text, modeHint){
     }
     if (!lab && !vals.length) return;
     const gRun = ndGuessRun(lab);
-    entries.push({
+    const rSa = cSa >= 0 ? parseAssayCell(r[cSa], dc) : null;
+    const rYield = cYield >= 0 ? parseAssayCell(String(r[cYield] ?? '').replace(/%\s*$/, ''), dc) : null;
+    const rFold = cFold >= 0 ? parseAssayCell(String(r[cFold] ?? '').replace(/[×x]\s*$/i, ''), dc) : null;
+    const entry = {
       stepRef: gRun.id || (/^lysis|crude/i.test(lab) ? 'lysis' : /^final/i.test(lab) ? 'final' : ''),
       name: lab || `Step ${idx + 1}`,
       rawVals: vals,
@@ -1253,10 +1286,14 @@ function parseAssayText(text, modeHint){
       protMgMl: cProtC >= 0 ? parseAssayCell(r[cProtC], dc) : null,
       protTotalMg: cProtM >= 0 ? parseAssayCell(r[cProtM], dc) : null,
       protSource: (cProtC >= 0 || cProtM >= 0) ? 'bradford' : 'auto'
-    });
+    };
+    if (rSa != null) entry.reportedSa = rSa;
+    if (rYield != null) entry.reportedYield = rYield;
+    if (rFold != null) entry.reportedFold = rFold;
+    entries.push(entry);
   });
   /* sure: the header itself names the mode (a substrate, fraction, group or step column), so an import into an assay of another mode starts a new one (#2235) */
-  return {mode, blanks, entries, skipped, sure: hasHeader && [cConc, cFrac, cGroup, cStep].some(i => i >= 0)};
+  return {mode, blanks, entries, skipped, skippedCols, sure: hasHeader && [cConc, cFrac, cGroup, cStep].some(i => i >= 0)};
 }
 /* Cited molar extinction coefficients (mM^-1 cm^-1): NADH/NADPH 6.22 at 340 nm (Horecker & Kornberg 1948, J. Biol. Chem. 175:385),
    pNP pH >= 9 18.5 at 405 nm (Bessey, Lowry & Brock 1946, J. Biol. Chem. 164:321; Bowers & McComb 1966, Clin. Chem. 12:70),
@@ -1471,8 +1508,8 @@ function applyImportedAssayText(text, fileName){
   if (split && PROJ) selectStep('assay:' + target.id); else render(); /* in a project the new assay is a step of its own: go to it */
   if (PROJ) queueSave();
   /* say what came in and what was left out, so an OVRFLW or masked well is not lost without notice (#2251) */
-  const sk = parsed.skipped || [], pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, kinds = [...new Set(sk)];
-  toast(`Imported ${pl(parsed.entries.length, 'row')}${parsed.blanks.length ? `, ${pl(parsed.blanks.length, 'blank')}` : ''}` + (sk.length ? `; skipped ${pl(sk.length, 'cell')} (${kinds.slice(0, 4).join(', ')}${kinds.length > 4 ? ', …' : ''})` : ''));
+  const sk = parsed.skipped || [], skCols = parsed.skippedCols || [], pl = (n, w) => `${n} ${w}${n === 1 ? '' : 's'}`, kinds = [...new Set(sk)];
+  toast(`Imported ${pl(parsed.entries.length, 'row')}${parsed.blanks.length ? `, ${pl(parsed.blanks.length, 'blank')}` : ''}` + (sk.length ? `; skipped ${pl(sk.length, 'cell')} (${kinds.slice(0, 4).join(', ')}${kinds.length > 4 ? ', …' : ''})` : '') + (skCols.length ? `; skipped ${pl(skCols.length, 'column')} (${skCols.slice(0, 6).join(', ')}${skCols.length > 6 ? ', …' : ''})` : ''));
 }
 $('#assayOpenBtn').addEventListener('click', openNewAssay);
 /* the Final sample step offers activity assays too, so a purified enzyme with plate-reader rates needs no chromatogram first (#2048) */
