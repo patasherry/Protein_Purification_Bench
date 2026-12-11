@@ -15,7 +15,7 @@ const {open, H, suite, src} = require('../lib/harness');
       return {texts: b.texts.map(t => t.t.replace(/\s+/g, ' ').trim()), errs: errs.slice(), close};
     } catch (e) { await close(); throw e; }
   };
-  const ONE = '[S] (mM),Rep1,Rep2,Rep3\n0.05,48,50,52\n0.2,115,120,125\n1.0,175,180,185\n4.0,195,200,205\n';
+  const ONE = '[S] (mM),Rep1,Rep2,Rep3,Unit\n0.05,48,50,52,U/mL\n0.2,115,120,125,U/mL\n1.0,175,180,185,U/mL\n4.0,195,200,205,U/mL\n';
   await T.t('single', async () => {
     const r = await figTexts(ONE);
     try {
@@ -31,7 +31,7 @@ const {open, H, suite, src} = require('../lib/harness');
       T.check('single-nkat.vmax-has-unit', /^Vmax = [\d.]+ nkat\/mL$/.test(v), JSON.stringify(r.texts));
     } finally { await r.close(); }
   });
-  const MULTI = ['Series,[S] (mM),Rep1,Rep2,Rep3', 'WT,0.1,46,50,54', 'WT,0.25,95,100,105', 'WT,1.0,154,160,166', 'WT,4.0,185,190,195', 'M,0.1,10,12,14', 'M,0.25,25,28,31', 'M,1.0,66,70,74', 'M,4.0,96,100,104'].join('\n');
+  const MULTI = ['Series,[S] (mM),Rep1,Rep2,Rep3,Unit', 'WT,0.1,46,50,54,U/mL', 'WT,0.25,95,100,105,U/mL', 'WT,1.0,154,160,166,U/mL', 'WT,4.0,185,190,195,U/mL', 'M,0.1,10,12,14,U/mL', 'M,0.25,25,28,31,U/mL', 'M,1.0,66,70,74,U/mL', 'M,4.0,96,100,104,U/mL'].join('\n');
   await T.t('multi', async () => {
     const r = await figTexts(MULTI);
     try {

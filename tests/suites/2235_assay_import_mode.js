@@ -26,6 +26,41 @@ const {open, H, suite, src} = require('../lib/harness');
       const after = await cards();
       T.check('import.same-mode-appends', after.length === 2 && after[1].rows.join('|') === '5|10|20|50|100', JSON.stringify(after));
     });
+    await T.t('cell-parsing-2224', async () => {
+      /* 1. typing '0.12 0.13' (single space) in a replicates box gives a mean of 0.125 (displayed as 0.13 uM/min, SD 0.00707) */
+      const kinCard = p.locator('#assayPanel .assay-card').nth(1);
+      const repIn = kinCard.locator('.assay-tbl tr[data-entry-idx="0"] input[data-ek="rawVals"]');
+      await repIn.fill('0.12 0.13');
+      await h.wait(250);
+      const meanTxt = (await kinCard.locator('.assay-tbl tr[data-entry-idx="0"] .ar-val').textContent()).trim();
+      const sdTxt = (await kinCard.locator('.assay-tbl tr[data-entry-idx="0"] .ar-sd').textContent()).trim();
+      T.check('cell.space-replicates-mean', /0\.13\b/.test(meanTxt) && /0\.00707/.test(sdTxt), `${meanTxt} ± ${sdTxt}`);
+
+      /* 2. Unicode minus U+2212 in replicates box is parsed, not rejected */
+      await repIn.fill('\u22120.012 0.032');
+      await h.wait(250);
+      const negTxt = (await kinCard.locator('.assay-tbl tr[data-entry-idx="0"] .ar-val').textContent()).trim();
+      T.check('cell.unicode-minus-replicates', /0\.01\b/.test(negTxt), negTxt);
+
+      /* 3. tab-separated file with decimal commas ('0,12' and '1,234') imports 0.12 and 1.234 (mean 0.677 -> 0.68) */
+      await p.click('#assayAdd'); await h.wait(200);
+      await p.locator('#assayPanel .assay-card').nth(2).locator('select[data-ak="mode"]').selectOption('kinetics'); await h.wait(200);
+      await paste('[S] (mM)\tRep 1\tRep 2\n0,5\t0,12\t1,234\n1,0\t\u22120,012\t0,032');
+      const tsvCard = p.locator('#assayPanel .assay-card').nth(2);
+      const tsvMean0 = (await tsvCard.locator('.assay-tbl tr[data-entry-idx="0"] .ar-val').textContent()).trim();
+      const tsvMean1 = (await tsvCard.locator('.assay-tbl tr[data-entry-idx="1"] .ar-val').textContent()).trim();
+      T.check('cell.tsv-decimal-comma', /0\.68\b/.test(tsvMean0), tsvMean0);
+      T.check('cell.tsv-unicode-minus', /0\.01\b/.test(tsvMean1), tsvMean1);
+
+      /* 4. header-less path drops saturated cells (>3.5, 3.5*) and keeps valid cells */
+      await p.click('#assayAdd'); await h.wait(200);
+      await p.locator('#assayPanel .assay-card').nth(3).locator('select[data-ak="mode"]').selectOption('kinetics'); await h.wait(200);
+      await paste('0.1\t0.10\t>3.5\n0.5\t0.20\t3.5*');
+      const hlCard = p.locator('#assayPanel .assay-card').nth(3);
+      const hlMean0 = (await hlCard.locator('.assay-tbl tr[data-entry-idx="0"] .ar-val').textContent()).trim();
+      const hlMean1 = (await hlCard.locator('.assay-tbl tr[data-entry-idx="1"] .ar-val').textContent()).trim();
+      T.check('cell.headerless-drops-saturated', /0\.10\b/.test(hlMean0) && /0\.20\b/.test(hlMean1), `${hlMean0} | ${hlMean1}`);
+    });
     T.check('no-page-errors', !errs.length, errs.join(' | '));
   } finally { await close(); }
   T.done();

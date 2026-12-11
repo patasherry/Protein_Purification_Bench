@@ -776,6 +776,8 @@ async function txt(root, sel) {
 
       // 5e. #1705 Multi-series (WT vs Mutant) kinetics curves, distinct marker glyphs, per-series legend & Mean ± SD (n = 3)
       if (hasTab) {
+        /* a card of its own: the card above already holds an unlabelled series, which is a third series and draws a third curve (#2227) */
+        await p.click('#assayAdd'); await h.wait(250);
         const pasteBox = p.locator('#assayPaste');
         if (!(await pasteBox.isVisible())) await p.click('#assayPasteToggle');
         const multiCsv = [
@@ -792,7 +794,7 @@ async function txt(root, sel) {
         await p.fill('#assayPaste', multiCsv);
         await p.click('#assayPasteGo');
         await h.wait(300);
-        const aTab2 = p.locator('.figtab[data-fig^="assay:"]').first();
+        const aTab2 = p.locator('.figtab[data-fig^="assay:"]').last();
         if (await aTab2.isVisible()) { await aTab2.click(); await h.wait(250); }
         const svgMulti = await h.exportSvg();
         const bMulti = await h.svgBoxes(svgMulti);
@@ -1309,6 +1311,51 @@ async function txt(root, sel) {
       // SA 4 U/mg × 60 kDa ÷ 60 s/min ÷ 2 sites = 2.00 s^-1.
       T.check('step-kcat/two-active-sites-halves-turnover', /apparent kcat = 2\.00 s/.test(methods), methods);
       T.check('step-kcat/no-page-errors', errs.length === 0, errs.join('; '));
+    } finally {
+      await close();
+    }
+  });
+
+  // #2229: an imported mean with an SD but no replicate count has no SEM; a known n is still labeled and drawn correctly.
+  await T.t('sem-requires-a-known-replicate-count', async () => {
+    const {p, close, errs} = await open(), h = H(p);
+    try {
+      p.setDefaultTimeout(12000);
+      await p.locator('#projFile').setInputFiles({
+        name: 'sem_requires_n.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(baseProject([{
+          id: 'a_sem_n', name: 'SEM requires n', mode: 'kinetics',
+          display: {visible: true, placement: 'panel', yUnit: 'U/mL', showErr: 'sem'},
+          entries: [
+            {conc: 1, concUnit: 'mM', rawVals: [10], rawSd: 4, rawUnit: 'U/mL'},
+            {conc: 2, concUnit: 'mM', rawVals: [15], rawSd: 4, n: 4, rawUnit: 'U/mL'}
+          ]
+        }, {
+          id: 'a_n_prof', name: 'Exported n', mode: 'profile',
+          entries: [
+            {group: 'pH', xLabel: '6', xNum: 6, rawVals: [10], rawSd: 4, rawUnit: 'U/mL'},
+            {group: 'pH', xLabel: '7', xNum: 7, rawVals: [15], rawSd: 4, n: 4, rawUnit: 'U/mL'},
+            {group: 'pH', xLabel: '8', xNum: 8, rawVals: [18], rawUnit: 'U/mL'}
+          ]
+        }])))
+      });
+      await h.wait(500);
+      await h.step('assay:a_sem_n');
+      const svg = await h.exportSvg();
+      const semBars = (svg.match(/class="assay-err"/g) || []).length;
+      const semNote = (svg.match(/<text class="assay-err-def"[^>]*>([^<]*)<\/text>/) || [])[1] || '';
+      T.check('sem/unknown-n-does-not-draw-sd-as-sem', semBars === 1, `semBars=${semBars}`);
+      T.check('sem/known-n-is-shown-in-error-note', semNote === 'Mean ± SEM (n = 4)', semNote);
+      // the exported n: blank for a mean whose count is unknown, the count when given, 1 for a single reading with no SD
+      const csvBtn = p.locator('#assayCsvBtn');
+      if (await csvBtn.count()) {
+        const [dl] = await Promise.all([p.waitForEvent('download', {timeout: 8000}), csvBtn.click()]);
+        const csv = require('fs').readFileSync(await dl.path(), 'utf8'), hdrAt = csv.split('\n').findIndex(l => /,Unit,Volume \(mL\),n\s*$/.test(l));
+        const ns = hdrAt < 0 ? [] : csv.split('\n').slice(hdrAt + 1).filter(l => /Exported n/.test(l)).map(l => l.trim().split(',').pop());
+        T.check('sem/csv-n-unknown-given-single', JSON.stringify(ns) === JSON.stringify(['', '4', '1']), JSON.stringify(ns) + ' ' + csv.slice(0, 400));
+      } else T.check('sem/csv-n-unknown-given-single', false, '#assayCsvBtn missing');
+      T.check('sem/unknown-n-no-page-errors', errs.length === 0, errs.join('; '));
     } finally {
       await close();
     }
