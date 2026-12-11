@@ -18,7 +18,7 @@ An app Patrick can trust with his real purification data: every number it report
 ## What not to spend time on
 
 - New features nobody asked for.
-- Rewrites, reformatting, frameworks or build tools.
+- Rewrites, reformatting, frameworks or build tools (beyond `tools/build.js`, which keeps `src/` and the HTML the same).
 - Audit findings about things Patrick doesn't use, unless they make a number wrong.
 
 ## Who decides

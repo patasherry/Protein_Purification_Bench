@@ -27,7 +27,17 @@ The owner is a biochemistry graduate student who uses it for real lab data. Scie
 Read docs/CODEMAP.md first. Open only the lines you need from the HTML file. Before writing any browser test or inspection script, read docs/AGENT_TIPS.md: it lists the traps that stall agents (hidden controls, the home-screen-only new-project box, figure tabs hidden inside projects) and the harness helpers to use instead.
 
 - One `<style>` block, then one `<script>` block.
-- All JavaScript lives inside a single strict-mode IIFE: `(function(){ "use strict"; ... })();`. There are no modules, no build step, no package manager and no framework. Keep it that way.
+- All JavaScript lives inside a single strict-mode IIFE: `(function(){ "use strict"; ... })();`. There are no modules, no package manager and no framework. Keep it that way.
+
+### src/ and the build (#1810)
+
+The app also lives in `src/`, one small file per section (`src/NNNN_name.html|css|js`). Joined in order, the files are `protein-purification-bench.html` byte for byte. The HTML is still the app: the tests, the gate and the reviewers read it, and it is what people open. The only build tool is `tools/build.js`, plain Node with nothing to install.
+
+- Edit the files in `src/`, run `node tools/build.js`, then commit both `src/` and the HTML. Editing the HTML directly is fine too: `node tools/build.js` carries the edit into `src/`.
+- Never commit `src/` alone, even to undo something. To discard work, restore `src/` and the HTML together, never just one.
+- Before merging main into a branch, run `node tools/build.js` and commit.
+- On a merge conflict, resolve the HTML first, then run `node tools/build.js --split` and commit both.
+- `node tools/build.js --check` says whether the two agree.
 - The script is divided into sections marked with comments like `/* ---------- peak integration ---------- */`. Search for these markers to find code. Put new code in the section it belongs to, and add a new marker only for a genuinely new area.
 - Main sections, in order: helpers, parsing (generic, ÄKTA/UNICORN, UNICORN 7 .zip), traces and runs, peak integration, size exclusion (SEC), figures (HPLC overlay, ÄKTA run chart), gels (auto crop, densitometry, band tags and purity), composite workflow figure, upstream steps (construct, expression, lysis, GenBank), run conditions, UI, loading, protein (sequence properties, PDB), NanoDrop, SEC panel, projects, home, step timeline, quick fill, export, example data.
 
@@ -115,7 +125,7 @@ In every PR description, say exactly what you tested and how. Do not claim testi
 
 1. **One task per PR.** Keep changes as small as the task allows.
 2. **Never reformat or reindent the file.** The HTML file is very large, and a formatting change produces an unreadable diff that hides real changes. Match the surrounding code style, which is compact.
-3. **Do not add dependencies, frameworks or build tools.**
+3. **Do not add dependencies, frameworks or build tools.** `tools/build.js`, which joins `src/` into the HTML, is the one exception.
 4. **Update `README.md`** when user-visible behavior, supported formats, exports or network dependencies change.
 5. **Never commit real lab data** (chromatograms, gel images, sequences). The owner's results may be unpublished.
 6. **Explain the change** in the PR description, in the form of `.github/pull_request_template.md`: the `Closes #N.` line first, then what changed and why, the check that fails on main and passes here, exactly what you ran, whether any reported number changes, and anything uncertain.

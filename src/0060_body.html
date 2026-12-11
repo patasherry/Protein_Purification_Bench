@@ -1,0 +1,1247 @@
+</style>
+</head>
+<body>
+
+<header class="top">
+  <h1><svg width="22" height="22" viewBox="0 0 22 22" aria-hidden="true"><path d="M1.5 15.5h3.2c1.6 0 2-1.4 2.6-4.4C8 7.6 8.6 3 10 3s2 4.6 2.7 8.1c.6 3 1 4.4 2.6 4.4h5.2" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linecap="round" stroke-linejoin="round"/><rect x="5.5" y="18.2" width="11" height="2.3" rx="1.15" fill="currentColor" opacity=".55"/></svg>Protein Purification Bench</h1>
+  <div class="projbar" id="projBar" hidden>
+    <span class="pb-sep" aria-hidden="true">/</span>
+    <div class="proj-dir-nav" id="projDirNav">
+      <button type="button" class="btn quiet proj-dir-btn" id="openDirBtn" title="Open Project Explorer (folders, preparations and files)"><svg width="15" height="15" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2 4.5A1.5 1.5 0 0 1 3.5 3h4.1c.4 0 .78.16 1.06.44L10.2 5H16.5A1.5 1.5 0 0 1 18 6.5v8a1.5 1.5 0 0 1-1.5 1.5h-13A1.5 1.5 0 0 1 2 14.5v-10Z" fill="currentColor" fill-opacity=".15"/></svg> Explorer</button>
+      <span class="proj-dir-crumbs" id="projDirCrumbs" title="Current location in project"></span>
+    </div>
+    <span class="pb-sep" aria-hidden="true">/</span>
+    <details class="proj-settings" id="projSettings">
+      <summary id="projSettingsSum" title="Project settings: name, Cloning, appearance"><span class="ps-name" id="projSettingsName">Project settings</span><svg class="ps-gear" width="13" height="13" viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.5" aria-hidden="true"><circle cx="10" cy="10" r="2.6"/><path d="M10 2.5v2.2M10 15.3v2.2M2.5 10h2.2M15.3 10h2.2M4.7 4.7l1.6 1.6M13.7 13.7l1.6 1.6M4.7 15.3l1.6-1.6M13.7 6.3l1.6-1.6"/></svg></summary>
+      <div class="proj-settings-body">
+        <span class="projname-pair"><label for="projName" class="pb-lab">Project name</label><input type="text" id="projName" name="projName" class="projname" aria-label="Project name" placeholder="Project name" spellcheck="false"></span>
+        <button type="button" id="projType" class="tgl projtype clone-toggle" role="switch" aria-checked="false" title="Whether this project includes cloning. Switching it off hides the cloning steps and keeps every record."><span class="tgl-t" aria-hidden="true"></span>Cloning</button>
+        <button type="button" class="btn quiet" id="projCloneRestore" hidden title="Restore the archived cloning stages to the active workflow">Restore cloning</button>
+        <button type="button" class="btn quiet" id="projBackups" hidden title="Go back to an earlier saved version of this project. The version you have now is kept too">Restore a backup</button>
+        <span class="projtheme-pair"><span class="pb-lab">Appearance</span><span class="seg" role="radiogroup" aria-label="Appearance"><input type="radio" name="projUiTheme" id="pt-auto" value="auto" data-opt="uiTheme"><label for="pt-auto">System</label><input type="radio" name="projUiTheme" id="pt-light" value="light" data-opt="uiTheme"><label for="pt-light">Light</label><input type="radio" name="projUiTheme" id="pt-dark" value="dark" data-opt="uiTheme"><label for="pt-dark">Dark</label></span></span>
+      </div>
+    </details>
+    <span class="savestate" id="saveState" role="status" aria-live="polite"></span>
+    <details class="rawfiles" id="rawPanel" hidden><summary id="rawSum">Raw files</summary><div class="rawlist" id="rawList"></div></details>
+  </div>
+  <div class="btns top-act">
+    <button class="btn ghost" id="homeBtn" type="button" hidden>All projects</button>
+    <button class="btn ghost" id="quickSave" type="button" hidden title="Turn what is loaded into a project that saves as you go">Save as project</button>
+    <span class="hint" id="quickNote" hidden>Quick figures are not saved. Use Save as project to keep this work.</span>
+    <button class="btn ghost" id="projOpen" type="button" title="Open a project file saved from this tool">Open project (.json)</button>
+    <button class="btn ghost" id="projSave" type="button" title="Save runs, traces, gels, labels, marks and settings in one file, so you can change a figure later">Export project</button>
+    <input type="file" id="projFile" accept=".json,application/json" hidden>
+  </div>
+</header>
+
+<dialog class="dir-modal" id="keysModal" aria-labelledby="keysTitle"><div class="dir-modal-box">
+  <h3 id="keysTitle">Keyboard shortcuts</h3>
+  <table class="keys-tab"><tbody>
+  <tr><th colspan="2">Anywhere</th></tr>
+  <tr><td><kbd>?</kbd></td><td>Open this list</td></tr><tr><td><kbd>Ctrl+Z or Cmd+Z</kbd></td><td>Undo peak regions, gel bands, panel moves and zoom windows</td></tr><tr><td><kbd>Ctrl+Y or Shift+Cmd+Z</kbd></td><td>Redo</td></tr>
+  <tr><th colspan="2">Chromatogram</th></tr>
+  <tr><td><kbd>Drag</kbd></td><td>Integrate a region (ÄKTA run)</td></tr><tr><td><kbd>Shift+drag</kbd></td><td>Set the zoom window</td></tr><tr><td><kbd>Shift+drag a corner</kbd></td><td>Resize the zoom inset freely</td></tr>
+  <tr><th colspan="2">Workflow figure, with a panel selected</th></tr>
+  <tr><td><kbd>Arrow keys</kbd></td><td>Move the panel</td></tr><tr><td><kbd>Shift+arrow keys</kbd></td><td>Move it five times as far</td></tr><tr><td><kbd>Esc or Enter</kbd></td><td>Close the panel toolbar, from one of its fields</td></tr>
+  <tr><th colspan="2">Lists</th></tr>
+  <tr><td><kbd>Arrow keys, Home, End</kbd></td><td>Move through the steps or the figure tabs</td></tr><tr><td><kbd>Ctrl+click or Cmd+click</kbd></td><td>Select several projects on the home screen</td></tr><tr><td><kbd>Delete</kbd></td><td>Remove the selected gel band in the bands table</td></tr>
+  </tbody></table>
+  <div class="dir-modal-acts"><button type="button" class="btn primary" id="keysClose">Done</button></div>
+</div></dialog>
+<section class="home" id="home" hidden aria-labelledby="homeTitle">
+  <div class="home-intro">
+    <h2 id="homeTitle">Purification projects</h2>
+    <p>Chromatograms, gels, yields and Methods text for each purification.</p>
+    <p class="hint app-version" id="appVersion"></p>
+  </div>
+  <form class="newproj" id="newProj" autocomplete="off">
+    <label class="f">Project name<input type="text" id="npName" required placeholder="e.g. Target-A, prep 1" spellcheck="false"></label>
+    <label class="f">Protein<input type="text" id="npProt" placeholder="e.g. Target-A" spellcheck="false"></label>
+    <button class="btn primary" type="submit">Start project</button>
+    <div class="np-type" id="npType"><span class="hint" id="npDestHint" hidden></span></div>
+    <details class="np-steps" id="npSteps"><summary>Choose steps <span class="hint" id="npStepsHint">All steps</span></summary>
+      <div class="np-steps-g np-clone"><button type="button" id="npCloning" class="tgl" role="switch" aria-checked="false" aria-describedby="npCloningHint"><span class="tgl-t" aria-hidden="true"></span>Cloning</button><span class="hint" id="npCloningHint">Off: starts at Construct</span></div>
+      <div class="np-steps-g" role="group" aria-label="Steps this project starts with"><label><input type="checkbox" id="npSt-construct" data-npstep="construct" checked>Construct</label><label><input type="checkbox" id="npSt-transform" data-npstep="transform" checked>Transformation</label><label><input type="checkbox" id="npSt-expr" data-npstep="expr" checked>Expression</label><label><input type="checkbox" id="npSt-lysis" data-npstep="lysis" checked>Lysis</label></div>
+      <div class="np-steps-g" role="group" aria-label="Purification steps to add now (optional)"><span class="hint">Add now (optional):</span><label><input type="checkbox" id="npAdd-column" data-npadd="man:column">Gravity or spin column</label><label><input type="checkbox" id="npAdd-batch" data-npadd="man:batch">Batch binding</label><label><input type="checkbox" id="npAdd-precip" data-npadd="man:precip">Precipitation</label><label><input type="checkbox" id="npAdd-cleave" data-npadd="cleave">Protease cleavage</label></div>
+      <p class="hint">Unticked steps start skipped, out of the figure and methods. <b>Include this step</b> on a step's sheet brings it back. Added steps join in this order, with cleavage after the first column. These choices are kept for your next project. <button type="button" class="linkbtn" id="npStepsReset">Reset to all steps</button></p></details>
+  </form>
+  <div class="home-org" id="homeOrg">
+    <div class="home-toolbar" id="homeToolbar" role="toolbar" aria-label="Project organization">
+      <div class="home-tb-acts">
+        <button type="button" class="btn" id="homeNewProj">New project</button>
+        <button type="button" class="btn" id="homeNewFolder">New folder</button>
+        <button type="button" class="btn" id="homeMove">Move</button>
+        <button type="button" class="btn" id="homeRename">Rename</button>
+        <button type="button" class="btn" id="homeArchive" aria-pressed="false">Archive</button>
+        <button type="button" class="btn" id="homeRestore" hidden>Restore</button>
+        <button type="button" class="btn" id="homeSettings">Settings</button>
+      </div>
+      <div class="home-tb-find">
+        <input type="search" id="homeSearch" class="home-search" placeholder="Search projects and folders…" aria-label="Search">
+        <label class="home-sort-wrap" for="homeSort"><span>Sort</span>
+          <select id="homeSort" aria-label="Sort">
+            <option value="updated-desc">Updated (newest)</option>
+            <option value="updated-asc">Updated (oldest)</option>
+            <option value="name-asc">Name (A–Z)</option>
+            <option value="name-desc">Name (Z–A)</option>
+            <option value="created-desc">Created (newest)</option>
+          </select>
+        </label>
+        <div class="home-view-seg" role="group" aria-label="List or Grid View">
+          <button type="button" class="home-view-btn" id="homeViewList" aria-pressed="true">List</button>
+          <button type="button" class="home-view-btn" id="homeViewGrid" aria-pressed="false">Grid</button>
+        </div>
+      </div>
+    </div>
+    <div class="home-nav-bar">
+      <button type="button" class="btn quiet" id="homeGoUp" title="Up to parent folder"><svg width="12" height="12" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true" style="vertical-align:-1px;margin-right:2px"><path d="M8 3l5 5h-3v6H6V8H3z"/></svg>Up</button>
+      <nav class="home-breadcrumbs" id="homeBreadcrumbs" aria-label="Folder breadcrumbs"></nav>
+      <div class="home-sel-bar" id="homeSelBar" hidden>
+        <span id="homeSelCount"></span>
+        <button type="button" class="linkbtn" id="homeSelAll">Select all</button>
+        <button type="button" class="linkbtn" id="homeSelClear">Clear</button>
+      </div>
+    </div>
+    <div class="home-body">
+      <aside class="home-tree" id="homeTree" role="tree" aria-label="Project folders"></aside>
+      <div class="home-main">
+        <div class="projlist home-list" id="projList" aria-live="polite"></div>
+      </div>
+    </div>
+  </div>
+  <dialog class="dir-modal" id="homeSettingsModal" aria-labelledby="homeSettingsTitle">
+    <div class="dir-modal-box">
+      <h3 id="homeSettingsTitle">Application settings</h3>
+      <p id="homeSettingsDesc" class="hint"></p>
+      <div class="f"><span>Appearance</span><div class="seg" role="radiogroup" aria-label="Appearance"><input type="radio" name="homeUiTheme" id="ht-auto" value="auto" data-opt="uiTheme"><label for="ht-auto">System</label><input type="radio" name="homeUiTheme" id="ht-light" value="light" data-opt="uiTheme"><label for="ht-light">Light</label><input type="radio" name="homeUiTheme" id="ht-dark" value="dark" data-opt="uiTheme"><label for="ht-dark">Dark</label></div></div>
+      <label class="f">Storage location<input type="text" id="homeSettingsStorage" readonly class="dir-input"></label>
+      <div class="dir-modal-acts">
+        <button type="button" class="btn primary" id="homeSettingsClose">Done</button>
+      </div>
+    </div>
+  </dialog>
+  <dialog class="dir-modal" id="homePromptModal" aria-labelledby="homePromptTitle">
+    <form id="homePromptForm" method="dialog" class="dir-modal-box">
+      <h3 id="homePromptTitle">New folder</h3>
+      <label class="f"><span id="homePromptLabel">Name</span><input type="text" id="homePromptInput" class="dir-input" required autocomplete="off" spellcheck="false"></label>
+      <label class="f" id="homePromptParentWrap">Parent folder<select id="homePromptParent" class="dir-select"></select></label>
+      <div class="dir-modal-acts">
+        <button type="submit" class="btn primary" id="homePromptConfirm">OK</button>
+        <button type="button" class="btn" id="homePromptCancel">Cancel</button>
+      </div>
+    </form>
+  </dialog>
+  <dialog class="dir-modal" id="homeMoveModal" aria-labelledby="homeMoveTitle">
+    <div class="dir-modal-box">
+      <h3 id="homeMoveTitle">Move to folder</h3>
+      <label class="f">Destination folder<select id="homeMoveSelect" class="dir-select"></select></label>
+      <div class="dir-modal-acts">
+        <button type="button" class="btn primary" id="homeMoveConfirm">Move</button>
+        <button type="button" class="btn" id="homeMoveCancel">Cancel</button>
+      </div>
+    </div>
+  </dialog>
+  <p class="home-where" id="homeWhere"></p>
+  <div class="home-alt">
+    <button class="btn" id="homeImport" type="button">Open project (.json)</button>
+    <button class="btn" id="homeQuick" type="button">Make a quick figure with example data</button><button class="btn" id="homeExample" type="button" title="A full purification project with invented data: construct, expression, three runs, a gel and NanoDrop readings">Open an example project</button>
+  </div>
+</section>
+
+<div class="app">
+  <aside class="panel" id="panel">
+    <div class="proj-title-card" id="projTitleCard" role="region" aria-label="Target protein structure" hidden></div>
+    <div class="psearch"><div class="psearch-row"><input type="search" id="panelSearch" placeholder="Search settings/data/files" aria-label="Search settings" autocomplete="off"><button type="button" class="icon panel-tog" id="keysBtn" aria-haspopup="dialog" aria-label="Keyboard shortcuts" title="Keyboard shortcuts (?)">?</button><button type="button" class="icon panel-tog" id="panelToggle" aria-controls="panel" aria-expanded="true" aria-label="Collapse side menu" title="Collapse side menu"><svg width="16" height="16" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.5" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><rect x="2" y="2.5" width="12" height="11" rx="2"/><path d="M6 2.5v11"/><path class="pt-arr" d="M10.5 6 8.5 8l2 2"/></svg></button></div><p class="hint" id="searchEmpty" hidden>No matching settings, traces or readings.</p></div>
+    <section class="grp steps" id="stepsPanel" hidden>
+      <h2>Steps<span class="steps-prog" id="stepsProg"></span></h2>
+      <div class="np-steps steps-pick" id="stepsPick" hidden><p id="stepsPickT">Switch off any step you did not do or do not want to report.</p><div class="np-steps-g" role="group" aria-labelledby="stepsPickT"><label><input type="checkbox" data-pickstep="construct">Construct<span class="sp-st"></span></label><label><input type="checkbox" data-pickstep="transform">Transformation<span class="sp-st"></span></label><label><input type="checkbox" data-pickstep="expr">Expression<span class="sp-st"></span></label><label><input type="checkbox" data-pickstep="lysis">Lysis<span class="sp-st"></span></label></div>
+        <p class="hint">A skipped step is left out of the figure and methods. What you entered is kept, so you can switch it back on. To add a purification step, use <b>Add run</b>.</p><button type="button" class="btn" id="stepsPickDone">Done</button></div>
+      <ol class="tl" id="tl"></ol>
+    </section>
+    <section class="grp stepsheet" id="stepSheet" hidden>
+      <div class="ss-head"><h2 id="ssTitle"></h2><label class="ss-date">Date<input type="date" id="ssDate"></label></div>
+      <p class="hint ss-what" id="ssWhat"></p>
+      <div class="ss-quick" id="ssQuick" hidden></div>
+      <div class="ss-gels" id="ssGels"></div>
+      <div class="ss-from" id="ssFromBox" hidden><p class="subhead">Parallel branch (optional)</p><label class="f">Comes from<select id="ssFrom"></select></label><label class="f">Which fraction or pool<input type="text" id="ssFromNote" placeholder="e.g. B5–B8"></label></div>
+    </section>
+    <section class="grp stepfoot" id="stepFoot" hidden>
+      <label class="f">Notebook notes<textarea id="ssNotes" rows="2" placeholder="Anything to remember about this step"></textarea></label>
+      <div class="ss-acts" id="ssActs"></div>
+    </section>
+
+    <section class="grp" id="dataPanel" data-step="run gel hplc">
+      <h2>Data</h2>
+      <div class="drop" id="drop">
+        <svg class="drop-ic" width="20" height="20" viewBox="0 0 20 20" aria-hidden="true"><path d="M10 13V3.5M6.2 7.2 10 3.4l3.8 3.8M3.5 12.5v2.2c0 1 .8 1.8 1.8 1.8h9.4c1 0 1.8-.8 1.8-1.8v-2.2" fill="none" stroke="currentColor" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round"/></svg>
+        <div class="drop-tx"><p class="drop-t">Drop exports or gel images anywhere</p>
+          <p>ÄKTA, HPLC or SEC exports. Gels as PNG, JPEG or TIFF.</p></div>
+        <div class="btns">
+          <button class="btn primary" id="pick" type="button">Choose data files</button>
+          <button class="btn" id="pickGel" type="button">Add gel image</button>
+          <input type="file" id="file" multiple accept=".csv,.zip,.txt,.asc,.tsv,.dat,.arw,.xy,.json,.cif,.mmcif,.pdb,.ent,.gb,.gbk,.genbank,.ape,.dna,.fasta,.fa,.faa,text/*" hidden>
+          <input type="file" id="gelFile" multiple accept="image/*,.tif,.tiff" hidden>
+        </div>
+      </div>
+      <details class="paste">
+        <summary>Paste columns from Excel instead</summary>
+        <textarea id="pasteText" aria-label="Pasted columns" placeholder="time&#9;signal&#10;0.00&#9;1.20&#10;0.01&#9;1.23"></textarea>
+        <div class="btns"><button class="btn" id="pasteAdd" type="button">Add pasted trace</button></div>
+      </details>
+      <div class="note" id="exNote" hidden>Example traces. Your own files replace them.</div>
+      <div class="traces" id="list"></div>
+    </section>
+
+    <section class="grp clone" id="clonePanel" data-for="none" data-step="clone transform"></section>
+    <section class="grp" id="protPanel" data-step="construct">
+      <h2>Protein</h2>
+      <label class="f">Protein sequence, untagged<textarea id="protSeq" data-opt="protSeq" rows="3" spellcheck="false" placeholder="Paste the sequence, or load a PDB entry"></textarea></label>
+      <div class="row">
+        <label class="f">Tag<select id="o-tagPreset2" data-opt="tagPreset">
+          <option value="">No tag</option><option value="sumo">His-SUMO</option><option value="his">His-tag (thrombin site)</option><option value="histev">His-TEV</option><option value="his3c">His-3C</option><option value="gst">GST</option><option value="hisgst">His-GST</option><option value="mbp">MBP</option>
+          <option value="hismbp">His-MBP</option><option value="trx">His-Trx</option><option value="gfp">GFP</option><option value="custom">Other</option></select></label>
+        <label class="f tagf">Tag end<select id="o-tagPos" data-opt="tagPos"><option value="N">N-terminal</option><option value="C">C-terminal</option></select></label>
+      </div>
+      <label class="f tagf">Tag sequence<textarea id="tagSeq" data-opt="tagSeq" rows="2" spellcheck="false"></textarea></label>
+      <p class="hint warnc" id="protNote" hidden></p>
+      <div class="tablewrap"><table class="itab" id="protTable"></table></div>
+      <div id="protChargeCard" class="cardtext charge-curve-card" hidden></div>
+      <p class="hint" id="protEps"></p>
+      <label class="check" id="cysOxWrap" hidden><input type="checkbox" id="o-cysOx" data-opt="cysOx">Disulfides oxidized (+125 M⁻¹cm⁻¹ per cystine)</label>
+      <button type="button" class="btn" id="protUse" style="justify-self:start" title="Sets the protein and tag sizes for gel matching and the SEC monomer mass">Use for gel and SEC</button>
+      <p class="subhead">Extinction &amp; mass overrides</p>
+      <div class="row">
+        <label class="f" title="Extinction &amp; mass overrides: choose auto, untagged, or tagged mass extinction coefficient">Mass coefficient
+          <select id="o-epsMode" data-opt="epsMode">
+            <option value="auto">Auto (by step)</option>
+            <option value="untagged">Untagged</option>
+            <option value="tagged">Tagged</option>
+          </select>
+        </label>
+        <label class="f" title="Extinction &amp; mass overrides: custom A280 (1 mg/mL) extinction coefficient">Custom A280 (1 mg/mL)<input type="number" step="any" min="0" id="o-eps" data-opt="eps" placeholder="optional"></label>
+      </div>
+      <p class="hint warnc" id="epsWarn" hidden></p>
+      <p class="subhead">3D structure (optional)</p>
+      <label class="f" title="3D structure (optional): load a PDB entry or predicted model file">PDB entry or predicted model<span id="pdbLoad"><span class="joined"><input type="text" id="pdbCode" maxlength="4" placeholder="e.g. 3PFN" autocomplete="off" spellcheck="false" aria-label="PDB code"><button type="button" class="btn" id="pdbGet">Load</button></span><button type="button" class="btn" id="pdbFileBtn">Load structure file</button></span></label>
+      <input type="file" id="pdbFile" accept=".cif,.mmcif,.pdb,.ent" hidden>
+      <p class="hint" id="pdbStatus"></p>
+      <div class="tagseg" id="protView" style="grid-template-columns:1fr 1fr" role="group" aria-label="Figure view" hidden><button type="button" class="tagbtn" data-pview="construct" aria-pressed="false">Construct diagram</button><button type="button" class="tagbtn" data-pview="struct" aria-pressed="true">3D structure</button></div>
+      <label class="check" id="structWfWrap" title="3D structure (optional): include the 3D protein structure as its own panel in the purification workflow figure" hidden><input type="checkbox" id="pr-structPanel" data-prep="structPanel">Show 3D structure in workflow figure</label>
+      <label class="f" id="structPosWrap" title="3D structure (optional): where the 3D protein structure panel sits in the purification workflow figure" hidden>Structure panel position<select id="pr-structPos" data-prep="structPos"><option value="end">End of workflow (purified target)</option><option value="start">Start of workflow (with construct)</option></select></label>
+      <label class="f" id="protEntWrap" hidden>Chain to use for the sequence<select id="protEnt"></select></label>
+      <p class="hint" id="auInfo"></p>
+      <p class="hint">Mass is the average mass of the chain. pI uses the Bjellqvist pK values, the same as ExPASy ProtParam. A280 of a 1 mg/mL solution assumes all cysteines reduced (5500 per Trp, 1490 per Tyr). The asymmetric unit mass adds every entity in the deposited model except water.</p>
+      <p class="hint">Load a PDB entry or a predicted model from AlphaFold DB, ColabFold, or AlphaFold 3 as a .cif or .pdb file. You can also drop a structure file anywhere on the page.</p>
+    </section>
+
+
+    <section class="grp" data-for="workflow passport" data-step="figure">
+      <h2>Purification workflow</h2>
+      <div class="seg" role="radiogroup" aria-label="Workflow layout">
+        <input type="radio" name="wfLayout" id="wf-row" value="row" data-opt="wfLayout"><label for="wf-row">Side by side</label>
+        <input type="radio" name="wfLayout" id="wf-stack" value="stack" data-opt="wfLayout"><label for="wf-stack">Stacked</label>
+        <input type="radio" name="wfLayout" id="wf-grid" value="grid" data-opt="wfLayout"><label for="wf-grid">Grid</label>
+      </div>
+      <p class="hint" id="wfGridHint" hidden>Grid wraps panels into rows of 2 from 3 panels.</p>
+      <div class="row">
+        <label class="f">Figure width (in)<input type="number" step="0.1" min="2" id="o-wfW" data-opt="wfW"></label>
+      </div>
+      <details class="cardtext" id="wfMore" open><summary>Figure options</summary>
+      <label class="f" title="Each run's conditions, from its card's Run conditions, printed under its chromatogram">Run conditions under each trace<select id="o-runCond" data-opt="runCond"><option value="none">None</option><option value="short">Column, flow and temperature</option><option value="full">Also buffers, gradient and load</option></select></label>
+      <div class="checks">
+        <label class="check"><input type="checkbox" id="o-wfGels" data-opt="wfGels">Gels under each step</label>
+        <label class="check" title="Show each step's assigned gel lanes over their full top-to-bottom height under the chromatogram instead of focusing on the main band. Single-run figures keep their Gel view setting"><input type="checkbox" id="o-wfGelFull" data-opt="wfGelFull">Full uncropped gel in the workflow</label>
+        <label class="check" title="Draw each chromatogram over its whole run instead of the cropped window. The crop of the run itself is kept for the single-run figure"><input type="checkbox" id="o-wfFull" data-opt="wfFull">Full chromatogram in the workflow</label>
+        <button class="btn quiet" id="wfFullView" type="button" title="Open a scalable SVG view with every workflow chromatogram shown over its whole run">View full chromatograms</button>
+        <label class="check" id="wfStructWrap" title="Include the loaded 3D protein structure as a panel in the workflow figure" hidden><input type="checkbox" id="wf-structPanel" data-prep="structPanel">3D structure panel in workflow</label>
+        <label class="check" title="Switch to the optional QC Passport figure mode beside the workflow figure"><input type="checkbox" id="o-qcPassport" data-opt="qcPassport">QC Passport figure mode</label>
+        <label class="check" title="One line under the figure with the final pool's mg, mg per L of culture and purity, from the summary table"><input type="checkbox" id="o-wfYield" data-opt="wfYield">Final yield under the figure</label>
+      </div>
+      <details class="cardtext" id="wfGelLayout" open><summary>Gels in the workflow</summary>
+        <div class="row">
+          <label class="f">Gel placement
+            <select id="o-wfGelPos" data-opt="gelPos">
+              <option value="below">Below</option>
+              <option value="right">Beside</option>
+            </select>
+          </label>
+          <label class="f">Gel alignment (below)
+            <select id="o-wfGelAlign" data-opt="gelAlign">
+              <option value="center">Centered</option>
+              <option value="left">Left edge</option>
+              <option value="right">Right edge</option>
+            </select>
+          </label>
+          <label class="f">Chromatogram share when beside (%)<input type="number" id="o-wfGelSide" data-opt="gelSide" min="30" max="90" step="5"></label>
+          <label class="f">Extra space before gel (pt)<input type="number" id="o-wfGelGap" data-opt="gelGap" min="0" step="2"></label>
+        </div>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="o-wfConnectors" data-opt="connectors">Lines from fractions to gel lanes</label>
+        </div>
+      </details>
+      <details class="cardtext" id="wfLayoutMore"><summary>Panel geometry and labels (optional)</summary>
+        <div class="row">
+          <label class="f" title="Panel geometry and labels: chromatogram height in the workflow figure">Chromatogram height (in)<input type="number" step="0.1" min="1" id="o-wfH" data-opt="wfH"></label>
+          <label class="f">Panel titles<select id="o-wfTitle" data-opt="wfTitle"><option value="step">Step type</option><option value="name">File names</option></select></label>
+        </div>
+        <label class="f" title="Text panels (expression, lysis, cleavage, steps without a chromatogram) are as tall as their text plus this margin. Empty: 0.8 × the font size">Margin under text panels (pt)<input type="number" step="0.5" min="1" id="o-wfPad" data-opt="wfPad" placeholder="auto"></label>
+        <div class="checks">
+          <label class="check"><input type="checkbox" id="o-wfLetters" data-opt="wfLetters">Panel letters</label>
+          <label class="check"><input type="checkbox" id="o-wfArrows" data-opt="wfArrows">Arrows between steps</label>
+          <label class="check"><input type="checkbox" id="o-noGelSlot" data-opt="noGelSlot">Mark steps without a gel (on screen only)</label>
+          <label class="check" title="Grid and stacked figures taller than 9.5 in get shorter traces and gels"><input type="checkbox" id="o-wfFit" data-opt="wfFit">Fit to page height</label>
+        </div></details>
+      </details>
+      <p class="hint noproj">Steps follow the order of the runs in the Data list. Use Move earlier to reorder and untick "In workflow" to leave a run out. Arrow labels come from each run's pooled fractions.</p>
+    </section>
+
+    <section class="grp" id="prepPanel" data-for="workflow run growth" data-step="construct transform expr lysis cleave final btw man">
+      <h2>Construct, expression and cleavage</h2>
+      <label class="check" id="prOnWrap"><input type="checkbox" id="pr-on" data-prep="on">Show construct, expression and lysis panels</label>
+      <details class="sub" data-sub="pcon" open><summary>Construct</summary>
+        <div class="btns"><button type="button" class="btn" id="gbPick">Load GenBank file</button><button type="button" class="btn" id="gbPaste">Paste GenBank text</button><button type="button" class="btn quiet" id="gbClear" hidden>Draw from the Protein section</button>
+          <input type="file" id="gbFile" accept=".gb,.gbk,.genbank,.ape,.dna,.txt" hidden></div>
+        <div id="gbPasteBox" hidden><textarea id="gbText" rows="6" spellcheck="false" placeholder="Paste GenBank text here (LOCUS … ORIGIN … //)" style="width:100%"></textarea><div class="btns"><button type="button" class="btn" id="gbPasteGo">Use pasted text</button></div></div>
+        <p class="hint" id="gbStatus"></p>
+        <div class="row" id="prNames">
+          <label class="f">Plasmid name<input type="text" id="pr-name" data-prep="name" placeholder="e.g. pET28-SUMO-NADK" spellcheck="false"></label>
+          <label class="f">Vector<input type="text" id="pr-backbone" data-prep="backbone" placeholder="e.g. pET-28a(+)" spellcheck="false"></label>
+        </div>
+        <div class="row" id="prSeqOnly">
+          <label class="f">Promoter<select id="pr-promoter" data-prep="promoter"><option value="T7">T7</option><option value="T7lac">T7lac</option><option value="tac">tac</option><option value="trc">trc</option><option value="araBAD">araBAD</option><option value="rhaBAD">rhaBAD</option></select></label>
+          <label class="f">Resistance<select id="pr-resist" data-prep="resist"><option value="">Not shown</option><option value="Kan">Kanamycin</option><option value="Amp">Ampicillin</option><option value="Cm">Chloramphenicol</option><option value="Spec">Spectinomycin</option><option value="Tet">Tetracycline</option></select></label>
+        </div>
+        <p class="subhead">Lineage &amp; cloning record (optional)</p><div class="row" id="prLineage">
+          <label class="f" title="Lineage &amp; cloning record (optional)">Parent construct<input type="text" id="pr-parentConstructId" data-prep="parentConstructId" placeholder="e.g. c1 (empty if root)" spellcheck="false"></label>
+          <label class="f" title="Lineage &amp; cloning record (optional)">Derived constructs<input type="text" id="pr-derivedConstructIds" data-prep="derivedConstructIds" placeholder="e.g. c2, c3" spellcheck="false"></label>
+        </div>
+        <div class="row" style="margin-top:6px">
+          <label class="f">Cloning method record template<select id="pr-cMethod" data-prep="cMethod" title="Construct provenance record template (not scientific validation)"><option value="plasmid">Plasmid / Custom (Record)</option><option value="digest">Restriction digest (Record)</option><option value="overlap">Overlap extension / Gibson (Record)</option><option value="recomb">Recombination (Gateway, etc.) (Record)</option></select></label>
+        </div>
+        <p class="hint" id="pr-cTemplateNotice" style="margin-top:2px; margin-bottom:6px">Construct method templates are design and provenance records rather than scientific validation.</p>
+        <div data-cmethod="digest" style="display:none; margin-top:6px" class="row">
+          <label class="f">Digest enzymes<input type="text" id="pr-cEnz" data-prep="cEnz" placeholder="e.g. NdeI, XhoI" spellcheck="false"></label>
+        </div>
+        <div data-cmethod="overlap" style="display:none; margin-top:6px" class="row">
+          <label class="f">Overlap length (bp)<input type="number" id="pr-cOverlap" data-prep="cOverlap" min="1"></label>
+        </div>
+        <div data-cmethod="recomb" style="display:none; margin-top:6px" class="row">
+          <label class="f">Recombination sites<input type="text" id="pr-cRecomb" data-prep="cRecomb" placeholder="e.g. attB1/B2" spellcheck="false"></label>
+        </div>
+        <label class="check"><input type="checkbox" id="pr-construct" data-prep="construct">Construct panel</label>
+      </details>
+      <details class="sub" data-sub="ptr" open hidden><summary>Transformation</summary>
+        <div class="row">
+          <label class="f">Plasmid<input type="text" id="pr-trPlasmid" data-prep="trPlasmid" placeholder="e.g. pET28-SUMO-NADK" spellcheck="false"></label>
+          <label class="f">Strain<input type="text" id="pr-strain2" data-prep="strain" list="dl-strain" placeholder="e.g. BL21(DE3)" spellcheck="false"></label>
+        </div>
+        <div class="row">
+          <label class="f">Method<input type="text" id="pr-trMethod" data-prep="trMethod" list="dl-trmethod" placeholder="e.g. heat shock"></label>
+          <label class="f">Selection<input type="text" id="pr-trSel" data-prep="trSel" placeholder="e.g. 50 µg/mL kanamycin"></label>
+        </div>
+        <div class="row">
+          <label class="f">Colonies<input type="text" id="pr-trCol" data-prep="trCol" placeholder="e.g. about 200"></label>
+          <label class="f">Glycerol stock<input type="text" id="pr-trStock" data-prep="trStock" placeholder="e.g. box 3, A4"></label>
+          <p class="subhead">Colonies &amp; clone tracking (optional)</p>
+        </div>
+        <div id="prClones" aria-label="Clones"></div>
+        <div class="row"><button type="button" class="linkbtn" id="prCloneAdd">Add clone</button><label class="check"><input type="checkbox" id="pr-transform" data-prep="transform">Workflow panel</label></div>
+        <datalist id="dl-trmethod"><option value="heat shock"><option value="heat shock (42 °C for 10 s, 5 min on ice, 950 µL SOC, 1 h at 37 °C)"><option value="electroporation"><option value="KCM transformation"><option value="from a glycerol stock"><option value="from a −80 °C glycerol stock"></datalist>
+      </details>
+      <details class="sub" data-sub="pexp" open><summary>Expression</summary>
+        <div class="row">
+          <label class="f">Strain<input type="text" id="pr-strain" data-prep="strain" list="dl-strain" placeholder="e.g. BL21(DE3)" spellcheck="false"></label>
+          <label class="f">Medium<input type="text" id="pr-medium" data-prep="medium" list="dl-medium" placeholder="e.g. TB" spellcheck="false"></label>
+        </div>
+        <div class="row">
+          <label class="f">Culture (L)<input type="number" id="pr-cultureL" data-prep="cultureL" min="0" step="0.5"></label>
+        </div>
+        <div class="row">
+          <label class="f">Induction<select id="pr-indKind" data-prep="indKind"><option value="IPTG">IPTG (mM)</option><option value="arabinose">L-arabinose (%)</option><option value="rhamnose">L-rhamnose (%)</option><option value="auto">Autoinduction</option><option value="other">Other (type it)</option></select></label>
+          <label class="f" id="prIndAmt">Amount<input type="text" id="pr-inducer" data-prep="inducer" placeholder="e.g. 0.5"></label>
+        </div>
+        <div class="row3">
+          <label class="f">Temperature (°C)<input type="text" id="pr-temp" data-prep="temp" placeholder="e.g. 18"></label>
+          <label class="f">Time (h)<input type="text" id="pr-time" data-prep="time" placeholder="e.g. 16"></label>
+          <label class="f">Cells (g, wet)<input type="number" id="pr-pellet" data-prep="pellet" min="0" step="0.1"></label>
+        </div>
+        <details class="cardtext" id="odGrowthSec" open><summary>OD₆₀₀ growth monitoring</summary>
+          <div class="btns">
+            <button type="button" class="btn" id="odAddBtn">Add reading</button>
+            <button type="button" class="btn" id="odCsvBtn">Import CSV</button><input type="file" id="odCsvFile" accept=".csv,.tsv,.txt" hidden>
+            <button type="button" class="btn" id="odNdBtn">Attach NanoDrop</button><input type="file" id="odNdFile" accept=".csv,.tsv,.txt" hidden>
+            <button type="button" class="btn quiet" id="odExportCsvBtn">Export CSV</button>
+            <button type="button" class="btn quiet" id="odFigBtn" hidden>Show in figure</button>
+          </div>
+          <label class="check"><input type="checkbox" id="odSubBlank">Raw readings include the blank (plate reader)</label>
+          <p class="hint" id="odLinkSummary"></p>
+          <p class="hint warnc" id="odWarn" role="status" hidden></p>
+          <div id="odGrowthPlot"></div>
+          <div id="odSpecPlot" hidden></div>
+          <div id="odTableWrap" hidden>
+            <table id="odTable">
+              <thead><tr><th>Timestamp</th><th>Elapsed (h)</th><th>Culture ID</th><th>Raw OD₆₀₀</th><th>Dilution</th><th>Corrected OD₆₀₀</th><th>Blank</th><th>Instrument</th><th>Operator</th><th>Marker</th><th>Notes</th><th></th></tr></thead>
+              <tbody id="odTableBody"></tbody>
+            </table>
+          </div>
+          <datalist id="dl-od-cultures"></datalist>
+        </details>
+        <details class="cardtext" id="expMore"><summary>OD600, starter, harvest and figure details (optional)</summary>
+          <div class="row"><label class="f">OD₆₀₀ at induction<input type="text" id="pr-od" data-prep="od" placeholder="e.g. 0.8"></label></div>
+          <label class="f">Starter culture<input type="text" id="pr-exStarter" data-prep="exStarter" placeholder="e.g. 50 mL LB with kanamycin, 37 °C overnight"></label>
+          <div class="row">
+            <label class="f">Harvest<input type="text" id="pr-exHarvest" data-prep="exHarvest" placeholder="e.g. 4,000 × g, 20 min, 4 °C"></label>
+            <label class="f">Cells kept<input type="text" id="pr-exStore" data-prep="exStore" list="dl-exstore" placeholder="e.g. frozen at −80 °C"></label>
+          </div>
+          <label class="check"><input type="checkbox" id="pr-expr" data-prep="expr">Expression panel</label>
+        </details>
+        <datalist id="dl-exstore"><option value="frozen at −80 °C"><option value="flash-frozen at −80 °C"><option value="stored at −80 °C"><option value="lysed the same day"></datalist>
+      </details>
+      <details class="sub" data-sub="plys" open><summary>Lysis and clarification</summary>
+        <div class="row">
+          <label class="f">Method<input type="text" id="pr-lysMethod" data-prep="lysMethod" list="dl-lysis" placeholder="e.g. Sonication"></label>
+          <label class="f">Clarified volume (mL)<input type="number" id="pr-lysVol" data-prep="lysVol" min="0" step="1"></label>
+        </div>
+        <label class="f"><span class="flab">Lysis buffer<span class="charge-badge warn-badge charge-precip-warn" data-charge-prep="lysBuffer" hidden></span></span><input type="text" id="pr-lysBuffer" data-prep="lysBuffer" placeholder="e.g. 50 mM Tris pH 8.0, 300 mM NaCl, 20 mM imidazole"></label>
+        <details class="cardtext" id="lysMore"><summary>Clarification spin, additives and sonication settings (optional)</summary>
+          <label class="f">Additives<input type="text" id="pr-lysAdd" data-prep="lysAdd" placeholder="e.g. protease inhibitor tablet, 10 µg/mL DNase I, 2 mM MgCl2, 1 mg/mL lysozyme"></label>
+          <label class="f">Sonication or press settings<input type="text" id="pr-lysSet" data-prep="lysSet" placeholder="e.g. 40% amplitude, 5 s on, 10 s off, 6 min total, on ice"></label>
+          <label class="f">Clarification<input type="text" id="pr-clarify" data-prep="clarify" placeholder="e.g. 30,000 × g, 45 min, 4 °C"></label>
+          <label class="check"><input type="checkbox" id="pr-lysLanes" data-prep="lysLanes">Show lysate, pellet and clarified lanes under Lysis</label>
+          <label class="check"><input type="checkbox" id="pr-lysis" data-prep="lysis">Lysis panel</label>
+        </details>
+      </details>
+      <details class="sub" data-sub="pclv" open><summary>Dialysis and protease cleavage</summary>
+        <label class="check"><input type="checkbox" id="pr-cleave" data-prep="cleave">Add a dialysis and cleavage step</label>
+        <div class="row">
+          <label class="f">After<select id="pr-cleaveAfter" data-prep="cleaveAfter"></select></label>
+          <label class="f">Protease<input type="text" id="pr-protease" data-prep="protease" list="dl-protease" spellcheck="false"></label>
+        </div>
+        <label class="f">Protease added as<select id="pr-protBy" data-prep="protBy"><option value="vol">Volume and stock concentration</option><option value="amt">Total amount (µg, mg, units or nmol)</option><option value="ratio">Ratio to protein, or your own words</option></select></label>
+        <div class="row" data-protby="vol">
+          <label class="f">Volume added<input type="number" id="pr-protVol" data-prep="protVol" min="0" step="any" placeholder="e.g. 50"></label>
+          <label class="f">Volume unit<select id="pr-protVolU" data-prep="protVolU"><option value="">µL</option><option value="mL">mL</option></select></label>
+          <label class="f" title="The protease stock you pipetted from">Stock concentration<input type="number" id="pr-protConc" data-prep="protConc" min="0" step="any" placeholder="e.g. 2"></label>
+          <label class="f">Concentration unit<select id="pr-protConcU" data-prep="protConcU"><option value="">mg/mL</option><option value="µM">µM</option><option value="U/µL">U/µL</option><option value="U/mL">U/mL</option></select></label>
+        </div>
+        <p class="hint" id="prProtTot" hidden></p>
+        <div class="row" data-protby="amt" hidden>
+          <label class="f">Amount added<input type="number" id="pr-protAmt" data-prep="protAmt" min="0" step="any" placeholder="e.g. 100"></label>
+          <label class="f">Amount unit<select id="pr-protAmtU" data-prep="protAmtU"><option value="">µg</option><option value="mg">mg</option><option value="U">U</option><option value="nmol">nmol</option></select></label>
+        </div>
+        <label class="f" data-protby="ratio" title="Protease to protein, by mass unless you say otherwise. 100 reads as 1:100 (w/w)" hidden>Ratio<input type="text" id="pr-ratio" data-prep="ratio" placeholder="e.g. 1:100, or 1 U per mg"></label>
+        <label class="f"><span class="flab">Dialysis buffer<span class="charge-badge warn-badge charge-precip-warn" data-charge-prep="dialBuffer" hidden></span></span><input type="text" id="pr-dialBuffer" data-prep="dialBuffer" placeholder="e.g. 20 mM Tris pH 8.0, 300 mM NaCl, 1 mM DTT"></label>
+        <div class="row">
+          <label class="f">Temperature (°C)<input type="text" id="pr-clvTemp" data-prep="clvTemp" placeholder="e.g. 4"></label>
+          <label class="f">Time (h)<input type="text" id="pr-clvTime" data-prep="clvTime" placeholder="e.g. 16"></label>
+        </div>
+        <details class="cardtext" id="clvMore"><summary>Dialysis setup (optional)</summary>
+          <div class="row3">
+            <label class="f">MWCO (kDa)<input type="text" id="pr-mwco" data-prep="mwco" placeholder="e.g. 10"></label>
+            <label class="f">Buffer volume (L)<input type="number" id="pr-dialVol" data-prep="dialVol" min="0" step="0.5"></label>
+            <label class="f">Buffer changes<input type="text" id="pr-dialChanges" data-prep="dialChanges" placeholder="e.g. 1"></label>
+          </div>
+        </details>
+      </details>
+      <details class="sub" data-sub="pman" open hidden><summary>Step without a chromatogram</summary>
+          <label class="f">Kind of step<select id="man-kind" data-man="kind"><option value="column">Column without a chromatogram</option><option value="batch">Batch binding</option><option value="precip">Precipitation</option><option value="dialysis">Dialysis or buffer exchange</option><option value="conc">Concentration</option><option value="other">Other step</option></select></label>
+          <label class="f">Name in the figure<input type="text" id="man-name" data-man="name" spellcheck="false"></label>
+        <label class="f">Position<select id="man-after" data-man="after"></select></label>
+        <label class="f" id="manResinL"><span id="manResinT">Column or resin</span><input type="text" id="man-resin" data-man="resin" placeholder="e.g. 2 mL Ni-NTA agarose, gravity flow"></label>
+        <label class="f"><span id="manBufT">Buffer</span><input type="text" id="man-buffer" data-man="buffer" placeholder="e.g. 50 mM Tris pH 8.0, 300 mM NaCl, 20 mM imidazole"></label>
+        <label class="f" id="manWashL">Wash<input type="text" id="man-wash" data-man="wash" placeholder="e.g. 10 CV of buffer with 40 mM imidazole"></label>
+        <label class="f"><span id="manElT">Elution</span><input type="text" id="man-elution" data-man="elution" placeholder="e.g. 5 × 1 mL of 250 mM imidazole"></label>
+        <div class="row">
+          <label class="f">Volume after (mL)<input type="number" id="man-vol" data-man="vol" min="0" step="any"></label>
+          <label class="f" title="A NanoDrop or A280 reading after this step. With the volume it gives the mg, and the next column's step yield counts from it">Conc. after (mg/mL)<input type="number" id="man-conc" data-man="conc" min="0" step="any"></label>
+        </div>
+        <details class="cardtext" id="manMore"><summary>Figure and methods notes (optional)</summary>
+          <label class="f">Notes for the methods<input type="text" id="man-note" data-man="note" placeholder="e.g. Fractions with protein by Bradford were pooled"></label>
+          <label class="f" title="Printed on the arrow to the next step">Arrow label<input type="text" id="man-arrow" data-man="arrow" placeholder="e.g. Eluate"></label>
+        </details>
+      </details>
+      <details class="sub" data-sub="pbtw" open hidden><summary>Concentrated and NanoDrop</summary>
+        <div class="btwnd">
+          <div class="btns"><button type="button" class="btn primary" id="btwNdAdd">Load NanoDrop export</button><input type="file" id="btwNdFile" hidden></div>
+          <div id="btwNdList"></div>
+          <label class="f" id="btwTypeBox" title="Used only when no NanoDrop export is loaded for this step">No export? Type the reading (mg/mL)<input type="number" id="btw-conc" data-btw="conc" min="0" step="any"></label>
+          <label class="f" title="The volume left in the concentrator, the one your NanoDrop readings were taken in">Volume after concentrating (mL)<input type="number" id="btw-vOut" data-btw="vOut" min="0" step="any" placeholder="e.g. 0.25"></label>
+          <details class="cardtext" id="btwSplitBox"><summary>Only part went on to the next step (optional)</summary>
+          <div class="row">
+            <label class="f" title="How much of it went onto the next step. Left empty, all of it did. The next step's yield counts from this share of the mg">Loaded on the next step (mL)<input type="number" id="btw-vLoad" data-btw="vLoad" min="0" step="any" placeholder="all"></label>
+            <label class="f" title="The rest, kept and not loaded">Kept back (mL)<input type="number" id="btw-vKeep" data-btw="vKeep" min="0" step="any"></label>
+          </div>
+          <label class="f" title="What was done with the volume kept back">Kept as<input type="text" id="btw-keepAs" data-btw="keepAs" placeholder="e.g. flash-frozen, −80 °C"></label>
+          <p class="hint warnc" id="btwSplit" hidden></p>
+          </details>
+          <p class="hint" id="btwCarry"></p>
+        </div>
+        <details class="cardtext" id="btwMore"><summary>Details for the methods (optional)</summary>
+          <div class="row">
+            <label class="f">What was done<select id="btw-how" data-btw="how"><option value="conc">Concentrated</option><option value="dil">Diluted</option><option value="exch">Buffer exchanged</option><option value="filt">Filtered</option><option value="hold">Held overnight</option></select></label>
+            <label class="f">Device<input type="text" id="btw-device" data-btw="device" list="dl-device" placeholder="e.g. Amicon Ultra-15"></label>
+          </div>
+          <div class="row">
+            <label class="f">MWCO (kDa)<input type="text" id="btw-mwco" data-btw="mwco" placeholder="e.g. 30"></label>
+            <label class="f">Volume in (mL)<input type="number" id="btw-vIn" data-btw="vIn" min="0" step="any"></label>
+          </div>
+          <label class="f">Buffer or detail<input type="text" id="btw-note" data-btw="note" placeholder="e.g. into 20 mM Tris pH 8.0, 50 mM NaCl"></label>
+        </details>
+        <datalist id="dl-device"><option value="Amicon Ultra"><option value="Amicon Ultra-15"><option value="Amicon Ultra-4"><option value="Amicon Ultra-0.5"><option value="Vivaspin 20"><option value="PD-10 desalting column"><option value="HiPrep 26/10 Desalting"><option value="0.22 µm syringe filter"><option value="0.22 µm spin filter"></datalist>
+      </details>
+      <details class="sub" data-sub="pfin" open><summary>Final sample and quality</summary>
+        <div class="btns"><button type="button" class="btn quiet" id="finAssayBtn" title="Enzyme activity: plate-reader or cuvette rates, kinetics or a purification table. No chromatogram needed">Add activity assay</button></div>
+        <div class="row3">
+          <label class="f" title="Measured on the final sample, for example by NanoDrop A280">Concentration (mg/mL)<input type="number" id="pr-finConc" data-prep="finConc" min="0" step="any"></label>
+          <label class="f">Volume (mL)<input type="number" id="pr-finVol" data-prep="finVol" min="0" step="any"></label>
+          <label class="f">A260/A280<input type="number" id="pr-finRatio" data-prep="finRatio" min="0" step="0.01" placeholder="e.g. 0.57"></label>
+        </div>
+        <label class="f"><span class="flab">Storage buffer<span class="charge-badge warn-badge charge-precip-warn" data-charge-prep="finBuffer" hidden></span></span><input type="text" id="pr-finBuffer" data-prep="finBuffer" placeholder="e.g. 20 mM HEPES pH 7.5, 150 mM NaCl, 10% glycerol, 1 mM TCEP"></label>
+        <label class="f" id="prStoreWrap" title="How the final protein was concentrated and stored. Goes in the methods text">Storage<input type="text" id="pr-store" data-prep="store" placeholder="e.g. 50 µL aliquots flash-frozen in liquid nitrogen, stored at −80 °C"></label>
+        <details class="cardtext" id="finQcMore"><summary>Quality and characterization checks (optional)</summary>
+          <label class="f" title="Backed by a gel of the last column's fractions, so the figure can print it">Purity<input type="text" id="pr-qcPurity" data-prep="qcPurity" placeholder="e.g. over 95% by SDS-PAGE"></label>
+          <label class="f">Intact mass<input type="text" id="pr-qcMass" data-prep="qcMass" placeholder="e.g. 49,213 Da (expected 49,215)"></label>
+          <label class="f">Activity or other checks<input type="text" id="pr-qcActivity" data-prep="qcActivity" placeholder="e.g. kcat 12 s⁻¹ with NAD+, monodisperse by DLS"></label>
+          <label class="check"><input type="checkbox" id="pr-finPanel" data-prep="finPanel">Final sample panel</label>
+        </details>
+      </details>
+      <datalist id="dl-protease"><option value="Ulp1"><option value="SUMO protease"><option value="TEV"><option value="3C (PreScission)"><option value="HRV 3C"><option value="thrombin"><option value="enterokinase"><option value="factor Xa"></datalist>
+      <datalist id="dl-strain"><option value="BL21(DE3)"><option value="Rosetta 2(DE3)"><option value="BL21(DE3) pLysS"><option value="C41(DE3)"><option value="Lemo21(DE3)"><option value="ArcticExpress(DE3)"><option value="SHuffle T7"></datalist>
+      <datalist id="dl-medium"><option value="LB"><option value="LB with kanamycin"><option value="TB"><option value="TB with kanamycin"><option value="2xYT"><option value="ZYP-5052 autoinduction"><option value="ZYM-5052 auto-induction medium"><option value="M9 minimal"></datalist>
+      <datalist id="dl-lysis"><option value="Sonication"><option value="High-pressure homogenizer"><option value="Microfluidizer"><option value="French press"><option value="Lysozyme and sonication"><option value="BugBuster"></datalist>
+      <p class="hint">A gel with lanes labelled U and I (uninduced, induced), plus S, P or time points, is shown as the expression gel. Pick Expression or Lysis for any lane in the gel's lane list.</p>
+      <p class="hint">From a GenBank file the tool finds the ORF, its promoter, RBS and terminator, splits the tag at the protease site and checks the ORF against the Protein section. SnapGene and Benchling both export GenBank (.gb).</p>
+      <p class="hint">With the culture volume set, the summary table gives the yield per liter, and per gram of cells when the cell mass is set.</p>
+      <p class="hint">Gel lanes labelled −Ulp1 and +Ulp1 (or uncut and cut, before and after) go with the cleavage step, and the after lane gives the share cleaved. Runs up to the cleavage step use the tagged form for A280 and mass, runs after it the cleaved form. Clear the arrow note on the run before it if it repeats the protease.</p>
+    </section>
+
+    <section class="grp" id="ndPanel" data-for="workflow run nd step" data-step="final">
+      <h2>NanoDrop</h2>
+      <div class="btns"><button type="button" class="btn" id="ndAdd">Add NanoDrop export</button><button type="button" class="btn quiet" id="ndManual">Type a reading</button><button type="button" class="btn quiet" id="assayOpenBtn">Add activity assay</button>
+        <input type="file" id="ndFile" accept=".csv,.tsv,.txt,text/*" hidden></div>
+      <div id="ndWrap" hidden><div class="ndlist" id="ndList"></div></div>
+      <p class="subhead">Display &amp; quality checks</p>
+      <div class="row" data-for="workflow run step">
+        <label class="f">On the figure<select id="o-ndFig" data-opt="ndFig"><option value="none">Nothing</option><option value="conc">Concentration</option><option value="mg">Concentration and total</option><option value="full">Concentration, total and 260/280</option></select></label>
+        <label class="check" style="align-self:end;min-height:32px" title="The NanoDrop One reports a protein value corrected for nucleic acid when it detects some. Use it when the export has it"><input type="checkbox" id="o-ndCorr" data-opt="ndCorr">Use corrected values</label>
+      </div>
+      <div class="row" id="ndSpecOpts" data-for="nd" hidden>
+        <label class="f">Spectra<select id="o-ndNorm" data-opt="ndNorm"><option value="raw">As measured</option><option value="a280">Scaled to A280 = 1</option></select></label>
+        <label class="f">From (nm)<select id="o-ndFrom" data-opt="ndFrom" data-type="num"><option value="220">220</option><option value="230">230</option><option value="240">240</option><option value="250">250</option></select></label>
+      </div>
+      <div class="row">
+        <label class="f" title="Warn when A340 (turbidity or particulate scatter) exceeds this absorbance (default 0.1 AU, Thermo Scientific NanoDrop User Guide)">A340 turbidity warning<input type="number" step="0.05" min="0" id="o-ndA340Warn" data-opt="ndA340Warn" placeholder="0.1"></label>
+      </div>
+      <p class="hint noproj">Protein A280, A205 and Proteins &amp; Labels exports from the NanoDrop One, 2000 or 8000 (.csv or .tsv) work, as do files dropped on the page. Nucleic acid readings stay in ng/µL and are left out of protein totals.</p>
+      <p class="hint noproj">Readings named after a pool (T3-T6) or a step (HisTrap, Q, SEC) go with that step. Replicates of a stage are averaged (mean ± SD). Mark readings taken after concentration or dialysis as Final and give the final volume, and the step's protein then comes from those.</p>
+      <p class="hint noproj">Concentration is A280 divided by the A280 of 1 mg/mL for the form in that step (tagged or untagged, from the Protein section), else the single A280 value set under Peak integration, else the instrument's value. Lysate, load and flowthrough readings keep their A280 only. 260/280 above 0.6 is marked, and above 0.8 points to nucleic acid, although NAD(P) binding proteins can reach 0.9 from bound nucleotide alone.</p>
+    </section>
+
+    <section class="grp" id="assayPanel" hidden>
+      <h2>Activity assays</h2>
+      <div class="btns">
+        <button type="button" class="btn" id="assayAdd">Add assay</button>
+        <button type="button" class="btn quiet" id="assayImportBtn">Import CSV/TSV</button><button type="button" class="btn quiet" id="assayCsvBtn">Export CSV</button>
+        <button type="button" class="btn quiet" id="assayPasteToggle">Paste CSV/TSV</button>
+        <input type="file" id="assayFile" accept=".csv,.tsv,.txt,text/*" hidden>
+      </div>
+      <div id="assayPasteBox" hidden>
+        <textarea id="assayPaste" rows="4" spellcheck="false" aria-label="Paste assay CSV or TSV data" placeholder="Paste CSV or TSV rows (e.g. Step/Fraction/Conc, Rep1, Rep2, …)" style="width:100%"></textarea>
+        <div class="btns"><button type="button" class="btn" id="assayPasteGo">Import pasted data</button></div>
+      </div>
+      <div id="assayCalcList"></div>
+    </section>
+
+    <section class="grp moreopts" id="moreOpts" hidden><button type="button" class="btn quiet" id="moreBtn" aria-expanded="false">More options</button><span class="muted" id="moreWhat"><button type="button" class="linkbtn" data-more-sec="Window">Window</button>, <button type="button" class="linkbtn" data-more-sec="Peak integration">peaks</button>, <button type="button" class="linkbtn" data-more-sec="Size exclusion (SEC)">size exclusion</button>, <button type="button" class="linkbtn" data-more-sec="Axes">axes</button> and <button type="button" class="linkbtn" data-more-sec="Figure style">style</button></span></section>
+    <section class="grp optsec" data-for="run">
+      <h2>ÄKTA runs</h2>
+      <label class="f" title="From each run card's Run conditions">Run conditions under the trace<select id="o-runCond2" data-opt="runCond"><option value="none">None</option><option value="short">Column, flow and temperature</option><option value="full">Also buffers, gradient and load</option></select></label>
+      <details class="sub" data-sub="rwin" open><summary>Window and fractions</summary>
+      <div class="row">
+        <label class="f">Margin around fractions (%)<input type="number" id="o-runPad" data-opt="runPad" min="0" step="5"></label>
+        <label class="f">Right axis
+          <select id="o-sec" data-opt="sec">
+            <option value="grad">Buffer B (%)</option>
+            <option value="cond">Conductivity</option>
+            <option value="none">None</option>
+          </select>
+        </label>
+        <label class="f">Fraction labels
+          <select id="o-fracFmt" data-opt="fracFmt">
+            <option value="full">Well name (T5)</option>
+            <option value="num">Number only (5)</option>
+            <option value="none">Ticks only</option>
+            <option value="off">Hide fractions</option>
+          </select>
+        </label>
+        <label class="f">Label every
+          <select id="o-fracEvery" data-opt="fracEvery" data-type="num">
+            <option value="0">Auto</option>
+            <option value="1">1</option>
+            <option value="2">2</option>
+            <option value="5">5</option>
+          </select>
+        </label>
+      </div>
+      <div class="checks">
+        <label class="check"><input type="checkbox" id="o-phases" data-opt="phases">Method phases</label>
+        <label class="check" data-for="run"><input type="checkbox" id="o-runTitle" data-opt="runTitle">Run name as title</label>
+      </div>
+      <p class="hint">Each run's window covers its fractions plus this margin. Pooled fractions are typed on each run's card, or picked with Suggest.</p>
+      </details>
+      <details class="sub" data-sub="rgel" open><summary>Gel with the run</summary>
+      <div class="checks">
+        <label class="check" data-for="run"><input type="checkbox" id="o-runGel" data-opt="runGel">Show linked gel</label>
+        <label class="check"><input type="checkbox" id="o-connectors" data-opt="connectors">Lines from fractions to gel lanes</label>
+        <label class="check"><input type="checkbox" id="o-laneColors" data-opt="laneColors">Color each gel lane and its fractions</label>
+      </div>
+      <div class="row">
+        <label class="f" title="Scales the gels in both directions. 100% spans each chromatogram's plot area">All gels (%)<input type="range" id="o-gelScale" data-opt="gelScale" data-type="num" min="40" max="200" step="5"></label>
+        <p class="hint" id="gelSizeInfo" style="grid-column:1/-1">Gels keep the photo's proportions. For taller gels, narrow the Mass range. <button type="button" class="linkbtn" id="gelSizeReset">Reset gel size</button></p>
+        <label class="f">Gel placement
+          <select id="o-gelPos" data-opt="gelPos">
+            <option value="below">Below</option>
+            <option value="right">Beside</option>
+          </select>
+        </label>
+        <label class="f">Gel alignment (below)
+          <select id="o-gelAlign" data-opt="gelAlign">
+            <option value="center">Centered</option>
+            <option value="left">Left edge</option>
+            <option value="right">Right edge</option>
+          </select>
+        </label>
+        <label class="f">Gel view<select id="o-gelView" data-opt="gelView"><option value="focus">Main band</option><option value="full">Whole gel</option></select></label>
+        <label class="f" title="Leave blank to center on the marked target band, then on your protein's size, then on the strongest band">Center on (kDa)<input type="number" id="o-gelFocusKda" data-opt="gelFocusKda" min="1" step="any" placeholder="auto"></label>
+        <label class="f" title="How far above and below the main band to show, as a fold change in mass. 2.5 shows from mass÷2.5 to mass×2.5">Mass range (×)<input type="number" id="o-gelSpan" data-opt="gelSpan" min="1.2" max="10" step="0.1"></label>
+        <p class="hint" id="gelFocusInfo" style="grid-column:1/-1"></p>
+        <label class="f">Extra space before gel (pt)<input type="number" id="o-gelGap" data-opt="gelGap" min="0" step="2"></label>
+        <label class="f">Chromatogram share when beside (%)<input type="number" id="o-gelSide" data-opt="gelSide" min="30" max="90" step="5"></label>
+        <label class="f">Lines start at
+          <select id="o-linkFrom" data-opt="linkFrom">
+            <option value="axis">Fraction tick</option>
+            <option value="below">Below axis title</option>
+          </select>
+        </label>
+        <label class="f">Lane colors on the trace<select id="o-laneMark" data-opt="laneMark"><option value="fill">Fill under peak</option><option value="strip">Baseline strip</option></select></label>
+        <label class="f">Lane color strength<input type="range" id="o-laneAlpha" data-opt="laneAlpha" data-type="num" min="0.15" max="0.9" step="0.05"></label>
+      </div>
+      <div class="btns"><button class="btn quiet" id="gelOffReset" type="button">Reset dragged gels</button></div>
+      <p class="hint">Drag a gel in the figure to move it. The lines to the fractions follow it.</p>
+      </details>
+      <details class="sub" data-sub="rpool"><summary>Pool highlight</summary>
+      <div class="row">
+        <label class="f">Pooled fractions
+          <select id="o-poolStyle" data-opt="poolStyle">
+            <option value="band">Colored band</option>
+            <option value="area">Fill under the curve</option>
+            <option value="none">No highlight</option>
+          </select>
+        </label>
+        <label class="f">Pool color and strength
+          <span class="colorrow"><input type="color" id="o-poolColor" data-opt="poolColor" aria-label="Pool color"><input type="range" id="o-poolAlpha" data-opt="poolAlpha" data-type="num" min="0.1" max="0.8" step="0.05" aria-label="Pool color strength"></span>
+        </label>
+      </div>
+      </details>
+    </section>
+
+    <section class="grp optsec" data-for="run">
+      <h2>Peak integration</h2>
+      <label class="f">Peak areas from
+        <select id="o-intMethod" data-opt="intMethod">
+          <option value="gauss">Gaussian fit (resolves overlapping peaks)</option>
+          <option value="tail">Tailing fit (overlapping peaks with tails)</option>
+          <option value="trap">The trace between boundaries</option>
+        </select>
+      </label>
+      <div class="row">
+        <label class="f">Integration baseline
+          <select id="o-intBase" data-opt="intBase">
+            <option value="line">Valley to valley</option>
+            <option value="zero">Zero (0 mAU)</option>
+          </select>
+        </label>
+        <label class="f">Label on figure
+          <select id="o-intLabel" data-opt="intLabel">
+            <option value="num">Peak number</option>
+            <option value="area">Area</option>
+            <option value="mg">Protein (mg)</option>
+            <option value="none">None</option>
+          </select>
+        </label>
+        <label class="f">Peak finding prominence (%)<input type="number" id="o-intProm" data-opt="intProm" min="0.5" step="0.5"></label>
+        <label class="f">UV flow cell path (mm)<input type="number" step="any" min="0.1" id="o-path" data-opt="path"></label>
+        <label class="f">Extinction coefficient (1 mg/mL)<input type="number" step="any" min="0" id="o-extinction" data-opt="extinction" placeholder="optional"></label>
+      </div>
+      <p class="hint warnc" id="extWarn" hidden></p>
+      <label class="check"><input type="checkbox" id="o-intFill" data-opt="intFill">Shade integrated areas</label>
+      <p class="hint">Drag across the chromatogram to integrate a region, or click Detect peaks under the figure. Gaussian fit splits overlapping peaks over one shared baseline. Standard ÄKTA U9-M/U9-L and start UV cells are 2 mm (0.2 cm).</p>
+    </section>
+
+    <section class="grp optsec" id="secPanel" data-for="run overlay cal">
+      <h2>Size exclusion (SEC)</h2>
+      <div class="row">
+        <label class="f">Column<select id="sec-col" data-sec="col"></select></label>
+        <label class="f secstd">Calibration<select id="sec-cal" data-sec="cal" aria-label="Column calibration"></select></label>
+      </div>
+      <p class="hint" id="sec-calname"></p>
+      <div class="row">
+        <label class="f">Units<select id="sec-unit" data-sec="unit"><option value="mL">mL</option><option value="min">min</option></select></label>
+        <label class="f" id="sec-flow-label"><span>Flow rate (<span class="unit" data-unit="mL/min">mL/min</span>)</span><input type="number" step="any" min="0" id="sec-flow" data-sec="flow" placeholder="e.g. 0.5" aria-label="Flow rate (mL/min)"></label>
+      </div>
+      <div class="row">
+        <label class="f">V₀ (void)<input type="number" step="0.01" id="sec-v0" data-sec="v0" placeholder="optional"></label>
+        <label class="f">Vₜ (bed volume)<input type="number" step="0.01" id="sec-vt" data-sec="vt" placeholder="optional"></label>
+      </div>
+      <p class="hint" id="sec-v0note"></p>
+      <p class="hint warnc" id="sec-warn" hidden></p>
+      <p class="hint warnc" id="sec-flow-warn" hidden></p>
+      <div class="secstd">
+      <label class="f">Standards<select id="sec-set" data-sec="set"></select></label>
+      <div class="known" id="secStdList"></div>
+      <div class="btns"><button class="btn" id="sec-addStd" type="button">Add a standard</button><button class="btn" id="sec-new" type="button">New calibration</button><button class="btn danger" id="sec-delCal" type="button">Delete calibration</button><button class="btn quiet" id="sec-viewCal" type="button" hidden>View calibration plot</button></div>
+      <div class="row" style="align-items:end">
+        <label class="f">Read standard volumes from<select id="sec-from" aria-label="Run or trace with the standards"></select></label>
+        <button class="btn" id="sec-read" type="button">Read peaks</button>
+      </div>
+      <p class="hint" id="sec-fit"></p>
+      <label class="f">Monomer mass (kDa)<input type="number" step="0.1" min="0" id="o-secMono" data-opt="secMono" placeholder="for oligomer state"></label>
+      <label class="eye"><input type="checkbox" id="o-secAutoMono" data-opt="secAutoMono">Construct-aware monomer mass &amp; cleavage byproducts</label>
+      </div>
+      <div class="row">
+        <label class="f">Peak labels on SEC runs
+          <select id="o-secLabel" data-opt="secLabel">
+            <option value="olig" class="secstd">Oligomer state and size</option>
+            <option value="mw" class="secstd">Apparent size (kDa)</option>
+            <option value="ve">Elution volume</option>
+            <option value="num">Peak number</option>
+            <option value="area">Area</option>
+            <option value="mg">Protein (mg)</option>
+            <option value="none">None</option>
+          </select>
+        </label>
+        <label class="f">Mark on SEC figures
+          <select id="o-secMarks" data-opt="secMarks">
+            <option value="void">V₀ and Vₜ lines</option>
+            <option value="stds" class="secstd">Standards above the plot</option>
+            <option value="both" class="secstd">Both</option>
+            <option value="none">Nothing</option>
+          </select>
+        </label>
+        <label class="f" data-for="overlay">Overlay peak labels
+          <select id="o-ovPeakText" data-opt="ovPeakText">
+            <option value="x">Retention time</option>
+            <option value="mw">Apparent size (kDa)</option>
+            <option value="olig">Oligomer state and size</option>
+          </select>
+        </label>
+      </div>
+      <label class="eye"><input type="checkbox" id="o-secStds" data-opt="secStds">Size peaks with calibration standards (apparent MW, Kav, oligomer state)</label>
+      <p class="hint secstd">Apparent size comes from a straight line of log(MW) against Kav = (Ve − V₀)/(Vₜ − V₀), or against Ve when V₀ and Vₜ are left blank. Sizes outside your standards are marked ~. Shape matters in SEC, so an elongated or disordered protein runs larger than its mass.</p>
+    </section>
+
+    <section class="grp" data-for="gel">
+      <h2>Gel image</h2>
+      <details class="sub" data-sub="gcrop" open><summary>1. Crop and contrast<span class="st" id="st-crop"></span></summary>
+      <div class="row">
+        <label class="f">Rotate
+          <select id="g-rot" data-gel="rot" data-type="num">
+            <option value="0">0°</option><option value="90">90°</option><option value="180">180°</option><option value="270">270°</option>
+          </select>
+        </label>
+        <label class="f">Straighten (°)<input type="range" min="-5" max="5" step="0.1" id="g-fine" data-gel="fine" data-type="num"></label>
+      </div>
+      <div class="row">
+        <label class="f">Trim left<input type="range" min="0" max="80" step="0.25" id="g-cl" data-gel="cl" data-type="num"></label>
+        <label class="f">Trim right<input type="range" min="0" max="80" step="0.25" id="g-cr" data-gel="cr" data-type="num"></label>
+        <label class="f">Trim top<input type="range" min="0" max="80" step="0.25" id="g-ct" data-gel="ct" data-type="num"></label>
+        <label class="f">Trim bottom<input type="range" min="0" max="80" step="0.25" id="g-cb" data-gel="cb" data-type="num"></label>
+      </div>
+      <div class="btns"><button class="btn" id="g-autoCrop" type="button">Auto crop</button><button class="btn" id="g-cropUndo" type="button" hidden>Undo crop</button></div>
+      <div class="checks"><label class="check"><input type="checkbox" id="o-gelAutoCrop" data-opt="gelAutoCrop">Auto crop gels when added</label></div>
+      <p class="hint">Auto crop trims to the stained lanes, from just below the wells to just below the dye front. Very faint lanes can be missed, so typing one label per lane sets the lane count and refits the crop. Moving a trim slider takes over by hand.</p>
+      <div class="row">
+        <label class="f">Dark point<input type="range" min="0" max="250" step="1" id="g-black" data-gel="black" data-type="num"></label>
+        <label class="f">Light point<input type="range" min="5" max="255" step="1" id="g-white" data-gel="white" data-type="num"></label>
+      </div>
+      <div class="checks">
+        <label class="check"><input type="checkbox" id="g-invert" data-gel="invert">Invert</label>
+        <label class="check"><input type="checkbox" id="g-color" data-gel="color">Keep color</label>
+        <label class="check"><input type="checkbox" id="o-gelFrame" data-opt="gelFrame">Border</label>
+      </div>
+      <div class="btns"><button class="btn" id="g-auto" type="button">Auto contrast</button></div>
+      </details>
+      <details class="sub" data-sub="glanes" open><summary>2. Lanes<span class="st" id="st-lanes"></span></summary>
+      <div class="row" style="grid-template-columns:5em minmax(0,1fr)">
+        <label class="f">Lanes<input type="number" id="g-n" data-gel="nLanes" data-type="num" min="1" max="30" step="1"></label>
+        <label class="f">Lane labels, left to right<input type="text" id="g-labels" data-gel="labels"></label>
+      </div>
+      <div class="lanes" id="laneTable" aria-label="Lane assignments"></div>
+      <div class="btns"><button class="btn" id="g-fill" type="button">Fill labels from runs</button><button class="btn" id="g-match" type="button">Match lanes to runs from labels</button></div>
+      <p class="hint">Lanes labeled with a fraction name (T3, B5 ...) are matched to the run that collected it, and Lysate, FT or Pool lanes join their neighbours. Pick a run in the list to override a lane. If tube names repeat after a full rack, write T5#2 for the second T5 (the #2 is not printed on the figure). The same works in pooled fractions, and a range like T28-T3 runs across the wrap.</p>
+      </details>
+      <details class="sub" data-sub="gladder" open><summary>3. Ladder<span class="st" id="st-ladder"></span></summary>
+      <label class="f">Ladder
+        <select id="g-preset" data-gel="preset"></select>
+      </label>
+      <label class="f">Ladder bands in kDa, top to bottom<input type="text" id="g-ladder" data-gel="ladder"></label>
+      <div class="btns">
+        <button class="btn" id="g-autoLadder" type="button">Auto-detect ladder</button>
+        <button class="btn" id="g-mark" type="button">Mark ladder bands</button>
+        <button class="btn" id="g-skip" type="button" hidden>Skip this band</button>
+        <button class="btn quiet" id="g-undo" type="button">Undo</button>
+        <button class="btn quiet" id="g-clear" type="button">Clear marks</button>
+      </div>
+      <p class="hint" id="ladderStatus"></p>
+      <p class="hint" id="g-darkHint" hidden>Dark background: check <label for="g-invert"><strong>Invert</strong></label> under Crop and contrast.</p>
+      <p class="hint">Found automatically and updated when the crop or lanes change. To mark by hand, click each band from the top down. Auto-detect ladder switches back.</p>
+      </details>
+      <details class="sub" data-sub="gbands" open><summary>4. Bands and purity<span class="st" id="st-bands"></span></summary>
+      <div class="tagseg" role="group" aria-label="What a click on the gel does">
+        <button type="button" class="tagbtn" data-tagmode="" aria-pressed="true">Off</button>
+        <button type="button" class="tagbtn a" data-tagmode="add" aria-pressed="false" title="Click the gel to add a band">Add band</button>
+        <button type="button" class="tagbtn r" data-tagmode="remove" aria-pressed="false" title="Click a band to remove it">Remove band</button>
+        <button type="button" class="tagbtn t" data-tagmode="target" aria-pressed="false" title="Click your protein's band (untagged)"><i class="dot"></i>Target</button>
+        <button type="button" class="tagbtn g" data-tagmode="tagged" aria-pressed="false" title="Click the tagged form (uncleaved fusion)"><i class="dot"></i>Tagged</button>
+        <button type="button" class="tagbtn c" data-tagmode="contam" aria-pressed="false" title="Click an unwanted band"><i class="dot"></i>Contaminant</button>
+      </div>
+      <div class="btns"><button class="btn quiet" id="g-bandUndo" type="button" disabled title="Undo the last band change">Undo</button><button class="btn quiet" id="g-tagClear" type="button" title="Clear target, tagged and contaminant marks">Clear marks</button><button class="btn quiet" id="g-editReset" type="button" title="Clear bands you added or removed">Clear edits</button><button class="btn quiet" id="g-bandReset" type="button" title="Back to exactly what detection found">Reset all</button></div>
+      <div class="row">
+        <label class="f">Untagged name (arrow)<input type="text" id="o-targetName" data-opt="targetName" placeholder="e.g. Target"></label>
+        <label class="f">Tagged name (arrow)<input type="text" id="o-taggedName" data-opt="taggedName" placeholder="e.g. His-SUMO-Target"></label>
+      </div>
+      <div class="checks">
+        <label class="check"><input type="checkbox" id="o-targetArrow" data-opt="targetArrow">Arrows at the target bands</label>
+        <label class="check"><input type="checkbox" id="o-tagCounts" data-opt="tagCounts">Tagged form counts toward purity</label>
+      </div>
+      <div class="row">
+        <label class="f">Purity is target divided by
+          <select id="o-purBase" data-opt="purBase">
+            <option value="lane">All stain in the lane</option>
+            <option value="tagged">Target plus marked contaminants</option>
+          </select>
+        </label>
+        <label class="f">Same band if within (% of gel height)<input type="number" id="o-tagTol" data-opt="tagTol" min="0.5" max="10" step="0.5"></label>
+      </div>
+      <div class="checks">
+        <label class="check"><input type="checkbox" id="o-tagShow" data-opt="tagShow">Outline marked bands</label>
+        <label class="check"><input type="checkbox" id="o-purRow" data-opt="purRow">Purity under each lane</label>
+      </div>
+      <p class="hint">Reset all goes back to exactly what detection found: it clears bands you added or removed and all target, tagged and contaminant marks on this gel. Undo steps back one change at a time.</p>
+      <div class="row">
+        <label class="f">Band detection threshold (% of lane max)<input type="number" id="o-bandSens" data-opt="bandSens" min="1" max="60" step="1"></label>
+        <label class="f">Label band sizes on the gel
+          <select id="o-bandLabels" data-opt="bandLabels">
+            <option value="none">No</option>
+            <option value="target">Target bands only (tagged and untagged)</option>
+            <option value="top1">Main band per lane</option>
+            <option value="top3">Top 3 bands per lane</option>
+            <option value="all">All detected bands</option>
+          </select>
+        </label>
+      </div>
+      <div id="recoveryMatrix" hidden>
+        <p class="subhead">Recovery Matrix</p>
+        <div class="tablewrap"><table class="itab mono" id="recoveryMatrixTable"></table></div>
+        <p class="hint">Recovered pure mass is the estimated peak mass multiplied by the target band's share of all stain in its assigned gel lane.</p>
+      </div>
+      </details>
+      <details class="sub" data-sub="gcleave"><summary>5. Cleaved and uncleaved protein<span class="st" id="st-cleave"></span></summary>
+      <label class="check"><input type="checkbox" id="o-cleaveDetect" data-opt="cleaveDetect">Look for cleaved protein, uncleaved fusion and free tag</label>
+      <div class="row">
+        <label class="f">Tag
+          <select id="o-tagPreset" data-opt="tagPreset">
+            <option value="">No tag</option>
+            <option value="sumo">His-SUMO (~12.5 kDa)</option>
+            <option value="his">His-tag (~2.2 kDa)</option>
+            <option value="histev">His-TEV (~2.2 kDa)</option>
+            <option value="his3c">His-3C (~2.2 kDa)</option>
+            <option value="gst">GST (~26 kDa)</option>
+            <option value="hisgst">His-GST (~28 kDa)</option>
+            <option value="mbp">MBP (~42.5 kDa)</option>
+            <option value="hismbp">His-MBP (~43.5 kDa)</option>
+            <option value="trx">His-Trx (~13 kDa)</option>
+            <option value="gfp">GFP (~27 kDa)</option>
+            <option value="custom">Other</option>
+          </select>
+        </label>
+        <label class="f">Tag size (kDa)<input type="number" step="0.1" min="0.5" id="o-tagKda" data-opt="tagKda" placeholder="preset"></label>
+        <label class="f">Protein size without tag (kDa)<input type="number" step="0.1" min="1" id="o-protKda" data-opt="protKda" placeholder="from marked target"></label>
+        <label class="f">&nbsp;<button class="btn" id="cleaveApply" type="button">Mark suggestions</button></label>
+      </div>
+      <p class="hint" id="cleaveInfo">Expected sizes appear here once the protein size is known.</p>
+      </details>
+      <details class="sub" data-sub="gknown"><summary>6. Known proteins and contaminants<span class="st" id="st-known"></span></summary>
+      <label class="check"><input type="checkbox" id="o-knownOn" data-opt="knownOn">Flag bands whose size matches a known contaminant</label>
+      <div class="row" id="knownOpts">
+        <label class="f">Show matches on the gel
+          <select id="o-knownShow" data-opt="knownShow">
+            <option value="arrows">Arrows</option>
+            <option value="inline">Under bands</option>
+            <option value="none">Table only</option>
+          </select>
+        </label>
+        <label class="f" title="The tolerance follows the ladder's accuracy near each band, from 4% up to this cap">Size match, at most (±%)<input type="number" id="o-knownTol" data-opt="knownTol" min="1" max="25" step="1"></label>
+        <label class="f" title="Only bands at least this share of their lane's stain are flagged">Min. % of lane<input type="number" id="o-knownMin" data-opt="knownMin" min="0" max="50" step="1"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="o-knownCount" data-opt="knownCount">Count flagged contaminants in purity</label>
+      <div class="known" id="knownList"></div>
+      <div class="btns"><button class="btn" id="knownAdd" type="button">Add a protein</button><button class="btn quiet" id="knownReset" type="button">Restore the default list</button></div>
+      <p class="hint">Off until you turn it on. A band is flagged only when it is a distinct, unsaturated band inside the marked ladder, its size fits one entry (within the ladder's local accuracy), it is not one of your protein's own forms (cleaved, tagged, free tag, dimer), and the lane is from a step where that protein is plausible (E. coli co-purifiers up to IMAC, proteases and free tag after cleavage). Arrows need the band in two lanes or at 10% of one. Flags read "size ≈ ArnA" because a matching size is not an identification. Confirm by western blot or mass spec when it matters. The default list is native E. coli proteins that co-purify on IMAC, plus common purification additives. Your list is saved in this browser.</p>
+      </details>
+      <details class="sub" data-sub="gload"><summary>7. Sample loading and stain<span class="st" id="st-load"></span></summary>
+      <div class="row">
+        <label class="f">Stain
+          <select id="g-stain" data-gel="stain">
+            <option value="other">Other / Unspecified</option>
+            <option value="coomassie_r250">Coomassie R-250</option>
+            <option value="coomassie_g250">Colloidal Coomassie G-250</option>
+            <option value="sypro_ruby">SYPRO Ruby / Fluorescent</option>
+            <option value="stain_free">Stain-Free / TCE (UV)</option>
+            <option value="silver">Silver Stain</option>
+          </select>
+        </label>
+        <label class="f">Signal mode
+          <select id="g-sigMode" data-gel="sigMode">
+            <option value="">Auto (OD for stain, Linear for fluorescence)</option>
+            <option value="od">Beer-Lambert OD (−log₁₀ I/I₀)</option>
+            <option value="linear">Linear intensity</option>
+          </select>
+        </label>
+      </div>
+      <label class="check"><input type="checkbox" id="g-srgbLin" data-gel="srgbLin">Linearize 8-bit sRGB gamma (IEC 61966-2-1)</label>
+      <div class="row">
+        <label class="f">Sample (µL)<input type="number" min="0" step="any" id="gp-vSamp" data-gprep="vSamp" placeholder="e.g. 20"></label>
+        <label class="f">Loading buffer (µL)<input type="number" min="0" step="any" id="gp-vBuf" data-gprep="vBuf" placeholder="e.g. 5"></label>
+        <label class="f">Buffer stock (X)<input type="number" min="0" step="any" id="gp-cBuf" data-gprep="cBuf" placeholder="e.g. 6"></label>
+        <label class="f">Loaded (µL)<input type="number" min="0" step="any" id="gp-vLoad" data-gprep="vLoad" placeholder="e.g. 5"></label>
+        <label class="f">Pre-dilution (×)<input type="number" min="0.01" step="any" id="gp-preDil" data-gprep="preDil" placeholder="1"></label>
+      </div>
+      <p class="hint" id="gloadSummary" hidden></p>
+      <div class="gload-warns" id="gloadWarns" hidden></div>
+      <div class="lanes" id="lanePrepTable" aria-label="Per-lane fraction volumes and loading"></div>
+      <p class="hint">Neat sample equivalent loaded per lane is V_eff = V_load × (V_sample / (V_sample + V_buffer)) / pre-dilution. Fraction and pool volumes fill automatically from linked chromatography runs or NanoDrop pools when left blank, scaling band areas to whole fractions and normalizing expression S/P solubility across unequal volumes.</p>
+      </details>
+    </section>
+
+    <section class="grp" data-for="overlay">
+      <h2>Layout</h2>
+      <div class="seg" role="radiogroup" aria-label="Layout mode">
+        <input type="radio" name="mode" id="m-ov" value="overlay" data-opt="mode"><label for="m-ov">Overlay</label>
+        <input type="radio" name="mode" id="m-st" value="stack" data-opt="mode"><label for="m-st">Stacked</label>
+      </div>
+      <label class="f">Stack spacing (% of tallest trace)<input type="number" id="o-stack" data-opt="stack" min="0" step="5"></label>
+      <label class="check"><input type="checkbox" id="o-flip" data-opt="flip">Reverse trace order</label>
+    </section>
+
+    <section class="grp optsec" data-for="overlay run">
+      <h2>Window</h2>
+      <label class="check"><input type="checkbox" id="o-zoomMode" data-opt="zoomMode">Zoom mode: drag on figure to select window</label>
+      <div class="row">
+        <label class="f">Chart X from<input type="number" step="any" id="o-xmin" data-opt="xmin" placeholder="auto"></label>
+        <label class="f">Chart X to<input type="number" step="any" id="o-xmax" data-opt="xmax" placeholder="auto"></label>
+        <label class="f">Y from<input type="number" step="any" id="o-ymin" data-opt="ymin" placeholder="auto"></label>
+        <label class="f">Y to<input type="number" step="any" id="o-ymax" data-opt="ymax" placeholder="auto"></label>
+      </div>
+
+      <div class="row">
+        <label class="f">Magnified window: from<input type="number" step="any" id="o-zoomWinA" data-opt="zoomWinA" placeholder="pooled"></label>
+        <label class="f">to<input type="number" step="any" id="o-zoomWinB" data-opt="zoomWinB" placeholder="fractions"></label>
+      </div>
+      <label class="check"><input type="checkbox" id="o-zoomInset" data-opt="zoomInset">Show Inset View: whole run, with the X window magnified</label>
+      <div class="row">
+        <label class="f">Inset position
+          <select id="o-zoomInsetPos" data-opt="zoomInsetPos">
+            <option value="tr">Upper right</option>
+            <option value="tl">Upper left</option>
+            <option value="br">Lower right</option>
+            <option value="above">Above (callout panel)</option>
+            <option value="beside">Beside (second panel)</option>
+          </select>
+        </label>
+        <label class="f">Inset size (fraction of width)<input type="number" step="0.05" min="0.15" max="0.6" id="o-zoomInsetSize" data-opt="zoomInsetSize"></label>
+      </div>
+      <div class="btns"><button class="btn quiet" id="zoomInsetHide" type="button">Hide inset</button><button class="btn quiet" id="zoomInsetRestore" type="button">Restore last visible</button><button class="btn quiet" id="zoomInsetReset" type="button">Reset inset layout</button></div>
+      <div class="btns"><button class="btn quiet" id="resetRange" type="button">Reset to auto</button><button class="btn quiet" id="zoomPeak" type="button" title="Zoom to selected peak">Zoom to peak</button></div>
+      <p class="hint" data-for="run">The window is saved per run and also applies in the workflow figure.</p>
+    </section>
+
+    <section class="grp optsec" data-for="overlay run">
+      <h2>Processing</h2>
+      <div class="row">
+        <label class="f">Baseline correction
+          <select id="o-baseline" data-opt="baseline">
+            <option value="none">As recorded</option>
+            <option value="min">Zero at minimum</option>
+            <option value="linear">Linear drift removal</option>
+          </select>
+        </label>
+        <label class="f" title="Savitzky–Golay smoothing filter">Smoothing
+          <select id="o-smooth" data-opt="smooth" data-type="num">
+            <option value="0">Off</option>
+            <option value="5">Light (5 pt)</option>
+            <option value="11">Medium (11 pt)</option>
+            <option value="21">Strong (21 pt)</option>
+            <option value="41">Heavy (41 pt)</option>
+          </select>
+        </label>
+      </div>
+      <label class="check" data-for="overlay"><input type="checkbox" id="o-normalize" data-opt="normalize">Normalize each trace to its tallest peak</label>
+      <p class="hint">Baseline and smoothing apply to the visible window. Smoothing uses a Savitzky–Golay filter, which keeps peak heights and widths.</p>
+    </section>
+
+    <section class="grp" data-for="overlay">
+      <h2>Peak labels</h2>
+      <div class="checks">
+        <label class="check"><input type="checkbox" id="o-showPeaks" data-opt="showPeaks">Show labels</label>
+        <label class="check"><input type="checkbox" id="o-peakRot" data-opt="peakRot">Vertical text</label>
+      </div>
+      <div class="row">
+        <label class="f">Decimals<input type="number" id="o-peakDec" data-opt="peakDec" min="0" max="4" step="1"></label>
+        <label class="f">Min. prominence (%)<input type="number" id="o-prom" data-opt="prom" min="0.5" step="0.5"></label>
+        <label class="f">Label color
+          <select id="o-peakColor" data-opt="peakColor">
+            <option value="ink">Black</option>
+            <option value="trace">Match trace</option>
+          </select>
+        </label>
+        <label class="f">Max per trace<input type="number" id="o-peakMax" data-opt="peakMax" min="1" step="1"></label>
+        <label class="f">Peak table baseline
+          <select id="o-ovIntBase" data-opt="ovIntBase">
+            <option value="drop">Drop lines between overlapping peaks</option>
+            <option value="line">Valley to valley</option>
+            <option value="zero">Zero (0 mAU)</option>
+          </select>
+        </label>
+      </div>
+      <div class="btns">
+        <button class="btn" id="detectAll" type="button">Detect peaks</button>
+        <button class="btn quiet" id="clearAll" type="button">Clear all labels</button>
+      </div>
+      <p class="hint">Click a peak in the figure to add or remove its label. Type in a label chip to replace the retention time with a name.</p>
+    </section>
+
+    <section class="grp optsec" data-for="overlay run workflow">
+      <h2>Axes</h2>
+      <div data-for="overlay" class="stackf">
+        <label class="f">X axis title<input type="text" id="o-xlabel" data-opt="xlabel"></label>
+        <label class="f">Y axis title<input type="text" id="o-ylabel" data-opt="ylabel"></label>
+      </div>
+      <div data-for="run workflow" class="stackf">
+        <label class="f">X axis title<input type="text" id="o-rxlabel" data-opt="rxlabel"></label>
+        <label class="f">Y axis title<input type="text" id="o-rylabel" data-opt="rylabel"></label>
+        <div class="row">
+          <label class="f">Buffer B title<input type="text" id="o-y2grad" data-opt="y2grad"></label>
+          <label class="f">Conductivity title<input type="text" id="o-y2cond" data-opt="y2cond"></label>
+        </div>
+      </div>
+      <div class="checks">
+        <label class="check" data-for="overlay"><input type="checkbox" id="o-showY" data-opt="showY">Y axis</label>
+        <label class="check"><input type="checkbox" id="o-frame" data-opt="frame">Full frame</label>
+        <label class="check"><input type="checkbox" id="o-ticksOut" data-opt="ticksOut">Ticks outward</label>
+        <label class="check" data-for="overlay"><input type="checkbox" id="o-scalebar" data-opt="scalebar">Scale bar</label>
+      </div>
+      <div class="row" data-for="overlay">
+        <label class="f">Scale bar size<input type="number" step="any" id="o-sbValue" data-opt="sbValue" placeholder="auto"></label>
+        <label class="f">Scale bar unit<input type="text" id="o-sbUnit" data-opt="sbUnit"></label>
+      </div>
+      <label class="f" data-for="overlay">Legend
+        <select id="o-legend" data-opt="legend">
+          <option value="inside">Inside, top right</option>
+          <option value="insideL">Inside, top left</option>
+          <option value="direct">Name at end of each trace</option>
+          <option value="none">None</option>
+        </select>
+      </label>
+    </section>
+
+    <section class="grp optsec">
+      <h2>Figure style</h2>
+      <div data-for="overlay run gel struct nd growth" class="stackf">
+        <label class="f">Size preset
+          <select id="o-preset" data-opt="preset">
+            <option value="single">Journal, single column (3.5 × 2.6 in, 8 pt)</option>
+            <option value="onehalf">Journal, 1.5 column (5 × 3.2 in, 8 pt)</option>
+            <option value="double">Journal, double column (7 × 3.4 in, 8 pt)</option>
+            <option value="nature1">Nature, single column (89 mm, 7 pt)</option>
+            <option value="nature2">Nature, double column (183 mm, 7 pt)</option>
+            <option value="cell1">Cell, single column (85 mm, 7 pt)</option>
+            <option value="cell15">Cell, 1.5 column (114 mm, 7 pt)</option>
+            <option value="cell2">Cell, full width (174 mm, 7 pt)</option>
+            <option value="acs1">ACS, single column (3.25 in, 7 pt)</option>
+            <option value="acs2">ACS, double column (7 in, 7 pt)</option>
+            <option value="slide">Slide (9 × 5 in, 16 pt)</option>
+            <option value="poster">Poster panel (12 × 7 in, 24 pt)</option>
+            <option value="custom">Custom</option>
+          </select>
+        </label>
+        <div class="row">
+          <label class="f">Width (in)<input type="number" step="0.1" min="1" id="o-w" data-opt="w"></label>
+          <label class="f">Height (in)<input type="number" step="0.1" min="1" id="o-h" data-opt="h"></label>
+        </div>
+      </div>
+      <div class="row">
+        <label class="f">Font size (pt)<input type="number" step="0.5" min="4" id="o-fs" data-opt="fs"></label>
+        <label class="f">Line width (pt)<input type="number" step="0.25" min="0.25" id="o-lw" data-opt="lw"></label>
+        <label class="f">Font
+          <select id="o-font" data-opt="font">
+            <option value="Arial">Arial</option>
+            <option value="Helvetica">Helvetica</option>
+            <option value="Calibri">Calibri</option>
+            <option value="Times">Times New Roman</option>
+          </select>
+        </label>
+        <label class="f" data-for="overlay workflow step growth">Colors
+          <select id="o-palette" data-opt="palette">
+            <option value="okabe">Colorblind safe</option>
+            <option value="gray">Grayscale</option>
+            <option value="blues">Blue gradient (series)</option>
+            <option value="warm">Warm gradient (series)</option>
+          </select>
+        </label>
+      </div>
+      <label class="check"><input type="checkbox" id="o-bg" data-opt="bg">White background (off gives a transparent SVG)</label>
+      <label class="check" data-for="overlay"><input type="checkbox" id="o-dashTraces" data-opt="dashTraces">Distinct dash styles per trace</label>
+      <div class="btns"><button class="btn danger" id="optReset" type="button">Restore default settings</button></div>
+      <p class="hint">Settings are remembered in this browser. Restoring the defaults keeps your data, gels, SEC calibrations and known-protein list.</p>
+    </section>
+  </aside>
+  <div class="panel-resizer" id="panelResize" role="separator" aria-orientation="vertical" aria-controls="panel" aria-label="Resize side menu" aria-valuemin="260" aria-valuemax="520" aria-valuenow="368" tabindex="0" title="Drag or use Left and Right arrow keys to resize side menu"></div>
+  <main class="stage">
+    <section class="canvas" aria-label="Figure">
+    <div class="figtabs" id="figtabs" role="tablist" aria-label="Figures" hidden></div>
+    <div class="canvas-body">
+      <div class="nextbar" id="nextBar" role="status" aria-live="polite" hidden><span id="nextText"></span><span class="btns"><button type="button" class="mini" id="nextGo" hidden></button><button type="button" class="xclose" id="nextHide" aria-label="Hide this tip" title="Hide this tip">×</button></span></div>
+      <div class="prompt" id="markPrompt" role="status" aria-live="polite" hidden></div>
+      <div class="paperwrap" id="paperwrap"><div class="paper" id="paper" role="tabpanel" aria-label="Figure preview"></div><p class="hint paper-scroll" id="paperScrollHint" hidden>The figure is wider than the screen: swipe sideways to see all of it. Exports are not cropped.</p><div class="dragbox" id="dragBox" hidden></div><div class="wfsel" id="wfSelBox" hidden></div><div class="wftool" id="wfTool" hidden role="dialog" aria-label="Edit panel"></div><div class="readout" id="readout" aria-live="off"></div></div>
+    </div>
+    <dialog class="figmodal" id="wfFullModal" aria-labelledby="wfFullModalTitle"><div class="figmodal-head"><strong id="wfFullModalTitle">Full chromatograms</strong><button class="btn quiet" id="wfFullModalClose" type="button">Close</button></div><div class="figmodal-body" id="wfFullModalFig"></div></dialog>
+    <dialog class="cl-archive-dlg" id="cloneArchiveModal" aria-labelledby="cloneArchiveTitle"><div class="cl-archive-box"><strong id="cloneArchiveTitle">Remove cloning from this workflow?</strong><p id="cloneArchiveMsg">The cloning stage will be hidden, but all cloning data will be saved. You can restore the stage at any time from Project Settings.</p><div class="cl-archive-acts"><button type="button" class="btn primary" id="cloneArchiveConfirm">Remove and Save Data</button><button type="button" class="btn" id="cloneArchiveCancel">Cancel</button></div></div></dialog>
+    <dialog class="proj-explorer-modal" id="projExplorerModal" aria-labelledby="projExplorerTitle">
+      <div class="dir-window">
+        <div class="dir-titlebar">
+          <div class="dir-title"><svg width="16" height="16" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.5 2A1.5 1.5 0 0 0 0 3.5v9A1.5 1.5 0 0 0 1.5 14h13a1.5 1.5 0 0 0 1.5-1.5v-7A1.5 1.5 0 0 0 14.5 4H7.414l-1.707-1.707A1 1 0 0 0 5 2H1.5z"/></svg><span id="projExplorerTitle">Project Explorer</span></div>
+          <button type="button" class="btn quiet dir-close" id="projExplorerClose" aria-label="Close Project Explorer">✕</button>
+        </div>
+        <div class="dir-toolbar">
+          <div class="dir-tools-left">
+            <button type="button" class="btn quiet" id="dirNewFolder" title="Create new folder"><span class="dir-ico"><svg width="14" height="14" viewBox="0 0 16 16" fill="currentColor" aria-hidden="true"><path d="M1.5 2A1.5 1.5 0 0 0 0 3.5v9A1.5 1.5 0 0 0 1.5 14h13a1.5 1.5 0 0 0 1.5-1.5v-7A1.5 1.5 0 0 0 14.5 4H7.414l-1.707-1.707A1 1 0 0 0 5 2H1.5z"/></svg></span>+ New folder</button>
+            <button type="button" class="btn quiet" id="dirNewPrep" title="Create new protein preparation"><span class="dir-ico"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 2h4M6.5 2v4.2L3.2 12.2A1.4 1.4 0 0 0 4.4 14h7.2a1.4 1.4 0 0 0 1.2-1.8L9.5 6.2V2"/><path d="M4.8 10.5h6.4"/></svg></span>+ New prep</button>
+            <button type="button" class="btn quiet" id="dirUploadFile" title="Upload file attachment"><span class="dir-ico"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 11V2.5M4.5 6 8 2.5 11.5 6M2.5 11.5v2h11v-2"/></svg></span> Upload file</button>
+            <input type="file" id="dirFileInput" multiple hidden>
+          </div>
+          <div class="dir-tools-right">
+            <span class="dir-sort-wrap"><label for="dirSort" class="dir-label">Sort</label>
+              <select id="dirSort" class="dir-sort">
+                <option value="name-asc">Name (A–Z)</option>
+                <option value="name-desc">Name (Z–A)</option>
+                <option value="date-desc">Modified (newest)</option>
+                <option value="date-asc">Modified (oldest)</option>
+                <option value="type">Type</option>
+              </select>
+            </span>
+            <div class="seg dir-view-seg" role="group" aria-label="View mode">
+              <button type="button" class="btn quiet" id="dirViewList" title="List view" aria-pressed="true">☰</button>
+              <button type="button" class="btn quiet" id="dirViewGrid" title="Grid view" aria-pressed="false">▦</button>
+            </div>
+            <button type="button" class="btn quiet" id="dirToggleArchive" title="Archive / Recycle Bin"><svg width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.4" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M2.5 4h11M6 4V2.5h4V4M4 4l.7 9.5h6.6L12 4"/></svg> Archive</button>
+          </div>
+        </div>
+        <div class="dir-address-bar">
+          <button type="button" class="btn quiet dir-up-btn" id="dirGoUp" title="Up to parent folder">↑ Up</button>
+          <div class="dir-breadcrumbs" id="dirBreadcrumbs" role="navigation" aria-label="Breadcrumb path"></div>
+          <div class="dir-search-wrap">
+            <input type="search" id="dirSearch" placeholder="Search in project…" aria-label="Search directory">
+          </div>
+        </div>
+        <div class="dir-body">
+          <aside class="dir-tree" id="dirTree" role="tree" aria-label="Folder tree"></aside>
+          <section class="dir-content dir-list" id="dirContent" role="region" aria-label="Folder contents"></section>
+        </div>
+        <div class="dir-statusbar">
+          <span id="dirStatusCount">0 items</span>
+          <span id="dirStatusActive"></span>
+        </div>
+      </div>
+    </dialog>
+    <dialog class="dir-modal" id="dirPromptModal" aria-labelledby="dirPromptTitle">
+      <form id="dirPromptForm" method="dialog" class="dir-modal-box">
+        <h3 id="dirPromptTitle">New item</h3>
+        <input type="text" id="dirPromptInput" class="dir-input" required autocomplete="off" spellcheck="false">
+        <div class="dir-modal-acts">
+          <button type="submit" class="btn primary" id="dirPromptConfirm">OK</button>
+          <button type="button" class="btn" id="dirPromptCancel">Cancel</button>
+        </div>
+      </form>
+    </dialog>
+    <dialog class="dir-modal" id="dirMoveModal" aria-labelledby="dirMoveTitle">
+      <div class="dir-modal-box">
+        <h3 id="dirMoveTitle">Move to folder</h3>
+        <label class="f">Destination folder<select id="dirMoveSelect" class="dir-select"></select></label>
+        <div class="dir-modal-acts">
+          <button type="button" class="btn primary" id="dirMoveConfirm">Move</button>
+          <button type="button" class="btn" id="dirMoveCancel">Cancel</button>
+        </div>
+      </div>
+    </dialog>
+    <div class="canvas-foot">
+      <div class="spec"><span id="spec"></span><span id="spec2"></span></div>
+      <span class="undogrp" role="group" aria-label="Undo and redo"><button type="button" class="mini" id="undoBtn" aria-label="Undo" title="Nothing to undo" disabled>↶</button><button type="button" class="mini" id="redoBtn" aria-label="Redo" title="Nothing to redo" disabled>↷</button></span>
+      <div class="btns export">
+        <span class="btngroup" id="svgGroup" role="group" aria-label="SVG"><button class="btn" id="copySvg" type="button">Copy SVG</button><button class="btn primary" id="saveSvg" type="button">Save SVG</button></span>
+        <span class="joined"><button class="btn" id="savePng" type="button">Save PNG</button><select id="o-dpi" data-opt="dpi" data-type="num" aria-label="PNG resolution">
+          <option value="300">300 dpi</option>
+          <option value="600">600 dpi</option>
+          <option value="1200">1200 dpi</option>
+        </select></span>
+        <button class="btn" id="copyPng" type="button" title="Copy the figure as a picture, to paste into slides, Word or a message">Copy PNG</button>
+        <button class="btn" id="saveAll" type="button" hidden>Save all (ZIP)</button>
+        <button class="btn" id="savePassportSvg" type="button" hidden>Export QC Passport</button>
+      </div>
+    </div>
+    </section>
+    <div class="intp" id="sumPanel" hidden>
+      <div class="intp-head"><strong>Purification summary</strong>
+        <div class="btns"><button type="button" class="mini" id="sumMore" hidden></button><button type="button" class="mini" data-copytable="sumTable">Copy table</button><button type="button" class="mini" id="sumCsv">Save table (CSV)</button></div></div>
+      <div class="tablewrap"><table class="itab" id="sumTable"></table></div>
+      <p class="hint" id="sumBasis"></p>
+      <div id="fracYieldBox" hidden>
+        <div class="intp-head"><strong>Fraction Yield</strong></div>
+        <div class="tablewrap"><table class="itab" id="fracYieldTable"></table></div>
+      </div>
+      <ul class="hint sumnotes" id="sumNotes" hidden></ul>
+      <details class="cardtext" id="sumAssumptions" hidden><summary id="sumAssumptionsSum">Assumptions and notes</summary><ul class="hint sumnotes" id="sumAssumptionsList"></ul></details>
+      <details class="methods" id="methodsBox" open><summary>Methods text</summary>
+        <p class="hint" id="methodsGaps" hidden></p>
+        <textarea id="methodsText" readonly rows="7" aria-label="Methods text"></textarea>
+        <div class="btns"><button type="button" class="mini" id="methodsCopy">Copy methods</button></div></details>
+      <p class="hint noproj">Protein is the A₂₈₀ area of each pool divided by the A₂₈₀ of a 1 mg/mL solution (set under Peak integration) and the flow cell path. Yield is relative to the first step. Purity is the target's share of the stain in that step's Pool lane, when one is marked.</p>
+    </div>
+    <script type="application/json" id="assayCalcData"></script>
+    <script type="application/json" id="qcPassportData"></script>
+    <div class="intp" id="bandPanel" hidden>
+      <div class="intp-head"><strong>Bands and estimated sizes</strong>
+        <div class="btns"><button type="button" class="mini" data-copytable="bandTable">Copy table</button><button type="button" class="mini" id="bandCsv">Save table (CSV)</button></div></div>
+      <div class="tablewrap"><table class="itab mono" id="bandTable"></table></div>
+      <details class="lprof" id="laneProf"><summary>Lane profiles</summary>
+        <div class="lp-lanes" id="lpLanes" role="group" aria-label="Lanes to plot"></div>
+        <div id="lpPlot"></div>
+        <div class="lp-foot"><span id="lpNote"></span><button type="button" class="mini" id="lpSave">Save plot (SVG)</button></div>
+      </details>
+      <p class="hint" id="bandDarkHint" hidden>Dark background: check <label for="g-invert"><strong>Invert</strong></label> under Crop and contrast.</p>
+      <p class="hint">Click a band chip to cycle it through unmarked, untagged target, tagged form and contaminant for that lane only. × (or Delete) removes the band. Dashed chips were added by hand.</p>
+      <p class="hint">Sizes are interpolated between ladder bands on a log scale. % of lane is each band's share of all stain detected in that lane.</p>
+      <p class="hint">To flag bands whose size matches common E. coli co-purifiers or your protease, turn it on under 6. Known proteins and contaminants.</p>
+    </div>
+    <div class="intp" id="intPanel" hidden>
+      <div class="intp-head"><strong>Peak integration</strong>
+        <div class="btns"><button type="button" class="mini" id="intAuto">Detect peaks</button><button type="button" class="mini" id="intClear">Clear regions</button><button type="button" class="mini" id="intMore" hidden></button><button type="button" class="mini" data-copytable="intTable">Copy table</button><button type="button" class="mini" id="intCsv" aria-label="Save table (CSV)">Save table (CSV)</button></div></div>
+      <div class="tablewrap"><table class="itab mono" id="intTable"></table></div>
+      <div id="ucCheck" hidden></div>
+    </div>
+  </main>
+</div>
+<dialog class="dir-modal" id="bkModal" aria-labelledby="bkTitle"><div class="dir-modal-box"><h3 id="bkTitle">Restore a backup</h3><p class="hint">Earlier versions of this project, kept in this browser. The version you have now is kept too, so you can come back to it. Use Export project for a copy outside the browser.</p><div id="bkRows" class="bk-rows"></div><div class="dir-modal-acts"><button type="button" class="btn" id="bkClose">Close</button></div></div></dialog>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>

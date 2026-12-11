@@ -1,0 +1,449 @@
+/* ---------- figure: shared bits ---------- */
+function decimate(xs, ys, lo, hi, nb){
+  let i0 = Math.max(0, lowerBound(xs, lo) - 1), i1 = Math.min(xs.length, lowerBound(xs, hi) + 1);
+  const n = i1 - i0, out = [];
+  if (n <= nb*2) { for (let i=i0;i<i1;i++) out.push(xs[i], ys[i]); return out; }
+  const bs = n/nb;
+  for (let b=0;b<nb;b++){
+    const a = i0 + Math.floor(b*bs), e = Math.min(i1, i0 + Math.floor((b+1)*bs)); if (e <= a) continue;
+    let mi = a, ma = a; for (let i=a;i<e;i++){ if (ys[i] < ys[mi]) mi = i; if (ys[i] > ys[ma]) ma = i; }
+    const [p, q] = mi < ma ? [mi, ma] : [ma, mi]; out.push(xs[p], ys[p]); if (q !== p) out.push(xs[q], ys[q]);
+  }
+  return out;
+}
+function pathD(xs, ys, lo, hi, nb, px, py){
+  const a = decimate(xs, ys, lo, hi, nb); let d = '';
+  for (let i=0;i<a.length;i+=2) d += (i ? 'L' : 'M') + r2(px(a[i])) + ' ' + r2(py(a[i+1]));
+  return d;
+}
+function peakApex(xs, ys, x){
+  let i = nearestIdx(xs, x); const w = Math.max(2, Math.round(xs.length*0.002));
+  let best = i; for (let k=Math.max(0,i-w); k<=Math.min(xs.length-1,i+w); k++) if (ys[k] > ys[best]) best = k;
+  return best;
+}
+/* a label box steps up past the boxes already placed until it is clear. The steps are bounded, and with no clear spot at or below `top` it gets null and is not placed */
+function placeLabel(boxes, x1, x2, bot, h, top){
+  const hits = b => x1 < b.x2 && x2 > b.x1 && bot - h < b.y2 && bot > b.y1;
+  let hb, guard = 0; while ((hb = boxes.find(hits)) && guard++ < 40) bot = hb.y1 - 1;
+  if (bot - h < top || boxes.some(hits)) return null;
+  boxes.push({x1, x2, y1: bot - h, y2: bot}); return bot;
+}
+function yLabelText(){
+  if (opt.normalize && opt.ylabel === DEF.ylabel) return 'Normalized absorbance';
+  if (opt.ylabel === DEF.ylabel) {
+    const visList = traces.filter(t => t.visible);
+    const wls = new Set(visList.map(t => (t.cols && uvWavelengthOf(t.cols[t.yc])) || (t.uvWl ? +t.uvWl : 0)).filter(Boolean));
+    if (wls.size > 1) {
+      const yus = new Set(visList.map(t => t.yu || '').filter(Boolean));
+      return yus.size === 1 ? `Absorbance (${[...yus][0]})` : opt.ylabel;
+    }
+    const vis = visList[0];
+    if (vis && vis.cols && vis.cols[vis.yc]) return vis.cols[vis.yc];
+  }
+  return opt.ylabel;
+}
+function textW(str, fs){
+  const s = String(str == null ? '' : str); if (!s) return 0;
+  const f = fs || fontSize(), fam = opt.font === 'Times' ? 0.88 : opt.font === 'Calibri' ? 0.94 : 1;
+  let u = 0;
+  for (let i = 0; i < s.length; i++) {
+    const c = s[i];
+    if (c === 'W') u += 0.95;
+    else if (c === 'M' || c === '%' || c === '@') u += 0.88;
+    else if (c === 'm' || c === 'w' || c === '—' || c === '≈' || c === '±') u += 0.80;
+    else if (c >= 'A' && c <= 'Z' && c !== 'I' && c !== 'J') u += 0.68;
+    else if ('il1.,:;|!\'` '.includes(c) || c === '\u00a0') u += 0.30;
+    else if ('ftjIJ()[]/-–'.includes(c)) u += 0.36;
+    else u += 0.56;
+  }
+  return u * f * fam;
+}
+function fitPanelTitle(nm, maxW, fs, maxLines, bold){
+  const raw = String(nm == null ? '' : nm).trim(); if (!raw) return {lines: [''], tfs: fs, truncated: false};
+  const kW = bold ? 1.1 : 1.04, tw = (s, f) => textW(s, f)*kW, capL = maxLines || 3, minF = Math.max(6, Math.min(fs, r2(fs*0.88)));
+  const pack = (f, lim) => {
+    if (tw(raw, f) <= maxW) return {lines: [raw], ok: true};
+    const pcs = [], pushSeg = (s, sp0) => {
+      if (tw(s, f) <= maxW) { pcs.push({s, sp: sp0}); return; }
+      const cam = s.split(/(?<=[a-z])(?=[A-Z])|(?<=[A-Z])(?=[A-Z][a-z])|(?<=[A-Za-z])(?=\d)|(?<=\d)(?=[A-Za-z])/).filter(Boolean);
+      const sub = cam.length > 1 ? cam : [s];
+      sub.forEach((u, ui) => {
+        const sp1 = ui === 0 ? sp0 : '';
+        if (tw(u, f) <= maxW) { pcs.push({s: u, sp: sp1}); return; }
+        let rest = u, first = true;
+        while (rest) {
+          if (tw(rest, f) <= maxW) { pcs.push({s: rest, sp: first ? sp1 : ''}); break; }
+          let k = 1; while (k < rest.length && tw(rest.slice(0, k + 1), f) <= maxW) k++;
+          pcs.push({s: rest.slice(0, k), sp: first ? sp1 : ''}); rest = rest.slice(k); first = false;
+        }
+      });
+    };
+    raw.split(/\s+/).filter(Boolean).forEach((w, wi) => {
+      if (tw(w, f) <= maxW) pcs.push({s: w, sp: wi ? ' ' : ''});
+      else (w.match(/[^_\-/]+[_\-/]*/g) || [w]).forEach((p, pi) => pushSeg(p, wi && !pi ? ' ' : ''));
+    });
+    const out = []; let cur = '';
+    pcs.forEach(p => {
+      const cand = cur ? cur + p.sp + p.s : p.s;
+      if (cur && tw(cand, f) > maxW && out.length < lim - 1) { out.push(cur); cur = p.s; }
+      else cur = cand;
+    });
+    if (cur) out.push(cur);
+    return {lines: out, ok: out.every(l => tw(l, f) <= maxW)};
+  };
+  let r = pack(fs, Math.min(2, capL)); if (r.ok) return {lines: r.lines, tfs: fs, truncated: false};
+  if (minF < fs) { r = pack(minF, Math.min(2, capL)); if (r.ok) return {lines: r.lines, tfs: minF, truncated: false}; }
+  r = pack(minF, capL); if (r.ok) return {lines: r.lines, tfs: minF, truncated: false};
+  const clip = s => { if (tw(s, minF) <= maxW) return s; let q = s; while (q.length > 2 && tw(q + '…', minF) > maxW) q = q.slice(0, -1).trim(); return q + '…'; };
+  return {lines: r.lines.map(clip), tfs: minF, truncated: true};
+}
+const DASH_PATS = [null, [4.5, 2.2], [1.4, 2.0], [5.2, 2.0, 1.3, 2.0], [2.6, 1.8]];
+function traceDashAttr(idx, lw){
+  const pat = opt.dashTraces ? DASH_PATS[idx % DASH_PATS.length] : idx >= 8 ? DASH_PATS[1 + ((idx - 8) % (DASH_PATS.length - 1))] : null;
+  if (!pat) return '';
+  const k = Math.max(0.75, lw || 0.75);
+  return ` stroke-dasharray="${pat.map(v => r2(v * k)).join(' ')}"`;
+}
+function style(ov){
+  ov = ov || {};
+  const o = opt, W = ov.wPt || numOr(o.w,3.5)*72, H = ov.hPt || numOr(o.h,2.6)*72, fs = fontSize(), lw = Math.max(0.1, numOr(o.lw,0.75));
+  const head = ov.nest ? `<svg x="0" y="0" width="${r2(W)}" height="${r2(H)}" viewBox="0 0 ${r2(W)} ${r2(H)}" font-size="${r2(fs)}" overflow="visible">` : svgHead(W, H);
+  return {W, H, fs, lw, aw: Math.max(0.5, Math.min(lw, 1.5*fs/8)), cw: fs*0.56, tl: fs*0.45, tOut: o.ticksOut ? fs*0.45 : 0, head};
+}
+const ASSAY_PAL = ['#D55E00', '#009E73', '#CC79A7', '#56B4E9', '#E69F00'];
+function safeAssayColor(col, idx){
+  const c = String(col || '').trim();
+  return /^#[0-9a-f]{6}$/i.test(c) && c.toUpperCase() !== '#F0E442' ? c : ASSAY_PAL[(idx || 0) % ASSAY_PAL.length];
+}
+function assayAxisLabel(yUnit){
+  return yUnit === 'U/mg' ? 'Specific activity (U/mg)' : yUnit === 'nkat/mL' ? 'Activity (nkat/mL)' : yUnit === 'rel%' ? 'Relative activity (%)' : 'Activity (U/mL)';
+}
+function runHasSecAxis(run){
+  if (!run || run.prep) return false;
+  const secC = opt.sec === 'grad' ? run.grad : opt.sec === 'cond' ? run.cond : null;
+  if (!secC || !secC.xs || secC.xs.length < 2) return false;
+  const ys = secC.ys.slice().sort((p, q) => p - q), lo = ys[Math.floor(ys.length*0.02)], hi = ys[Math.floor(ys.length*0.98)];
+  return !(opt.sec === 'grad' ? hi - lo < 0.5 : hi - lo < 0.03*Math.max(1e-9, Math.abs(ys[ys.length >> 1])));
+}
+function assayEntryMgMl(e, a, run, x){
+  const pm = assayNum(e && e.protMgMl) ?? assayNum(a && a.proteinOverride);
+  if (pm != null && pm > 0) return pm;
+  if (e && e.stepRef) { const sp = assayStepProt(e.stepRef); if (sp && sp.mgMl > 0) return sp.mgMl; }
+  if (run && !run.prep) {
+    if (x != null) {
+      const uv = uvOf(run);
+      if (uv && uv.xs.length) {
+        const k = nearestIdx(uv.xs, x), mAU = uv.ys[k];
+        if (mAU > 0.5) { const pathCm = effPathMm(run)/10, e1 = (ndEpsFor(run.id) || {}).e || 1; return (mAU/1000)/(pathCm*e1); }
+      }
+    }
+    const nd = ndForRun(run); if (nd && nd.mgml > 0) return nd.mgml;
+    const pr = poolRows(run); if (pr && pr.conc > 0) return pr.conc;
+  }
+  if (a && a.mode === 'kinetics' && assayNum(a.fit && a.fit.enzConc_uM) > 0) {
+    const mw = assayStepMwKda(a.stepId || a.runId || 'final') || 50, pr = a.protocol || {}, rv = assayNum(pr.rxnVolMl), ev = assayNum(pr.enzVolMl);
+    /* [E] is in the assay; rates converted by Beer-Lambert are per mL of the enzyme added, so the mg/mL they are divided by is the enzyme added's (#2044) */
+    const toStock = rv > 0 && ev > 0 && assayNum(pr.eps_mM) > 0 ? rv/ev : 1;
+    return (+a.fit.enzConc_uM)*mw/1000*toStock;
+  }
+  return 1;
+}
+function assaySeriesData(a, run){
+  if (!a || typeof a !== 'object') return null;
+  const disp = Object.assign({}, ASSAY_DISPLAY_DEF, a.display || {});
+  const yUnit = ['U/mL', 'U/mg', 'nkat/mL', 'rel%'].includes(disp.yUnit) ? disp.yUnit : 'U/mL';
+  const showErr = ['sd', 'sem', 'points'].includes(disp.showErr) ? disp.showErr : 'sd';
+  const placement = ['track', 'overlay', 'panel'].includes(disp.placement) ? disp.placement : (a.mode === 'fractions' ? 'track' : 'panel');
+  const color = safeAssayColor(disp.color, Math.max(0, assays.indexOf(a)));
+  const yLabel = assayAxisLabel(yUnit);
+  const mode = a.mode || 'steps';
+  const rawEntries = Array.isArray(a.entries) && a.entries.length ? a.entries
+    : (Array.isArray(a.replicates) && a.replicates.length ? [{fracLabel: '', stepRef: a.stepId || a.runId || '', rawVals: a.replicates, dil: Array.isArray(a.dilutions) && a.dilutions[0] ? a.dilutions[0] : 1}] : []);
+  const items = [];
+  rawEntries.forEach((e, i) => {
+    if (!e || e.excluded) return;
+    const rc = assayRate(e, a); if (!rc) return;
+    let x = null, xLabel = '', matched = true, fracIdxVal = -1;
+    if (mode === 'fractions') {
+      const fm = assayFracMatch(run, e);
+      matched = fm.matched; fracIdxVal = fm.idx;
+      x = fm.x != null ? fm.x : (run ? null : i + 1);
+      xLabel = String(e.fracLabel || (i + 1));
+    } else if (mode === 'kinetics') {
+      x = assayNum(e.conc ?? e.x); xLabel = x != null ? String(x) : '';
+    } else if (mode === 'profile') {
+      x = assayNum(e.xNum); xLabel = String(e.xLabel || (x != null ? x : i + 1));
+    } else {
+      x = i; xLabel = String(e.name || e.stepRef || `Step ${i + 1}`);
+    }
+    const mgMl = assayEntryMgMl(e, a, run, x);
+    const ptsU = rc.vals.map(v => (v - rc.blankMean)*rc.fRate);
+    const baseU = rc.uPerMl != null ? rc.uPerMl : rc.rate;
+    const sdU = rc.uPerMl != null ? rc.sdUPerMl : rc.sdRate;
+    const semU = rc.uPerMl != null ? rc.semUPerMl : rc.semRate;
+    let mul = 1;
+    if (yUnit === 'nkat/mL') mul = rc.rawUnit === 'U/mg' ? mgMl*KAT_PER_U : KAT_PER_U;
+    else if (yUnit === 'U/mg') mul = rc.sa != null && rc.rawUnit === 'U/mg' ? 1 : 1/mgMl;
+    else if (yUnit === 'U/mL' && rc.rawUnit === 'U/mg') mul = mgMl;
+    const y = baseU*mul, sd = sdU != null ? sdU*mul : null, sem = semU != null ? semU*mul : null, pts = ptsU.map(v => v*mul);
+    items.push({x, xLabel, y, sd, sem, pts, idx: i, fracIdx: fracIdxVal, matched, mul, series: String(e.series || '')});
+  });
+  let fitScale = items.length ? items[0].mul : (yUnit === 'nkat/mL' ? KAT_PER_U : yUnit === 'U/mg' ? 1/assayEntryMgMl(null, a, run, null) : 1);
+  if (yUnit === 'rel%') {
+    const peak = Math.max(0, ...items.map(q => Math.abs(q.y)));
+    const k = peak > 0 ? 100/peak : 1;
+    fitScale = k;
+    items.forEach(q => { q.y *= k; if (q.sd != null) q.sd *= k; if (q.sem != null) q.sem *= k; q.pts = q.pts.map(v => v*k); });
+  }
+  items.forEach(q => { q.err = showErr === 'sem' ? q.sem : showErr === 'sd' ? q.sd : null; });
+  return {disp, mode, color, yUnit, yLabel, showErr, placement, items, fitScale};
+}
+function assayErrNote(pts, showErr){
+  if (showErr !== 'sd' && showErr !== 'sem') return '';
+  const ep = (pts || []).filter(q => q && q.err != null && q.err > 0);
+  if (!ep.length) return '';
+  const ns = [...new Set(ep.map(q => Array.isArray(q.pts) ? q.pts.length : 0).filter(n => n > 1))].sort((a, b) => a - b);
+  const nPart = ns.length === 1 ? ` (n = ${ns[0]})` : ns.length > 1 ? ` (n = ${ns[0]}–${ns[ns.length - 1]})` : '';
+  return `Mean ± ${showErr.toUpperCase()}${nPart}`;
+}
+function drawAssayGlyph(s, X, Y, r, shape, fill, stroke, sw, cls){
+  const cAttr = cls ? ` class="${cls}"` : '';
+  if (shape === 'rect') {
+    const d = r*0.88;
+    s.push(`<rect${cAttr} x="${r2(X - d)}" y="${r2(Y - d)}" width="${r2(d*2)}" height="${r2(d*2)}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`);
+  } else if (shape === 'tri') {
+    s.push(`<polygon${cAttr} points="${r2(X)},${r2(Y - r*1.12)} ${r2(X + r*1.02)},${r2(Y + r*0.78)} ${r2(X - r*1.02)},${r2(Y + r*0.78)}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`);
+  } else {
+    s.push(`<circle${cAttr} cx="${r2(X)}" cy="${r2(Y)}" r="${r2(r)}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`);
+  }
+}
+function drawAssayPointErr(s, X, Y, q, py, showErr, color, lw, fs, shape){
+  if (showErr === 'points') {
+    if (q.pts.length) {
+      s.push(`<g class="assay-reps">`);
+      q.pts.forEach(v => s.push(`<circle class="assay-rep" cx="${r2(X)}" cy="${r2(py(v))}" r="${r2(Math.max(1.4, fs*0.22))}" fill="${color}" fill-opacity="0.48" stroke="none"/>`));
+      s.push(`</g>`);
+    }
+    drawAssayGlyph(s, X, Y, Math.max(1.8, fs*0.28), shape, '#ffffff', color, r2(lw), 'assay-pt');
+    return;
+  }
+  if (q.err != null && q.err > 0) {
+    const yHi = py(q.y + q.err), yLo = py(q.y - q.err), cap = Math.max(1.8, fs*0.28);
+    s.push(`<g class="assay-err" data-err="${esc(showErr)}" stroke="${color}" stroke-width="${r2(Math.max(0.5, lw*0.85))}"><line x1="${r2(X)}" y1="${r2(yHi)}" x2="${r2(X)}" y2="${r2(yLo)}"/><line x1="${r2(X - cap)}" y1="${r2(yHi)}" x2="${r2(X + cap)}" y2="${r2(yHi)}"/><line x1="${r2(X - cap)}" y1="${r2(yLo)}" x2="${r2(X + cap)}" y2="${r2(yLo)}"/></g>`);
+  }
+  drawAssayGlyph(s, X, Y, Math.max(1.8, fs*0.3), shape, color, '#ffffff', '0.4', 'assay-pt');
+}
+function buildAssaySVG(assay, ov){
+  ov = ov || {};
+  const linkedRun = assay && assay.runId ? runs.find(r => r.id === assay.runId) : null;
+  const ser = assaySeriesData(assay, linkedRun);
+  if (!ser) return {svg: null, geo: null};
+  const S = style(ov), {W, H, fs, lw, aw, cw, tl, tOut} = S, o = opt;
+  const mode = ser.mode, pts = ser.items.filter(q => mode === 'kinetics' ? q.x != null && isFinite(q.x) : (mode === 'fractions' && linkedRun ? q.x != null : true));
+  const titleH = !ov.nest && o.runTitle && assay.name ? fs*1.45 : 0;
+  const numX = mode === 'kinetics' || (mode === 'fractions' && linkedRun && pts.some(q => q.x != null)) || (mode === 'profile' && pts.length > 1 && pts.every(q => q.x != null && isFinite(q.x)));
+  const prot = assay.protocol || {};
+  const cUnit = concUnitTxt(assayConcUnit(assay)), vUnitTxt = ser.yUnit === 'rel%' ? '%' : ser.yUnit;
+  const xlab = mode === 'kinetics' ? (prot.substrate && String(prot.substrate).length <= 18 ? `${prot.substrate} (${cUnit})` : `[S] (${cUnit})`)
+    : mode === 'fractions' ? (linkedRun ? runXLabel(linkedRun) : 'Fraction')
+    : mode === 'profile' ? ((assay.entries && assay.entries[0] && ({pH: 'pH', temp: 'Temperature (°C)', substrate: 'Substrate', additive: 'Condition'})[assay.entries[0].group]) || 'Condition')
+    : 'Purification step';
+  const seriesNames = [];
+  pts.forEach(q => { const sn = String(q.series || '').trim(); if (sn && !seriesNames.includes(sn)) seriesNames.push(sn); });
+  const isMulti = seriesNames.length >= 2, shapes = ['circle', 'rect', 'tri'];
+  const groups = isMulti ? seriesNames.map((sName, si) => {
+    const gPts = pts.filter(q => String(q.series || '').trim() === sName);
+    const gScale = ser.yUnit === 'rel%' ? ser.fitScale : (gPts[0] ? gPts[0].mul : ser.fitScale);
+    const gFit = mode === 'kinetics' ? fitAssayKinetics(assay, {series: sName}) : null;
+    return {name: sName, color: PAL.okabe[si % PAL.okabe.length], shape: shapes[si % shapes.length], pts: gPts, scale: gScale, fit: gFit};
+  }) : null;
+  const errNote = assayErrNote(pts, ser.showErr);
+  const allLow = pts.length ? pts.flatMap(q => ser.showErr === 'points' && q.pts.length ? q.pts : [q.y - (q.err || 0)]) : [0];
+  const allHigh = pts.length ? pts.flatMap(q => ser.showErr === 'points' && q.pts.length ? q.pts : [q.y + (q.err || 0)]) : [1];
+  const fit = !isMulti && mode === 'kinetics' ? fitAssayKinetics(assay) : null;
+  if (isMulti && pts.length) {
+    const xm = Math.max(...pts.map(q => q.x));
+    groups.forEach(g => { if (g.fit) allHigh.push(g.fit.predict(xm)*g.scale); });
+  } else if (fit && pts.length) {
+    const xm = Math.max(...pts.map(q => q.x));
+    allHigh.push(fit.predict(xm)*ser.fitScale);
+  }
+  const maxCatLen = !numX && pts.length ? Math.max(...pts.map(q => q.xLabel.length)) : 0;
+  const rotCat = !numX && pts.length > 3 && maxCatLen > 5;
+  /* a rotated label hangs (width + descent)·sin 45° below the axis; the title sits fs·1.18 + 4 lower than an unrotated label, so the
+     old guess (capped at 3.2·fs) is kept and only raised when a long, wide label needs more (#2244) */
+  const rotNeed = rotCat ? Math.max(...pts.map(q => { const l = q.xLabel.length > 12 ? q.xLabel.slice(0, 11) + '…' : q.xLabel; return (textW(l, fs*0.78) + fs*0.2)*Math.SQRT1_2; })) - fs*1.18 + 2 : 0;
+  const catExtra = rotCat ? Math.max(Math.min(fs*3.2, maxCatLen*fs*0.42), rotNeed) : 0;
+  const mT = Math.max(fs*0.75, 5) + titleH, mB = tOut + 3 + fs + catExtra + 4 + fs*1.25;
+  const T = mT, B = Math.max(T + 24, H - mB), plotH = Math.max(12, B - T);
+  const legF = fs*0.72, errF = Math.max(5.2, fs*0.7);
+  const topOverlayPts = (isMulti ? groups.length*legF*1.28 + 2 : 0) + (errNote ? errF*1.28 + 2 : 0);
+  const yMin0 = Math.min(0, ...allLow), yMax0 = Math.max(0, ...allHigh), ySpan = (yMax0 - yMin0) || 1;
+  const y0 = yMin0 < 0 ? yMin0 - ySpan*0.06 : 0;
+  const headFrac = topOverlayPts > 0 ? Math.min(0.42, (topOverlayPts + 4)/Math.max(24, plotH)) : 0;
+  const y1 = yMax0 + ySpan*Math.max(0.14, headFrac/(1 - headFrac));
+  let yt = ticks(y0, y1, Math.max(3, Math.round(plotH/72*2)));
+  yt = fitTicks(yt, y0, y1, 4, plotH, 0, fs*1.25);
+  const ytl = yt.v.map(v => tkf(v, yt.dec));
+  const ytf = Math.min(fs, Math.max(5.5, (plotH - 4)/Math.max(1, ser.yLabel.length*0.6)));
+  const mL = tOut + 3 + Math.max(2, ...ytl.map(s => s.length))*cw + 5 + fs*1.25, mR = Math.max(fs*1.0, 8);
+  const L = mL, R = Math.max(L + 24, W - mR);
+  const py = y => B - (y - y0)/(y1 - y0)*(B - T);
+  const s = [S.head];
+  if (o.bg && !ov.nest) s.push(`<rect width="${r2(W)}" height="${r2(H)}" fill="#ffffff"/>`);
+  if (!pts.length) {
+    s.push(`<text x="${r2((L + R)/2)}" y="${r2((T + B)/2)}" text-anchor="middle" font-size="${r2(fs*0.85)}" fill="#777777">No activity data points</text></svg>`);
+    return {svg: s.join(''), geo: {L, R, T, B, W, H, prep: ov.nest ? 'assay' : undefined, assay: true, used: H, fracC: [], nFr: 0}};
+  }
+  let xlo = 0, xhi = 1, lLo = 0, lHi = 1, xt = null, logTicks = null, px = x => L + (x - xlo)/(xhi - xlo)*(R - L), catLabels = null;
+  const posXs = mode === 'kinetics' ? pts.map(q => q.x).filter(x => x > 0) : [];
+  const useLogX = !!(numX && mode === 'kinetics' && ser.disp && ser.disp.logX && posXs.length >= 2);
+  if (useLogX) {
+    const rawLMin = Math.log10(Math.min(...posXs)), rawLMax = Math.log10(Math.max(...posXs));
+    const eMin = Math.floor(rawLMin + 1e-9), eMax = Math.ceil(rawLMax - 1e-9);
+    const pad = Math.max(0.08, (Math.max(eMax, rawLMax) - Math.min(eMin, rawLMin))*0.05);
+    lLo = Math.min(eMin, rawLMin) - pad; lHi = Math.max(eMax, rawLMax) + pad;
+    if (!(lHi > lLo)) { lLo -= 0.5; lHi += 0.5; }
+    xlo = Math.pow(10, lLo); xhi = Math.pow(10, lHi);
+    px = x => L + (Math.log10(Math.max(xlo, x)) - lLo)/(lHi - lLo)*(R - L);
+    const exps = []; for (let e = Math.ceil(lLo - 1e-9); e <= Math.floor(lHi + 1e-9); e++) exps.push(e);
+    const stepE = Math.max(1, Math.ceil(exps.length / Math.max(2, Math.floor((R - L)/(cw*5 + fs)))));
+    logTicks = exps.filter((_, i) => i % stepE === 0).map(e => ({v: Math.pow(10, e), lbl: e >= -4 && e <= 4 ? String(+Math.pow(10, e).toPrecision(1)) : `10^${e}`}));
+  } else if (numX) {
+    const xs = pts.map(q => q.x);
+    xlo = mode === 'kinetics' ? 0 : Math.min(...xs);
+    xhi = Math.max(...xs);
+    const pad = (xhi - xlo)*0.06 || 1;
+    if (mode !== 'kinetics') xlo -= pad;
+    xhi += pad;
+    xt = fitTicks(ticks(xlo, xhi, Math.max(3, Math.round((R - L)/72*2))), xlo, xhi, Math.max(3, Math.round((R - L)/72*2)), R - L, cw, fs);
+    px = x => L + (x - xlo)/(xhi - xlo)*(R - L);
+  } else if (isMulti) {
+    catLabels = [];
+    pts.forEach(q => { if (!catLabels.includes(q.xLabel)) catLabels.push(q.xLabel); });
+    xlo = -0.5; xhi = catLabels.length - 0.5;
+    px = idx => L + (idx + 0.5)/catLabels.length*(R - L);
+  } else {
+    xlo = -0.5; xhi = pts.length - 0.5;
+    px = idx => L + (idx + 0.5)/pts.length*(R - L);
+  }
+  s.push(`<g class="assay-panel-plot" data-assay-id="${esc(assay.id)}">`);
+  if (isMulti) {
+    groups.forEach((g, gi) => {
+      if (numX && mode === 'kinetics' && g.fit) {
+        let d = '';
+        for (let j = 0; j <= 120; j++) { const xx = useLogX ? Math.pow(10, lLo + (lHi - lLo)*j/120) : xlo + (xhi - xlo)*j/120, yy = g.fit.predict(xx)*g.scale; d += (j ? 'L' : 'M') + r2(px(xx)) + ' ' + r2(py(yy)); }
+        s.push(`<path class="assay-fit-curve" data-series="${esc(g.name)}" d="${d}" fill="none" stroke="${g.color}" stroke-width="${r2(lw*1.15)}" stroke-linejoin="round"/>`);
+      } else if (numX) {
+        const sorted = (useLogX ? g.pts.filter(q => q.x > 0) : g.pts).slice().sort((a, b) => a.x - b.x);
+        if (sorted.length > 1) {
+          let d = '';
+          sorted.forEach((q, j) => { d += (j ? 'L' : 'M') + r2(px(q.x)) + ' ' + r2(py(q.y)); });
+          s.push(`<path class="assay-curve" data-series="${esc(g.name)}" d="${d}" fill="none" stroke="${g.color}" stroke-width="${r2(lw)}" stroke-linejoin="round"/>`);
+        }
+      } else if (catLabels) {
+        const slotW = (R - L)/catLabels.length*0.66, bw = Math.min(fs*1.8, slotW/groups.length);
+        g.pts.forEach(q => {
+          const ci = catLabels.indexOf(q.xLabel); if (ci < 0) return;
+          const X = px(ci) + (gi - (groups.length - 1)/2)*bw, yTop = py(Math.max(0, q.y)), yBot = py(Math.min(0, q.y));
+          s.push(`<rect class="assay-bar" x="${r2(X - bw*0.45)}" y="${r2(yTop)}" width="${r2(bw*0.9)}" height="${r2(Math.max(0.5, yBot - yTop))}" fill="${g.color}" fill-opacity="0.28" stroke="${g.color}" stroke-width="${r2(lw*0.8)}"/>`);
+        });
+      }
+      g.pts.forEach(q => {
+        if (useLogX && !(q.x > 0)) return;
+        const X = numX ? px(q.x) : (catLabels ? px(catLabels.indexOf(q.xLabel)) + (gi - (groups.length - 1)/2)*Math.min(fs*1.8, (R - L)/catLabels.length*0.66/groups.length) : L);
+        drawAssayPointErr(s, X, py(q.y), q, py, ser.showErr, g.color, lw, fs, g.shape);
+      });
+    });
+    const maxLegChars = Math.max(16, Math.floor((R - L - fs*2.3)/(legF*0.58)));
+    s.push(`<g class="assay-series-legend">`);
+    let curLy = T + legF*0.95;
+    groups.forEach(g => {
+      let txt = g.name;
+      if (g.fit) {
+        const kLbl = g.fit.model === 'hill' ? 'K₀.₅' : 'Km';
+        const vPart = g.fit.kcat != null ? `kcat ${sig2(g.fit.kcat)} s⁻¹` : `Vmax ${sig2(g.fit.Vmax*g.scale)} ${vUnitTxt}`;
+        const full = `${g.name}: ${kLbl} ${sig2(g.fit.Km)} ${cUnit}, ${vPart}`;
+        txt = full.length <= maxLegChars ? full : `${g.name} (${kLbl} ${sig2(g.fit.Km)} ${cUnit})`.slice(0, maxLegChars);
+      } else if (txt.length > maxLegChars) txt = txt.slice(0, maxLegChars - 1) + '…';
+      const gx0 = L + fs*0.35, gx1 = L + fs*1.45, gy = curLy - legF*0.32;
+      s.push(`<line x1="${r2(gx0)}" y1="${r2(gy)}" x2="${r2(gx1)}" y2="${r2(gy)}" stroke="${g.color}" stroke-width="${r2(lw)}"/>`);
+      drawAssayGlyph(s, (gx0 + gx1)/2, gy, Math.max(1.6, legF*0.34), g.shape, g.color, '#ffffff', '0.35', 'assay-leg-pt');
+      s.push(`<text class="assay-legend-item" x="${r2(gx1 + fs*0.35)}" y="${r2(curLy)}" font-size="${r2(legF)}" fill="#222222">${esc(txt)}</text>`);
+      curLy += legF*1.28;
+    });
+    if (errNote) s.push(`<text class="assay-err-def" x="${r2(L + fs*0.35)}" y="${r2(curLy)}" font-size="${r2(errF)}" fill="#555555">${esc(errNote)}</text>`);
+    s.push(`</g>`);
+  } else {
+    if (numX && mode === 'kinetics' && fit) {
+      let d = '';
+      for (let j = 0; j <= 120; j++) { const xx = useLogX ? Math.pow(10, lLo + (lHi - lLo)*j/120) : xlo + (xhi - xlo)*j/120, yy = fit.predict(xx)*ser.fitScale; d += (j ? 'L' : 'M') + r2(px(xx)) + ' ' + r2(py(yy)); }
+      s.push(`<path class="assay-fit-curve" d="${d}" fill="none" stroke="${ser.color}" stroke-width="${r2(lw*1.15)}" stroke-linejoin="round"/>`);
+    } else if (numX) {
+      const sorted = (useLogX ? pts.filter(q => q.x > 0) : pts).slice().sort((a, b) => a.x - b.x);
+      if (sorted.length > 1) {
+        let d = '';
+        sorted.forEach((q, j) => { d += (j ? 'L' : 'M') + r2(px(q.x)) + ' ' + r2(py(q.y)); });
+        s.push(`<path class="assay-curve" d="${d}" fill="none" stroke="${ser.color}" stroke-width="${r2(lw)}" stroke-linejoin="round"/>`);
+      }
+    } else {
+      const bw = Math.min(fs*2.4, (R - L)/pts.length*0.56);
+      pts.forEach((q, j) => {
+        const X = px(j), yTop = py(Math.max(0, q.y)), yBot = py(Math.min(0, q.y));
+        s.push(`<rect class="assay-bar" x="${r2(X - bw/2)}" y="${r2(yTop)}" width="${r2(bw)}" height="${r2(Math.max(0.5, yBot - yTop))}" fill="${ser.color}" fill-opacity="0.28" stroke="${ser.color}" stroke-width="${r2(lw*0.8)}"/>`);
+      });
+    }
+    pts.forEach((q, j) => { if (useLogX && !(q.x > 0)) return; const X = numX ? px(q.x) : px(j), Y = py(q.y); drawAssayPointErr(s, X, Y, q, py, ser.showErr, ser.color, lw, fs); });
+    if (fit) {
+      const kLbl = fit.model === 'hill' ? 'K₀.₅' : 'Km';
+      const kf = fs*0.76, lines = [`${kLbl} = ${sig2(fit.Km)} ${cUnit}`, fit.kcat != null ? `kcat = ${sig2(fit.kcat)} s⁻¹` : `Vmax = ${sig2(fit.Vmax*ser.fitScale)} ${vUnitTxt}`, fit.kcatKm != null ? `kcat/Km = ${fmtKcatKm(fit.kcatKm)} M⁻¹ s⁻¹` : '', fit.r2 != null ? `R² = ${fmt(fit.r2, 3)}` : ''].filter(Boolean);
+      const topY = T + kf + (errNote ? errF*1.3 : 0), botY = Math.max(topY, B - fs*0.4 - (lines.length - 1)*kf*1.2);
+      /* the first corner clear of the data, bottom right first as before: a substrate-inhibition curve falls into the bottom right (#2244).
+         A point (with its error bar) costs far more than a stretch of the fitted curve. */
+      const bw = Math.max(...lines.map(ln => textW(ln, kf))), pad = Math.max(1.8, fs*0.3) + 1.5;
+      const obs = (useLogX ? pts.filter(q => q.x > 0) : pts).map(q => [px(q.x), py(q.y + (q.err || 0)), py(q.y - (q.err || 0))]), crv = [];
+      for (let j = 0; j <= 60; j++) { const xx = useLogX ? Math.pow(10, lLo + (lHi - lLo)*j/60) : xlo + (xhi - xlo)*j/60; crv.push([px(xx), py(fit.predict(xx)*ser.fitScale)]); }
+      const cands = [[R - fs*0.35, botY, 'end'], [R - fs*0.35, topY, 'end'], [L + fs*0.35, topY, 'start'], [L + fs*0.35, botY, 'start']];
+      const cost = ([x, y, a]) => { const x0 = (a === 'end' ? x - bw : x) - pad, x1 = (a === 'end' ? x : x + bw) + pad, y0 = y - kf*0.8 - pad, y1 = y + (lines.length - 1)*kf*1.2 + kf*0.25 + pad;
+        return obs.filter(([ox, oa, ob]) => ox >= x0 && ox <= x1 && Math.min(oa, ob) <= y1 && Math.max(oa, ob) >= y0).length*100 + crv.filter(([cx, cy]) => cx >= x0 && cx <= x1 && cy >= y0 && cy <= y1).length; };
+      let best = cands[0], bc = cost(best);
+      cands.slice(1).forEach(c => { const k = cost(c); if (k < bc) { best = c; bc = k; } });
+      lines.forEach((ln, li) => s.push(`<text x="${r2(best[0])}" y="${r2(best[1] + li*kf*1.2)}" text-anchor="${best[2]}" font-size="${r2(kf)}" fill="#333333">${esc(ln)}</text>`));
+    }
+    if (errNote) s.push(`<text class="assay-err-def" x="${r2(L + fs*0.35)}" y="${r2(T + errF*0.95)}" font-size="${r2(errF)}" fill="#555555">${esc(errNote)}</text>`);
+  }
+  s.push(`</g>`);
+  const dir = o.ticksOut ? 1 : -1;
+  s.push(`<g stroke="#000000" stroke-width="${r2(aw)}" fill="none" stroke-linecap="square">`);
+  if (o.frame) s.push(`<rect x="${r2(L)}" y="${r2(T)}" width="${r2(R - L)}" height="${r2(B - T)}"/>`);
+  else s.push(`<line x1="${r2(L)}" y1="${r2(B)}" x2="${r2(R)}" y2="${r2(B)}"/><line x1="${r2(L)}" y1="${r2(T)}" x2="${r2(L)}" y2="${r2(B)}"/>`);
+  if (numX && logTicks) logTicks.forEach(tk => s.push(`<line x1="${r2(px(tk.v))}" y1="${r2(B)}" x2="${r2(px(tk.v))}" y2="${r2(B + dir*tl)}"/>`));
+  else if (numX && xt) xt.v.forEach(v => s.push(`<line x1="${r2(px(v))}" y1="${r2(B)}" x2="${r2(px(v))}" y2="${r2(B + dir*tl)}"/>`));
+  else if (catLabels) catLabels.forEach((_, j) => s.push(`<line x1="${r2(px(j))}" y1="${r2(B)}" x2="${r2(px(j))}" y2="${r2(B + dir*tl)}"/>`));
+  else pts.forEach((_, j) => s.push(`<line x1="${r2(px(j))}" y1="${r2(B)}" x2="${r2(px(j))}" y2="${r2(B + dir*tl)}"/>`));
+  yt.v.forEach(v => s.push(`<line x1="${r2(L)}" y1="${r2(py(v))}" x2="${r2(L - dir*tl)}" y2="${r2(py(v))}"/>`));
+  s.push(`</g><g fill="#000000">`);
+  const xly = B + tOut + 3 + fs*0.78;
+  if (numX && logTicks) {
+    let xLast = -Infinity;
+    logTicks.forEach(tk => { const t = tk.lbl, hw = t.length*cw/2, x = Math.max(hw + 1, Math.min(W - hw - 1, px(tk.v))); if (x - hw < xLast + 2) return; xLast = x + hw; s.push(`<text x="${r2(x)}" y="${r2(xly)}" text-anchor="middle">${esc(t)}</text>`); });
+  } else if (numX && xt) {
+    let xLast = -Infinity;
+    xt.v.forEach(v => { const t = tkf(v, xt.dec), hw = t.length*cw/2, x = Math.max(hw + 1, Math.min(W - hw - 1, px(v))); if (x - hw < xLast + 2) return; xLast = x + hw; s.push(`<text x="${r2(x)}" y="${r2(xly)}" text-anchor="middle">${t}</text>`); });
+  } else {
+    const cf = fs*0.78, cats = catLabels || pts.map(q => q.xLabel);
+    let xLast = -Infinity;
+    cats.forEach((rawLbl, j) => {
+      const lbl = rawLbl.length > 12 ? rawLbl.slice(0, 11) + '…' : rawLbl, x = px(j);
+      if (rotCat) { if (x - cf*0.6 < xLast + 1) return; xLast = x + cf*0.6; s.push(`<text transform="translate(${r2(x + cf*0.3)} ${r2(B + tOut + 3)}) rotate(-45)" text-anchor="end" font-size="${r2(cf)}">${esc(lbl)}</text>`); }
+      else { const hw = lbl.length*cf*0.56/2, xc = Math.max(hw + 1, Math.min(W - hw - 1, x)); if (xc - hw < xLast + 2) return; xLast = xc + hw; s.push(`<text x="${r2(xc)}" y="${r2(xly)}" text-anchor="middle" font-size="${r2(cf)}">${esc(lbl)}</text>`); }
+    });
+  }
+  s.push(`<text x="${r2((L + R)/2)}" y="${r2(xly + catExtra + 4 + fs*1.15)}" text-anchor="middle">${esc(xlab)}</text>`);
+  yt.v.forEach((v, i) => s.push(`<text x="${r2(L - tOut - 3)}" y="${r2(py(v) + fs*0.35)}" text-anchor="end">${ytl[i]}</text>`));
+  s.push(`<text transform="translate(${r2(fs*0.88)} ${r2((T + B)/2)}) rotate(-90)" text-anchor="middle" font-size="${r2(ytf)}" fill="${isMulti ? '#000000' : ser.color}">${esc(ser.yLabel)}</text>`);
+  if (titleH) s.push(`<text x="${r2(L)}" y="${r2(fs*1.05)}" font-weight="bold">${esc(assay.name)}</text>`);
+  s.push(`</g></svg>`);
+  return {svg: s.join(''), geo: {L, R, T, B, W, H, prep: ov.nest ? 'assay' : undefined, assay: true, used: H, fracC: [], nFr: 0}};
+}
+
