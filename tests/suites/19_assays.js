@@ -1285,5 +1285,34 @@ async function txt(root, sel) {
     }
   });
 
+  // #2231: a dimer with two active sites has half the per-site turnover number.
+  await T.t('step-kcat-divides-by-active-sites-per-molecule', async () => {
+    const {p, close, errs} = await open(), h = H(p);
+    try {
+      p.setDefaultTimeout(12000);
+      await p.locator('#projFile').setInputFiles({
+        name: 'step_kcat_active_sites.json',
+        mimeType: 'application/json',
+        buffer: Buffer.from(JSON.stringify(baseProject([{
+          id: 'a_two_sites', name: 'Two-site enzyme', mode: 'steps',
+          fit: {activeSitesPerMol: 2},
+          entries: [{id: 'e1', name: 'Purified enzyme', stepRef: 'run:r1', mwKda: 60, rawVals: [4], rawUnit: 'U/mg'}]
+        }], {
+          prep: {on: true, name: 'Two-site enzyme'},
+          runs: [makeRun('r1', 'Polishing SEC', 'SEC', 12, 'F1-F3')]
+        })))
+      });
+      await h.wait(500);
+      await h.step('figure');
+
+      const methods = await h.methods();
+      // SA 4 U/mg × 60 kDa ÷ 60 s/min ÷ 2 sites = 2.00 s^-1.
+      T.check('step-kcat/two-active-sites-halves-turnover', /apparent kcat = 2\.00 s/.test(methods), methods);
+      T.check('step-kcat/no-page-errors', errs.length === 0, errs.join('; '));
+    } finally {
+      await close();
+    }
+  });
+
   T.done();
 })();
