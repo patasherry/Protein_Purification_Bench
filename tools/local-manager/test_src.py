@@ -57,7 +57,15 @@ def both(*fs):
 
 
 GELS, HOME, EXPORT = '/* ---------- gels ---------- */\n', '/* ---------- home ---------- */\n', '/* ---------- export ---------- */\n'
-G, H = 'src/0340_gels.js', 'src/0800_home.js'
+G, H = 'src/?_gels.js', 'src/?_home.js'  # set from the markers once the scratch repository is split (file numbers move as sections are added)
+
+
+def sec(name):
+    """The src/ file of a section in the scratch repository, found by the marker on its first line."""
+    for f in sorted((W / 'src').iterdir()):
+        if f.read_text(encoding='utf-8').split('\n', 1)[0] == f'/* ---------- {name} ---------- */':
+            return f'src/{f.name}'
+    raise SystemExit(f'setup failed: no src/ file for section {name}')
 
 # ---------- the scratch repository: main has the app and, after one commit, src/ ----------
 must('git', 'init', '-q', '--bare', '-b', 'main', str(O), c=T)
@@ -70,7 +78,9 @@ for f in (A, 'tools/build.js', '.gitattributes', 'tests/tools/codemap.js', 'docs
 must('git', 'add', '-A', c=W)
 must('git', 'commit', '-qm', 'no src yet', c=W)
 NOSRC = must('git', 'rev-parse', 'HEAD', c=W)
-check('setup: build.js splits the real app', build(W, '--split').returncode == 0 and (W / G).exists() and (W / H).exists())
+_split = build(W, '--split').returncode == 0
+G, H = sec('gels'), sec('home')
+check('setup: build.js splits the real app', _split and (W / G).exists() and (W / H).exists())
 must('git', 'add', '-A', c=W)
 must('git', 'commit', '-qm', 'src', c=W)
 must('git', 'remote', 'add', 'origin', str(O), c=W)
@@ -226,7 +236,7 @@ for i, (name, fn, base, want) in enumerate(GATE):
     check(f'gate: {name} is {"asked to build, once per commit" if want else "not asked"}', ok, asks)
 posted.clear()
 s = {}
-m.gh = gate_gh(199, ['src/0340_gels.js'], 'abc')  # no refs/pull/199/head on the remote: the fetch fails
+m.gh = gate_gh(199, [G], 'abc')  # no refs/pull/199/head on the remote: the fetch fails
 m.gate(s)
 m.gate(s)
 check('gate: a PR whose src/ cannot be read is neither commented on nor gated, and is logged once',
@@ -237,7 +247,7 @@ m.post = lambda *a, **k: None
 
 
 def new_section(w):
-    p = w / 'src' / '0500_ui.js'
+    p = w / sec('UI')
     L = p.read_text().split('\n')
     i = [j for j, l in enumerate(L) if l.startswith('function ')][30]
     L.insert(i, '/* ---------- UI: lists ---------- */')
@@ -246,7 +256,7 @@ def new_section(w):
 
 
 def across_edge(w):
-    a, b = w / 'src' / '0220_peak_integration.js', w / 'src' / '0240_size_exclusion_sec.js'
+    a, b = w / sec('peak integration'), w / sec('size exclusion (SEC)')
     t = a.read_text()
     a.write_text(t[:-1] + ' // end6\n')
     t = b.read_text().split('\n', 1)
@@ -376,7 +386,7 @@ check("the workflow's grep refuses src/workflows/x.js and accepts src/0340_gels.
 built_diff = d1  # an agent's built diff: the same edit in the HTML and in src/
 check('numeric_change: the same answer with and without src/ blocks',
       m.numeric_change(d5) == m.numeric_change(m.rv.drop_src(d5)) and m.numeric_change(d1) == m.numeric_change(m.rv.drop_src(d1)) and m.numeric_change(d5))
-check('reviewer diffs have no src/ blocks, and name them', 'diff --git a/src/' not in m.rv.code_only(built_diff) and 'src/0340_gels.js' in m.rv.code_only(built_diff)
+check('reviewer diffs have no src/ blocks, and name them', 'diff --git a/src/' not in m.rv.code_only(built_diff) and G in m.rv.code_only(built_diff)
       and 'diff --git a/' + A in m.rv.code_only(built_diff))
 mgr = (HERE / 'manager.py').read_text()
 check('lead_review drops src/ from the diff it sends', 'rv.drop_src(gh(' in mgr and ":(exclude)src" in mgr)
@@ -487,7 +497,8 @@ mc = T / 'm1'
 must('git', 'clone', '-q', str(O), str(mc), c=T)
 r = sh('bash', str(REAL / 'tools' / 'mirror.sh'), c=mc, env=os.environ)
 must('git', 'fetch', '-q', 'origin', c=T / 'pre')
-tip = must('git', 'show', 'origin/main:src/0900_export.js', c=T / 'pre')
+EXPORT_F = sec('export')
+tip = must('git', 'show', f'origin/main:{EXPORT_F}', c=T / 'pre')
 check('mirror.sh survives a rejected push and commits src/ after the HTML', r.returncode == 0 and '// mirror 1' in tip and 'main moved' in r.stdout, r.stdout + r.stderr)
 hook.unlink()
 
@@ -517,7 +528,7 @@ def broken_codemap(up):
 r, up = mirror_clone('m3', broken_codemap)
 cm_new = must('git', 'diff', '--name-only', 'HEAD', 'origin/main', c=up).split()
 check('mirror.sh does not commit the code map when the code map tool fails, and still commits src/',
-      r.returncode == 1 and 'docs/CODEMAP.md' not in cm_new and 'src/0900_export.js' in cm_new, (r.returncode, cm_new, r.stderr[-300:]))
+      r.returncode == 1 and 'docs/CODEMAP.md' not in cm_new and EXPORT_F in cm_new, (r.returncode, cm_new, r.stderr[-300:]))
 
 
 # a src/-only edit pushed to main (not built): never overwritten from the HTML, the run goes red, and the code map still follows

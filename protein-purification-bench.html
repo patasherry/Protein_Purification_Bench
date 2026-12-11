@@ -7164,6 +7164,7 @@ function exprQuant(){
   return out;
 }
 
+/* ---------- upstream steps: GenBank and the construct model ---------- */
 /* ---- GenBank: name, length, features with positions and qualifiers, and the sequence ---- */
 const CODON = 'FFLLSSSSYY**CC*WLLLLPPPPHHQQRRRRIIIMTTTTNNKKSSRRVVVVAAAADDEEGGGG', NT = {T: 0, C: 1, A: 2, G: 3, U: 0};
 const revComp = s => s.split('').reverse().map(c => ({A: 'T', T: 'A', G: 'C', C: 'G'})[c] || 'N').join('');
@@ -7346,6 +7347,7 @@ function constructModel(){
     res, ori: src === 'gb' ? cas.ori : [], mTag: seqMass(tx)/1000, mProt: sp.tag ? seqMass(sp.prot)/1000 : null, mFree: sp.tag ? seqMass(sp.tag)/1000 : null, match, pi: seqPI(sp.prot) /* model incorporates remnant */,
     parentConstructId: prep.parentConstructId || null, derivedConstructIds: Array.isArray(prep.derivedConstructIds) ? prep.derivedConstructIds.slice() : []};
 }
+/* ---------- upstream steps: figure text and step glyphs ---------- */
 /* rich text in figure lines: E. coli in italics, OD600 with a subscript, × g with an italic g */
 function richLine(t, fsz){ const d = r2(fsz*0.28), sz = r2(fsz*0.7);
   let s = esc(t).replace(/E\. coli/g, '<tspan font-style="italic">E. coli</tspan>').replace(/×[ \u00a0]?g\b/g, '×\u00a0<tspan font-style="italic">g</tspan>');
@@ -7514,6 +7516,7 @@ function stepGlyphSVG(kind, info){
   const nm = String(d.name || d.resin || '').trim(), pill = nm && nm !== 'Other step' ? sgClip(nm.split(',')[0], 13) : 'Step';
   return wrap(`<g><rect x="26" y="18" width="24" height="6" rx="2" fill="#E2E8F0" stroke="#1E293B" stroke-width="1.3"/><path d="M 28.5 24 L 28.5 74 L 35 87 C 36.5 89.5 39.5 89.5 41 87 L 47.5 74 L 47.5 24" fill="#F8FAFC" stroke="#1E293B" stroke-width="1.45" stroke-linejoin="round"/><path d="M 29.5 48 L 29.5 73.5 L 35.6 86 C 36.8 88 39.2 88 40.4 86 L 46.5 73.5 L 46.5 48 Z" fill="#56B4E9" fill-opacity="0.26"/><line x1="29.5" y1="48" x2="46.5" y2="48" stroke="#0072B2" stroke-width="0.9"/><text x="38" y="106" text-anchor="middle" font-size="8.4" fill="#475569">Input</text></g><g><line x1="56" y1="56" x2="122" y2="56" stroke="#475569" stroke-width="1.3" stroke-linecap="round"/><path d="M 118.2 52.8 L 122.6 56 L 118.2 59.2" fill="none" stroke="#475569" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"/><rect x="54" y="34" width="70" height="16" rx="8" fill="#0072B2" fill-opacity="0.10" stroke="#0072B2" stroke-width="0.95"/><text x="89" y="45" text-anchor="middle" font-size="8.2" font-weight="600" fill="#0072B2">${esc(pill)}</text></g><g><rect x="128" y="18" width="24" height="6" rx="2" fill="#E2E8F0" stroke="#1E293B" stroke-width="1.3"/><path d="M 130.5 24 L 130.5 74 L 137 87 C 138.5 89.5 141.5 89.5 143 87 L 149.5 74 L 149.5 24" fill="#F8FAFC" stroke="#1E293B" stroke-width="1.45" stroke-linejoin="round"/><path d="M 131.5 54 L 131.5 73.5 L 137.6 86 C 138.8 88 141.2 88 142.4 86 L 148.5 73.5 L 148.5 54 Z" fill="#56B4E9" fill-opacity="0.28"/><line x1="131.5" y1="54" x2="148.5" y2="54" stroke="#0072B2" stroke-width="0.95"/><text x="140" y="106" text-anchor="middle" font-size="8.4" fill="#475569">Output</text></g>`);
 }
+/* ---------- upstream steps: panels for Concentrated, growth curves and the construct schematic ---------- */
 /* the Concentrated panel: the NanoDrop numbers on top, the spectra of its readings below */
 let NC_ALIGN = null;
 function ncSVG(W, H, fs, aw, run){ const nf = fs*0.85, lh = nf*1.3, s = [], lines = ncLines(run), sp = ndFinalOf(run).filter(x => x.spec);
