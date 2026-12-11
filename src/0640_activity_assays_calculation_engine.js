@@ -1075,7 +1075,7 @@ function assayFracMatch(run, e){
   return {matched: true, x: sg ? (sg.a + sg.b)/2 : run.fracs[idx].x, idx};
 }
 function parseAssayCell(v, dc){
-  const s = clean(String(v ?? '')); if (!s || /^[<>]|^(?:ovrflw|overflow|masked|nan|nd|n\.d\.|---)$/i.test(s)) return null;
+  const s = clean(String(v ?? '')).replace(/\u2212/g, '-'); if (!s || /^[<>]|^(?:ovrflw|overflow|masked|nan|nd|n\.d\.|---)$/i.test(s)) return null;
   let norm = s;
   if (dc) norm = norm.replace(/^[-+]?\d+,\d+(?:[eE][-+]?\d+)?$/, m => m.replace(',', '.'));
   else if (/^[-+]?\d+,\d+$/.test(norm) && !/^[1-9]\d{0,2},\d{3}$/.test(norm)) norm = norm.replace(',', '.');
@@ -1083,12 +1083,12 @@ function parseAssayCell(v, dc){
   return measurementNumber(norm);
 }
 function parseRawValsInput(str){
-  return String(str ?? '').split(/[,;\t]+|\s{2,}/).map(t => clean(t)).filter(Boolean).map(t => {
+  return String(str ?? '').split(/[,;\s]+/).map(t => clean(t)).filter(Boolean).map(t => {
     const n = parseAssayCell(t, false);
     return n != null ? n : t;
   });
 }
-/* CSV/TSV/plate-reader assay import reusing splitFields, parseText() and measurementNumber(), preserving 0 and scrubbing OVRFLW/Masked/>3.5 */
+/* CSV/TSV/plate-reader assay import reusing splitFields and measurementNumber(), preserving 0 and scrubbing OVRFLW/Masked/>3.5 */
 function parseAssayText(text, modeHint){
   const raw = String(text ?? '').replace(/^\uFEFF/, '');
   let lines = raw.split(/\r\n|\n|\r/).map(l => l.trim()).filter(l => l && !l.startsWith('#') && !l.startsWith('//'));
@@ -1104,23 +1104,26 @@ function parseAssayText(text, modeHint){
     if (hf.every(c => !c || (/[A-Za-z]/.test(c) && parseAssayCell(c, dd === ';') == null)) && lines.slice(0, i).every(l => splitFields(l, dd).length < hf.length)) lines = lines.slice(i);
     break;
   }
-  const l0 = lines[0], d = delimOf(l0);
-  const dc = d === ';';
-  const rows = lines.map(l => splitFields(l, d).map(clean));
+  const l0 = lines[0], d = delimOf(l0), rows = lines.map(l => splitFields(l, d).map(clean));
+  const cells = rows.flat().map(c => c.replace(/\u2212/g, '-').replace(/\s/g, ''));
+  const hasDotNum = cells.some(x => /^[+-]?(?:\d*\.\d+(?:[eE][+-]?\d+)?|\d{1,3}(?:,\d{3})+\.\d+|\d{1,3}(?:,\d{3}){2,})$/.test(x));
+  const hasCommaNum = cells.some(x => { const m = x.match(/^[+-]?(\d+),(\d+)(?:[eE][+-]?\d+)?$/); return !!m && (m[2].length !== 3 || /^0+$/.test(m[1])); });
+  const dc = !hasDotNum && (d === ';' || hasCommaNum);
   const head = rows[0], hasHeader = head.some(h => /[A-Za-z]/.test(h) && parseAssayCell(h, dc) == null && !/^(?:ovrflw|overflow|masked)$/i.test(h));
   if (!hasHeader) {
-    const pt = parseText(raw);
-    if (pt && Array.isArray(pt.rows) && pt.rows.length) {
-      const m = modeHint || 'kinetics';
-      const entries = pt.rows.map((r, idx) => {
-        const vals = r.slice(1).map(v => v != null && isFinite(v) ? v : null).filter(v => v != null);
-        if (m === 'kinetics') return {conc: r[0], rawVals: vals, rawUnit: 'dA/min'};
-        if (m === 'fractions') return {fracLabel: String(r[0] ?? `F${idx + 1}`), rawVals: vals};
-        if (m === 'profile') return {group: 'pH', xLabel: String(r[0] ?? ''), xNum: r[0], rawVals: vals};
-        return {stepRef: '', name: `Step ${idx + 1}`, rawVals: vals.length ? vals : (r[0] != null ? [r[0]] : []), rawUnit: 'dA/min'};
-      });
-      return {mode: m, blanks: [], entries};
-    }
+    if (rows.length < 2) return {mode: modeHint || 'steps', blanks: [], entries: []};
+    const m = modeHint || 'kinetics', skipped = [];
+    const entries = rows.map((r, idx) => {
+      const vals = r.slice(1).map(c => parseAssayCell(c, dc)).filter(v => v != null);
+      r.slice(1).forEach(c => { const v = clean(String(c ?? '')); if (v && parseAssayCell(v, dc) == null) skipped.push(v); });
+      if (m === 'kinetics') { const conc = parseAssayCell(r[0], dc); return conc != null ? {conc, rawVals: vals, rawUnit: 'dA/min'} : null; }
+      if (m === 'fractions') return {fracLabel: String(r[0] ?? `F${idx + 1}`), rawVals: vals};
+      if (m === 'profile') return {group: 'pH', xLabel: String(r[0] ?? ''), xNum: parseAssayCell(r[0], dc), rawVals: vals};
+      const v0 = parseAssayCell(r[0], dc);
+      if (v0 == null && !vals.length) return null;
+      return {stepRef: '', name: `Step ${idx + 1}`, rawVals: vals.length ? vals : [v0], rawUnit: 'dA/min'};
+    }).filter(Boolean);
+    return {mode: m, blanks: [], entries, skipped};
   }
   const hn = head.map(h => h.toLowerCase().replace(/\s+/g, ' ')), dataRows = hasHeader ? rows.slice(1) : rows;
   const col = re => hn.findIndex(h => re.test(h));
