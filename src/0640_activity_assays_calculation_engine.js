@@ -1107,8 +1107,13 @@ function parseAssayText(text, modeHint){
   const l0 = lines[0], d = delimOf(l0);
   const dc = d === ';';
   const rows = lines.map(l => splitFields(l, d).map(clean));
-  const head = rows[0], hasHeader = head.some(h => /[A-Za-z]/.test(h) && parseAssayCell(h, dc) == null && !/^(?:ovrflw|overflow|masked)$/i.test(h));
-  if (!hasHeader) {
+  const head = rows[0], headHasText = head.some(h => /[A-Za-z]/.test(h) && parseAssayCell(h, dc) == null && !/^(?:ovrflw|overflow|masked)$/i.test(h));
+  /* row 0 is a header only when it has no numbers where row 1 has them, or when it matches a known header keyword (#2222) */
+  const headKeyRe = /^(?:step|sample|pool|stage|name|label|frac(?:tion)?|well|tube|pos(?:ition)?|conc(?:entration)?|substrate|\[\s*s\s*\]|series|state|condition|variant|mutant|enzyme|group|variable|factor|dil(?:ution)?|df|vol(?:ume)?|v_?ml|protein|prot(?:\s*conc)?|sd|std|stdev|se|sem|unit|raw\s*unit|rate\s*unit|rate(?:\s*\d+)?|rep(?:licate)?(?:\s*\d+)?|time|elapsed(?:\s*time)?)(?:\s*[\[(][^)\]]*[\])])?$/i;
+  const headHasKey = head.some(h => headKeyRe.test(h.trim()) || /\(\s*[pnuµμm]?M\s*\)\s*$/.test(h));
+  const noNumWhereR1 = rows.length >= 2 && rows[1].some(v => parseAssayCell(v, dc) != null) && !rows[1].some((v, c) => parseAssayCell(v, dc) != null && parseAssayCell(head[c], dc) != null);
+  const hasHeader = headHasText && (noNumWhereR1 || headHasKey);
+  if (!hasHeader && !rows.some(r => /[A-Za-z]/.test(r[0] || '') && parseAssayCell(r[0], dc) == null)) {
     const pt = parseText(raw);
     if (pt && Array.isArray(pt.rows) && pt.rows.length) {
       const m = modeHint || 'kinetics';
