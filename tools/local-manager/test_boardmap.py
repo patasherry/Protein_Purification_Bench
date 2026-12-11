@@ -21,6 +21,21 @@ check('every domain names some code', all(d['code'] for d in doms), [d['name'] f
 suites = {p.stem for p in (ROOT / 'tests' / 'suites').glob('*.js')}
 named = {t.strip() for d in doms for l in d['body'].splitlines() if l.strip('- ').lower().startswith('tests:') for t in l.split(':', 1)[1].split(',')}
 check('every suite the map names exists', named <= suites, sorted(named - suites))
+# Every app section belongs to a domain of the map, or the board never reads its code. Sections that had no domain on 2026-12-11 are
+# listed here, frozen: remove a name once the map's Code line names it, never add one. The four `upstream steps` sections split out
+# of one were left off the map (review of 2026-12-11).
+UNMAPPED_SECTIONS_OK = {'helpers', 'parsing: ÄKTA / UNICORN', 'runs: windows and fractions', 'figure: zoom inset',
+    'auto crop: find the stained lanes, their spacing, and the top and bottom of the bands',
+    'upstream steps: construct, expression and lysis, drawn before the first column', 'upstream steps: GenBank and the construct model',
+    'upstream steps: figure text and step glyphs', 'upstream steps: panels for Concentrated, growth curves and the construct schematic', 'figures',
+    'editing the workflow figure in place: click a panel for its title, arrow note, width and gel size', 'NanoDrop: file recognition, parsing, readings and figure',
+    'More options inside each section (open or closed remembered), and the settings search',
+    'quick fill: standard biochemistry procedures, one click per step; every field stays editable', 'example data'}
+import re as _re
+sections = [x.strip() for x in _re.findall(r'/\*\s*----------\s*(.*?)\s*----------\s*\*/', app)]
+on_map = {c for d in doms for c in d['code']}
+loose = [x for x in sections if x not in on_map and x not in UNMAPPED_SECTIONS_OK]
+check('every app section added since 2026-12-11 is named on a Code line of docs/BOARD_MAP.md', not loose, loose)
 check('no em dashes or semicolons in the map', '—' not in (ROOT / 'docs' / 'BOARD_MAP.md').read_text(encoding='utf-8') and ';' not in (ROOT / 'docs' / 'BOARD_MAP.md').read_text(encoding='utf-8'))
 
 seen = {}

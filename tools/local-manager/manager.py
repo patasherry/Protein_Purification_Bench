@@ -1293,9 +1293,55 @@ def hold(n, sha, what, st, cs=None, labelled=False):
         post(n, f'{RED_MARK}{sha} -->\nThe Test suite or Automation checks failed on this commit, so the merge waits. When the failure came from main, a re-run does not help (it tests the same merge commit): push a new commit, or close and reopen the PR. A new commit goes through the gate again.' + SIGN.format(rv.MODEL))
 
 
+STALE_MARK = '<!-- stale-overlap '
+# Files where two PRs can collide in meaning with no textual conflict. The HTML is left out because every app PR touches it: its
+# section files in src/ say which part of the app changed. docs/ and the changelog cannot change what the app computes.
+NO_OVERLAP = re.compile(r'^(protein-purification-bench\.html$|docs/|CHANGELOG\.md$)')
+
+
+def stale_overlap(n, sha):
+    """Files this PR shares with commits that reached main after its branch point. Each of #2301, #2302 and #2324 passed its own
+    tests, and together they reported Apparent kcat twice too high (review of 2026-12-11): the Test suite had run each against a main
+    that did not yet hold the others. Empty when the branch is up to date, nothing overlaps, or GitHub cannot say (never blocks then)."""
+    try:
+        pr = gh(f'repos/{REPO}/pulls/{n}')
+        main = (pr.get('base') or {}).get('ref') or 'main'
+        cmp_ = gh(f'repos/{REPO}/compare/{main}...{sha}')
+        mb = ((cmp_ or {}).get('merge_base_commit') or {}).get('sha')
+        if not mb or not cmp_.get('behind_by'):
+            return []
+        mine = {f.get('filename') for f in (gh(f'repos/{REPO}/pulls/{n}/files?per_page=100') or []) if isinstance(f, dict)}
+        theirs = {f.get('filename') for f in ((gh(f'repos/{REPO}/compare/{mb}...{main}') or {}).get('files') or []) if isinstance(f, dict)}
+    except Exception as e:
+        log(f'PR #{n}: could not compare it with main ({str(e)[:100]})')
+        return []
+    return sorted(f for f in (mine & theirs) if f and not NO_OVERLAP.match(f))
+
+
+def refresh_if_stale(n, sha):
+    """True when PR n was brought up to date with main (or must wait for a person) because main gained work on the same files since
+    its tests ran. The new commit reruns the Test suite and the gate, so the merge is decided again on code that holds both changes."""
+    files = stale_overlap(n, sha)
+    if not files:
+        return False
+    shown = ', '.join(f'`{f}`' for f in files[:6]) + (' and more' if len(files) > 6 else '')
+    try:
+        gh(f'repos/{REPO}/pulls/{n}/update-branch', 'PUT', {'expected_head_sha': sha})
+        post(n, f'{STALE_MARK}{sha} -->\n**Brought up to date with main before merging:** work on {shown} merged after this branch was made, '
+                'so the tests run again on code that holds both changes.' + SIGN.format(rv.MODEL))
+        log(f'PR #{n}: updated with main (overlap on {len(files)} files), tests run again')
+    except Exception as e:
+        label(n, add=['for-coordinator'], remove=[HOLD_LABEL])
+        post(n, f'{STALE_MARK}{sha} -->\n**For the lead:** work on {shown} merged after this branch was made, and the branch could not be '
+                f'brought up to date automatically ({str(e)[:150]}). Update it and let the tests run again before merging.' + SIGN.format(rv.MODEL))
+        log(f'PR #{n}: stale overlap, update failed, left for the lead')
+    return True
+
+
 def merge_when_checked(s, n, sha, msg, what):
     """Squash-merge PR n at exactly this commit once CHECKS pass (#1947), or hold it on GitHub for waiting_merges, so a decision already
-    made (Patrick's OK, a lead review, the gate) is not lost while a check runs. True when it merged now. A refused merge raises."""
+    made (Patrick's OK, a lead review, the gate) is not lost while a check runs. True when it merged now. A refused merge raises.
+    A PR whose files changed on main after it branched is brought up to date first, and its tests run again (refresh_if_stale)."""
     if DRY:
         log(f'[dry] would merge #{n} ({what}) once its checks pass')
         return False
@@ -1306,6 +1352,8 @@ def merge_when_checked(s, n, sha, msg, what):
         st = 'wait'
     if st != 'ok':
         hold(n, sha, what, st)
+        return False
+    if refresh_if_stale(n, sha):
         return False
     gh(f'repos/{REPO}/pulls/{n}/merge', 'PUT', {'merge_method': 'squash', 'sha': sha})  # sha: GitHub refuses if the PR moved since
     label(n, remove=[HOLD_LABEL])
@@ -1349,6 +1397,9 @@ def waiting_merges(s):
         if st != 'ok' or done:
             if st == 'fail':
                 hold(n, sha, what, st, cs, labelled=True)
+            continue
+        if refresh_if_stale(n, sha):
+            label(n, remove=[HOLD_LABEL])  # the new commit is gated again
             continue
         try:
             gh(f'repos/{REPO}/pulls/{n}/merge', 'PUT', {'merge_method': 'squash', 'sha': sha})
@@ -1686,7 +1737,10 @@ def gate(s):
                 s['gated'][str(n)] = sha
                 continue
             rules = bool(RULE_DOCS & set(files))  # it changes what every agent is told: the lead reads it before it merges
-            if AUTO_MERGE and not science and not rules and not merged_now and t.get('conclusion') == 'success' and full.get('mergeable_state') in ('clean', 'unstable', 'has_hooks'):
+            # A diff that does arithmetic or parsing in the app goes to the lead review even when its issue has no science label.
+            # It used to be computed only for the comment below, so #2301, #2302 and #2324 merged on their own and together reported
+            # Apparent kcat twice too high (review of 2026-12-11). A new number counts as much as a changed one (AGENTS.md).
+            if AUTO_MERGE and not science and not numeric and not rules and not merged_now and t.get('conclusion') == 'success' and full.get('mergeable_state') in ('clean', 'unstable', 'has_hooks'):
                 try:
                     merged_now = merge_when_checked(s, n, sha, '**Merged by the local manager:** it passed the tests and the automatic review, and it does not change a number the app reports.' + SIGN.format(rv.MODEL), 'safe, passed the gate')
                 except Exception as e:  # one PR's refused merge must not stop the gate for every PR after it
@@ -1698,8 +1752,8 @@ def gate(s):
             if s.setdefault('passed', {}).get(str(n)) != sha and not already_passed:  # announce once per commit
                 s['passed'][str(n)] = sha
                 label(n, add=['ready-for-lead'] + (['needs-owner'] if needs else []))
-                post(n, '**Passed the automatic review:** only files the gate accepts change, no regressions, at least one check fails on main and passes here, no existing check removed, and no test reaches into the app.' + (' Waiting for Patrick\'s OK on the issue before merging.' if needs else (' It may change a reported number, so the lead reviews the science before merging.' if numeric else ' It comes from a board idea or an approved request, so the lead reviews it before merging. It does not change how any number is worked out.') if science else ' It will be merged on a later pass.') + SIGN.format(rv.MODEL))
-            if not science and AUTO_MERGE:
+                post(n, '**Passed the automatic review:** only files the gate accepts change, no regressions, at least one check fails on main and passes here, no existing check removed, and no test reaches into the app.' + (' Waiting for Patrick\'s OK on the issue before merging.' if needs else (' It may change a reported number, so the lead reviews the science before merging.' if numeric else ' It comes from a board idea or an approved request, so the lead reviews it before merging. It does not change how any number is worked out.') if science else (' It may add or change a number the app reports, so the lead reviews the science before merging.' if numeric else ' It will be merged on a later pass.')) + SIGN.format(rv.MODEL))
+            if not science and not numeric and AUTO_MERGE:
                 continue  # not marked done: it is merged on a later pass, one at a time
             log(f'PR #{n} passed the gate')
         s['gated'][str(n)] = sha
