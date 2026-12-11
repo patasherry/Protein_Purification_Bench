@@ -678,7 +678,8 @@ function assayRate(entryOrAssay, parentAssay){
   const expSd = assayNum(e.rawSd);
   const sdRaw = n > 1 ? Math.sqrt(vals.reduce((t, x) => t + (x - meanRaw)**2, 0)/(n - 1)) : (expSd != null ? Math.abs(expSd) : null);
   const repN = assayNum(e.n);
-  const semRaw = sdRaw != null ? (n > 1 ? sdRaw/Math.sqrt(n) : (repN && repN > 1 ? sdRaw/Math.sqrt(repN) : sdRaw)) : null;
+  const semN = n > 1 ? n : (repN > 1 ? repN : null);
+  const semRaw = sdRaw != null && semN != null ? sdRaw/Math.sqrt(semN) : null;
   const prot = (a && a.protocol) || {};
   const rawUnit = String(e.rawUnit || (e === a && a.rawUnit) || prot.readoutUnit || 'dA/min').trim();
   const B = a ? assayBlankStats(a) : {n: 0, mean: 0, sd: 0, sem: 0};
@@ -687,7 +688,7 @@ function assayRate(entryOrAssay, parentAssay){
   const netRaw = useBlank ? meanRaw - B.mean : meanRaw;
   const hasSd = sdRaw != null || (useBlank && B.n > 1);
   const sdNet = hasSd ? Math.sqrt((sdRaw || 0)**2 + (useBlank ? B.sd**2 : 0)) : null;
-  const semNet = hasSd ? Math.sqrt((semRaw || 0)**2 + (useBlank ? B.sem**2 : 0)) : null;
+  const semNet = semRaw != null ? Math.sqrt(semRaw**2 + (useBlank ? B.sem**2 : 0)) : null;
   const d0 = assayNum(e.dil) ?? (Array.isArray(a.dilutions) && a.dilutions.length ? assayNum(a.dilutions[0]) : null);
   const df = d0 != null && d0 > 0 ? d0 : 1;
   const epsRaw = assayNum(e.eps_mM) ?? assayNum(prot.eps_mM);
@@ -723,7 +724,9 @@ function assayRate(entryOrAssay, parentAssay){
   if (totalU == null && uPerMl != null && volMl > 0) { totalU = uPerMl*volMl; sdTotalU = sdUPerMl != null ? sdUPerMl*volMl : null; }
   const nkatPerMl = uPerMl != null ? uPerMl*KAT_PER_U : null;
   const sdNkatPerMl = sdUPerMl != null ? sdUPerMl*KAT_PER_U : null;
-  return {n, vals, meanRaw, sdRaw, blankMean: useBlank ? B.mean : 0, blankSd: useBlank ? B.sd : 0, netRaw, sdNet, semNet, df, fRate, rawUnit,
+  /* n for the export and the error note: the count when known, 1 for a single reading with no SD, blank when an SD came without a count (#2229) */
+  const nOut = semN != null ? semN : (sdRaw == null ? n : null);
+  return {n: nOut, vals, meanRaw, sdRaw, blankMean: useBlank ? B.mean : 0, blankSd: useBlank ? B.sd : 0, netRaw, sdNet, semNet, df, fRate, rawUnit,
     uPerMl, sdUPerMl, semUPerMl, nkatPerMl, sdNkatPerMl, totalU, sdTotalU, sa, sdSa, semSa, rate, sdRate, semRate};
 }
 function assayStepMwKda(stepRef){
