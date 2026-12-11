@@ -8597,6 +8597,7 @@ function syncGelLoadStatus(g){
     stEl.textContent = stName + (ld0.vEff != null ? `, V_eff ${fmtAuto(+ld0.vEff.toFixed(2))} µL` : '') + (warns.length ? `, ${warns.length} warning${warns.length > 1 ? 's' : ''}` : '');
   }
 }
+/* ---------- UI: gel lanes, panel layout and gel controls ---------- */
 function onLane(el){
   const g = curGel(); if (!g) return; const i = +el.dataset.lane;
   if (el.dataset.lk === 'label') { const labs = gelLabels(g); labs[i] = el.value.replace(/,/g, ' '); g.labels = labs.join(', '); $('#g-labels').value = g.labels; render(); return; }
@@ -8942,6 +8943,7 @@ function onGel(el){
     clearTimeout(g._settle); g._settle = setTimeout(() => { g._live = false; if (geom && g.autoLv) { autoContrast(g); processGel(g); syncControls(); } render(); }, 240);
   } else render();
 }
+/* ---------- UI: settings, undo and sliders ---------- */
 /* numbers typed into a field are held to its min and max, and to a sensible ceiling, so a stray 1e6 cannot freeze the page */
 const SANE_MAX = {w: 40, h: 40, wfW: 40, wfH: 20, wfPad: 72, wfGelH: 20, fs: 72, lw: 10, stack: 1000, runPad: 500, gelGap: 400, peakMax: 200, peakDec: 4, prom: 100, intProm: 100, path: 100, tagTol: 10, knownTol: 25, knownMin: 50, bandSens: 60, gelSide: 90, tagKda: 500, protKda: 2000, sbValue: 1e6, nLanes: 30, vSamp: 1e5, vBuf: 1e5, cBuf: 100, vLoad: 1e4, preDil: 1e6, vFracMl: 1e6};
 function saneNum(el, v, key){
@@ -9056,6 +9058,7 @@ $('#zoomInsetReset').addEventListener('click', () => { const z = insetSource(); 
 $('#detectAll').addEventListener('click', () => { traces.forEach(detectPeaks); renderList(); render(); });
 $('#clearAll').addEventListener('click', () => { traces.forEach(t => t.peaks = []); renderList(); render(); });
 
+/* ---------- UI: gel buttons, band table, lane profiles and figure clicks ---------- */
 /* gel buttons */
 function renderBandTable(g){
   const lanes = gelBands(g), cal = calib(g), el = $('#bandTable');
