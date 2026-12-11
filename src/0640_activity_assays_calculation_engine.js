@@ -783,7 +783,8 @@ function assayStepSummary(assay){
     const sdSa = rc.sdSa != null ? rc.sdSa : (rc.sdUPerMl != null && protMgMl > 0 ? rc.sdUPerMl/protMgMl : (rc.sdTotalU != null && protMg > 0 ? rc.sdTotalU/protMg : null));
     const stepYieldPct = idx === baseIdx && totalU != null && totalU > 0 && prevLoadedU == null ? 100 : (totalU != null && prevLoadedU > 0 ? (100*totalU)/prevLoadedU : null);
     const mwKda = assayNum(e.mwKda) ?? assayNum(a.protocol && a.protocol.mwKda) ?? assayStepMwKda(ref);
-    const kcat = sa != null && mwKda > 0 ? (sa*mwKda)/60 : null;
+    const activeSites = assayNum(a.fit && a.fit.activeSitesPerMol) > 0 ? +a.fit.activeSitesPerMol : 1;
+    const kcat = sa != null && mwKda > 0 ? (sa*mwKda)/(60*activeSites) : null;
     const warnings = [];
     if (eMgMl != null && vMl > 0 && eTotMg != null && eTotMg > 0 && totalU != null && sa != null) {
       const saPrinted = totalU/eTotMg, rel = saPrinted > 0 ? (sa - saPrinted)/saPrinted : 0;
