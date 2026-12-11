@@ -8,7 +8,7 @@ on:
   schedule:
     - cron: '*/10 * * * *'
   workflow_run:
-    workflows: ['Test suite']
+    workflows: ['Test suite', 'Automation checks']  # a held merge can finish when either completes (#1947)
     types: [completed]
   workflow_dispatch:
 

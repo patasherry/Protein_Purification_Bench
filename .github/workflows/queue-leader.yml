@@ -10,7 +10,7 @@ on:
     types: [opened, reopened, closed, labeled, unlabeled]
   # GitHub often delays or skips scheduled runs, so the leader also wakes on a finished Test suite run, to merge.
   workflow_run:
-    workflows: ['Test suite']
+    workflows: ['Test suite', 'Automation checks']  # a docs-only PR starts only Automation checks (#1947)
     types: [completed]
 
 permissions:
