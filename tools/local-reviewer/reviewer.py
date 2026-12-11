@@ -173,9 +173,18 @@ def ask_model(system, user, diff=None, json_mode=False, temp=None):
 DATA = re.compile(r'^(?!.*\.(py|js|mjs)$)(tests/data/|.*\.(csv|tsv|txt|json|zip|asc|dat|gb|dna|png|jpe?g|tiff?|xml)$)', re.I)
 
 
+def drop_src(diff):
+    """The diff without its src/ blocks. src/ holds the same edit as the HTML (#2291), and long diffs are cut short, so showing it twice
+    would push real changes out of the reviewer's view. Names them on one line instead."""
+    parts = re.split(r'(?=^diff --git )', diff or '', flags=re.M)
+    src = [m.group(1) for p in parts for m in [re.match(r'diff --git a/(src/\S+)', p)] if m]
+    out = ''.join(p for p in parts if not re.match(r'diff --git a/src/', p))
+    return out + ('\n\n[src/ changed too, the same edit as the HTML, not shown: ' + ', '.join(src) + ']' if src else '')
+
+
 def code_only(diff):
     """Keep the diff of code and docs; list data files (synthetic test inputs) by name only, so the model reviews code, not numbers."""
-    parts, data = re.split(r'(?=^diff --git )', diff, flags=re.M), []
+    parts, data = re.split(r'(?=^diff --git )', drop_src(diff), flags=re.M), []
     keep = []
     for p in parts:
         m = re.match(r'diff --git a/(\S+)', p)

@@ -1345,6 +1345,7 @@ def clean_rebuild(pr, fobjs, issue):
     """Re-apply only the PR's own app and test changes on the current main, as a new PR. Returns its number, or None."""
     n = pr['number']
     keep, stray = gk.rebuild_paths(fobjs, ALLOWED)
+    has_src, keep = any(f.startswith('src/') for f in keep), [f for f in keep if not f.startswith('src/')]  # src/ follows the HTML
     if not keep or DRY:
         return None
     wt, patch = WORK / f'clean-{n}', WORK / f'clean-{n}.diff'
@@ -1353,11 +1354,14 @@ def clean_rebuild(pr, fobjs, issue):
         WORK.mkdir(parents=True, exist_ok=True)
         git('fetch', '-q', 'origin', f'+refs/pull/{n}/head:refs/remotes/pr/{n}', 'main')
         base = git('merge-base', 'origin/main', f'pr/{n}')
+        if has_src and not src_matches_app(f'pr/{n}'):
+            return None  # src/ has edits the HTML lacks: only their author can finish the PR
         patch.write_text(git('diff', '--binary', base, f'pr/{n}', '--', *keep) + '\n', encoding='utf-8')
         fresh_worktree(wt, branch)
         git('apply', '--3way', str(patch), cwd=wt)  # raises on a conflict it can't settle
         if git('diff', '--name-only', '--diff-filter=U', cwd=wt):
             raise RuntimeError('conflicts remain')
+        sync_src(wt)
         git('add', '-A', cwd=wt)
         git('-c', 'user.name=PPB local manager', '-c', 'user.email=ppb-manager@users.noreply.github.com', 'commit', '-q', '-m', f'{pr["title"]} (#{issue})\n\nThe changes from #{n}, rebuilt on main by the local manager without stray files.', cwd=wt)
         auth = __import__('base64').b64encode(f'x-access-token:{rv.TOKEN}'.encode()).decode()
@@ -1439,6 +1443,26 @@ def gate(s):
             else:
                 log(f'PR #{n}: empty, closed (no linked issue)')
             continue
+        if any(f.startswith('src/') for f in files):
+            # The tests read the HTML, so an unbuilt src/ edit goes untested, a src/-only PR starts no Test suite at all, and the mirror
+            # would later overwrite the edit from the HTML. So src/, joined, must be the PR's own HTML. Ask once per commit.
+            try:
+                git('fetch', '-q', 'origin', f'+refs/pull/{n}/head:refs/remotes/pr/{n}', timeout=120)
+                built = src_matches_app(f'pr/{n}')
+            except Exception as e:  # a timeout too: one PR must not stop the gate pass for every PR after it
+                built, why = None, str(e)[:200]
+            else:
+                why = 'git could not read it'
+            if built is None:
+                if s.setdefault('src_unread', {}).get(str(n)) != sha:
+                    s['src_unread'][str(n)] = sha
+                    log(f'PR #{n}: could not read its src/ ({why}), trying again each pass')
+                continue
+            if not built:
+                s['gated'][str(n)] = sha
+                post(n, 'This pull request changes `src/`, but `protein-purification-bench.html` does not carry the same change, so the tests, which read the HTML, cannot see it. Run `node tools/build.js`, commit the HTML with `src/`, and push.' + SIGN.format(rv.MODEL))
+                log(f'PR #{n}: src/ differs from its app, asked for a build')
+                continue
         runs = gh(f'repos/{REPO}/actions/runs?head_sha={sha}').get('workflow_runs', [])
         t = next((r for r in runs if r['name'] == 'Test suite'), None)
         stuck_conflict, waits_approval = False, cop_done  # the API can't approve Copilot's runs: rebuild it on our own branch, where the tests run
@@ -1547,7 +1571,7 @@ def gate(s):
 # ---------- Claude Code jobs: work the other agents couldn't finish, done on the owner's PC ----------
 CC_MARK = '<!-- claude-code-job -->'
 WORK = Path(cfg.get('work_dir', str(rv._pick_home('ppb-work', 'hfb-work'))))
-CC_TOOLS = 'Read,Edit,Write,Glob,Grep,Bash(node tests/suites/:*),Bash(python tests/data/:*),Bash(git diff:*),Bash(git status:*)'
+CC_TOOLS = 'Read,Edit,Write,Glob,Grep,Bash(node tests/suites/:*),Bash(python tests/data/:*),Bash(git diff:*),Bash(git status:*),Bash(node tools/build.js:*)'
 CC_JOB = _rules("""You are {who} working on issue #{n} of Protein Purification Bench, in a separate copy of the repository made for this job.
 {why} Read AGENTS.md first and follow it exactly, then docs/CODEMAP.md and docs/GOALS.md.
 Make the change the issue asks for, and nothing more. Change @ALLOWED_WORDS@.
@@ -1674,6 +1698,10 @@ ALREADY_FIXED_RE = re.compile(r'already (?:implemented|fixed|resolved|present) o
 
 def already_fixed_on_main(wt, n, desc):
     """True when a worktree has no allowed changes because the issue is already closed on GitHub or the worker verified it is already fixed on main."""
+    try:
+        sync_src(wt)  # src/ catching up with main is not a change the worker made
+    except RuntimeError:
+        return False
     changed = sorted(set(git('diff', '--name-only', 'HEAD', cwd=wt).splitlines() + git('ls-files', '--others', '--exclude-standard', cwd=wt).splitlines()) - {''})
     if any(ALLOWED.match(f.strip('"')) for f in changed):
         return False
@@ -1687,6 +1715,23 @@ def already_fixed_on_main(wt, n, desc):
     return False
 
 
+def sync_src(wt):
+    """Carry a worker's edit between src/ and the HTML before it is staged (tools/build.js --ship). Does nothing until src/ is on main."""
+    try:
+        git('cat-file', '-e', 'HEAD:src', cwd=wt)
+    except RuntimeError:
+        # src/ is not on main yet: a src/ the worker made (node tools/build.js) is stray, or it would reach main before part 4
+        p = Path(wt) / 'src'
+        shutil.rmtree(p, ignore_errors=True) if p.is_dir() and not p.is_symlink() else (p.unlink() if os.path.lexists(p) else None)
+        return
+    try:
+        r = subprocess.run(['node', str(ROOT / 'tools' / 'build.js'), '--ship'], env={**{k: v for k, v in os.environ.items() if not re.search('TOKEN|KEY|SECRET|^GIT_CONFIG', k, re.I)}, 'PPB_ROOT': str(wt)}, capture_output=True, text=True, encoding='utf-8', errors='replace', timeout=120)
+    except (OSError, subprocess.SubprocessError) as e:
+        raise RuntimeError(f'could not run tools/build.js: {e}')
+    if r.returncode:
+        raise RuntimeError('src/ and the app disagree: ' + (r.stderr or r.stdout).strip()[:400])
+
+
 def stage_worktree(wt):
     """Scrub untracked stray files and accidental disallowed edits, stage allowed changes, and verify static gate rules before pushing."""
     for u in git('ls-files', '--others', '--exclude-standard', cwd=wt).splitlines():
@@ -1694,6 +1739,7 @@ def stage_worktree(wt):
         if u_clean and not ALLOWED.match(u_clean):
             p = wt / u_clean
             shutil.rmtree(p, ignore_errors=True) if p.is_dir() and not p.is_symlink() else p.unlink(missing_ok=True)
+    sync_src(wt)
     tracked = [f.strip('"') for f in git('diff', '--name-only', 'HEAD', cwd=wt).splitlines() if f.strip('"')]
     bad_tracked = [f for f in tracked if not ALLOWED.match(f)]
     good_any = [f for f in tracked if ALLOWED.match(f)] + [f.strip('"') for f in git('ls-files', '--others', '--exclude-standard', cwd=wt).splitlines() if f.strip('"') and ALLOWED.match(f.strip('"'))]
@@ -2299,6 +2345,35 @@ def antigravity_stall(s):
         log(f'#{n}: for-antigravity -> {QUEUE} ({why})')
 
 
+def src_matches_app(ref):
+    """True when src/ at ref, joined, is the HTML at ref: the HTML alone then carries every change, and src/ can be rebuilt from it.
+    False when they differ or ref has no src/. None when git could not read them, so the caller can try again later."""
+    try:
+        rows = sorted((l.split('\t', 1)[1], l.split()[2]) for l in git('ls-tree', ref, 'src/').splitlines() if l.strip())
+        if not rows:
+            return False  # on purpose: a PR that deletes all of src/ (a revert of part 4) is asked about, not merged quietly
+        r = subprocess.run(['git', '-C', str(ROOT), 'cat-file', '--batch'], input=''.join(f'{o}\n' for _, o in rows).encode() + f'{ref}:{APP_}\n'.encode(), capture_output=True, timeout=120)
+        out, p, parts = r.stdout, 0, []
+        for _ in range(len(rows) + 1):
+            nl = out.index(b'\n', p)
+            size = int(out[p:nl].split()[2])
+            parts.append(out[nl + 1:nl + 1 + size])
+            p = nl + 2 + size
+        if r.returncode:
+            return None
+        crlf = lambda b: b.replace(b'\r\n', b'\n')
+        return crlf(b''.join(parts[:-1])) == crlf(parts[-1])
+    except (RuntimeError, ValueError, IndexError, OSError, subprocess.SubprocessError):
+        return None
+
+
+def src_repeats_app(diff):
+    """True when a diff's src/ half adds and removes the same lines, in the same order, as its HTML half (context lines and hunk edges aside)."""
+    blocks = re.split(r'(?m)^diff --git ', diff or '')
+    lines = lambda start: [l for b in sorted(x for x in blocks if x.startswith(start)) for l in b.splitlines() if l[:1] in '+-' and not l.startswith(('+++ ', '--- '))]
+    return bool(lines('a/src/')) and lines('a/src/') == lines(f'a/{APP_}')
+
+
 def apply_agent_diff(n, title, diff, body, branch, who):
     """Apply an outside agent's diff on the current main in a worktree, keep only allowed files, push the branch and open the PR. Returns the PR number."""
     wt, patch = WORK / f'agent-{n}', WORK / f'agent-{n}.diff'
@@ -2307,7 +2382,14 @@ def apply_agent_diff(n, title, diff, body, branch, who):
     try:
         git('fetch', '-q', 'origin')
         fresh_worktree(wt, branch)
-        git('apply', '--3way', '--whitespace=nowarn', str(patch), cwd=wt)
+        try:
+            git('apply', '--3way', '--whitespace=nowarn', str(patch), cwd=wt)
+        except RuntimeError:
+            if not src_repeats_app(diff):
+                raise
+            git('reset', '-q', '--hard', 'HEAD', cwd=wt)  # src/ may be behind main's HTML: apply the HTML half, and src/ follows it
+            git('clean', '-fdq', cwd=wt)
+            git('apply', '--3way', '--whitespace=nowarn', '--exclude=src/*', str(patch), cwd=wt)
         stage_worktree(wt)
         git('-c', 'user.name=PPB local manager', '-c', 'user.email=ppb-manager@users.noreply.github.com', 'commit', '-q', '-m', f'{title} (#{n})\n\nMade by {who}, applied by the local manager.', cwd=wt)
         auth = __import__('base64').b64encode(f'x-access-token:{rv.TOKEN}'.encode()).decode()
@@ -2624,7 +2706,7 @@ Diff of the app and tests:
 {diff}""")
 AG_REVIEW = """You are the Google Antigravity agent acting as lead reviewer of Protein Purification Bench (public repository {repo}).
 1. git clone https://github.com/{repo}.git && cd {name} && git fetch origin pull/{n}/head:pr && git checkout pr
-2. Read AGENTS.md. Read the issue and PR below, then `git diff origin/main...pr`.
+2. Read AGENTS.md. Read the issue and PR below, then `git diff origin/main...pr -- . ':(exclude)src'` (src/ repeats the HTML's edit).
 3. If you can, run the suites the PR touches: cd tests && npm install --no-audit --no-fund && npx playwright install chromium && node suites/NN_name.js
 4. Review it as the lead would: {checks}
 Finish by printing exactly:
@@ -2742,7 +2824,7 @@ def lead_review(s):
                 continue
         if not GEMINI_KEY or not use(s, 'gemini'):
             continue
-        diff = gh(f'repos/{REPO}/pulls/{n}', accept='application/vnd.github.v3.diff')
+        diff = rv.drop_src(gh(f'repos/{REPO}/pulls/{n}', accept='application/vnd.github.v3.diff'))  # src/ repeats the HTML (#2291)
         q = LEAD_REVIEW.format(approval=approval, issue=issue, ititle=iss.get('title', ''), ibody=(iss.get('body') or '')[:6000], n=n, title=pr['title'],
                                body=(pr.get('body') or '')[:6000], report=rep_[:3000], first=gk.first_pass_notes(comments(n), sha) or '(none)', diff=diff[:60000] + ('\n[diff truncated]' if len(diff) > 60000 else ''))
         try:

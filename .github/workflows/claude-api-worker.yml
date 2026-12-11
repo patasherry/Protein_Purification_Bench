@@ -116,6 +116,12 @@ jobs:
           fetch-depth: 0
           token: ${{ secrets.PPB_TOKEN || secrets.HFB_TOKEN }}
           persist-credentials: false  # the token is not left in .git/config while Claude runs; the Ship step pushes with it explicitly
+      - name: Note the starting commit
+        # Claude is told not to commit. If it did, its commits would sit under HEAD, out of sight of every check that compares with
+        # HEAD, and would still be pushed. The steps after Claude compare with this commit instead, and refuse a moved HEAD (#2291).
+        id: base
+        if: steps.pick.outputs.issue
+        run: sha=$(git rev-parse HEAD) && echo "sha=$sha" >> "$GITHUB_OUTPUT"
       - uses: actions/setup-node@v4
         if: steps.pick.outputs.issue
         with:
@@ -131,6 +137,8 @@ jobs:
         id: claude
         if: steps.pick.outputs.issue
         continue-on-error: true
+        env:
+          PPB_WORKER: 1  # the tests here read the HTML built from src/, not the HTML as committed (tests/lib/app.js, #2291)
         uses: anthropics/claude-code-action@79726e053e92242dd7646f03bbe761ca2a2a6aa6  # v1, pinned to a commit (security review, 2026-12-02)
         with:
           anthropic_api_key: ${{ secrets.ANTHROPIC_API_KEY }}
@@ -145,7 +153,25 @@ jobs:
             3. Add a check driven only through the UI and DOM that fails on main and passes with your change. Never weaken, skip or delete an existing check. Run every suite you touched (`node tests/suites/NN_name.js`, Playwright and Chromium are installed). Give every step a time limit, and if something fails twice the same way, stop retrying it and record it.
             4. Do not commit, push, open a PR or change labels: the workflow does that after you. Leave your changes uncommitted.
             5. When done, write the PR description to `${{ runner.temp }}/pr_body.md`: what changed and why, the check that fails on main and passes here, exactly what you ran with pass and fail counts, and anything uncertain. Do not include "Closes", the workflow adds it.
-            6. If you cannot finish (unclear, too large, or checks won't pass), revert your changes with `git checkout -- . && git clean -fd tests docs`, and write what you found and what blocks it to `${{ runner.temp }}/blocked.md` instead.
+            6. If you cannot finish (unclear, too large, or checks won't pass), revert your changes with `git checkout -- . && git clean -fd tests docs src`, and write what you found and what blocks it to `${{ runner.temp }}/blocked.md` instead.
+
+      - name: Carry the edit to src/
+        # src/ and the HTML carry the same change before the Ship step stages anything (#2291). A step of its own, holding only the
+        # read-only token: build.js runs on files Claude has just written, and PPB_TOKEN lives in the Ship step's environment.
+        # build.js comes from main on GitHub, not from this checkout or its origin/main, both of which Claude could have edited.
+        if: always() && steps.pick.outputs.issue
+        env:
+          GH_TOKEN: ${{ github.token }}
+          T: ${{ runner.temp }}
+          BASE: ${{ steps.base.outputs.sha }}
+        run: |
+          rm -f "$T/src_error.txt"
+          [ -f "$T/blocked.md" ] && exit 0
+          if [ -z "$BASE" ] || [ "$(git rev-parse HEAD)" != "$BASE" ]; then echo "Claude made a commit of its own, which the workflow does not push." > "$T/src_error.txt"; exit 0; fi
+          if ! git ls-tree -d "$BASE" src | grep -q .; then rm -rf src; exit 0; fi  # src/ is not on main yet: one Claude made is stray
+          gh api "repos/$REPO/contents/tools/build.js?ref=main" -H 'Accept: application/vnd.github.raw' > "$T/build.js" 2>/dev/null && [ -s "$T/build.js" ] \
+            || { echo "could not read tools/build.js from main (run ${{ github.run_id }})" > "$T/src_error.txt"; exit 0; }
+          env -u GH_TOKEN PPB_ROOT="$PWD" node "$T/build.js" --ship > "$T/src_out.txt" 2>&1 || cp "$T/src_out.txt" "$T/src_error.txt"
 
       - name: Ship the change
         if: always() && steps.pick.outputs.issue
@@ -154,10 +180,13 @@ jobs:
           N: ${{ steps.pick.outputs.issue }}
           FIRST: ${{ steps.pick.outputs.first }}
           T: ${{ runner.temp }}
+          BASE: ${{ steps.base.outputs.sha }}
         run: |
           done_with() { gh api -X DELETE repos/$REPO/issues/$N/labels/claude-cloud-running >/dev/null 2>&1 || true; }
           next=for-coordinator; [ "$FIRST" = true ] && next=queued  # a first try on an audit finding goes back to the queue
           fail() { gh api repos/$REPO/issues/$N/comments -f body="$1" >/dev/null; gh api repos/$REPO/issues/$N/labels -X POST -f "labels[]=$next" >/dev/null; done_with; exit 0; }
+          if [ -z "$BASE" ] || [ "$(git rev-parse HEAD)" != "$BASE" ]; then fail "The Claude API worker made a commit of its own, so nothing was pushed (run ${{ github.run_id }})."; fi
+          if [ -f "$T/src_error.txt" ]; then fail "The Claude API worker's change was not pushed: $(head -c 1500 "$T/src_error.txt")"; fi
           git add -A
           files=$(git diff --cached --name-only)
           if [ -f "$T/blocked.md" ] || [ -z "$files" ]; then

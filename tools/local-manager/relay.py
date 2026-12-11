@@ -509,6 +509,8 @@ def check_paths(files):
                 continue
             if '..' in p.split('/') or p.startswith('/') or not ALLOWED.match(p):
                 raise Bad('reply', f'the diff touches "{p}", which is outside the files the gate accepts (.github/rules.json)')
+            if p.startswith('src/'):  # relay answers stay HTML-only: src/ follows the HTML on main (#2291)
+                raise Bad('reply', f'the diff touches "{p}": edit protein-purification-bench.html instead, and src/ follows it')
 
 
 def same_sha(a, b):

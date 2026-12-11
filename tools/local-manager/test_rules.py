@@ -18,15 +18,19 @@ gate, merge = re.compile(J['allowed']), J['merge_without_review']
 # 1. what the gate accepts, and what it refuses. The list as it was before this file, so nothing that merged stops merging, except that
 #    the three file names now end where they end: a backup such as README.md.bak used to pass as README.md
 for f in ['protein-purification-bench.html', 'README.md', 'tests/README.md', 'tests/suites/14_peaks.js', 'tests/data/x.csv', 'tests/lib/harness.js',
-          'tests/ux/a.md', 'docs/CODEMAP.md', '.gitignore', 'tests/.gitignore']:
+          'tests/ux/a.md', 'docs/CODEMAP.md', '.gitignore', 'tests/.gitignore', 'src/0340_gels.js', 'src/0001_head.html', 'src/0002_style.css']:
     check(f'the gate accepts {f}', bool(gate.match(f)))
 for f in ['tools/local-manager/manager.py', '.github/rules.json', '.github/workflows/tests.yml', 'AGENTS.md', 'CLAUDE.md', 'tests/quick.js', 'tests/compare.js',
-          'tests/package.json', 'hplc-figure-bench(WF1.13).html', 'docs.md', 'src/0340_gels.js', 'README.md.bak', 'protein-purification-bench.html.orig', 'tests/README.md~']:
+          'tests/package.json', 'hplc-figure-bench(WF1.13).html', 'docs.md', 'src/workflows/x.js', 'src/0340_gels.jsx', 'src/340_gels.js', 'src/0340_Gels.js', 'README.md.bak', 'protein-purification-bench.html.orig', 'tests/README.md~']:
     check(f'the gate refuses {f}', not gate.match(f))
 
 # 2. the Python readers use it
 import relay
 check('relay.py reads the gate list', relay.ALLOWED.pattern == J['allowed'])
+def _relay_refuses(p):
+    try: relay.check_paths([{'path': p, 'old': None}]); return False
+    except relay.Bad: return True
+check('relay answers stay HTML-only: src/ is refused (#2291)', _relay_refuses('src/0340_gels.js') and not _relay_refuses('protein-purification-bench.html'))
 sys.argv = sys.argv[:1]
 import manager
 check('manager.py reads the gate list', manager.ALLOWED.pattern == J['allowed'])
