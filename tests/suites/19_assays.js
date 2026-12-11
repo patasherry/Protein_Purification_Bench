@@ -776,6 +776,8 @@ async function txt(root, sel) {
 
       // 5e. #1705 Multi-series (WT vs Mutant) kinetics curves, distinct marker glyphs, per-series legend & Mean ± SD (n = 3)
       if (hasTab) {
+        /* a card of its own: the card above already holds an unlabelled series, which is a third series and draws a third curve (#2227) */
+        await p.click('#assayAdd'); await h.wait(250);
         const pasteBox = p.locator('#assayPaste');
         if (!(await pasteBox.isVisible())) await p.click('#assayPasteToggle');
         const multiCsv = [
@@ -792,7 +794,7 @@ async function txt(root, sel) {
         await p.fill('#assayPaste', multiCsv);
         await p.click('#assayPasteGo');
         await h.wait(300);
-        const aTab2 = p.locator('.figtab[data-fig^="assay:"]').first();
+        const aTab2 = p.locator('.figtab[data-fig^="assay:"]').last();
         if (await aTab2.isVisible()) { await aTab2.click(); await h.wait(250); }
         const svgMulti = await h.exportSvg();
         const bMulti = await h.svgBoxes(svgMulti);

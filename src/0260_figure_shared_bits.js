@@ -248,14 +248,14 @@ function buildAssaySVG(assay, ov){
     : mode === 'fractions' ? (linkedRun ? runXLabel(linkedRun) : 'Fraction')
     : mode === 'profile' ? ((assay.entries && assay.entries[0] && ({pH: 'pH', temp: 'Temperature (°C)', substrate: 'Substrate', additive: 'Condition'})[assay.entries[0].group]) || 'Condition')
     : 'Purification step';
-  const seriesNames = [];
-  pts.forEach(q => { const sn = String(q.series || '').trim(); if (sn && !seriesNames.includes(sn)) seriesNames.push(sn); });
-  const isMulti = seriesNames.length >= 2, shapes = ['circle', 'rect', 'tri'];
-  const groups = isMulti ? seriesNames.map((sName, si) => {
-    const gPts = pts.filter(q => String(q.series || '').trim() === sName);
+  const series = [];
+  pts.forEach(q => { const key = String(q.series || '').trim(); if (!series.some(s => s.key === key)) series.push({key, name: key || '(unlabelled)'}); });
+  const isMulti = series.length >= 2, shapes = ['circle', 'rect', 'tri'];
+  const groups = isMulti ? series.map((s, si) => {
+    const gPts = pts.filter(q => String(q.series || '').trim() === s.key);
     const gScale = ser.yUnit === 'rel%' ? ser.fitScale : (gPts[0] ? gPts[0].mul : ser.fitScale);
-    const gFit = mode === 'kinetics' ? fitAssayKinetics(assay, {series: sName}) : null;
-    return {name: sName, color: PAL.okabe[si % PAL.okabe.length], shape: shapes[si % shapes.length], pts: gPts, scale: gScale, fit: gFit};
+    const gFit = mode === 'kinetics' ? fitAssayKinetics(assay, {series: s.key}) : null;
+    return {name: s.name, color: PAL.okabe[si % PAL.okabe.length], shape: shapes[si % shapes.length], pts: gPts, scale: gScale, fit: gFit};
   }) : null;
   const errNote = assayErrNote(pts, ser.showErr);
   const allLow = pts.length ? pts.flatMap(q => ser.showErr === 'points' && q.pts.length ? q.pts : [q.y - (q.err || 0)]) : [0];
