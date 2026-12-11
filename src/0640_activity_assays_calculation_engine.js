@@ -893,10 +893,13 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
   } else if (assayOrPoints && typeof assayOrPoints === 'object') {
     const a = assayOrPoints; cfg = Object.assign({}, ASSAY_FIT_DEF, a.fit || {}, fitOpts || {});
     if (!sUnit) sUnit = String((a.entries && a.entries[0] && a.entries[0].concUnit) || (a.kinetics && a.kinetics.unit) || 'mM').trim();
-    const seriesFilter = cfg.series ? String(cfg.series) : '';
+    /* An explicit empty series filter selects the unlabelled rows.  It is distinct
+       from no filter, which retains the legacy single-series fit. */
+    const seriesCfg = fitOpts && Object.prototype.hasOwnProperty.call(fitOpts, 'series') ? fitOpts : (a.fit && Object.prototype.hasOwnProperty.call(a.fit, 'series') ? a.fit : null);
+    const hasSeriesFilter = !!seriesCfg, seriesFilter = hasSeriesFilter ? String(seriesCfg.series || '').trim() : '';
     const B = assayBlankStats(a), prot = a.protocol || {}, entryUnits = new Set();
     (a.entries || []).forEach(e => {
-      if (!e || e.excluded || (seriesFilter && String(e.series || '').trim() !== seriesFilter)) return;
+      if (!e || e.excluded || (hasSeriesFilter && String(e.series || '').trim() !== seriesFilter)) return;
       const x = assayNum(e.conc ?? e.x); if (x == null || x < 0) return;
       const ru = String(e.rawUnit || prot.readoutUnit || '').trim();
       if (!vUnit && ru) vUnit = ru;
@@ -1051,10 +1054,15 @@ fitAssayKinetics = function(assayOrPoints, fitOpts){
   m.set(sig, {res, why});
   return res;
 };
-/* two or more named series (wild type and a mutant, or orthologs) are separate enzymes: one fit each, as the figure draws them. null for a single series */
+/* Two or more series (including blank labels) are separate enzymes: one fit each, as the figure draws them. null for a single series. */
 function assaySeriesFits(a){
-  const names = [...new Set((a.entries || []).filter(e => e && !e.excluded).map(e => String(e.series || '').trim()).filter(Boolean))]; if (names.length < 2) return null;
-  return names.map(name => { const fit = fitAssayKinetics(a, {series: name}); return {name, fit, why: assayFitWhy.get(a) || ''}; });
+  const series = [];
+  (a.entries || []).filter(e => e && !e.excluded).forEach(e => {
+    const key = String(e.series || '').trim();
+    if (!series.some(s => s.key === key)) series.push({key, name: key || '(unlabelled)'});
+  });
+  if (series.length < 2) return null;
+  return series.map(s => { const fit = fitAssayKinetics(a, {series: s.key}); return {name: s.name, fit, why: assayFitWhy.get(a) || ''}; });
 }
 function assayCalc(a){
   if (!a || typeof a !== 'object') return null;
