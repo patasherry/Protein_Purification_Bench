@@ -249,7 +249,8 @@ m.post = lambda *a, **k: None
 def new_section(w):
     p = w / sec('UI')
     L = p.read_text().split('\n')
-    i = [j for j, l in enumerate(L) if l.startswith('function ')][30]
+    fs = [j for j, l in enumerate(L) if l.startswith('function ')]
+    i = fs[len(fs) // 2]  # a top-level function in the middle of the section, whatever its size
     L.insert(i, '/* ---------- UI: lists ---------- */')
     p.write_text('\n'.join(L))
     build(w)

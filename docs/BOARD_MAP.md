@@ -76,7 +76,7 @@ Edit this page freely. A domain is a `## ` heading. The `Code:` line names secti
 
 ## Usability and layout
 - Covers: the step timeline, panels and their summaries, the "what to do next" hint, phones and small screens, keyboard use.
-- Code: `UI`, `the step timeline`, `collapsible panel sections (remembered), each with a one-line summary when closed`, `what to do next: one suggestion above the figure, with a button that takes you there`
+- Code: `UI`, `UI: gel lanes, panel layout and gel controls`, `UI: settings, undo and sliders`, `UI: gel buttons, band table, lane profiles and figure clicks`, `the step timeline`, `collapsible panel sections (remembered), each with a one-line summary when closed`, `what to do next: one suggestion above the figure, with a button that takes you there`
 - Tests: 40_visual, 44_panel_more, 41_workflow_drag_hint
 - Worth exploring: friction when moving from raw dropped files to a finished multi-step figure, keyboard shortcuts and table navigation, progressive disclosure so advanced controls never crowd everyday tasks, and narrow-viewport layout safety.
 - Outside knowledge that helps: usability research on scientific software, WCAG guidance.
