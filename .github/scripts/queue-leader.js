@@ -143,7 +143,7 @@ module.exports = async ({github, context, core}) => {
     if (full.mergeable_state === 'dirty') { if (!labels.includes(L.fail)) { await setLabels(p.number, [L.fail], []); await github.rest.issues.createComment({owner, repo, issue_number: p.number, body: 'Queue leader: this PR has merge conflicts with main. Needs the coordinator.'}); } continue; }
     if (full.mergeable !== true) continue;
     if (p.labels.some(l => l.name === L.fail)) await setLabels(p.number, [], [L.fail]);
-    await github.rest.pulls.merge({owner, repo, pull_number: p.number, merge_method: 'squash', commit_title: `${p.title} (#${p.number})`});
+    await github.rest.pulls.merge({owner, repo, pull_number: p.number, merge_method: 'squash', sha: p.head.sha, commit_title: `${p.title} (#${p.number})`});  /* sha: the commit whose checks passed; GitHub refuses if the PR moved since (#1947) */
     say(`PR #${p.number}: merged (tests/docs only, no regressions)`);
     /* GitHub does not close the linked issue when this workflow's token does the merge (#1364, #1344 and others stayed open
        for days with their fix on main and no label, so nothing could see them). Close what the PR says it closes. */

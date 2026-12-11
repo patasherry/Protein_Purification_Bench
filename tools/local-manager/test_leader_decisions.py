@@ -45,7 +45,7 @@ const github = {
     issues: { listForRepo: async () => ({data: []}), listLabelsForRepo: async () => ({data: []}), createLabel: async () => {}, listComments: async ({issue_number}) => ({data: (comments[issue_number] || []).slice()}),
       update: async () => {}, createComment: async () => {}, get: async () => ({data: {state: 'closed'}}), addLabels: async () => {}, removeLabel: async () => {}, create: async () => ({data: {}}) },
     pulls: { list: async ({state}) => ({data: state === 'closed' ? [] : PRS}), listFiles: async ({pull_number}) => ({data: PRS.find(p => p.number === pull_number)._files.map(filename => ({filename}))}),
-      get: async () => ({data: {mergeable: true, mergeable_state: 'clean'}}), merge: async ({pull_number}) => { merged.push(pull_number); } },
+      get: async () => ({data: {mergeable: true, mergeable_state: 'clean'}}), merge: async ({pull_number, sha}) => { if (sha !== 's' + pull_number) throw new Error('409 head moved'); merged.push(pull_number); }  /* the leader must pin the checked commit (#1947) */ },
     actions: { listWorkflowRuns: async () => ({data: {workflow_runs: []}}), listWorkflowRunsForRepo: async ({head_sha}) => ({data: {workflow_runs: (RUNS[head_sha] || [ts]).slice()}}), createWorkflowDispatch: async () => {} },
     search: { issuesAndPullRequests: async () => ({data: {total_count: 0, items: []}}) },
     repos: { getContent: async () => { throw new Error('none'); } },
