@@ -50,7 +50,9 @@ jobs:
         working-directory: tests
         run: |
           npm ci --no-audit --no-fund
-          npx playwright install --with-deps chromium
+          # apt-get on the runner fails now and then (exit 100, a package mirror), which failed whole suites on 2026-12-09 and 10:
+          # try three times before giving up
+          for i in 1 2 3; do npx playwright install --with-deps chromium && break; [ $i = 3 ] && exit 1; echo "browser install failed, try $i of 3"; sleep $((i * 20)); done
       - name: Compare this PR with main
         working-directory: tests
         env:
