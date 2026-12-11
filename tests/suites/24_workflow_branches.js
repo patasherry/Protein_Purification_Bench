@@ -448,4 +448,87 @@ const {open, H, suite, src, DATA, path, fs} = require('../lib/harness');
     } finally { await close(); }
   });
 
+  /* #2322: when one pooled parent feeds multiple parallel branches, each child's Step yield (%) compares against the shared parent amount
+     rather than a per-branch loaded amount; flag those Step yield cells with a tooltip and an explanatory item in #sumNotes without changing
+     any reported yield numbers, CSV values or project JSON. */
+  await T.t('unallocated-parallel-branch-step-yields', async () => {
+    const {p, errs, close} = await open(), h = H(p); p.setDefaultTimeout(10000);
+    const parseCsvLine = line => { const out = []; let cur = '', q = false; for (let i = 0; i < line.length; i++) { const ch = line[i]; if (q) { if (ch === '"' && line[i + 1] === '"') { cur += '"'; i++; } else if (ch === '"') q = false; else cur += ch; } else if (ch === '"') q = true; else if (ch === ',') { out.push(cur); cur = ''; } else cur += ch; } out.push(cur); return out; };
+    try {
+      await h.newProject('Parallel branch step yields');
+      await h.gb(src('gb'));
+      await h.addRun(src('his')); await h.pool('T1-T6');
+      await h.addRun(path.join(DATA, 'science/sec_inject2.csv')); await h.suggest();
+      await h.addRun(src('q')); await h.suggest();
+      const tl = (await h.timeline()).filter(x => x.k.startsWith('run:')), ids = tl.map(x => x.k.slice(4));
+      await setFrom(p, h, tl[1].k, ids[0]);
+      await setFrom(p, h, tl[2].k, ids[0]);
+      await openWf(p);
+
+      const info = await p.evaluate(() => {
+        const tb = document.getElementById('sumTable');
+        const trs = tb ? [...tb.querySelectorAll('tr')] : [];
+        const hd = trs[0] ? [...trs[0].cells].map(c => c.textContent.trim()) : [];
+        const syc = hd.indexOf('Step yield (%)'), yc = hd.indexOf('Yield (%)');
+        const runRows = trs.slice(1).filter(tr => tr.cells[0] && /^\d+\./.test(tr.cells[0].textContent.trim())).map(tr => {
+          const sy = syc >= 0 ? tr.cells[syc] : null, yl = yc >= 0 ? tr.cells[yc] : null;
+          return {
+            step: tr.cells[0].textContent.trim(),
+            yld: yl ? yl.textContent.trim() : '',
+            yldColor: yl ? getComputedStyle(yl).color : '',
+            stepY: sy ? sy.textContent.trim() : '',
+            stepYTitle: sy ? (sy.getAttribute('title') || '') : '',
+            stepYColor: sy ? getComputedStyle(sy).color : '',
+            stepYWeight: sy ? getComputedStyle(sy).fontWeight : '',
+            stepYWarn: sy ? sy.classList.contains('warnc') : false
+          };
+        });
+        const nEl = document.getElementById('sumNotes');
+        const notes = nEl ? [...nEl.querySelectorAll('li')].map(li => li.textContent.trim()) : [];
+        return {syc, yc, runRows, notesHidden: !nEl || nEl.hidden, notes};
+      });
+
+      const [r1, r2, r3] = info.runRows;
+      T.check('parallel-branch: three run rows with numeric Step yield (%) on both children',
+        info.syc >= 0 && info.runRows.length === 3 && /^\d+$/.test(r2.stepY) && /^\d+$/.test(r3.stepY), JSON.stringify(info.runRows));
+      T.check('parallel-branch: child Step yield (%) values preserve existing full-parent calculations',
+        r2 && r3 && Math.abs(parseFloat(r2.stepY) - 5) <= 1 && Math.abs(parseFloat(r3.stepY) - 36) <= 1, JSON.stringify(info.runRows));
+      const tipOk = t => /unverified/i.test(t) && /parallel[- ]branch/i.test(t) && /shared|full/i.test(t) && /per-branch loaded/i.test(t);
+      T.check('parallel-branch: both child Step yield cells are visibly flagged with warning style',
+        !!r2 && !!r3 && r2.stepYWarn && r3.stepYWarn && r3.stepYColor !== r1.yldColor, JSON.stringify({r1, r2, r3}));
+      T.check('parallel-branch: child 1 Step yield cell has parallel-branch tooltip',
+        !!r2 && tipOk(r2.stepYTitle), JSON.stringify(r2));
+      T.check('parallel-branch: child 2 Step yield cell has parallel-branch tooltip',
+        !!r3 && tipOk(r3.stepYTitle), JSON.stringify(r3));
+      T.check('parallel-branch: source row Step yield cell has no parallel-branch tooltip',
+        !!r1 && !/parallel[- ]branch/i.test(r1.stepYTitle), JSON.stringify(r1));
+
+      const parNote = info.notes.find(t => /parallel branch/i.test(t) && /unverified/i.test(t) && /shared|full/i.test(t) && /per-branch loaded/i.test(t));
+      T.check('parallel-branch: #sumNotes is visible and explains shared-parent Step yield comparison naming source and both children',
+        !info.notesHidden && !!parNote && /step 1|IMAC/i.test(parNote) && /step 2|Size exclusion/i.test(parNote) && /step 3|Anion exchange/i.test(parNote), JSON.stringify({notesHidden: info.notesHidden, notes: info.notes}));
+      const brNotes = info.notes.filter(t => /branch yield/i.test(t));
+      T.check('parallel-branch: legacy branch-end branch yield notes still coexist in #sumNotes',
+        brNotes.length >= 2 && brNotes.some(t => /^Step 2 /.test(t)) && brNotes.some(t => /^Step 3 /.test(t)), JSON.stringify(info.notes));
+
+      const [csvDl] = await Promise.all([p.waitForEvent('download', {timeout: 10000}), p.click('#sumCsv')]);
+      const csvLines = fs.readFileSync(await csvDl.path(), 'utf8').trim().split(/\r?\n/).map(parseCsvLine);
+      const csvHd = csvLines[0] || [], csvSyIdx = csvHd.indexOf('Step yield (%)');
+      const csvR2 = csvLines.find(r => r[0] === '2'), csvR3 = csvLines.find(r => r[0] === '3');
+      T.check('parallel-branch: CSV Step yield (%) values match existing displayed values',
+        csvSyIdx >= 0 && !!csvR2 && !!csvR3 && Math.abs(parseFloat(csvR2[csvSyIdx]) - parseFloat(r2.stepY)) <= 0.6 && Math.abs(parseFloat(csvR3[csvSyIdx]) - parseFloat(r3.stepY)) <= 0.6,
+        JSON.stringify({csvSyIdx, csvR2: csvR2 && csvR2[csvSyIdx], csvR3: csvR3 && csvR3[csvSyIdx], disp: [r2 && r2.stepY, r3 && r3.stepY]}));
+
+      const [projDl] = await Promise.all([p.waitForEvent('download', {timeout: 10000}), p.click('#projSave')]);
+      const projText = fs.readFileSync(await projDl.path(), 'utf8');
+      const proj = JSON.parse(projText);
+      const pRuns = proj.runs || [];
+      const pr0 = pRuns.find(r => r.id === ids[0]), pr1 = pRuns.find(r => r.id === ids[1]), pr2 = pRuns.find(r => r.id === ids[2]);
+      T.check('parallel-branch: project JSON keeps only expected wfFrom links and adds no allocation field',
+        !!pr0 && !pr0.wfFrom && !!pr1 && pr1.wfFrom === ids[0] && !!pr2 && pr2.wfFrom === ids[0] && !/"(?:parFrom|parSplit|branchAlloc|branchLoad|alloc(?:ation)?|unallocBranch)"\s*:/.test(projText),
+        JSON.stringify(pRuns.map(r => ({id: r.id, wfFrom: r.wfFrom, keys: Object.keys(r)}))));
+
+      T.check('parallel-branch: no page errors', !errs.length, errs.join(' | '));
+    } finally { await close(); }
+  });
+
   T.done(); })();
