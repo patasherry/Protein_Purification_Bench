@@ -260,5 +260,75 @@ gate_src = src.split('def gate(s):', 1)[1].split('\ndef ', 1)[0]
 check('the gate auto-merge goes through merge_when_checked, inside a try', 'merged_now = merge_when_checked(s, n, sha,' in gate_src)
 check("'waiting merges' runs every pass", "('waiting merges', waiting_merges)" in src)
 
+# ---------- stale overlap: review of 2026-12-11, #2301 x #2302 x #2324 each passed alone and were wrong together ----------
+CMP, UPDATED = {}, []
+
+
+def gh_cmp(path, method=None, body=None, **k):
+    mm = re.search(r'pulls/(\d+)/update-branch$', path)
+    if mm and method == 'PUT':
+        if FAIL.get('update'):
+            raise RuntimeError(FAIL['update'])
+        UPDATED.append((int(mm.group(1)), body.get('expected_head_sha')))
+        return {}
+    mm = re.search(r'pulls/(\d+)/files', path)
+    if mm:
+        return [{'filename': f} for f in CMP.get(('files', int(mm.group(1))), [])]
+    mm = re.search(r'compare/main\.\.\.(\w+)$', path)
+    if mm:
+        return CMP.get(('head', mm.group(1)), {})
+    mm = re.search(r'compare/(\w+)\.\.\.main$', path)
+    if mm:
+        return {'files': [{'filename': f} for f in CMP.get(('since', mm.group(1)), [])]}
+    return gh(path, method, body, **k)
+
+
+def stale_case(n, sha, mine, since, behind=2):
+    reset(); CMP.clear(); UPDATED.clear()
+    PRS[n] = {'number': n, 'state': 'open', 'head': {'sha': sha}, 'base': {'ref': 'main'}, 'labels': []}
+    RUNS[sha] = [TS(), AC()]
+    CMP[('head', sha)] = {'merge_base_commit': {'sha': 'mb0001'}, 'behind_by': behind}
+    CMP[('files', n)], CMP[('since', 'mb0001')] = mine, since
+
+
+m.gh = gh_cmp
+SHA = 'cc00100cc00100cc00100cc00100cc00100cc001'
+stale_case(21, SHA, ['protein-purification-bench.html', 'src/0640_activity_assays_calculation_engine.js', 'tests/suites/2228_assay_baseline.js'],
+           ['protein-purification-bench.html', 'src/0640_activity_assays_calculation_engine.js'])
+r = m.merge_when_checked({}, 21, SHA, 'merged', 'safe, passed the gate')
+check('stale overlap: a PR whose section file changed on main since it branched is updated, not merged', not r and not merged and UPDATED == [(21, SHA)] and said(21, 'Brought up to date with main'), (merged, UPDATED))
+check('stale overlap: the note names the shared section file, not the HTML every PR touches', said(21, '0640_activity_assays') and not said(21, '`protein-purification-bench.html`'))
+
+stale_case(22, SHA, ['protein-purification-bench.html', 'src/0900_export.js'], ['protein-purification-bench.html', 'src/0460_run_conditions_column.js', 'docs/CODEMAP.md'])
+r = m.merge_when_checked({}, 22, SHA, 'merged', 'safe, passed the gate')
+check('stale overlap: different sections (only the HTML in common) still merge at once', r and merged == [(22, SHA)] and not UPDATED, (merged, UPDATED))
+
+stale_case(23, SHA, ['src/0640_activity_assays_calculation_engine.js'], ['src/0640_activity_assays_calculation_engine.js'], behind=0)
+r = m.merge_when_checked({}, 23, SHA, 'merged', 'safe, passed the gate')
+check('stale overlap: a branch that is not behind main merges', r and merged == [(23, SHA)] and not UPDATED)
+
+stale_case(24, SHA, ['src/0640_activity_assays_calculation_engine.js'], ['src/0640_activity_assays_calculation_engine.js'])
+FAIL['update'] = 'GitHub 422 on PUT repos/x/pulls/24/update-branch: merge conflict'
+r = m.merge_when_checked({}, 24, SHA, 'merged', 'safe, passed the gate')
+check('stale overlap: when the update fails, nothing merges and the lead is asked', not r and not merged and 'for-coordinator' in LABELS.get(24, set()) and said(24, 'For the lead'))
+
+stale_case(25, SHA, ['src/0640_activity_assays_calculation_engine.js'], ['src/0640_activity_assays_calculation_engine.js'])
+LABELS[25] = {m.HOLD_LABEL}
+CS[25] = [{'id': 1, 'body': f'{m.HOLD_MARK}{SHA} safe, passed the gate -->\nheld' + m.SIGN.format('x'), 'user': {'login': m.OWNER}, 'author_association': 'OWNER', 'created_at': NOW()}]
+m.waiting_merges({})
+check('stale overlap: a held PR is updated rather than merged once green, and its hold is dropped for the gate', not merged and UPDATED == [(25, SHA)] and not held(25), (merged, UPDATED, LABELS.get(25)))
+
+stale_case(26, SHA, ['src/0640_activity_assays_calculation_engine.js'], ['src/0640_activity_assays_calculation_engine.js'])
+m.gh = lambda p, *a, **k: (_ for _ in ()).throw(RuntimeError('GitHub 502')) if 'compare/' in p else gh_cmp(p, *a, **k)
+r = m.merge_when_checked({}, 26, SHA, 'merged', 'safe, passed the gate')
+check('stale overlap: when GitHub cannot compare, the merge goes ahead (the check never blocks on an outage)', r and merged == [(26, SHA)])
+m.gh = gh
+
+# ---------- the gate: a numerical diff is never auto-merged, whatever the issue's labels ----------
+gate_src = src.split('def gate(s):', 1)[1].split('\ndef ', 1)[0]
+am = re.search(r'if AUTO_MERGE and ([^:]+):', gate_src)
+check('the gate auto-merges only when numeric_change(diff) is false (a new number counts as a changed one)', am and 'not numeric' in am.group(1), am and am.group(1))
+check('a numerical PR without a science label waits for the lead review instead of a later pass', 'if not science and not numeric and AUTO_MERGE:' in gate_src)
+
 print(f'{len(bad)} failed' if bad else 'all passed')
 sys.exit(1 if bad else 0)
