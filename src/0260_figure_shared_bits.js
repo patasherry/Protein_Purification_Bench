@@ -115,8 +115,12 @@ function safeAssayColor(col, idx){
   const c = String(col || '').trim();
   return /^#[0-9a-f]{6}$/i.test(c) && c.toUpperCase() !== '#F0E442' ? c : ASSAY_PAL[(idx || 0) % ASSAY_PAL.length];
 }
+function assayRawUnitTxt(u){
+  const s = String(u || '').trim();
+  return !s || s === 'dA/min' ? 'ΔA/min' : s === 'dA/s' ? 'ΔA/s' : s.replace(/^u(?=M)/, 'µ');
+}
 function assayAxisLabel(yUnit){
-  return yUnit === 'U/mg' ? 'Specific activity (U/mg)' : yUnit === 'nkat/mL' ? 'Activity (nkat/mL)' : yUnit === 'rel%' ? 'Relative activity (%)' : 'Activity (U/mL)';
+  return yUnit === 'U/mg' ? 'Specific activity (U/mg)' : yUnit === 'nkat/mL' ? 'Activity (nkat/mL)' : yUnit === 'rel%' ? 'Relative activity (%)' : yUnit === 'U/mL' ? 'Activity (U/mL)' : yUnit === 'U' ? 'Activity (U)' : `Rate (${yUnit})`;
 }
 function runHasSecAxis(run){
   if (!run || run.prep) return false;
@@ -151,11 +155,10 @@ function assayEntryMgMl(e, a, run, x){
 function assaySeriesData(a, run){
   if (!a || typeof a !== 'object') return null;
   const disp = Object.assign({}, ASSAY_DISPLAY_DEF, a.display || {});
-  const yUnit = ['U/mL', 'U/mg', 'nkat/mL', 'rel%'].includes(disp.yUnit) ? disp.yUnit : 'U/mL';
+  const wantUnit = ['U/mL', 'U/mg', 'nkat/mL', 'rel%'].includes(disp.yUnit) ? disp.yUnit : 'U/mL';
   const showErr = ['sd', 'sem', 'points'].includes(disp.showErr) ? disp.showErr : 'sd';
   const placement = ['track', 'overlay', 'panel'].includes(disp.placement) ? disp.placement : (a.mode === 'fractions' ? 'track' : 'panel');
   const color = safeAssayColor(disp.color, Math.max(0, assays.indexOf(a)));
-  const yLabel = assayAxisLabel(yUnit);
   const mode = a.mode || 'steps';
   const rawEntries = Array.isArray(a.entries) && a.entries.length ? a.entries
     : (Array.isArray(a.replicates) && a.replicates.length ? [{fracLabel: '', stepRef: a.stepId || a.runId || '', rawVals: a.replicates, dil: Array.isArray(a.dilutions) && a.dilutions[0] ? a.dilutions[0] : 1}] : []);
@@ -177,17 +180,24 @@ function assaySeriesData(a, run){
       x = i; xLabel = String(e.name || e.stepRef || `Step ${i + 1}`);
     }
     const mgMl = assayEntryMgMl(e, a, run, x);
+    const conv = rc.uPerMl != null || (rc.sa != null && rc.rawUnit === 'U/mg');
     const ptsU = rc.vals.map(v => (v - rc.blankMean)*rc.fRate);
     const baseU = rc.uPerMl != null ? rc.uPerMl : rc.rate;
     const sdU = rc.uPerMl != null ? rc.sdUPerMl : rc.sdRate;
     const semU = rc.uPerMl != null ? rc.semUPerMl : rc.semRate;
     let mul = 1;
-    if (yUnit === 'nkat/mL') mul = rc.rawUnit === 'U/mg' ? mgMl*KAT_PER_U : KAT_PER_U;
-    else if (yUnit === 'U/mg') mul = rc.sa != null && rc.rawUnit === 'U/mg' ? 1 : 1/mgMl;
-    else if (yUnit === 'U/mL' && rc.rawUnit === 'U/mg') mul = mgMl;
+    /* skip U/mL -> nkat/mL or U/mg conversions when rates were never converted from their raw unit (#2214) */
+    if (conv) {
+      if (wantUnit === 'nkat/mL') mul = rc.rawUnit === 'U/mg' ? mgMl*KAT_PER_U : KAT_PER_U;
+      else if (wantUnit === 'U/mg') mul = rc.sa != null && rc.rawUnit === 'U/mg' ? 1 : 1/mgMl;
+      else if (wantUnit === 'U/mL' && rc.rawUnit === 'U/mg') mul = mgMl;
+    }
     const y = baseU*mul, sd = sdU != null ? sdU*mul : null, sem = semU != null ? semU*mul : null, pts = ptsU.map(v => v*mul);
-    items.push({x, xLabel, y, sd, sem, pts, idx: i, fracIdx: fracIdxVal, matched, mul, series: String(e.series || '')});
+    items.push({x, xLabel, y, sd, sem, pts, idx: i, fracIdx: fracIdxVal, matched, mul, conv, rawUnit: rc.rawUnit, series: String(e.series || '')});
   });
+  const anyConv = items.some(q => q.conv);
+  const yUnit = wantUnit === 'rel%' ? 'rel%' : (!anyConv && items.length ? assayRawUnitTxt(items[0].rawUnit) : wantUnit);
+  const yLabel = assayAxisLabel(yUnit);
   let fitScale = items.length ? items[0].mul : (yUnit === 'nkat/mL' ? KAT_PER_U : yUnit === 'U/mg' ? 1/assayEntryMgMl(null, a, run, null) : 1);
   if (yUnit === 'rel%') {
     const peak = Math.max(0, ...items.map(q => Math.abs(q.y)));
