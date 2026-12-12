@@ -158,7 +158,7 @@ function assaySeriesData(a, run){
   const yLabel = assayAxisLabel(yUnit);
   const mode = a.mode || 'steps';
   const rawEntries = Array.isArray(a.entries) && a.entries.length ? a.entries
-    : (Array.isArray(a.replicates) && a.replicates.length ? [{fracLabel: '', stepRef: a.stepId || a.runId || '', rawVals: a.replicates, dil: Array.isArray(a.dilutions) && a.dilutions[0] ? a.dilutions[0] : 1}] : []);
+    : (Array.isArray(a.replicates) && a.replicates.length ? [assayLegacyUpgrade(a)] : []);
   const items = [];
   rawEntries.forEach((e, i) => {
     if (!e || e.excluded) return;
