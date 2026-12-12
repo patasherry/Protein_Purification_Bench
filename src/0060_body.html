@@ -490,7 +490,7 @@
         <datalist id="dl-device"><option value="Amicon Ultra"><option value="Amicon Ultra-15"><option value="Amicon Ultra-4"><option value="Amicon Ultra-0.5"><option value="Vivaspin 20"><option value="PD-10 desalting column"><option value="HiPrep 26/10 Desalting"><option value="0.22 µm syringe filter"><option value="0.22 µm spin filter"></datalist>
       </details>
       <details class="sub" data-sub="pfin" open><summary>Final sample and quality</summary>
-        <div class="btns"><button type="button" class="btn quiet" id="finAssayBtn" title="Enzyme activity: plate-reader or cuvette rates, kinetics or a purification table. No chromatogram needed">Add activity assay</button></div>
+        <div class="btns"><button type="button" class="btn quiet" id="finAssayBtn" title="Enzyme activity: plate-reader or cuvette rates, kinetics or a purification table. No chromatogram needed">Add activity assay</button><button type="button" class="btn quiet" id="finAssayImpBtn" title="Import plate-reader or cuvette activity CSV/TSV without creating a blank card first">Import activity CSV/TSV</button></div>
         <div class="row3">
           <label class="f" title="Measured on the final sample, for example by NanoDrop A280">Concentration (mg/mL)<input type="number" id="pr-finConc" data-prep="finConc" min="0" step="any"></label>
           <label class="f">Volume (mL)<input type="number" id="pr-finVol" data-prep="finVol" min="0" step="any"></label>
@@ -517,7 +517,7 @@
 
     <section class="grp" id="ndPanel" data-for="workflow run nd step" data-step="final">
       <h2>NanoDrop</h2>
-      <div class="btns"><button type="button" class="btn" id="ndAdd">Add NanoDrop export</button><button type="button" class="btn quiet" id="ndManual">Type a reading</button><button type="button" class="btn quiet" id="assayOpenBtn">Add activity assay</button>
+      <div class="btns"><button type="button" class="btn" id="ndAdd">Add NanoDrop export</button><button type="button" class="btn quiet" id="ndManual">Type a reading</button><button type="button" class="btn quiet" id="assayOpenBtn">Add activity assay</button><button type="button" class="btn quiet" id="assayOpenImpBtn" title="Import plate-reader or cuvette activity CSV/TSV without creating a blank card first">Import activity CSV/TSV</button>
         <input type="file" id="ndFile" accept=".csv,.tsv,.txt,text/*" hidden></div>
       <div id="ndWrap" hidden><div class="ndlist" id="ndList"></div></div>
       <p class="subhead">Display &amp; quality checks</p>
