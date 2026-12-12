@@ -2,7 +2,7 @@
 const SCHEMA_VERSION = 1;
 /* the build a figure or project came from (#1844): shown on Home and written into every saved and exported project as appVersion,
    so results made before a scientific fix can be told apart. Calendar version; bump it when a change to reported numbers merges. */
-const APP_VERSION = '2026.12.11';
+const APP_VERSION = '2026.12.12';
 { const v = document.getElementById('appVersion'); if (v) v.textContent = 'Version ' + APP_VERSION; }
 const plain = o => { const out = {}; Object.keys(o).forEach(k => { if (k[0] === '_' || typeof o[k] === 'function') return; if ((k === 'injX' || k === 'injShift' || k === 'pathFromFile' || k === 'shift' || k === 'poolConc' || k === 'poolFinalVol' || k === 'ndFinalVol') && !Object.prototype.hasOwnProperty.call(o, k)) return; out[k] = o[k]; }); return out; };
 function clonePlain(v){
