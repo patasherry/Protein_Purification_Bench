@@ -111,8 +111,15 @@ check('clean_homework maps Codex/agy aliases and keeps all 4 board seats when li
 cm_txt = (ROOT / 'docs' / 'CODEMAP.md').read_text(encoding='utf-8')
 live = bm.live_rows(app, cm_txt)
 check('live_rows names exactly the sections docs/CODEMAP.md names', set(live) == set(rows), set(live) ^ set(rows))
-check('live_rows starts every section where docs/CODEMAP.md does on main', all(live[n][0] == rows[n][0] for n in rows),
-      [(n, rows[n], live[n]) for n in rows if live[n][0] != rows[n][0]][:3])
+app_lines = app.split('\n')
+at_marker = lambda a, n: 0 < a <= len(app_lines) and bool(bm.MARKER.match(app_lines[a - 1])) and bm.MARKER.match(app_lines[a - 1]).group(1).strip() == n
+check('live_rows starts every section on its own marker line', all(at_marker(live[n][0], n) for n in live),
+      [(n, live[n]) for n in live if not at_marker(live[n][0], n)][:3])
+# CODEMAP's numbers are rewritten only after a merge, so they match this app text only on main. A pull request that adds
+# lines above a section (every one of #2359 to #2363, 2026-12-12) is checked by the marker test above instead.
+if all(at_marker(rows[n][0], n) for n in rows):
+    check('live_rows starts every section where docs/CODEMAP.md does on main', all(live[n][0] == rows[n][0] for n in rows),
+          [(n, rows[n], live[n]) for n in rows if live[n][0] != rows[n][0]][:3])
 grown = app.replace('/* ---------- helpers ---------- */', '/* ---------- helpers ---------- */' + '\n// padding' * 400, 1)
 g_lines, a, z = grown.split('\n'), *bm.live_rows(grown, cm_txt)['the step timeline']
 stale_a, stale_z = rows['the step timeline']
