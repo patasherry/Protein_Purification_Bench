@@ -1299,18 +1299,35 @@ let activeAssayId = '';
 function tCrit95(df){ const T = [0, 12.706, 4.303, 3.182, 2.776, 2.571, 2.447, 2.365, 2.306, 2.262, 2.228, 2.201, 2.179, 2.160, 2.145, 2.131, 2.120, 2.110, 2.101, 2.093, 2.086, 2.080, 2.074, 2.069, 2.064, 2.060, 2.056, 2.052, 2.048, 2.045, 2.042]; return !(df >= 1) ? null : df <= 30 ? T[Math.floor(df)] : 1.96 + 2.5/df; }
 /* a rate or its SD below 0.1 keeps three significant figures: two decimals show typical ΔA/min rates (0.001–0.05) as 0.00 (#2247). Display only */
 const assayRateTxt = v => v != null && isFinite(v) && v !== 0 && Math.abs(v) < 0.1 ? String(+(+v).toPrecision(3)) : fmt(v, 2);
-function fitSummaryHtml(f, a, fits){
-  if (fits) return fits.map(s => `<div class="af-series"><b>${esc(s.name)}</b> ${s.fit ? fitSummaryHtml(s.fit, a) : `<div class="assay-fit ${s.why ? 'warnc' : 'muted'}">${esc(s.why || 'Insufficient points for fit')}</div>`}</div>`).join('');
+function fitSummaryHtml(f, a, fits, sName){
+  if (fits) return fits.map(s => `<div class="af-series"><b>${esc(s.name)}</b> ${s.fit ? fitSummaryHtml(s.fit, a, null, s.name) : `<div class="assay-fit ${s.why ? 'warnc' : 'muted'}">${esc(s.why || 'Insufficient points for fit')}</div>`}</div>`).join('');
   if (!f) { const why = a && assayFitWhy.get(a); return why ? `<div class="assay-fit"><span class="af-warn warnc">${esc(why)}</span></div>` : `<div class="assay-fit muted">Insufficient points for fit</div>`; }
   const kLbl = f.model === 'hill' ? 'K₀.₅' : 'Km';
-  return `<div class="assay-fit" data-model="${esc(f.model)}"><span class="af-vmax">Vmax ${fmt(f.Vmax, 4)}${f.seVmax != null ? ` ± ${fmt(f.seVmax, 4)}` : ''}${f.vUnit ? ` ${esc(String(f.vUnit).replace(/^u(?=M)/, 'µ'))}` : ''}</span> <span class="af-km">${kLbl} ${fmt(f.Km, 6)}${f.seKm != null ? ` ± ${fmt(f.seKm, 6)}` : ''}${f.sUnit ? ` ${esc(concUnitTxt(f.sUnit))}` : ''}</span>` +
-    (f.hillN != null ? ` <span class="af-hill">n ${fmt(f.hillN, 4)}${f.seHillN != null ? ` ± ${fmt(f.seHillN, 4)}` : ''}</span>` : '') +
-    (f.kiOut ? ` <span class="af-ki muted">no substrate inhibition detected in range (Ki > max [S])</span>` : f.Ki != null ? ` <span class="af-ki">Ki ${fmt(f.Ki, 4)}${f.seKi != null ? ` ± ${fmt(f.seKi, 4)}` : ''}</span>` : '') +
+  const df = f.n - f.p, t = tCrit95(df);
+  const ciTxt = (v, se, dec) => t != null && v != null && se != null && isFinite(se) ? ` (95% CI ${fmt(v - t*se, dec)}–${fmt(v + t*se, dec)})` : '';
+  const kcatTxt = v => Math.abs(v) < 0.1 ? String(+(+v).toPrecision(3)) : fmt(v, 2);
+  const kcatCiTxt = t != null && f.kcat != null && f.seKcat != null && isFinite(f.seKcat) ? ` (95% CI ${kcatTxt(f.kcat - t*f.seKcat)}–${kcatTxt(f.kcat + t*f.seKcat)})` : '';
+  let dAiccHtml = '';
+  if (a && f.aicc != null && isFinite(f.aicc)) {
+    const prevWhy = assayFitWhy.get(a);
+    const modOpts = [['mm', 'MM'], ['hill', 'Hill'], ['subInhib', 'Sub-inhib']].map(([m, lbl]) => {
+      const mf = m === f.model ? f : fitAssayKinetics(a, sName ? {series: sName, model: m} : {model: m});
+      return mf && mf.aicc != null && isFinite(mf.aicc) ? {m, lbl, aicc: mf.aicc} : null;
+    }).filter(Boolean);
+    if (prevWhy) assayFitWhy.set(a, prevWhy); else assayFitWhy.delete(a);
+    if (modOpts.length >= 2) {
+      const minAicc = Math.min(...modOpts.map(x => x.aicc));
+      dAiccHtml = ` <span class="af-daicc">ΔAICc: ${modOpts.map(x => `${x.lbl} ${fmt(x.aicc - minAicc, 2)}`).join(', ')}</span>`;
+    }
+  }
+  return `<div class="assay-fit" data-model="${esc(f.model)}"><span class="af-vmax">Vmax ${fmt(f.Vmax, 4)}${f.seVmax != null ? ` ± ${fmt(f.seVmax, 4)}` : ''}${f.vUnit ? ` ${esc(String(f.vUnit).replace(/^u(?=M)/, 'µ'))}` : ''}${ciTxt(f.Vmax, f.seVmax, 4)}</span> <span class="af-km">${kLbl} ${fmt(f.Km, 6)}${f.seKm != null ? ` ± ${fmt(f.seKm, 6)}` : ''}${f.sUnit ? ` ${esc(concUnitTxt(f.sUnit))}` : ''}${ciTxt(f.Km, f.seKm, 6)}</span>` +
+    (f.hillN != null ? ` <span class="af-hill">n ${fmt(f.hillN, 4)}${f.seHillN != null ? ` ± ${fmt(f.seHillN, 4)}` : ''}${ciTxt(f.hillN, f.seHillN, 4)}</span>` : '') +
+    (f.kiOut ? ` <span class="af-ki muted">no substrate inhibition detected in range (Ki > max [S])</span>` : f.Ki != null ? ` <span class="af-ki">Ki ${fmt(f.Ki, 4)}${f.seKi != null ? ` ± ${fmt(f.seKi, 4)}` : ''}${ciTxt(f.Ki, f.seKi, 4)}</span>` : '') +
     /* a slow enzyme keeps its digits: two decimals hide kcat 0.004 as 0.00 (#2049) */
-    (f.kcat != null ? ` <span class="af-kcat">kcat ${Math.abs(f.kcat) < 0.1 ? String(+(+f.kcat).toPrecision(3)) : fmt(f.kcat, 2)} s⁻¹${f.seKcat != null ? ` (± ${String(+(+f.seKcat).toPrecision(2))})` : ''}</span>` : '') +
+    (f.kcat != null ? ` <span class="af-kcat">kcat ${kcatTxt(f.kcat)} s⁻¹${f.seKcat != null ? ` (± ${String(+(+f.seKcat).toPrecision(2))})` : ''}${kcatCiTxt}</span>` : '') +
     (f.kcatKm != null ? ` <span class="af-kcatkm">kcat/Km ${fmtKcatKm(f.kcatKm)}${f.seKcatKm != null ? ` ± ${fmtKcatKm(f.seKcatKm)}` : ''} M⁻¹ s⁻¹</span>` : '') +
     ` <span class="af-r2">R² ${f.r2 != null ? fmt(f.r2, 5) : 'n.d.'}</span> <span class="af-rmse">RMSE ${f.rmse != null ? fmt(f.rmse, 3) : 'n.d.'}</span>` +
-    (f.aicc != null ? ` <span class="af-aicc">AICc ${fmt(f.aicc, 2)}</span>` : '') +
+    (f.aicc != null ? ` <span class="af-aicc">AICc ${fmt(f.aicc, 2)}</span>${dAiccHtml}` : '') +
     (f.warn ? ` <span class="af-warn warnc">${esc(f.warn)}</span>` : '') + `</div>`;
 }
 function updateAssayLive(card, a, skipDerived){
