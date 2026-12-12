@@ -19,26 +19,33 @@ permissions:
   contents: read
 
 jobs:
-  # Every tests/suites/NN_name.js runs as its own job, so a new suite needs no edit to this file.
+  # Every tests/suites/NN_name.js is found here, so a new suite needs no edit to this file. tests/shard.js splits them into
+  # SHARDS jobs of about equal run time (tests/suite-times.json). One job per suite spent more time installing the browser than
+  # testing, filled the runner limit four times over for one PR, and was about to pass GitHub's 256-job matrix limit (2026-12-11).
   list:
     runs-on: ubuntu-latest
     outputs:
-      suites: ${{ steps.ls.outputs.suites }}
+      shards: ${{ steps.ls.outputs.shards }}
     steps:
       - uses: actions/checkout@v4
         with:
-          sparse-checkout: tests/suites
+          sparse-checkout: tests/suites  # cone mode also brings the files directly in tests/, shard.js and suite-times.json among them
       - id: ls
-        run: echo "suites=$(ls tests/suites | sed -n 's/^\([0-9]\{1,\}_.*\)\.js$/\1/p;s/^\(test_.*\)\.js$/\1/p' | sort -u | python3 -c 'import json,sys; print(json.dumps(sys.stdin.read().split()))')" >> "$GITHUB_OUTPUT"
+        env:
+          SHARDS: 12
+        run: |
+          node tests/shard.js --check
+          echo "shards=$(node tests/shard.js "$SHARDS")" >> "$GITHUB_OUTPUT"
 
-  suite:
+  shard:
     needs: list
+    name: shard ${{ matrix.shard }}
     runs-on: ubuntu-latest
-    timeout-minutes: 60
+    timeout-minutes: 90
     strategy:
       fail-fast: false
       matrix:
-        suite: ${{ fromJson(needs.list.outputs.suites) }}
+        include: ${{ fromJson(needs.list.outputs.shards) }}
     steps:
       - uses: actions/checkout@v4
         with:
@@ -50,29 +57,43 @@ jobs:
         working-directory: tests
         run: |
           npm ci --no-audit --no-fund
-          # apt-get on the runner fails now and then (exit 100, a package mirror), which failed whole suites on 2026-12-09 and 10:
-          # try three times before giving up
+          # apt-get on the runner fails now and then (exit 100), which failed whole suites on 2026-12-09, 10 and 11. The cause seen on
+          # 2026-12-11: some runners list packages.microsoft.com, which answers 403, and apt-get update stops on it, so every retry on that
+          # runner fails the same way. Chromium needs nothing from that source: drop it first, then try three times for real mirror hiccups
+          grep -rl packages.microsoft.com /etc/apt/sources.list.d 2>/dev/null | xargs -r sudo rm -f || true
           for i in 1 2 3; do npx playwright install --with-deps chromium && break; [ $i = 3 ] && exit 1; echo "browser install failed, try $i of 3"; sleep $((i * 20)); done
-      - name: Compare this PR with main
+      - name: Compare this PR with main, one suite at a time
         working-directory: tests
         env:
           BASE: origin/${{ github.event.pull_request.base.ref || 'main' }}
-        run: node compare.js ${{ matrix.suite }}.js
+          SUITES: ${{ matrix.suites }}
+        # Each suite gets its own compare.js run and its own folder, as when each had its own job, so one that crashes or hangs
+        # (cut off at 25 minutes, twice the slowest) costs only its own row in the report, which then says it did not finish.
+        run: |
+          mkdir -p results/by-suite
+          for s in $SUITES; do
+            echo "::group::$s"
+            start=$SECONDS
+            timeout 25m node compare.js "$s.js" || echo "::warning::$s did not finish (exit $?)"
+            mkdir -p "results/by-suite/$s"
+            if [ -f results/compare.md ]; then mv results/compare.md "results/by-suite/$s/"; fi
+            for d in new baseline; do if [ -d "results/$d" ]; then mv "results/$d" "results/by-suite/$s/"; fi; done
+            echo $((SECONDS - start)) > "results/by-suite/$s/seconds"
+            echo "::endgroup::"
+          done
       - name: Keep the results
         if: always()
         uses: actions/upload-artifact@v4
         with:
-          name: results-${{ matrix.suite }}
+          name: results-shard-${{ matrix.shard }}
           path: |
-            tests/results/compare.md
-            tests/results/new/*.json
-            tests/results/baseline/*.json
+            tests/results/by-suite/
             tests/results/*.log
             tests/results/shots/
           if-no-files-found: ignore
 
   report:
-    needs: [list, suite]
+    needs: [list, shard]
     if: always()
     runs-on: ubuntu-latest
     permissions:
@@ -95,7 +116,7 @@ jobs:
         run: |
           python3 - <<'EOF'
           import json, glob, os, re
-          # one matrix job and one report row per suite file ('30_robust.js' -> key '30_robust', label '30 robust')
+          # one report row per suite file ('30_robust.js' -> key '30_robust', label '30 robust'), its results in by-suite/<key> of its shard's artifact
           names = {}
           for f in sorted(os.listdir('tests/suites')):
               m = re.match(r'((?:\d+|test)_.*)\.js$', f)
@@ -103,7 +124,7 @@ jobs:
           rows, regs, fixes, total_reg, missing, newfail = [], [], [], 0, [], []
           touched = {os.path.basename(f)[:-3] for f in (open('changed.txt').read().split() if os.path.exists('changed.txt') else []) if f.startswith('tests/suites/') and f.endswith('.js')}
           for key, label in names.items():
-              d = f'results/results-{key}'
+              d = next(iter(glob.glob(f'results/results-shard-*/by-suite/{key}')), f'results/none/{key}')
               def counts(sub):
                   p = f = 0
                   for j in glob.glob(f'{d}/{sub}/*.json'):
