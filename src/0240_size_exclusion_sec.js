@@ -418,7 +418,7 @@ function poolMeas(run){ const b = prep.btw && prep.btw[run.id], bv = b ? numOr(b
     const how = b.how || 'conc';
     if (st && st.m >= 0) return {c: st.m, v: fv, vMl: hasNdf ? fv : volMl(fv, run), src: 'btw', nd: st, how};
     const bc = numOr(b.conc, null); if (bc !== null && bc >= 0) return {c: bc, v: bv, vMl: volMl(bv, run), src: 'btw', how};
-    const ssP = typeof ndSamples === 'undefined' ? [] : ndSamples.filter(s => s.runId === run.id && s.stage !== 'conc' && s.stage !== 'final' && s.kind !== 'nucleic' && !CRUDE_RE.test(s.name));
+    const ssP = typeof ndSamples === 'undefined' ? [] : ndSamples.filter(s => s.runId === run.id && s.stage !== 'conc' && s.stage !== 'final' && s.kind !== 'nucleic' && !ndCrude(s, run));
     const stP = ssP.length ? ndStats(ssP) : null, pv = numOr(run.ndVol, 0) > 0 ? +run.ndVol : poolVolMl(run);
     if (stP && stP.m >= 0 && (how !== 'conc' || (bv > 0 && pv > 0 && Math.abs(volMl(bv, run) - pv) <= 0.05*pv))) return {c: stP.m, v: bv ?? pv, vMl: bv != null ? volMl(bv, run) : pv, src: 'btw', nd: stP, how, poolFallback: true};
   }
@@ -426,7 +426,7 @@ function poolMeas(run){ const b = prep.btw && prep.btw[run.id], bv = b ? numOr(b
   if (st && st.m >= 0) return fv !== null && fv >= 0 ? {c: st.m, v: fv, vMl: hasNdf ? fv : volMl(fv, run), src: 'nd', nd: st} : {c: null, v: null, vMl: null, src: null, nd: st};
   return {c: null, v: null, vMl: null, src: null}; }
 /* NanoDrop readings of the concentrated sample after a column */
-const ndFinalOf = run => typeof ndSamples === 'undefined' ? [] : ndSamples.filter(x => x.runId === run.id && (x.stage === 'conc' || x.stage === 'final') && x.kind !== 'nucleic' && !x.hide && !CRUDE_RE.test(x.name));
+const ndFinalOf = run => { if (typeof ndSamples === 'undefined') return []; ndSyncHide(); return ndSamples.filter(x => x.runId === run.id && (x.stage === 'conc' || x.stage === 'final') && x.kind !== 'nucleic' && !x.hide && !ndCrude(x, run)); };
 /* older projects stored a Concentrated step's readings as final: move them to the step */
 function ndMigrate(){ const runIds = new Set(runs.map(r => r.id)); ndSamples.forEach(x => { if (x.stage === 'final' && (runIds.has(x.runId) || (prep.btw && prep.btw[x.runId]))) x.stage = 'conc'; }); }
 /* a reading typed on the run card: with a volume after concentrating it is the Concentrated step after the column, which shows in the timeline */
