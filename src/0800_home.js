@@ -690,6 +690,7 @@ function leaveWorkspace(){
 function showHome(){ document.title = 'Protein Purification Bench'; leaveWorkspace().then(() => { if (MODE === 'home') renderHome(); }); setSaveState(''); document.body.classList.remove('proj'); $('#home').hidden = false; document.querySelector('.app').hidden = true; window.scrollTo(0, 0); applyProjUI(); renderHome(); }
 function enterApp(){ $('#home').hidden = true; document.querySelector('.app').hidden = false; window.scrollTo(0, 0); }
 function resetWorkspace(){ rawFiles = []; runs = []; traces = []; gels = []; struct = null; ndSamples = []; assays = []; srcDiag = {}; uid = 1; ndUid = 1; prep = JSON.parse(JSON.stringify(PREP_DEF)); prep.on = true;
+  if (Array.isArray(opt.secCals) && opt.secCals.some(c => c && (c.ex || c.id === 'sc-example'))) { opt.secCals = opt.secCals.filter(c => c && !c.ex && c.id !== 'sc-example'); if (!opt.secCals.length) opt.secStds = DEF.secStds; saveOpt(); }
   QKEYS.forEach(k => { opt[k] = DEF[k]; }); customTagSeq = ''; cur = 'overlay'; marking = null; tagMode = ''; nextHidden.clear(); projUndo = null; undoStack.length = 0; clAll = false; clDoneOpen = false; tlHtml = ''; }
 const newPid = () => 'p-' + Date.now().toString(36) + Math.random().toString(36).slice(2, 7);
 /* skip: the upstream steps to start skipped (#2126), from Choose steps. None skipped writes no prep.skip, as before */
