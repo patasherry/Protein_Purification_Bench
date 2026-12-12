@@ -768,6 +768,18 @@ function assayStepProt(stepRef){
   }
   return {volMl: null, mgMl: null, mg: null, src: ''};
 }
+function assayOverrideMgMl(ov, kda){
+  if (ov == null) return null;
+  if (typeof ov !== 'object') { const n = assayNum(ov); return n != null && n > 0 ? n : null; }
+  const c = assayNum(ov.conc);
+  if (c == null || !(c > 0)) return null;
+  const cu = String(ov.unit || 'mg/mL').trim().replace(/[µμ]/g, 'u').replace(/\s+/g, '');
+  if (/^(mg\/mL|ug\/uL|g\/L)$/i.test(cu)) return c;
+  if (/^(ug\/mL|ng\/uL)$/i.test(cu)) return c / 1000;
+  if (/^uM$/i.test(cu)) return kda > 0 ? c * kda / 1000 : null;
+  if (/^mM$/i.test(cu)) return kda > 0 ? c * kda : null;
+  return c;
+}
 /* Multi-step purification activity summary with full floating-point SA/Fold and btwSplit cumulative yield propagation */
 function assayStepSummary(assay){
   const a = assay && typeof assay === 'object' ? assay : null; if (!a) return [];
@@ -781,7 +793,8 @@ function assayStepSummary(assay){
     const rc = assayRate(e, a);
     const linked = (e.protSource || 'auto') !== 'none' ? assayStepProt(ref) : {volMl: null, mgMl: null, mg: null, src: ''};
     const vMl = assayNum(e.volMl) ?? linked.volMl;
-    const eMgMl = assayNum(e.protMgMl) ?? (e.protSource !== 'none' && (a.proteinOverride && typeof a.proteinOverride === 'object' ? assayNum(a.proteinOverride.conc) : assayNum(a.proteinOverride)) != null && rawList.length === 1 ? assayNum(a.proteinOverride) : null);
+    const mwKda = assayNum(e.mwKda) ?? assayNum(a.protocol && a.protocol.mwKda) ?? assayStepMwKda(ref);
+    const eMgMl = assayOverrideMgMl(e.protMgMl, mwKda) ?? (e.protSource !== 'none' && rawList.length === 1 ? assayOverrideMgMl(a.proteinOverride, mwKda) : null);
     const eTotMg = assayNum(e.protTotalMg);
     let protMgMl = eMgMl != null ? eMgMl : linked.mgMl, protMg = null;
     if (eMgMl != null && vMl > 0) protMg = eMgMl*vMl;
@@ -795,7 +808,6 @@ function assayStepSummary(assay){
     const sa = rc.sa != null ? rc.sa : (uPerMl != null && protMgMl > 0 ? uPerMl/protMgMl : (totalU != null && protMg > 0 ? totalU/protMg : null));
     const sdSa = rc.sdSa != null ? rc.sdSa : (rc.sdUPerMl != null && protMgMl > 0 ? rc.sdUPerMl/protMgMl : (rc.sdTotalU != null && protMg > 0 ? rc.sdTotalU/protMg : null));
     const stepYieldPct = idx === baseIdx && totalU != null && totalU > 0 && prevLoadedU == null ? 100 : (totalU != null && prevLoadedU > 0 ? (100*totalU)/prevLoadedU : null);
-    const mwKda = assayNum(e.mwKda) ?? assayNum(a.protocol && a.protocol.mwKda) ?? assayStepMwKda(ref);
     const activeSites = assayNum(a.fit && a.fit.activeSitesPerMol) > 0 ? +a.fit.activeSitesPerMol : 1;
     const kcat = sa != null && mwKda > 0 ? (sa*mwKda)/(60*activeSites) : null;
     const warnings = [];

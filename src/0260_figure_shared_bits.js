@@ -126,7 +126,8 @@ function runHasSecAxis(run){
   return !(opt.sec === 'grad' ? hi - lo < 0.5 : hi - lo < 0.03*Math.max(1e-9, Math.abs(ys[ys.length >> 1])));
 }
 function assayEntryMgMl(e, a, run, x){
-  const pm = assayNum(e && e.protMgMl) ?? assayNum(a && a.proteinOverride);
+  const kda = assayNum(e && e.mwKda) ?? assayNum(a && a.protocol && a.protocol.mwKda) ?? assayStepMwKda((e && e.stepRef) || (a && (a.stepId || a.runId)) || '');
+  const pm = assayOverrideMgMl(e && e.protMgMl, kda) ?? assayOverrideMgMl(a && a.proteinOverride, kda);
   if (pm != null && pm > 0) return pm;
   if (e && e.stepRef) { const sp = assayStepProt(e.stepRef); if (sp && sp.mgMl > 0) return sp.mgMl; }
   if (run && !run.prep) {
