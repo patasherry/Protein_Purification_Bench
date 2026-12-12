@@ -826,12 +826,28 @@ function assayStepSummary(assay){
   const baseU = baseRow && !baseRow.unassayed && baseRow.totalU != null && baseRow.totalU > 0 ? baseRow.totalU : null;
   const baseSa = baseRow && !baseRow.unassayed && baseRow.sa != null && baseRow.sa > 0 ? baseRow.sa : null;
   return pre.map(p => {
-    if (p.unassayed) return p;
+    if (p.unassayed) {
+      if ((p.isBaseline && p.index !== 0) || (p.index === 0 && p.isBaseline && pre.some(x => !x.unassayed))) {
+        const w = p.warnings.concat(p.index !== 0 ? ['Fold/yield baseline is not the first step'] : ['First step is unassayed and cannot serve as fold or yield baseline']);
+        return Object.assign({}, p, {warn: true, warnings: w});
+      }
+      return p;
+    }
     const e = p._e, warnings = p.warnings;
     const fold = p.sa != null && baseSa > 0 ? p.sa/baseSa : null;
     const rawYieldPct = p.totalU != null && baseU > 0 ? (100*p.totalU)/baseU : null;
     const adjTotalU = p.totalU != null && p.splitFactor > 0 ? p.totalU/p.splitFactor : null;
     const yieldPct = adjTotalU != null && baseU > 0 ? (100*adjTotalU)/baseU : null;
+    if (p.isBaseline && p.index !== 0) {
+      warnings.push('Fold/yield baseline is not the first step');
+    } else if (p.isBaseline && p.index === 0) {
+      if (baseSa == null && baseU == null) warnings.push('First step has no fold or yield baseline (missing protein and volume/activity)');
+      else if (baseSa == null) warnings.push('First step has no fold baseline (missing protein or specific activity)');
+      else if (baseU == null) warnings.push('First step has no yield baseline (missing volume or total activity)');
+    }
+    if (yieldPct != null && yieldPct > 105) {
+      warnings.push('Activity yield exceeds 105% (possible inhibitor removal or dilution/volume error)');
+    }
     const rFold = assayNum(e.reportedFold);
     if (rFold != null && fold != null) {
       if (p.isBaseline && rFold === 0) warnings.push('Baseline purification fold reported as 0 instead of 1.00×');
