@@ -436,7 +436,7 @@ function assaySummaryInfo(rows, disp){
     fracSynth.push({di, entry: {stepRef: 'run:' + r.id, name: stepTitle(r), rawVals: [meanU], rawSd: sdPool, rawUnit: 'U/mL'}, prot: fa.protocol});
   });
   if (fracSynth.length) {
-    const baseSynth = ordered.length ? ordered.map(s => ({stepRef: s.stepRef, name: s.label, rawVals: s.uPerMl != null ? [s.uPerMl] : s.totalU != null ? [s.totalU] : [s.sa], rawUnit: s.uPerMl != null ? 'U/mL' : s.totalU != null ? 'U' : 'U/mg', volMl: s.volMl, protMgMl: s.protMgMl, protTotalMg: s.protMg})) : [];
+    const baseSynth = ordered.length ? ordered.map(s => ({stepRef: s.stepRef, name: s.label, rawVals: s.uPerMl != null ? [s.uPerMl] : s.totalU != null ? [s.totalU] : [s.sa], rawSd: s.uPerMl != null ? s.sdUPerMl : s.totalU != null ? s.sdTotalU : s.sdSa, rawUnit: s.uPerMl != null ? 'U/mL' : s.totalU != null ? 'U' : 'U/mg', volMl: s.volMl, volSd: s.volSd, protMgMl: s.protMgMl, protSd: s.protSd, protTotalMg: s.protMg})) : [];
     const comb = assayStepSummary({mode: 'steps', protocol: fracSynth[0].prot || {}, entries: baseSynth.concat(fracSynth.map(x => x.entry))});
     fracSynth.forEach((x, k) => {
       const s = Object.assign({}, comb[baseSynth.length + k], {protSrc: assayStepProt(x.entry.stepRef).src || ''});
@@ -472,10 +472,11 @@ function renderSumTable(){
   const actCells = s => {
     if (!actInfo) return '';
     if (!s || s.unassayed) return `<td></td><td></td><td></td><td></td>${actInfo.hasKcat ? '<td></td>' : ''}`;
-    const uTip = s.uPerMl != null ? `${fmt(s.uPerMl, 2)} U/mL (${fmt(s.nkatPerMl, 2)} nkat/mL)` : '';
+    const uTip = [s.sdTotalU != null ? `${fmt(s.totalU, 2)} ± ${fmt(s.sdTotalU, 2)} U` : '', s.uPerMl != null ? `${fmt(s.uPerMl, 2)}${s.sdUPerMl != null ? ` ± ${fmt(s.sdUPerMl, 2)}` : ''} U/mL (${fmt(s.nkatPerMl, 2)} nkat/mL)` : ''].filter(Boolean).join('; ');
     const saTip = s.sdSa != null ? `${fmt(s.sa, 2)} ± ${fmt(s.sdSa, 2)} U/mg` : '';
-    const yTip = s.rawYieldPct != null && s.yieldPct != null && Math.abs(s.yieldPct - s.rawYieldPct) > 0.05 ? `Split-adjusted from ${fmt(s.rawYieldPct, 1)}% unadjusted` : '';
-    return `<td${uTip ? ` title="${esc(uTip)}"` : ''}>${s.totalU != null ? fmt(s.totalU, 2) : ''}</td><td${saTip ? ` title="${esc(saTip)}"` : ''}>${s.sa != null ? fmt(s.sa, 2) : ''}</td><td>${s.fold != null ? fmt(s.fold, 2) + '×' : 'n.d.'}</td><td${s.yieldPct > 105 ? ' class="warnc"' : ''}${yTip ? ` title="${esc(yTip)}"` : ''}>${s.yieldPct != null ? fmt(s.yieldPct, 1) : 'n.d.'}</td>${actInfo.hasKcat ? `<td>${s.kcat != null ? fmt(s.kcat, 2) : ''}</td>` : ''}`;
+    const fTip = s.sdFold != null ? `${fmt(s.fold, 2)} ± ${fmt(s.sdFold, 2)}×` : '';
+    const yTip = [s.sdYieldPct != null ? `${fmt(s.yieldPct, 1)} ± ${fmt(s.sdYieldPct, 1)}%` : '', s.rawYieldPct != null && s.yieldPct != null && Math.abs(s.yieldPct - s.rawYieldPct) > 0.05 ? `Split-adjusted from ${fmt(s.rawYieldPct, 1)}% unadjusted` : ''].filter(Boolean).join('; ');
+    return `<td${uTip ? ` title="${esc(uTip)}"` : ''}>${s.totalU != null ? fmt(s.totalU, 2) : ''}</td><td${saTip ? ` title="${esc(saTip)}"` : ''}>${s.sa != null ? fmt(s.sa, 2) : ''}</td><td${fTip ? ` title="${esc(fTip)}"` : ''}>${s.fold != null ? fmt(s.fold, 2) + '×' : 'n.d.'}</td><td${s.yieldPct > 105 ? ' class="warnc"' : ''}${yTip ? ` title="${esc(yTip)}"` : ''}>${s.yieldPct != null ? fmt(s.yieldPct, 1) : 'n.d.'}</td>${actInfo.hasKcat ? `<td>${s.kcat != null ? fmt(s.kcat, 2) : ''}</td>` : ''}`;
   };
   const ndCell = (m, sd, n) => m == null ? '<td class="ndc"></td>' : n > 1 && Number.isFinite(sd) ? `<td class="ndc" title="Mean ± SD (n = ${n})">${fmt(m, 2)} ± ${fmt(sd, 2)}</td>` : `<td class="ndc">${fmt(m, 2)}</td>`;
   const parRef = o => { const j = rows.findIndex(y => y.r === o); return j >= 0 ? `step ${j + 1} (${stepTitle(o) !== o.name ? stepTitle(o) : shortRunName(o)})` : `the ${o.name} step`; };

@@ -71,7 +71,7 @@ $('#savePng').addEventListener('click', async () => {
 function buildAssayCsvString(list){
   const src = (Array.isArray(list) ? list : assays).filter(Boolean); if (!src.length) return '';
   const q = csvQuote, csvNum = (v, d) => v == null || !isFinite(v) ? '' : v !== 0 && Math.abs(v) < Math.pow(10, -d) ? String(+(+v).toPrecision(6)) : fmt(v, d);
-  const stHdr = ['Assay','Step','Volume (mL)','Protein (mg/mL)','Protein (mg)','Activity (U/mL)','Activity SD (U/mL)','SI (nkat/mL)','Total activity (U)','Total activity SD (U)','Specific activity (U/mg)','Specific activity SD (U/mg)','Purification fold','Activity yield (%)','Unadjusted yield (%)','Step yield (%)','Apparent kcat (s^-1)','n'].join(',');
+  const stHdr = ['Assay','Step','Volume (mL)','Protein (mg/mL)','Protein (mg)','Activity (U/mL)','Activity SD (U/mL)','SI (nkat/mL)','Total activity (U)','Total activity SD (U)','Specific activity (U/mg)','Specific activity SD (U/mg)','Purification fold','Purification fold SD','Activity yield (%)','Activity yield SD (%)','Unadjusted yield (%)','Step yield (%)','Step yield SD (%)','Apparent kcat (s^-1)','n'].join(',');
   const kinHdr = ['Assay','Series','Model','Vmax','Vmax SE','Vmax 95% CI low','Vmax 95% CI high','Rate unit','Km / K0.5','Km SE','Km 95% CI low','Km 95% CI high','[S] unit','Hill n','Hill n SE','Hill n 95% CI low','Hill n 95% CI high','Ki','Ki SE','Ki 95% CI low','Ki 95% CI high','kcat (s^-1)','kcat SE','kcat 95% CI low','kcat 95% CI high','kcat/Km (M^-1 s^-1)','kcat/Km SE','R2','RMSE','AICc','n','df'].join(',');
   const frHdr = ['Assay','Mode','Label','Rate','Rate SD','Unit','Volume (mL)','n'].join(',');
   const stRows = [], kinRows = [], frRows = [];
@@ -104,7 +104,7 @@ function buildAssayCsvString(list){
         const rc = ent ? assayRate(ent, a) : null;
         stRows.push([q(nm), q(r.label), r.volMl != null && isFinite(r.volMl) ? fmtAuto(r.volMl) : '', csvNum(r.protMgMl, 3), csvNum(r.protMg, 2),
           csvNum(r.uPerMl, 2), csvNum(r.sdUPerMl, 2), csvNum(r.nkatPerMl, 2), csvNum(r.totalU, 2), csvNum(r.sdTotalU, 2),
-          csvNum(r.sa, 2), csvNum(r.sdSa, 2), csvNum(r.fold, 2), csvNum(r.yieldPct, 2), csvNum(r.rawYieldPct, 2), csvNum(r.stepYieldPct, 2), csvNum(r.kcat, 2), rc ? rc.n : ''].join(','));
+          csvNum(r.sa, 2), csvNum(r.sdSa, 2), csvNum(r.fold, 2), csvNum(r.sdFold, 2), csvNum(r.yieldPct, 2), csvNum(r.sdYieldPct, 2), csvNum(r.rawYieldPct, 2), csvNum(r.stepYieldPct, 2), csvNum(r.sdStepYieldPct, 2), csvNum(r.kcat, 2), rc ? rc.n : ''].join(','));
       });
     }
   });
