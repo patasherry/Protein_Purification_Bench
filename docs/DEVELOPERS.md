@@ -16,7 +16,9 @@
 
 ## Repository Layout
 
-*   `protein-purification-bench.html`: Single-file web application (HTML, CSS, and JavaScript).
+*   `protein-purification-bench.html`: Single-file web application (HTML, CSS, and JavaScript). It is still the app: the tests and reviewers read it, and it is the file people open.
+*   `src/`: The same application as one small file per section (`src/NNNN_name.html|css|js`, and each script section's file begins with its `/* ---------- name ---------- */` marker). Joined in order, they are the HTML byte for byte. [`docs/CODEMAP.md`](CODEMAP.md) names each section's file.
+*   `tools/build.js`: Keeps `src/` and the HTML the same, in plain Node with nothing to install. Edit `src/` and run `node tools/build.js` (or edit the HTML and run it to carry the edit into `src/`), then commit both. `node tools/build.js --check` says whether they agree, and `--split` rebuilds `src/` from the HTML after a merge conflict. AGENTS.md has the full rules.
 *   `README.md`: User-facing documentation.
 *   `LICENSE` / `CITATION.cff`: The MIT license and how to cite the app.
 *   `AGENTS.md` / `CLAUDE.md`: Shared instructions and rules for coding agents.
