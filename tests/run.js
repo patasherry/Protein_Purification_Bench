@@ -1,7 +1,8 @@
 // Runs every suite in suites/ (or the ones named) against APP and prints one summary.
 // Usage: node run.js [suiteName ...]   (APP=/path/app.html to test another build; default is the app in the repository root)
+//   A name ending in .js picks that one file (compare.js and the workflow pass these). Any other name picks every file containing it.
 const { execFileSync, spawnSync } = require('child_process'); const fs = require('fs'); const path = require('path');
-const dir = path.join(__dirname, 'suites'), resDir = path.join(__dirname, 'results'), want = process.argv.slice(2), files = fs.readdirSync(dir).filter(f => f.endsWith('.js') && (!want.length || want.some(w => f.includes(w)))).sort();
+const dir = path.join(__dirname, 'suites'), resDir = path.join(__dirname, 'results'), want = process.argv.slice(2), files = fs.readdirSync(dir).filter(f => f.endsWith('.js') && (!want.length || want.some(w => /\.js$/.test(w) ? f === w : f.includes(w)))).sort();
 fs.mkdirSync(resDir, {recursive: true});
 const rows = []; for (const f of files) { const t0 = Date.now(); const r = spawnSync('node', [path.join(dir, f)], {env: process.env, encoding: 'utf8', timeout: 1800000});
   const out = (r.stdout || '') + (r.stderr || ''), pass = (out.match(/^PASS /gm) || []).length, fail = (out.match(/^FAIL /gm) || []).length;
