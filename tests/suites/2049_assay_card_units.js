@@ -29,6 +29,12 @@ const {open, H, suite, src} = require('../lib/harness');
     try {
       T.check('card.slow-kcat-digits', /kcat 0\.00[34]\d* s⁻¹/.test(r.fit) && !/kcat 0\.00 s/.test(r.fit), r.fit);
       T.check('card.units', /Vmax [\d.]+(?: ± [\d.]+)? µM\/min/.test(r.fit) && /Km [\d.]+(?: ± [\d.]+)? (µM|uM)/.test(r.fit), r.fit);
+      const mVm = r.fit.match(/Vmax ([\d.]+) ± ([\d.]+) µM\/min \(95% CI ([\d.]+)–([\d.]+)\)/);
+      const mKm = r.fit.match(/Km ([\d.]+) ± ([\d.]+) [µu]M \(95% CI ([\d.]+)–([\d.]+)\)/);
+      const mKc = r.fit.match(/kcat ([\d.]+) s⁻¹ \(± [\d.]+\) \(95% CI ([\d.]+)–([\d.]+)\)/);
+      T.check('card.ci95', !!(mVm && mKm && mKc && +mVm[3] < +mVm[1] && +mVm[1] < +mVm[4] && +mKm[3] < +mKm[1] && +mKm[1] < +mKm[4] && +mKc[2] < +mKc[1] && +mKc[1] < +mKc[3]), r.fit);
+      const mDa = r.fit.match(/ΔAICc: MM ([\d.]+), Hill ([\d.]+), Sub-inhib ([\d.]+)/);
+      T.check('card.delta-aicc', !!(mDa && Math.min(+mDa[1], +mDa[2], +mDa[3]) === 0), r.fit);
       const res = (r.methods.match(/Steady-state kinetics[^\n]*/) || [''])[0];
       T.check('results.ci', /95% confidence intervals \(n = 8, df = 6\): Km [\d.]+ to [\d.]+/.test(res), res);
       T.check('no-page-errors', !r.errs.length, r.errs.join(' | '));
