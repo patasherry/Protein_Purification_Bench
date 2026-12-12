@@ -41,7 +41,7 @@ Edit this page freely. A domain is a `## ` heading. The `Code:` line names secti
 
 ## Upstream: cloning, expression and lysis
 - Covers: the cloning workflow (stages, attempts, lineage), construct, transformation, expression, lysis, agarose gels.
-- Code: `construct and expression panel`, `cloning workflow: stages, attempts and lineage`
+- Code: `construct and expression panel`, `cloning workflow: stages, attempts and lineage`, `cloning workflow: agarose ladders, band sizes and the gel figure`, `cloning workflow: tracker figure, attempt forms, methods text and the agarose gel editor`, `cloning workflow: the panel, its field and click handlers, and the Include Cloning switch`
 - Tests: 12_genbank, 1402_cloning_engine, 29_agarose, 1662_upstream_steps_subcategories, 1665_agarose_gel_subcategories
 - Worth exploring: linking construct variants (mutants, truncations, solubility tags) cleanly into comparative expression/solubility screens, induction and harvest metadata that explain yield differences, and restriction/colony-PCR expected fragment checks.
 - Outside knowledge that helps: NEB protocols (Q5, KLD, HiFi), electronic lab notebook practice, MIQE-style reporting ideas.
