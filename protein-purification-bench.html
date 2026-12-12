@@ -16891,6 +16891,7 @@ function clShortLabel(stg){
   }
   return CL_SHORT[stg.kind] || (clTitle(stg).length > 10 ? clTitle(stg).slice(0, 9) + '…' : clTitle(stg));
 }
+/* ---------- cloning workflow: agarose ladders, band sizes and the gel figure ---------- */
 /* Agarose ladder sizes are stored in bp, including values typed in kb. Sources: NEB 100 bp DNA Ladder N3231S, NEB 1 kb Plus DNA Ladder N3200S (19 bands), NEB 1 kb DNA Ladder N3232S (10 bands), and Thermo Scientific GeneRuler 1 kb Plus DNA Ladder SM1331 (MAN0013047 Rev. D.00, 15 bands). */
 const AG_LADDERS = {
   neb100:{name:'NEB 100 bp DNA Ladder', manufacturer:'New England Biolabs', catalog:'N3231S', sizes:'100 bp, 200 bp, 300 bp, 400 bp, 500 bp, 517 bp, 600 bp, 700 bp, 800 bp, 900 bp, 1000 bp, 1200 bp, 1517 bp'},
@@ -17258,6 +17259,7 @@ function buildAgaroseGelSVG(stg){
 
   return {svg: s.join(''), geo: {W, H, dpi: 600, font: 'Arial'}};
 }
+/* ---------- cloning workflow: tracker figure, attempt forms, methods text and the agarose gel editor ---------- */
 function buildCloneTrackerSVG(k){
   const c = CL(), fs = fontSize(), lw = Math.max(0.1, numOr(opt.lw, 0.75)), aw = Math.max(0.5, Math.min(lw, 1.5 * fs / 8)), okabe = PAL.okabe;
   const nStages = c.stages.length, pad = Math.max(14, fs * 2.1), lf = fs * 0.72, markR = Math.max(3.5, fs * 0.52);
@@ -17739,6 +17741,7 @@ async function handleAgaroseGelUpload(file, s){
     toast(err && err.lzwOffline ? `Could not open LZW-compressed TIFF ${file.name} while offline. Connect to the internet once or re-save as uncompressed TIFF or PNG.` : `Could not open ${file.name}. Try exporting the gel as PNG or JPEG.`);
   }
 }
+/* ---------- cloning workflow: the panel, its field and click handlers, and the Include Cloning switch ---------- */
 function clPanelHtml(){ const c = CL(), onC = curStep === 'transform', id = curStep.startsWith('clone:') ? curStep.slice(6) : '', s = c.stages.find(x => x.id === id);
   if (onC) {
     if (c.type === 'cloning') {
