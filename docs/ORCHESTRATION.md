@@ -141,3 +141,12 @@ With `Reviewer: claude` nothing is reviewed automatically and the lead handles t
 - **Merging:** a PR from a trusted author that touches only `tests/suites/`, `tests/data/`, `tests/lib/`, `tests/ux/`, `docs/`, `README.md` or `tests/README.md`, with a clean Test suite report, is merged automatically. An empty PR is never merged, and anything that changes the app, a workflow, an issue template or `AGENTS.md` gets `needs-coordinator`. Since 2026-12-02 (security review) so do the docs sent to agents as standing instructions or priorities (`docs/LOCAL_AI_BRIEF.md`, `docs/REVIEW_LESSONS.md`, `docs/GOALS.md`, `RULE_DOCS` in the leader and the manager) and the test runner, comparer and package files (`tests/compare.js`, `tests/quick.js`, `tests/run.js`, `tests/package*.json`, `tests/tools/`), because those decide how a PR is graded and what gets installed. The manager never auto-merges an app PR that also changes a `RULE_DOCS` file.
 - **Follow-ups:** "New checks failing" in a merged PR's test report, and "Ready-to-file issues" in a merged `docs/*audit*.md`, become issues labelled `needs-triage`. A person or the coordinator moves them to `queued` after checking scope and scientific impact.
 - **Checks:** on a schedule, when an issue is labelled, and whenever a Test suite run finishes. It also starts the cloud manager, because GitHub rarely fires the schedule.
+
+## Repository upkeep (2026-12-12)
+
+Plain code and settings that keep the repository tidy around the agents. None of it routes work or merges an app change.
+
+- **Branch sweep** (`.github/workflows/branch-sweep.yml`, `.github/scripts/branch-sweep.sh`), Mondays: deletes a branch whose pull requests are all closed or merged, the last one more than 7 days ago, and a branch that never had a pull request once its last commit is 14 days old. `main` and any branch with an open pull request stay. Started by hand it is a dry run unless `dry_run` is unticked. On 2026-12-12 the repository held 1,480 branches for 2 open pull requests.
+- **Dependabot** (`.github/dependabot.yml`), Mondays: one grouped pull request for the pinned actions and one for the test suite's npm package. Every action is pinned to a commit with its version in a comment. These pull requests touch `.github/` or `tests/package*.json`, so the gate never takes them and Patrick merges them by hand.
+- **Release notes** (`.github/release.yml`): a pull request labelled `reported-numbers` is listed first in a release's notes.
+- **CODEOWNERS** asks Patrick to review changes to `.github/` and `tools/` only.
