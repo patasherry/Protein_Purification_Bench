@@ -63,6 +63,22 @@ def codemap_rows(codemap):
     return {n: (int(a), int(b)) for a, b, n in re.findall(r'^\|\s*(\d+)\D+(\d+)\s*\|\s*`([^`]+)`\s*\|', codemap or '', re.M)}
 
 
+MARKER = re.compile(r'^\s*/\* -{3,} (.+?) -{3,} \*/\s*$')
+
+
+def live_rows(app_text, codemap):
+    """{section name: (first line, last line)} for the sections docs/CODEMAP.md names, measured on the app text itself.
+    CODEMAP's line numbers are rewritten only after a merge, so on a branch that adds lines above a section they point at the
+    wrong code: #2342 grew the app above the step timeline and its excerpt lost the line it was asked for (audit of 2026-12-12). The names
+    still come from CODEMAP, and a marker it does not list belongs to the section before it, as in CODEMAP. A listed section
+    with no marker in this text is left out rather than guessed. With no markers at all (no app text), CODEMAP's numbers."""
+    names, lines = codemap_rows(codemap), (app_text or '').split('\n')
+    marks = [(i, m.group(1).strip()) for i, l in enumerate(lines, 1) for m in [MARKER.match(l)] if m and m.group(1).strip() in names]
+    if not marks:
+        return names
+    return {t: (a, marks[k + 1][0] - 1 if k + 1 < len(marks) else len(lines)) for k, (a, t) in enumerate(marks)}
+
+
 def domain_code(domain, app_text, rows, cap=7000, offsets=None):
     """The code of a domain's app sections, shared out so each section gets a fair slice of the cap.
     When `offsets` ({section: char_offset}) is passed, each meeting advances through long sections instead of reading only the top."""
