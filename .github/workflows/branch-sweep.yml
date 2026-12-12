@@ -1,0 +1,40 @@
+name: Branch sweep
+
+# Every revision goes on a new branch (AGENTS.md), failed pull requests are closed rather than merged, and GitHub's
+# "Automatically delete head branches" only covers merged ones. By 2026-12-12 the repository held 1,480 branches for
+# 2 open pull requests. This deletes, once a week:
+#   - a branch whose pull requests are all closed or merged, the last one more than 7 days ago
+#   - a branch that never had a pull request, once its last commit is more than 14 days old
+# The default branch and any branch with an open pull request are never touched. A branch deleted from a closed pull
+# request can be brought back with the Restore branch button on that pull request's page. Run it by hand with
+# dry_run (the default) to see the list without deleting anything. No AI, no tokens.
+on:
+  schedule:
+    - cron: '23 11 * * 1'  # Mondays at 11:23 UTC (03:23 in California)
+  workflow_dispatch:
+    inputs:
+      dry_run:
+        description: 'List what would be deleted, and delete nothing'
+        type: boolean
+        default: true
+
+permissions:
+  contents: write  # to delete branches
+  pull-requests: read
+
+concurrency:
+  group: branch-sweep
+  cancel-in-progress: false
+
+jobs:
+  sweep:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262  # v4.4.0
+      - name: Sweep
+        env:
+          GH_TOKEN: ${{ github.token }}
+          # a scheduled run deletes; a run started by hand deletes only when dry_run is unticked
+          DRY_RUN: ${{ github.event_name == 'workflow_dispatch' && inputs.dry_run || 'false' }}
+        run: bash .github/scripts/branch-sweep.sh

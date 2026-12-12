@@ -1,1 +1,8 @@
 blank_issues_enabled: false
+contact_links:
+  - name: Report a security problem
+    url: https://github.com/patasherry/Protein_Purification_Bench/security/advisories/new
+    about: Privately, so it is not public before it is fixed. See SECURITY.md.
+  - name: Who can open issues here
+    url: https://github.com/patasherry/Protein_Purification_Bench/blob/main/CONTRIBUTING.md
+    about: Issues come from the owner and trusted agents. CONTRIBUTING.md says how anyone else can get in touch.
