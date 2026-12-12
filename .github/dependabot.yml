@@ -1,0 +1,25 @@
+# Keeps the pinned actions and the test suite's one npm package current (hygiene plan, 2026-12-12).
+# Its pull requests change .github/ or tests/package*.json, which the gate never takes (.github/rules.json),
+# and dependabot[bot] is not a trusted author in queue-leader.js, so Patrick merges them by hand.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      actions:
+        patterns: ['*']
+    commit-message:
+      prefix: 'Actions:'
+  - package-ecosystem: npm
+    directory: /tests
+    schedule:
+      interval: weekly
+      day: monday
+    groups:
+      test-tools:
+        patterns: ['*']
+    commit-message:
+      prefix: 'Test tools:'

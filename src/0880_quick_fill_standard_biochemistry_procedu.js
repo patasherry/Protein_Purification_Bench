@@ -164,6 +164,7 @@ $('#tl').addEventListener('click', e => { const fo = e.target.closest('[data-cld
   if (fo) { if (fo.dataset.cldone) clDoneOpen = !clDoneOpen; else { clAll = fo.dataset.clall === '1'; clDoneOpen = false; } tlHtml = ''; renderSteps(); return; }
   if (e.target.closest('#stepsPickBtn, #stepsPickDone')) { showStepsPick(stepsPick.hidden); return; }
   if (e.target.closest('[data-addassay]')) { openNewAssay(); return; }
+  if (e.target.closest('[data-impassay]')) { $('#assayFile').click(); return; }
   const stg = e.target.closest('[data-addstage]');
   if (stg) { if (!prep.includeCloning) setCloning(true); else selectStep('clone:setup');
     const sel = document.querySelector('[data-cadd]'); if (sel) { sel.scrollIntoView({behavior: smooth(), block: 'center'}); setTimeout(() => sel.focus(), 50); } return; }
