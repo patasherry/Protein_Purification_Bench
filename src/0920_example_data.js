@@ -396,5 +396,7 @@ exampleTraces();
 syncControls();
 renderList();
 render();
-if (!/quick|selftest/.test(location.hash)) showHome(); else { MODE = 'quick'; applyProjUI(); }
+if (location.hash === '#tutorial') showTutorial();
+else if (!/quick|selftest/.test(location.hash)) showHome();
+else { MODE = 'quick'; applyProjUI(); }
 storeInit();
