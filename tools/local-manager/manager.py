@@ -500,7 +500,7 @@ def code_for(text, limit=cfg.get('code_chars', 30000), where_secs=()):
     app_txt, rows = '', {}
     try:
         app_txt = (ROOT / rv.APP).read_text(encoding='utf-8', errors='replace')
-        rows = bm.codemap_rows((ROOT / 'docs' / 'CODEMAP.md').read_text(encoding='utf-8'))
+        rows = bm.live_rows(app_txt, (ROOT / 'docs' / 'CODEMAP.md').read_text(encoding='utf-8'))
     except Exception:
         pass
     # 2. Search inside declared `where` sections first for backticked snippets (e.g. `LYS_KEYS.some(v)`) or identifiers
@@ -3256,8 +3256,8 @@ def board_domain(s):
     """This meeting's domain from docs/BOARD_MAP.md (the one looked at least recently), existing suite checks, and a sliding window of its code."""
     try:
         doms = bm.parse_map((ROOT / 'docs' / 'BOARD_MAP.md').read_text(encoding='utf-8'))
-        rows = bm.codemap_rows((ROOT / 'docs' / 'CODEMAP.md').read_text(encoding='utf-8'))
         app = (ROOT / 'protein-purification-bench.html').read_text(encoding='utf-8', errors='replace')
+        rows = bm.live_rows(app, (ROOT / 'docs' / 'CODEMAP.md').read_text(encoding='utf-8'))
     except Exception:
         return '', '', ''
     b = s.setdefault('board', {})
@@ -3275,7 +3275,7 @@ def board_topic_code(topic):
     dark mode topic (2026-11-16) nobody saw the dark styles already behind :root[data-theme] and the board designed a second system."""
     try:
         app = (ROOT / 'protein-purification-bench.html').read_text(encoding='utf-8', errors='replace')
-        rows = bm.codemap_rows((ROOT / 'docs' / 'CODEMAP.md').read_text(encoding='utf-8'))
+        rows = bm.live_rows(app, (ROOT / 'docs' / 'CODEMAP.md').read_text(encoding='utf-8'))
     except Exception:
         return ''
     return bc.topic_code(topic, app, rows)
@@ -4194,8 +4194,8 @@ def creative_round(s, topic='', board_num=0):
     try:
         doms = bm.parse_map((ROOT / 'docs' / 'BOARD_MAP.md').read_text(encoding='utf-8'))
         codemap_txt = (ROOT / 'docs' / 'CODEMAP.md').read_text(encoding='utf-8', errors='replace')
-        rows = bm.codemap_rows(codemap_txt)
         app_txt = (ROOT / 'protein-purification-bench.html').read_text(encoding='utf-8', errors='replace')
+        rows = bm.live_rows(app_txt, codemap_txt)
     except Exception:
         doms, codemap_txt, rows, app_txt = [], '', {}, ''
     reports = board_do_homework(s, who, ask, state_key='creative_board')

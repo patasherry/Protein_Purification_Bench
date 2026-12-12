@@ -105,4 +105,20 @@ hw4 = bm.clean_homework([
 ], ['the local AI', 'Gemini', 'ChatGPT', 'Antigravity'], [doms[0]['name']], limit=4)
 check('clean_homework maps Codex/agy aliases and keeps all 4 board seats when limit=4',
       [h['to'] for h in hw4] == ['the local AI', 'Gemini', 'ChatGPT', 'Antigravity'], hw4)
+
+# live_rows: section line ranges come from the app's own markers, so a branch that grows the app above a section still gets
+# that section's code. CODEMAP's numbers are rewritten only after a merge (#2342 failed test_boardledger.py this way, 2026-12-11)
+cm_txt = (ROOT / 'docs' / 'CODEMAP.md').read_text(encoding='utf-8')
+live = bm.live_rows(app, cm_txt)
+check('live_rows names exactly the sections docs/CODEMAP.md names', set(live) == set(rows), set(live) ^ set(rows))
+check('live_rows starts every section where docs/CODEMAP.md does on main', all(live[n][0] == rows[n][0] for n in rows),
+      [(n, rows[n], live[n]) for n in rows if live[n][0] != rows[n][0]][:3])
+grown = app.replace('/* ---------- helpers ---------- */', '/* ---------- helpers ---------- */' + '\n// padding' * 400, 1)
+g_lines, a, z = grown.split('\n'), *bm.live_rows(grown, cm_txt)['the step timeline']
+stale_a, stale_z = rows['the step timeline']
+check('a branch 400 lines longer above a section: CODEMAP\'s stale range misses its code',
+      not any('LYS_KEYS.some(v)' in l for l in g_lines[stale_a - 1:stale_z]))
+check('a branch 400 lines longer above a section: live_rows still covers it',
+      g_lines[a - 1].strip() == '/* ---------- the step timeline ---------- */' and any('LYS_KEYS.some(v)' in l for l in g_lines[a - 1:z]), (a, z))
+check('live_rows with no app text falls back to CODEMAP\'s numbers', bm.live_rows('', cm_txt) == rows)
 sys.exit(1 if bad else 0)
