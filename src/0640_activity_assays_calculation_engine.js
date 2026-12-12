@@ -1091,12 +1091,140 @@ function parseRawValsInput(str){
     return n != null ? n : t;
   });
 }
+/* 96-well (8x12, A-H) and 384-well (16x24, A-P) plate grid import with optional layout grid or well-role mapping (#2257) */
+function parseAssayPlateGrid(lines, delimOf, modeHint){
+  const specs = [[16, 24, 'ABCDEFGHIJKLMNOP'], [8, 12, 'ABCDEFGH']];
+  const grids = [];
+  for (const [nRows, nCols, rowChars] of specs) {
+    if (grids.length) break;
+    for (let i = 0; i <= lines.length - nRows; i++) {
+      const rows = []; let ok = true, numCnt = 0, txtCnt = 0;
+      for (let r = 0; r < nRows; r++) {
+        const l = lines[i + r], d = delimOf(l), dc = d === ';', fs = splitFields(l, d).map(clean);
+        if (fs.length < 1 + nCols || fs.slice(1 + nCols).some(Boolean) || fs[0].toUpperCase() !== rowChars[r]) { ok = false; break; }
+        const cells = fs.slice(1, 1 + nCols);
+        for (const c of cells) {
+          if (!c) continue;
+          if (parseAssayCell(c, dc) != null) numCnt++;
+          else if (!/^(?:ovrflw|overflow|masked|nan|nd|n\.d\.|---|[<>].*)$/i.test(c)) txtCnt++;
+        }
+        rows.push({cells, dc});
+      }
+      if (!ok || (!numCnt && !txtCnt)) continue;
+      const kind = (numCnt > 0 && txtCnt === 0) ? 'data' : (txtCnt > 0 ? 'layout' : '');
+      if (kind) { grids.push({start: i, end: i + nRows - 1, nRows, nCols, rowChars, rows, kind}); i += nRows - 1; }
+    }
+  }
+  const dataGrid = grids.find(g => g.kind === 'data');
+  if (!dataGrid) return null;
+  const {nRows, nCols, rowChars} = dataGrid;
+  const layoutGrid = grids.find(g => g.kind === 'layout' && g.nRows === nRows && g.nCols === nCols);
+  const roleMap = new Map();
+  const normWell = w => { const m = String(w || '').trim().match(/^([A-P])0?(\d{1,2})$/i); if (!m) return ''; const r = m[1].toUpperCase(), c = +m[2]; return rowChars.includes(r) && c >= 1 && c <= nCols ? r + c : ''; };
+  const expandWells = spec => {
+    const out = [];
+    for (const part of String(spec || '').split(/[,;]+/).map(s => s.trim()).filter(Boolean)) {
+      const rm = part.match(/^([A-P]0?\d{1,2})\s*[-–:]\s*([A-P]0?\d{1,2})$/i);
+      if (rm) {
+        const a = normWell(rm[1]), b = normWell(rm[2]);
+        if (a && b) {
+          const r0 = rowChars.indexOf(a[0]), c0 = +a.slice(1), r1 = rowChars.indexOf(b[0]), c1 = +b.slice(1);
+          if (r0 === r1) { for (let c = Math.min(c0, c1); c <= Math.max(c0, c1); c++) out.push(rowChars[r0] + c); continue; }
+          if (c0 === c1) { for (let r = Math.min(r0, r1); r <= Math.max(r0, r1); r++) out.push(rowChars[r] + c0); continue; }
+        }
+      }
+      const w = normWell(part); if (w) out.push(w);
+    }
+    return out;
+  };
+  if (layoutGrid) {
+    for (let r = 0; r < nRows; r++) for (let c = 0; c < nCols; c++) {
+      const lbl = clean(layoutGrid.rows[r].cells[c]);
+      if (lbl) roleMap.set(rowChars[r] + (c + 1), lbl);
+    }
+  } else {
+    const used = new Set();
+    grids.forEach(g => { for (let k = g.start; k <= g.end; k++) used.add(k); });
+    for (let li = 0; li < lines.length; li++) {
+      if (used.has(li)) continue;
+      const line = lines[li];
+      const bm = line.match(/^(?:blanks?|blk|buffer\s*blank|no\s*enz(?:yme)?)\s*:\s*(.+)$/i);
+      if (bm) { expandWells(bm[1]).forEach(w => roleMap.set(w, 'Blank')); continue; }
+      const sm = line.match(/^(?:std|standards?)\s*:\s*(.+)$/i);
+      if (sm) {
+        sm[1].split(/[,;]+/).map(s => s.trim()).filter(Boolean).forEach(tok => {
+          const eq = tok.match(/^([A-P]0?\d{1,2})\s*=\s*(.+)$/i);
+          if (eq) { const w = normWell(eq[1]); if (w) roleMap.set(w, /^std/i.test(eq[2].trim()) ? eq[2].trim() : `Std ${eq[2].trim()}`); }
+        });
+        continue;
+      }
+      const xm = line.match(/^samples?\s*:\s*(.+)$/i);
+      if (xm) {
+        xm[1].split(/[,;]+/).map(s => s.trim()).filter(Boolean).forEach(tok => {
+          const eq = tok.match(/^([A-P]0?\d{1,2})\s*=\s*(.+)$/i);
+          if (eq) { const w = normWell(eq[1]); if (w) roleMap.set(w, eq[2].trim()); }
+          else { expandWells(tok).forEach(w => roleMap.set(w, w)); }
+        });
+        continue;
+      }
+      const d = delimOf(line), fs = splitFields(line, d).map(clean);
+      if (fs.length === 2) { const w = normWell(fs[0]); if (w && fs[1]) roleMap.set(w, fs[1]); }
+    }
+  }
+  const blanks = [], items = [], skipped = [];
+  for (let r = 0; r < nRows; r++) for (let c = 0; c < nCols; c++) {
+    const well = rowChars[r] + (c + 1), rawCell = dataGrid.rows[r].cells[c], val = parseAssayCell(rawCell, dataGrid.rows[r].dc);
+    if (val == null) { if (rawCell) skipped.push(rawCell); continue; }
+    if (!roleMap.size) { items.push({role: 'sample', well, label: well, val}); continue; }
+    const roleLbl = roleMap.get(well) || '';
+    if (!roleLbl || /^(?:-|empty|unused|none|x)$/i.test(roleLbl)) continue;
+    if (/^(?:blank|blk|buffer\s*blank|no\s*enz(?:yme)?|b)$/i.test(roleLbl)) { blanks.push({val, note: `${well}${!/^b$/i.test(roleLbl) ? ` (${roleLbl})` : ''}`}); continue; }
+    const stdM = roleLbl.match(/^(?:std|standard)\b[:\s-]*(.*)$/i);
+    const concSrc = stdM ? stdM[1].trim() : roleLbl;
+    const concM = concSrc.match(/^(?:\[\s*s\s*\]\s*=?\s*)?([-+]?\d+(?:[.,]\d+)?(?:[eE][-+]?\d+)?)\s*([pnuµμm]?M|mg\/mL|[uµ]g\/mL)?\s*$/i);
+    if (stdM || (concM && concM[2])) {
+      const conc = concM ? +concM[1].replace(',', '.') : null;
+      const uRaw = concM && concM[2] ? concM[2] : 'mM';
+      const concUnit = uRaw.length === 1 ? 'M' : uRaw.toLowerCase() === 'um' || uRaw === 'μM' ? 'µM' : uRaw;
+      items.push({role: 'standard', well, label: roleLbl, conc, concUnit, val});
+    } else {
+      items.push({role: 'sample', well, label: roleLbl, val});
+    }
+  }
+  const hasStds = items.some(x => x.role === 'standard' && x.conc != null), hasSamples = items.some(x => x.role === 'sample');
+  if (hasStds && (!hasSamples || modeHint === 'kinetics')) {
+    const kinMap = new Map(), entries = [];
+    items.filter(x => x.role === 'standard' && x.conc != null).forEach(x => {
+      const key = `${x.conc}|${x.concUnit}`;
+      if (kinMap.has(key)) kinMap.get(key).rawVals.push(x.val);
+      else { const e = {conc: x.conc, concUnit: x.concUnit, rawVals: [x.val], rawUnit: 'dA/min', dil: 1, series: ''}; kinMap.set(key, e); entries.push(e); }
+    });
+    return {mode: 'kinetics', blanks, entries, skipped, sure: true};
+  }
+  const outMode = modeHint || (roleMap.size > 0 && hasSamples ? 'steps' : 'fractions');
+  const grpMap = new Map(), entries = [];
+  items.forEach(x => {
+    if (grpMap.has(x.label)) { grpMap.get(x.label).vals.push(x.val); return; }
+    const g = {label: x.label, conc: x.conc, concUnit: x.concUnit, vals: [x.val]};
+    grpMap.set(x.label, g); entries.push(g);
+  });
+  const mapped = entries.map((g, idx) => {
+    if (outMode === 'fractions') return {fracLabel: g.label || `F${idx + 1}`, rawVals: g.vals, dil: 1, volMl: null, excluded: false};
+    if (outMode === 'profile') return {group: 'pH', xLabel: g.label, xNum: parseAssayCell(g.label, false), series: '', rawVals: g.vals};
+    if (outMode === 'kinetics') return {conc: g.conc ?? parseAssayCell(g.label, false), concUnit: g.concUnit || 'mM', rawVals: g.vals, rawUnit: 'dA/min', dil: 1, series: ''};
+    const gRun = ndGuessRun(g.label);
+    return {stepRef: gRun.id || (/^lysis|crude/i.test(g.label) ? 'lysis' : /^final/i.test(g.label) ? 'final' : ''), name: g.label, rawVals: g.vals, rawUnit: 'dA/min', dil: 1, volMl: null, protMgMl: null, protTotalMg: null, protSource: 'auto'};
+  }).filter(e => outMode !== 'kinetics' || e.conc != null);
+  return {mode: outMode, blanks, entries: mapped, skipped, sure: false};
+}
 /* CSV/TSV/plate-reader assay import reusing splitFields, parseText() and measurementNumber(), preserving 0 and scrubbing OVRFLW/Masked/>3.5 */
 function parseAssayText(text, modeHint){
   const raw = String(text ?? '').replace(/^\uFEFF/, '');
   let lines = raw.split(/\r\n|\n|\r/).map(l => l.trim()).filter(l => l && !l.startsWith('#') && !l.startsWith('//'));
   if (!lines.length) return {mode: modeHint || 'steps', blanks: [], entries: []};
   const delimOf = l => (l.match(/\t/g) || []).length >= 1 ? '\t' : (l.match(/;/g) || []).length > (l.match(/,/g) || []).length ? ';' : (l.includes(',') ? ',' : 'ws');
+  const plateParsed = parseAssayPlateGrid(lines, delimOf, modeHint);
+  if (plateParsed) return plateParsed;
   /* plate-reader preamble (Gen5, BMG, SoftMax: software, path, plate, date lines): skip leading lines until the delimiter and column count settle
      on an all-text header row followed by rows of the same shape (#2236) */
   const shape = l => { const dd = delimOf(l); return dd + splitFields(l, dd).length; };
