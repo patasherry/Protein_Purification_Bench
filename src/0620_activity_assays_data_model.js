@@ -1,7 +1,7 @@
 /* ---------- activity assays: data model ---------- */
 let assays = [];
 const KAT_PER_U = 1000/60;
-const ASSAY_PROTOCOL_DEF = {substrate: '', substrateConc: '', buffer: '', pH: null, pHTemp: null, tempC: null, wavelengthNm: null, eps_mM: null, pathCm: 1, rxnVolMl: null, enzVolMl: null, unitDef: '', readoutKind: 'abs'};
+const ASSAY_PROTOCOL_DEF = {substrate: '', substrateConc: '', buffer: '', pH: null, pHTemp: null, tempC: null, wavelengthNm: null, eps_mM: null, pathCm: 1, rxnVolMl: null, enzVolMl: null, protCvPct: null, unitDef: '', readoutKind: 'abs'};
 const ASSAY_FIT_DEF = {model: 'mm', enzConc_uM: null, activeSitesPerMol: 1, weight: 'none'};
 const ASSAY_DISPLAY_DEF = {visible: true, placement: 'track', color: '#D55E00', showErr: 'sd', yUnit: 'U/mL', logX: false};
 const ASSAY_DEF = {
@@ -10,7 +10,7 @@ const ASSAY_DEF = {
   replicates: [], blanks: [], dilution: 1,
   volumes: {assay: null, sample: null, unit: 'uL'},
   optics: {wavelength: null, epsilon: null, pathCm: 1, stoichiometry: 1},
-  proteinOverride: {conc: null, mass: null, vol: null, unit: 'mg/mL'},
+  proteinOverride: {conc: null, concSd: null, mass: null, massSd: null, vol: null, volSd: null, unit: 'mg/mL'},
   kinetics: {substrate: '', unit: 'mM', vUnit: '', points: []},
   fit: {model: 'mm', enzConc_uM: null, activeSitesPerMol: 1, weight: 'none'},
   conditions: {buffer: '', temp: '', ph: ''},

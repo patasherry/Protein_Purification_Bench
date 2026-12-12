@@ -27,16 +27,16 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 40
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           ref: main
           fetch-depth: 0
           persist-credentials: false  # the manager adds the token itself when it pushes; two Authorization headers make GitHub refuse the push
-      - uses: actions/setup-python@v5
+      - uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0  # v7.1.0
         with:
           python-version: '3.12'
       - name: Restore the manager's memory from the last cloud pass
-        uses: actions/cache/restore@v4
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: |
             ~/.ppb-manager-state.json
@@ -58,7 +58,7 @@ jobs:
         # GitHub issues read-only cache tokens on workflow_run triggers (2026-06-26 policy), so cache writes succeed only on
         # schedule and workflow_dispatch runs; <!-- cloud-state --> on #17 bridges finished Antigravity jobs between saves.
         if: always() && github.event_name != 'workflow_run'
-        uses: actions/cache/save@v4
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
           path: |
             ~/.ppb-manager-state.json
