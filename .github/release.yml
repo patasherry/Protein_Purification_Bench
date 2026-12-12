@@ -1,0 +1,10 @@
+# How GitHub groups the notes it writes for a release, by pull request label (hygiene plan, 2026-12-12).
+# Releases are what CITATION.cff points people to, so changes to reported numbers are listed first.
+changelog:
+  categories:
+    - title: Changes to reported numbers
+      labels: [reported-numbers]
+    - title: Dependencies
+      labels: [dependencies]
+    - title: Everything else
+      labels: ['*']
