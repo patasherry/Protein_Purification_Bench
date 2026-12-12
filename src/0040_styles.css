@@ -439,6 +439,7 @@ details.paste[open]{display:grid;gap:8px}
 .assay-blank-row{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.2fr) auto;gap:6px;align-items:center;margin-top:4px}
 .assay-tbl{width:100%;border-collapse:collapse;font-size:12px;font-variant-numeric:tabular-nums}
 .assay-tbl th,.assay-tbl td{padding:3px 4px;border-bottom:1px solid var(--line);text-align:left;vertical-align:middle}
+.assay-tbl tr.excluded{opacity:.45;color:var(--muted)}
 .assay-tbl input[type="text"],.assay-tbl input[type="number"],.assay-tbl select{width:100%;min-width:52px;padding:3px 5px;font-size:12px;box-sizing:border-box}
 .assay-fit{font-size:12px;line-height:1.45;padding:6px 8px;border-radius:6px;background:var(--soft);display:flex;flex-wrap:wrap;gap:4px 10px;font-variant-numeric:tabular-nums}
 .assay-warns{margin:4px 0 0;padding-left:18px;font-size:12px}
