@@ -888,6 +888,18 @@ function assayStepProt(stepRef){
   }
   return {volMl: null, mgMl: null, mg: null, mgMlSd: null, src: ''};
 }
+function assayOverrideMgMl(ov, kda){
+  if (ov == null) return null;
+  if (typeof ov !== 'object') { const n = assayNum(ov); return n != null && n > 0 ? n : null; }
+  const c = assayNum(ov.conc);
+  if (c == null || !(c > 0)) return null;
+  const cu = String(ov.unit || 'mg/mL').trim().replace(/[µμ]/g, 'u').replace(/\s+/g, '');
+  if (/^(mg\/mL|ug\/uL|g\/L)$/i.test(cu)) return c;
+  if (/^(ug\/mL|ng\/uL)$/i.test(cu)) return c / 1000;
+  if (/^uM$/i.test(cu)) return kda > 0 ? c * kda / 1000 : null;
+  if (/^mM$/i.test(cu)) return kda > 0 ? c * kda : null;
+  return c;
+}
 /* Multi-step purification activity summary with full floating-point SA/Fold, relative-error quadrature (#2230), and btwSplit cumulative yield propagation */
 function assayStepSummary(assay){
   const a = assay && typeof assay === 'object' ? assay : null; if (!a) return [];
@@ -898,7 +910,8 @@ function assayStepSummary(assay){
   const volCvPct = assayNum(prot.volCvPct) ?? assayNum(a.volCvPct);
   const volCvDef = volCvPct > 0 ? volCvPct / 100 : 0;
   const rawList = Array.isArray(a.entries) && a.entries.length ? a.entries
-    : (Array.isArray(a.replicates) && a.replicates.length ? [assayLegacyUpgrade(a)] : []);
+    /* the legacy upgrade gives unit, dilution, optics and volumes; the override itself goes in whole, so #2221's unit conversion (µM with the MW) applies */
+    : (Array.isArray(a.replicates) && a.replicates.length ? [Object.assign(assayLegacyUpgrade(a), {protMgMl: a.proteinOverride ?? null, protSd: ov ? ov.concSd ?? null : null})] : []);
   const baseIdx = (() => { const i = rawList.findIndex(e => e && e.isBaseline); return i >= 0 ? i : 0; })();
   let cumSplit = 1, prevLoadedU = null, prevLoadedSdU = null;
   const pre = rawList.map((e, idx) => {
@@ -911,8 +924,12 @@ function assayStepSummary(assay){
     const volCv = eVolCv != null && eVolCv >= 0 ? eVolCv / 100 : volCvDef;
     const volSd = eVolSd != null && eVolSd >= 0 ? eVolSd : (vMl > 0 && volCv > 0 ? vMl * volCv : null);
     const relVol = volSd > 0 && vMl > 0 ? volSd / vMl : 0;
-    const eMgMl = assayNum(e.protMgMl) ?? (e.protSource !== 'none' && (ov ? assayNum(ov.conc) : assayNum(a.proteinOverride)) != null && rawList.length === 1 ? (ov ? assayNum(ov.conc) : assayNum(a.proteinOverride)) : null);
-    const eProtSd = assayNum(e.protSd) ?? assayNum(e.protMgMlSd) ?? assayNum(e.concSd) ?? (e.protSource !== 'none' && ov && rawList.length === 1 ? assayNum(ov.concSd) : null);
+    const mwKda = assayNum(e.mwKda) ?? assayNum(a.protocol && a.protocol.mwKda) ?? assayStepMwKda(ref);
+    const eMgMl = assayOverrideMgMl(e.protMgMl, mwKda) ?? (e.protSource !== 'none' && rawList.length === 1 ? assayOverrideMgMl(a.proteinOverride, mwKda) : null);
+    /* an override given as {conc, concSd, unit} is in its own unit: convert its SD with the same factor as its value (#2221) */
+    const ovObj = e.protMgMl && typeof e.protMgMl === 'object' ? e.protMgMl : null, ovF = o => o ? assayOverrideMgMl(Object.assign({}, o, {conc: 1}), mwKda) : 1;
+    const eProtSd0 = assayNum(e.protSd) ?? assayNum(e.protMgMlSd) ?? assayNum(e.concSd);
+    const eProtSd = eProtSd0 != null ? (ovF(ovObj) != null ? eProtSd0 * ovF(ovObj) : null) : (e.protSource !== 'none' && ov && rawList.length === 1 && assayNum(ov.concSd) != null && ovF(ov) != null ? assayNum(ov.concSd) * ovF(ov) : null);
     const eProtCv = assayNum(e.protCvPct);
     const protCv = eProtCv != null && eProtCv >= 0 ? eProtCv / 100 : protCvDef;
     const eTotMg = assayNum(e.protTotalMg), eTotSd = assayNum(e.protTotalSd) ?? assayNum(e.protMgSd);
@@ -959,7 +976,6 @@ function assayStepSummary(assay){
     const isBaseStepY = idx === baseIdx && totalU != null && totalU > 0 && prevLoadedU == null;
     const stepYieldPct = isBaseStepY ? 100 : (totalU != null && prevLoadedU > 0 ? (100*totalU)/prevLoadedU : null);
     const sdStepYieldPct = isBaseStepY ? null : (totalU != null && prevLoadedU > 0 ? assayPropDiv(100*totalU, sdTotalU != null ? 100*sdTotalU : null, prevLoadedU, prevLoadedSdU != null ? prevLoadedSdU/prevLoadedU : 0) : null);
-    const mwKda = assayNum(e.mwKda) ?? assayNum(a.protocol && a.protocol.mwKda) ?? assayStepMwKda(ref);
     const activeSites = assayNum(a.fit && a.fit.activeSitesPerMol) > 0 ? +a.fit.activeSitesPerMol : 1;
     const kcat = sa != null && mwKda > 0 ? (sa*mwKda)/(60*activeSites) : null;
     const sdKcat = sdSa != null && mwKda > 0 ? (sdSa*mwKda)/(60*activeSites) : null;
