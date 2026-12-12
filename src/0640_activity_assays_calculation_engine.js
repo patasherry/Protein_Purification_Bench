@@ -343,17 +343,17 @@ function assayKineticsScale(rawUnitIn, optics, dilution){
   if (!(df > 0)) return {ok: false, factor: null, vUnit: '', error: 'Dilution factor must be positive'};
   const op = optics && typeof optics === 'object' ? optics : {};
   const eps = numOr(op.epsilon, null), pathCm = numOr(op.pathCm, 1), stoich = numOr(op.stoichiometry, 1);
-  const u = assayNormUnit(rawUnitIn) || (eps > 0 ? 'dA/min' : 'U/mL');
+  const u = assayNormUnit(rawUnitIn) || (eps > 0 ? 'dA/min' : 'U/mL'), toWell = 1 / df;
   if (u === 'dA/min' || u === 'dA/s' || u === 'mAU/min' || u === 'mAU/s') {
     if (!(eps > 0) || !(pathCm > 0) || !(stoich > 0)) return {ok: false, factor: null, vUnit: u, error: 'Positive epsilon, pathCm, and stoichiometry are required for absorbance kinetics'};
     const num = u === 'dA/min' ? 1000 : u === 'dA/s' ? 60000 : u === 'mAU/min' ? 1 : 60;
-    return {ok: true, factor: num * df / (eps * pathCm * stoich), vUnit: 'U/mL'};
+    return {ok: true, factor: num * df / (eps * pathCm * stoich), vUnit: 'U/mL', toWell};
   }
-  if (u === 'nkat/mL') return {ok: true, factor: df / NKAT_PER_U, vUnit: 'U/mL'};
-  if (u === 'mU/mL') return {ok: true, factor: df / 1000, vUnit: 'U/mL'};
-  if (u === 'kat/L') return {ok: true, factor: 60000 * df, vUnit: 'U/mL'};
-  if (u === 'U/mL' || u === 'uM/min' || u === 'uM/s' || u === 'nM/s' || u === 's^-1' || u === 'U/mg') return {ok: true, factor: df, vUnit: u};
-  return {ok: true, factor: df, vUnit: u};
+  if (u === 'nkat/mL') return {ok: true, factor: df / NKAT_PER_U, vUnit: 'U/mL', toWell};
+  if (u === 'mU/mL') return {ok: true, factor: df / 1000, vUnit: 'U/mL', toWell};
+  if (u === 'kat/L') return {ok: true, factor: 60000 * df, vUnit: 'U/mL', toWell};
+  if (u === 'U/mL' || u === 'uM/min' || u === 'uM/s' || u === 'nM/s' || u === 's^-1' || u === 'U/mg') return {ok: true, factor: df, vUnit: u, toWell};
+  return {ok: true, factor: df, vUnit: u, toWell};
 }
 /* scale factor from fitted Vmax (in canonical vUnit) to kcat (s^-1), given effEnz_uM = enzConc_uM * activeSitesPerMol */
 function assayKcatScale(vUnit, effEnz_uM, activeSites, mwKda){
@@ -606,7 +606,7 @@ function fitKineticsLM(assayOrPoints, fitOpts){
   const sites = numOr(fOpt.activeSitesPerMol, 1);
   const effEnz_uM = (enzConc > 0 && sites > 0) ? enzConc * sites : null;
   const mwKda = numOr(fOpt.mwKda, null) || (assayResolveProtein(a).kda);
-  const kcatScale = assayKcatScale(vUnit, effEnz_uM, sites, mwKda);
+  const kcatScale0 = assayKcatScale(vUnit, effEnz_uM, sites, mwKda), kcatScale = kcatScale0 != null && sc.toWell > 0 ? kcatScale0 * sc.toWell : kcatScale0;
   const kcat = kcatScale != null ? params.Vmax * kcatScale : null;
   const seKcat = kcatScale != null && se.Vmax != null ? se.Vmax * kcatScale : null;
   let kcatKm = null, seKcatKm = null;
@@ -881,7 +881,7 @@ function hanesWoolfInit(pts){
 const assayFitWhy = new WeakMap();
 function fitAssayKinetics(assayOrPoints, fitOpts){
   if (assayOrPoints && typeof assayOrPoints === 'object' && !Array.isArray(assayOrPoints)) assayFitWhy.delete(assayOrPoints);
-  let toWell = null, pts = [], cfg = Object.assign({}, ASSAY_FIT_DEF, fitOpts || {}), vUnit = String((fitOpts && fitOpts.vUnit) || '').trim(), sUnit = String((fitOpts && (fitOpts.sUnit || fitOpts.concUnit)) || '').trim(), unitMixNote = '';
+  let pts = [], cfg = Object.assign({}, ASSAY_FIT_DEF, fitOpts || {}), vUnit = String((fitOpts && fitOpts.vUnit) || '').trim(), sUnit = String((fitOpts && (fitOpts.sUnit || fitOpts.concUnit)) || '').trim(), unitMixNote = '';
   if (Array.isArray(assayOrPoints)) {
     pts = assayOrPoints.flatMap(p => {
       if (Array.isArray(p)) { const x = assayNum(p[0]), y = assayNum(p[1]); return x != null && y != null ? [{x, y, sd: assayNum(p[2])}] : []; }
@@ -891,7 +891,7 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
         const vs = p.rawVals.map(assayNum).filter(v => v != null), m = vs.length ? vs.reduce((a, b) => a + b, 0)/vs.length : 0;
         const sd = vs.length > 1 ? Math.sqrt(vs.reduce((t, v) => t + (v - m)**2, 0)/(vs.length - 1)) : assayNum(p.sd);
         const df = assayNum(p.dil) > 0 ? +p.dil : 1;
-        return vs.map(v => ({x, y: v*df, sd: sd != null ? sd*df : null, series: p.series || ''}));
+        return vs.map(v => ({x, y: v*df, sd: sd != null ? sd*df : null, toWell: 1/df, series: p.series || ''}));
       }
       const y = assayNum(p.rate ?? p.y ?? p.val);
       return y != null ? [{x, y, sd: assayNum(p.sd ?? p.rawSd), series: p.series || ''}] : [];
@@ -915,15 +915,15 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
       const beerConv = ru === 'dA/min' && eps > 0 && pathCm > 0 && rxnV > 0 && enzV > 0;
       const scale = beerConv ? (rxnV*df)/(eps*pathCm*enzV)
         : /^nkat\/mL$/i.test(ru) ? df/KAT_PER_U : df;
-      /* the Beer-Lambert path gives U per mL of the enzyme added; [E] is the concentration in the assay, so kcat takes it back to the well (#2044) */
-      if (beerConv) toWell = enzV/rxnV;
+      /* the Beer-Lambert path gives U per mL of undiluted enzyme; [E] is in the assay well, so kcat takes both volumes and DF back to the well (#2044, #2212) */
+      const ew = beerConv ? enzV/(rxnV*df) : (/^(?:U\/mg|s\^-1|s⁻¹)$/i.test(assayNormUnit(ru) || ru) ? 1 : 1/df);
       if (beerConv || /^nkat\/mL$/i.test(ru)) vUnit = 'U/mL';
       entryUnits.add(beerConv || /^nkat\/mL$/i.test(ru) ? 'U/mL' : (assayNormUnit(ru) || ru || 'dA/min'));
       const conv = vs.map(v => (v - (useBlank ? B.mean : 0))*scale);
       const m = conv.reduce((s, v) => s + v, 0)/conv.length;
       const sdSample = conv.length > 1 ? Math.sqrt(conv.reduce((t, v) => t + (v - m)**2, 0)/(conv.length - 1)) : (assayNum(e.rawSd) != null ? Math.abs(assayNum(e.rawSd))*Math.abs(scale) : null);
       const sd = sdSample != null || (useBlank && B.n > 1) ? Math.sqrt((sdSample || 0)**2 + (useBlank ? (B.sd*Math.abs(scale))**2 : 0)) : null;
-      conv.forEach(y => pts.push({x, y, sd}));
+      conv.forEach(y => pts.push({x, y, sd, toWell: ew}));
     });
     if (entryUnits.size > 1) unitMixNote = `Mixed rate units in one fit (${[...entryUnits].join(', ')}): convert all rows to the same unit.`;
   }
@@ -1022,17 +1022,17 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
   const aicc = aic != null && n > k + 1 ? aic + 2*k*(k + 1)/(n - k - 1) : null;
   const enzU = assayNum(cfg.enzConc_uM), sites = assayNum(cfg.activeSitesPerMol) > 0 ? +cfg.activeSitesPerMol : 1, et = enzU > 0 ? enzU*sites : null;
   const mwKda = assayNum(cfg.mwKda) || (!Array.isArray(assayOrPoints) && assayOrPoints ? assayResolveProtein(assayOrPoints).kda : null);
-  const kcatScale0 = assayKcatScale(vUnit || 'dA/min', et, sites, mwKda), kcatScale = kcatScale0 != null && toWell > 0 ? kcatScale0*toWell : kcatScale0;
-  const kcat = kcatScale != null ? bestP[0]*kcatScale : null;
-  const seKcat = kcatScale != null && se[0] != null ? se[0]*kcatScale : null;
+  const tws = cleanPts.map(p => p.toWell).filter(w => w > 0), uniTw = tws.length ? (tws.length === cleanPts.length && tws.every(w => Math.abs(w - tws[0]) <= 1e-9*tws[0]) ? tws[0] : -1) : null;
+  const kcatScale0 = assayKcatScale(vUnit || 'dA/min', et, sites, mwKda), wf = kcatScale0 != null && uniTw === -1 && !(fitOpts && fitOpts._wf) ? _fitAssayKinetics(cleanPts.map(p => ({x: p.x, rate: p.y*(p.toWell > 0 ? p.toWell : 1), sd: p.sd != null ? p.sd*(p.toWell > 0 ? p.toWell : 1) : null})), Object.assign({}, cfg, {vUnit: vUnit || 'dA/min', sUnit: sUnit || 'mM', enzConc_uM: null, _wf: true})) : null;
+  const kcatScale = kcatScale0 != null ? (uniTw > 0 ? kcatScale0*uniTw : uniTw === -1 ? null : kcatScale0) : null, kcat = wf ? wf.Vmax*kcatScale0 : (kcatScale != null ? bestP[0]*kcatScale : null), seKcat = wf ? (wf.seVmax != null ? wf.seVmax*kcatScale0 : null) : (kcatScale != null && se[0] != null ? se[0]*kcatScale : null);
   let kcatKm = null, seKcatKm = null;
-  const sFactorM = ASSAY_CONC_M[assayNormConcUnit(sUnit || 'mM')] || null;
-  if (kcat != null && modelName !== 'hill' && sFactorM && bestP[1] > 0) {
-    kcatKm = kcat/(bestP[1]*sFactorM);
-    if (inv && s2 != null && se[0] != null && se[1] != null && bestP[0] > 0) {
+  const sFactorM = ASSAY_CONC_M[assayNormConcUnit(sUnit || 'mM')] || null, kmForEff = wf ? wf.Km : bestP[1];
+  if (kcat != null && modelName !== 'hill' && sFactorM && kmForEff > 0) {
+    kcatKm = kcat/(kmForEff*sFactorM);
+    if (!wf && inv && s2 != null && se[0] != null && se[1] != null && bestP[0] > 0) {
       const relVar = (se[0]/bestP[0])**2 + (se[1]/bestP[1])**2 - 2*(s2*inv[0][1])/(bestP[0]*bestP[1]);
       seKcatKm = kcatKm*Math.sqrt(Math.max(0, relVar));
-    }
+    } else if (wf && wf.seVmax != null && wf.seKm != null && wf.Vmax > 0) seKcatKm = kcatKm*Math.hypot(wf.seVmax/wf.Vmax, wf.seKm/wf.Km);
   }
   const kiOut = modelName === 'subInhib' && (!(bestP[2] <= 100*maxX) || se[2] == null) /* no inhibition in the range: Ki runs away (#2047) */;
   /* STRENDA: [S] should span about 0.2–5 Km. Say when the design leaves a parameter poorly determined; the values are unchanged (#2237) */
