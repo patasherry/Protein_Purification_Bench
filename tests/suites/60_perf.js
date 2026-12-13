@@ -53,7 +53,7 @@ function makePNG(w, h) {
   // 1. Page load
   let pageLoadMs = null;
   const tPage0 = Date.now();
-  const {p, errs, close} = await open();
+  const {p, errs, close} = await open({freshBrowser: true});
   pageLoadMs = Date.now() - tPage0;
   T.check('page-load', pageLoadMs < 4000, `${pageLoadMs} ms (budget: 4000 ms)`);
 
@@ -155,7 +155,7 @@ function makePNG(w, h) {
 
   // 7. Fill labels from runs with a protein, a tag, a run and a gel loaded (#1809: took 12 s after #1800)
   await T.t('fill-labels-with-gel', async () => {
-    const b = await open(), hb = H(b.p);
+    const b = await open({freshBrowser: true}), hb = H(b.p);
     try {
       await hb.newProject('Perf fill labels'); await hb.gb(src('gb')); await hb.addRun(src('his')); await hb.suggest();
       await b.p.setInputFiles('#gelFile', src('gel')); await hb.wait(2500);

@@ -39,17 +39,33 @@ const MOCK = `(() => { let n = 0; const docs = {};
   const user = {id: async () => 'u_test', me: async () => ({id: 'u_test'}), isOwner: async () => true, canEdit: async () => true, can: async () => true};
   window.claude = {use: async name => name === 'db' ? db : name === 'assets' ? assets : name === 'user' ? user : null}; })();`;
 let serverPort = 0; const ready = new Promise(r => server.listen(0, () => { serverPort = server.address().port; r(); }));
-/* open the app. opts: {cloud: bool, width, height, isMobile, hasTouch} (hasTouch makes (pointer: coarse) match) */
-async function open(opts = {}){ await ready; const cloud = !!opts.cloud;
-  const b = await chromium.launch(); const ctx = await b.newContext({viewport: {width: opts.width || 1500, height: opts.height || 1000}, deviceScaleFactor: 1, acceptDownloads: true, ...(opts.hasTouch ? {hasTouch: true} : {}), ...(opts.isMobile ? {isMobile: true} : {})});
+const liveBrowsers = new Set(); let sharedBrowser = null, sharedBrowserP = null, exiting = false;
+async function launchBrowser(){ const b = await chromium.launch(); liveBrowsers.add(b); b.on('disconnected', () => liveBrowsers.delete(b)); return b; }
+async function getSharedBrowser(){
+  if (sharedBrowser && sharedBrowser.isConnected()) return sharedBrowser;
+  if (!sharedBrowserP) sharedBrowserP = launchBrowser().then(b => { sharedBrowser = b; sharedBrowserP = null; return b; }, e => { sharedBrowserP = null; throw e; });
+  return sharedBrowserP;
+}
+function closeAllBrowsers(){ sharedBrowser = null; sharedBrowserP = null; return Promise.all([...liveBrowsers].map(b => b.close().catch(() => {}))); }
+function onFatal(e){ if (exiting) return; exiting = true; console.error(e && e.stack ? e.stack : e);
+  try { server.close(); } catch (_) {}
+  const t = setTimeout(() => process.exit(1), 2000); if (t.unref) t.unref();
+  closeAllBrowsers().finally(() => process.exit(1)); }
+process.on('uncaughtException', onFatal); process.on('unhandledRejection', onFatal);
+/* open the app. opts: {cloud: bool, width, height, isMobile, hasTouch, freshBrowser: bool} (hasTouch makes (pointer: coarse) match) */
+async function open(opts = {}){ await ready; const cloud = !!opts.cloud, own = !!opts.freshBrowser;
+  const b = own ? await launchBrowser() : await getSharedBrowser();
+  const ctx = await b.newContext({viewport: {width: opts.width || 1500, height: opts.height || 1000}, deviceScaleFactor: 1, acceptDownloads: true, ...(opts.hasTouch ? {hasTouch: true} : {}), ...(opts.isMobile ? {isMobile: true} : {})});
   await ctx.route('https://fonts.googleapis.com/**', r => r.fulfill({contentType: 'text/css', body: ''}));
   if (cloud) { await ctx.exposeFunction('__putBlob', (id, b64, type) => { blobs.set(id, {buf: Buffer.from(b64, 'base64'), type}); }); await ctx.exposeFunction('__delBlob', id => { blobs.delete(id); });
     await ctx.exposeFunction('__setDoc', (p, js) => { docs.set(p, JSON.parse(js)); }); await ctx.exposeFunction('__getDoc', p => docs.get(p) || null); await ctx.exposeFunction('__delDoc', p => { docs.delete(p); });
     await ctx.exposeFunction('__listDocs', p => JSON.stringify([...docs].filter(([k]) => k.startsWith(p + '/') && k.split('/').length === p.split('/').length + 1).map(([k, d]) => ({id: k.split('/').pop(), d})))); await ctx.addInitScript(MOCK); }
   const p = await ctx.newPage(); const errs = [];
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/font|ERR_|404|favicon/.test(m.text())) errs.push('console: ' + m.text()); });
-  await p.goto(cloud ? `http://localhost:${serverPort}/` : 'file://' + APP); await p.waitForTimeout(900);
-  return {b, ctx, p, errs, close: async () => { await b.close(); }};
+  await p.goto(cloud ? `http://localhost:${serverPort}/` : 'file://' + APP);
+  await until(p, () => { const w = document.getElementById('homeWhere'), l = document.getElementById('projList');
+    return !!(w && w.textContent.trim() && l && l.children.length > 0 && !/Loading projects/.test(l.textContent)); }, null, 900);
+  return {b, ctx, p, errs, close: async () => { try { if (own) await b.close(); else await ctx.close(); } catch (_) {} }};
 }
 /* ---------- UI helpers. Selectors live here only, so a renamed id is fixed in one place ---------- */
 /* #1833: wait for something the page shows instead of a fixed sleep. The cap is the sleep it replaces, so a helper never waits
@@ -128,7 +144,9 @@ function suite(name){ const res = {suite: name, app: APP, started: new Date().to
   const seen = new Map();
   const check = (id, ok, detail) => { const n = (seen.get(id) || 0) + 1; seen.set(id, n); if (n > 1) id = `${id} #${n}`; res.checks.push({id, ok: !!ok, detail: detail == null ? '' : String(detail).slice(0, 600)}); console.log(`${ok ? 'PASS' : 'FAIL'} ${name}/${id}${detail != null && !ok ? ' :: ' + String(detail).slice(0, 300) : ''}`); return !!ok; };
   const near = (a, b, tol) => Math.abs(+a - +b) <= tol;
-  const done = () => { res.finished = new Date().toISOString(); fs.writeFileSync(path.join(RES, name + '.json'), JSON.stringify(res, null, 1)); server.close(); return res; };
+  const done = () => { res.finished = new Date().toISOString(); fs.writeFileSync(path.join(RES, name + '.json'), JSON.stringify(res, null, 1));
+    try { server.close(); } catch (_) {}
+    closeAllBrowsers(); return res; };
   /* wrap a test so a thrown error is a failed check, not a crashed suite */
   const t = async (id, fn) => { try { await fn(); } catch (e) { check(id + ':threw', false, e.message.split('\n')[0]); } };
   return {check, near, done, t, res};

@@ -6,7 +6,7 @@
 const {open, suite} = require('../lib/harness');
 
 (async () => {
-  const T = suite('73_render_speed'), {p, errs, close} = await open({width: 1440, height: 900});
+  const T = suite('73_render_speed'), {p, errs, close} = await open({width: 1440, height: 900, freshBrowser: true});
   const settle = () => p.evaluate(() => new Promise(r => requestAnimationFrame(() => requestAnimationFrame(() => r(performance.now())))));
   const time = async fn => { const t0 = await p.evaluate(() => performance.now()); await fn(); return (await settle()) - t0; };
   const med = a => a.slice().sort((x, y) => x - y)[a.length >> 1];
