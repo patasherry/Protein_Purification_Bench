@@ -53,7 +53,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          fetch-depth: 0
+          fetch-depth: 2  # merge commit and its first parent (HEAD^1) for BASE and edited-suites diff (#2384)
       - name: Pull Playwright image
         env:
           IMAGE: mcr.microsoft.com/playwright:v${{ needs.list.outputs.playwright_version }}-noble
@@ -65,9 +65,14 @@ jobs:
         id: bkey
         env:
           IMAGE: mcr.microsoft.com/playwright:v${{ needs.list.outputs.playwright_version }}-noble
-          FALLBACK_BASE: origin/${{ github.event.pull_request.base.ref || 'main' }}
+          BASE_BRANCH: ${{ github.event.pull_request.base.ref || 'main' }}
         run: |
-          if git rev-parse --verify -q HEAD^2 >/dev/null; then BASE=HEAD^1; else BASE="$FALLBACK_BASE"; fi
+          if git rev-parse --verify -q HEAD^2 >/dev/null; then
+            BASE=HEAD^1
+          else
+            git fetch -q --depth=1 origin "+refs/heads/$BASE_BRANCH:refs/remotes/origin/$BASE_BRANCH"
+            BASE="origin/$BASE_BRANCH"
+          fi
           edited=$(git diff --name-only "$BASE" HEAD -- tests/suites/ | sed -n 's|^tests/suites/\(.*\)\.js$|\1|p' | tr '\n' ' ')
           echo "base=$BASE" >> "$GITHUB_OUTPUT"
           echo "edited=$edited" >> "$GITHUB_OUTPUT"
