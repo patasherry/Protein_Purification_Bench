@@ -1,4 +1,5 @@
 // Performance budgets suite: measures key UI interaction durations and ensures they stay within budget.
+// baseline: fresh
 const {open, H, suite, path, DATA, RES, fs, src, bigCsv} = require('../lib/harness');
 
 function makePNG(w, h) {

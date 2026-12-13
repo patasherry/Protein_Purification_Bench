@@ -61,17 +61,40 @@ jobs:
           t0=$SECONDS
           docker pull "$IMAGE"
           echo "Pulled $IMAGE in $((SECONDS - t0))s"
-      - name: Compare this PR with main, one suite at a time
+      - name: Compute baseline cache key
+        id: bkey
         env:
           IMAGE: mcr.microsoft.com/playwright:v${{ needs.list.outputs.playwright_version }}-noble
           FALLBACK_BASE: origin/${{ github.event.pull_request.base.ref || 'main' }}
+        run: |
+          if git rev-parse --verify -q HEAD^2 >/dev/null; then BASE=HEAD^1; else BASE="$FALLBACK_BASE"; fi
+          edited=$(git diff --name-only "$BASE" HEAD -- tests/suites/ | sed -n 's|^tests/suites/\(.*\)\.js$|\1|p' | tr '\n' ' ')
+          echo "base=$BASE" >> "$GITHUB_OUTPUT"
+          echo "edited=$edited" >> "$GITHUB_OUTPUT"
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -e GIT_CONFIG_COUNT=1 -e GIT_CONFIG_KEY_0=safe.directory -e GIT_CONFIG_VALUE_0='*' \
+            -v "$GITHUB_WORKSPACE:/w" -w /w/tests "$IMAGE" \
+            node baseline-key.js --github-output --base "$BASE" >> "$GITHUB_OUTPUT"
+      - name: Restore baseline cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
+        with:
+          path: ${{ runner.temp }}/baseline-cache
+          key: ${{ steps.bkey.outputs.cache_key }}
+          restore-keys: |
+            ${{ steps.bkey.outputs.restore_prefix }}
+      - name: Compare this PR with main, one suite at a time
+        env:
+          IMAGE: mcr.microsoft.com/playwright:v${{ needs.list.outputs.playwright_version }}-noble
+          BASE: ${{ steps.bkey.outputs.base }}
+          EDITED_SUITES: ${{ steps.bkey.outputs.edited }}
+          BASELINE_MODE: shadow  # flip to 'active' after 3-5 days and >= 25 clean PR runs (#2381)
           SUITES: ${{ matrix.suites }}
         # Each suite gets its own compare.js run and its own folder, as when each had its own job, so one that crashes or hangs
         # (cut off at 25 minutes, twice the slowest) costs only its own row in the report, which then says it did not finish.
         # Runs inside the official Playwright image (#2380) so shards never call apt-get on the runner (which failed runs on Dec 9-11).
         run: |
-          if git rev-parse --verify -q HEAD^2 >/dev/null; then BASE=HEAD^1; else BASE="$FALLBACK_BASE"; fi
-          echo "Comparing HEAD with BASE=$BASE ($(git rev-parse "$BASE")) in $IMAGE"
+          mkdir -p "$RUNNER_TEMP/baseline-cache"
+          echo "Comparing HEAD with BASE=$BASE ($(git rev-parse "$BASE")) in $IMAGE (BASELINE_MODE=$BASELINE_MODE)"
           docker run --rm --init --ipc=host \
             --user "$(id -u):$(id -g)" \
             -e HOME=/tmp \
@@ -80,10 +103,14 @@ jobs:
             -e GIT_CONFIG_KEY_0=safe.directory \
             -e GIT_CONFIG_VALUE_0='*' \
             -e BASE="$BASE" \
+            -e BASELINE_FROM=/baseline-cache \
+            -e BASELINE_MODE="$BASELINE_MODE" \
+            -e EDITED_SUITES="$EDITED_SUITES" \
             -e SUITES="$SUITES" \
             -e PPB_PRIVATE_DATA \
             -e HFB_PRIVATE_DATA \
             -v "$GITHUB_WORKSPACE:/w" \
+            -v "$RUNNER_TEMP/baseline-cache:/baseline-cache:ro" \
             -w /w/tests \
             "$IMAGE" \
             bash -euo pipefail -c '
@@ -96,7 +123,7 @@ jobs:
                 start=$SECONDS
                 timeout 25m node compare.js "$s.js" || echo "::warning::$s did not finish (exit $?)"
                 mkdir -p "results/by-suite/$s"
-                if [ -f results/compare.md ]; then mv results/compare.md "results/by-suite/$s/"; fi
+                for f in compare.md baseline-status.json; do if [ -f "results/$f" ]; then mv "results/$f" "results/by-suite/$s/"; fi; done
                 for d in new baseline; do if [ -d "results/$d" ]; then mv "results/$d" "results/by-suite/$s/"; fi; done
                 echo $((SECONDS - start)) > "results/by-suite/$s/seconds"
                 echo "::endgroup::"
@@ -177,10 +204,49 @@ jobs:
           out += [f'Full results and screenshots: [workflow run]({os.environ["RUN_URL"]}), under Artifacts.']
           open('report.md', 'w').write('\n'.join(out))
           open(os.environ['GITHUB_OUTPUT'], 'a').write(f'regressions={total_reg}\nmissing={len(missing)}\n')
+
+          # Baseline cache stats go only to the step summary and artifact, never the PR comment (#2381)
+          bfiles = sorted(glob.glob('results/results-shard-*/by-suite/*/baseline-status.json'))
+          if bfiles:
+              mode, app_hash, cache_app, counts_by, diffs, suites_out = None, None, None, {}, [], []
+              fmt = lambda v: 'missing' if v is None else ('PASS' if v else 'FAIL')
+              for bf in bfiles:
+                  st = json.load(open(bf))
+                  mode = mode or st.get('mode')
+                  app_hash = app_hash or st.get('appHash')
+                  cache_app = cache_app or st.get('cacheAppHash')
+                  for s in st.get('suites', []):
+                      k = s.get('status', 'unknown')
+                      counts_by[k] = counts_by.get(k, 0) + 1
+                      suites_out.append(s)
+                      for d in s.get('diffs', []):
+                          diffs.append({'suite': s['suite'], 'id': d['id'], 'cached': fmt(d.get('cached')), 'fresh': fmt(d.get('fresh'))})
+              summary = {'mode': mode, 'appHash': app_hash, 'cacheAppHash': cache_app, 'counts': counts_by, 'differences': diffs, 'suites': suites_out}
+              open('baseline-shadow.json', 'w').write(json.dumps(summary, indent=1))
+              parts = [f'{k}: {v}' for k, v in sorted(counts_by.items())]
+              bmd = ['', f'#### Baseline cache (`{mode}` mode)', '', f'- Counts across {len(suites_out)} suite(s): ' + (', '.join(parts) or 'none')]
+              if app_hash:
+                  bmd.append(f'- Base app hash: `{app_hash[:16]}` (restored cache app hash: `{(cache_app or "none")[:16]}`)')
+              if diffs:
+                  bmd += ['', f'##### Shadow differences ({len(diffs)})', '']
+                  bmd += [f'- `{d["suite"]}/{d["id"]}` — cached: **{d["cached"]}**, fresh: **{d["fresh"]}**' for d in diffs]
+              elif mode == 'shadow':
+                  bmd.append('- Shadow differences: **0**')
+              open('baseline-summary.md', 'w').write('\n'.join(bmd) + '\n')
           EOF
           cat report.md >> "$GITHUB_STEP_SUMMARY"
+          if [ -f baseline-summary.md ]; then cat baseline-summary.md >> "$GITHUB_STEP_SUMMARY"; fi
         env:
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+      - name: Keep baseline cache report
+        if: always()
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
+        with:
+          name: baseline-cache-report
+          path: |
+            baseline-shadow.json
+            baseline-summary.md
+          if-no-files-found: ignore
       - name: Post or update the PR comment
         if: github.event_name == 'pull_request'
         env:

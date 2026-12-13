@@ -3,6 +3,7 @@
 // Before the gel auto key was kept for the length of one render, that took 1.4 to 1.9 s on a desktop; now about 0.4 s.
 // Budgets are wide (more than twice the new time) so a slow CI runner passes, and a return of the old cost fails.
 // UI and DOM only: times clicks to two animation frames after they settle.
+// baseline: fresh
 const {open, suite} = require('../lib/harness');
 
 (async () => {
