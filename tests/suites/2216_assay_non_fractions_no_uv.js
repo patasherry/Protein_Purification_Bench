@@ -29,8 +29,11 @@ const {open, H, suite, src} = require('../lib/harness');
       await card.locator('select[data-ak="mode"]').selectOption('kinetics');
       await h.wait(250);
 
-      /* [E] = 1 µM at default 50 kDa -> 0.05 mg/mL; 10 U/mL -> 200 U/mg.
-         At x = 12 (mL in the open HisTrap run), A280 is > 0.5 mAU, which on main overrides [E]*MW. */
+      /* [E] = 1 µM at ~50 kDa -> 0.05 mg/mL; 10 U/mL -> 200 U/mg.
+         At x = 12 (mL in the open HisTrap run), A280 is > 0.5 mAU, which must not override [E]*MW. */
+      await p.evaluate(() => { const s = [...document.querySelectorAll('#panel > .grp')].find(g => g.querySelector('#protSeq')); if (s) s.classList.remove('collapsed'); });
+      await p.fill('#protSeq', 'ACDEFGHIKLMNPQRSTVY'.repeat(21));
+      await p.dispatchEvent('#protSeq', 'input'); await h.wait(120);
       const enz = card.locator('input[data-af="enzConc_uM"]');
       await enz.evaluate(e => { let d = e.closest('details'); while (d) { d.open = true; d = d.parentElement && d.parentElement.closest('details'); } });
       await enz.fill('1'); await enz.dispatchEvent('input'); await h.wait(150);
