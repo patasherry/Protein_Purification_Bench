@@ -3241,7 +3241,8 @@ def board_focus(s):
     work from issue titles. On 2026-11-13 a meeting's six proposals were all repeats of work merged that evening."""
     try:
         t = (ROOT / 'protein-purification-bench.html').read_text(encoding='utf-8', errors='replace')
-        rows = [(int(a), int(b), n) for a, b, n in re.findall(r'^\|\s*(\d+)\D+(\d+)\s*\|\s*`([^`]+)`\s*\|', (ROOT / 'docs' / 'CODEMAP.md').read_text(encoding='utf-8'), re.M)]
+        # Measured on the app itself, as board_domain does: CODEMAP's numbers are stale on a branch that adds lines (#2368)
+        rows = [(a, z, n) for n, (a, z) in bm.live_rows(t, (ROOT / 'docs' / 'CODEMAP.md').read_text(encoding='utf-8')).items()]
     except Exception:
         return '', ''
     if not rows:
