@@ -1265,11 +1265,13 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
   const kiOut = modelName === 'subInhib' && (!(bestP[2] <= 100*maxX) || se[2] == null) /* no inhibition in the range: Ki runs away (#2047) */;
   /* STRENDA: [S] should span about 0.2–5 Km. Say when the design leaves a parameter poorly determined; the values are unchanged (#2237) */
   const kNm = modelName === 'hill' ? 'K0.5' : 'Km', minX = Math.min(...cleanPts.map(q => q.x).filter(x => x > 0)), poor = [[bestP[0], se[0], 'Vmax'], [bestP[1], se[1], kNm], [modelName === 'hill' ? bestP[2] : null, se[2], 'nH'], [modelName === 'subInhib' && !kiOut ? bestP[2] : null, se[2], 'Ki']].filter(([v, s]) => v != null && s != null && v > 0 && s/v > 0.5).map(q => q[2]);
+  const weighted = !!(cfg.weight === 'sd' && medSd > 0);
+  const weightWarn = cfg.weight === 'sd' && !weighted ? '1/SD² weighting needs replicates or row SDs (unweighted fit used).' : '';
   const designWarn = [bestP[1] > maxX ? `${kNm} is above the highest [S] (Vmax extrapolated): extend [S] to about 5 ${kNm}.` : '', isFinite(minX) && minX > bestP[1] ? `The lowest [S] is above ${kNm}: add [S] down to about 0.2 ${kNm}.` : '',
     poor.length ? `Poorly determined: relative SE over 50% for ${poor.join(', ')}.` : '', distinctS < 5 ? `Fewer than 5 distinct [S] (${distinctS}).` : '', modelName === 'subInhib' && !kiOut && bestP[2] > 10*maxX ? 'Ki is over 10× the highest [S]: substrate inhibition is barely sampled.' : ''].filter(Boolean).join(' ');
   return {model: modelName, Vmax: bestP[0], Km: bestP[1], hillN: modelName === 'hill' ? bestP[2] : null, Ki: modelName === 'subInhib' ? bestP[2] : null, kiOut,
     seVmax: se[0], seKm: se[1], seHillN: modelName === 'hill' ? se[2] : null, seKi: modelName === 'subInhib' ? se[2] : null,
-    kcat, seKcat, kcatKm, seKcatKm, n, p: pDim, rss, wrss: ssrW, r2, rmse, aic, aicc, flipped, warn: [warn, designWarn].filter(Boolean).join(' '), sUnit: sUnit || 'mM', vUnit: vUnit || null, predict: x => evalF(bestP, x)};
+    kcat, seKcat, kcatKm, seKcatKm, n, p: pDim, rss, wrss: ssrW, r2, rmse, aic, aicc, flipped, weighted, warn: [warn, weightWarn, designWarn].filter(Boolean).join(' '), sUnit: sUnit || 'mM', vUnit: vUnit || null, predict: x => evalF(bestP, x)};
 }
 const _fitAssayKinetics = fitAssayKinetics, assayFitCache = new WeakMap();
 fitAssayKinetics = function(assayOrPoints, fitOpts){
@@ -1702,9 +1704,9 @@ function fitSummaryHtml(f, a, fits, sName){
   const kLbl = f.model === 'hill' ? 'K₀.₅' : 'Km';
   const fmtFit = (v, d) => v != null && isFinite(v) && v !== 0 && Math.abs(v) < Math.pow(10, 1 - d) ? (Math.abs(v) < 1e-4 ? (+v).toExponential(2) : String(+(+v).toPrecision(3))) : fmt(v, d);
   const df = f.n - f.p, t = tCrit95(df);
-  const ciTxt = (v, se, dec) => t != null && v != null && se != null && isFinite(se) ? ` (95% CI ${fmtFit(v - t*se, dec)}–${fmtFit(v + t*se, dec)})` : '';
+  const ciTxt = (v, se, dec) => t != null && v != null && se != null && isFinite(se) ? ` (95% CI ${fmtFit(Math.max(0, v - t*se), dec)}–${fmtFit(v + t*se, dec)})` : '';
   const kcatTxt = v => Math.abs(v) < 0.1 ? String(+(+v).toPrecision(3)) : fmt(v, 2);
-  const kcatCiTxt = t != null && f.kcat != null && f.seKcat != null && isFinite(f.seKcat) ? ` (95% CI ${kcatTxt(f.kcat - t*f.seKcat)}–${kcatTxt(f.kcat + t*f.seKcat)})` : '';
+  const kcatCiTxt = t != null && f.kcat != null && f.seKcat != null && isFinite(f.seKcat) ? ` (95% CI ${kcatTxt(Math.max(0, f.kcat - t*f.seKcat))}–${kcatTxt(f.kcat + t*f.seKcat)})` : '';
   let dAiccHtml = '';
   if (a && f.aicc != null && isFinite(f.aicc)) {
     const prevWhy = assayFitWhy.get(a);
@@ -1720,7 +1722,7 @@ function fitSummaryHtml(f, a, fits, sName){
   }
   return `<div class="assay-fit" data-model="${esc(f.model)}"><span class="af-vmax">Vmax ${fmtFit(f.Vmax, 4)}${f.seVmax != null ? ` ± ${fmtFit(f.seVmax, 4)}` : ''}${f.vUnit ? ` ${esc(String(f.vUnit).replace(/^u(?=M)/, 'µ'))}` : ''}${ciTxt(f.Vmax, f.seVmax, 4)}</span> <span class="af-km">${kLbl} ${fmtFit(f.Km, 6)}${f.seKm != null ? ` ± ${fmtFit(f.seKm, 6)}` : ''}${f.sUnit ? ` ${esc(concUnitTxt(f.sUnit))}` : ''}${ciTxt(f.Km, f.seKm, 6)}</span>` +
     (f.hillN != null ? ` <span class="af-hill">n ${fmt(f.hillN, 4)}${f.seHillN != null ? ` ± ${fmt(f.seHillN, 4)}` : ''}${ciTxt(f.hillN, f.seHillN, 4)}</span>` : '') +
-    (f.kiOut ? ` <span class="af-ki muted">no substrate inhibition detected in range (Ki > max [S])</span>` : f.Ki != null ? ` <span class="af-ki">Ki ${fmtFit(f.Ki, 4)}${f.seKi != null ? ` ± ${fmtFit(f.seKi, 4)}` : ''}${ciTxt(f.Ki, f.seKi, 4)}</span>` : '') +
+    (f.kiOut ? ` <span class="af-ki muted">no substrate inhibition detected in range (Ki > max [S])</span>` : f.Ki != null ? ` <span class="af-ki">Ki ${fmtFit(f.Ki, 4)}${f.seKi != null ? ` ± ${fmtFit(f.seKi, 4)}` : ''}${f.sUnit ? ` ${esc(concUnitTxt(f.sUnit))}` : ''}${ciTxt(f.Ki, f.seKi, 4)}</span>` : '') +
     /* a slow enzyme keeps its digits: two decimals hide kcat 0.004 as 0.00 (#2049) */
     (f.kcat != null ? ` <span class="af-kcat">kcat ${kcatTxt(f.kcat)} s⁻¹${f.seKcat != null ? ` (± ${String(+(+f.seKcat).toPrecision(2))})` : ''}${kcatCiTxt}</span>` : '') +
     (f.kcatKm != null ? ` <span class="af-kcatkm">kcat/Km ${fmtKcatKm(f.kcatKm)}${f.seKcatKm != null ? ` ± ${fmtKcatKm(f.seKcatKm)}` : ''} M⁻¹ s⁻¹</span>` : '') +
