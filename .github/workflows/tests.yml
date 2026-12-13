@@ -26,15 +26,19 @@ jobs:
     runs-on: ubuntu-latest
     outputs:
       shards: ${{ steps.ls.outputs.shards }}
+      playwright_version: ${{ steps.ls.outputs.playwright_version }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
-          sparse-checkout: tests/suites  # cone mode also brings the files directly in tests/, shard.js and suite-times.json among them
+          sparse-checkout: tests/suites  # cone mode also brings the files directly in tests/, shard.js, suite-times.json and package-lock.json among them
       - id: ls
         env:
           SHARDS: 12
         run: |
           node tests/shard.js --check
+          pw=$(node -p "(require('./tests/package-lock.json').packages['node_modules/playwright'] || {}).version || ''")
+          [ -n "$pw" ] || { echo "Could not read Playwright version from tests/package-lock.json" >&2; exit 1; }
+          echo "playwright_version=$pw" >> "$GITHUB_OUTPUT"
           echo "shards=$(node tests/shard.js "$SHARDS")" >> "$GITHUB_OUTPUT"
 
   shard:
@@ -50,37 +54,54 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
         with:
           fetch-depth: 0
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
-        with:
-          node-version: 22
-      - name: Install Playwright
-        working-directory: tests
-        run: |
-          npm ci --no-audit --no-fund
-          # apt-get on the runner fails now and then (exit 100), which failed whole suites on 2026-12-09, 10 and 11. The cause seen on
-          # 2026-12-11: some runners list packages.microsoft.com, which answers 403, and apt-get update stops on it, so every retry on that
-          # runner fails the same way. Chromium needs nothing from that source: drop it first, then try three times for real mirror hiccups
-          grep -rl packages.microsoft.com /etc/apt/sources.list.d 2>/dev/null | xargs -r sudo rm -f || true
-          for i in 1 2 3; do npx playwright install --with-deps chromium && break; [ $i = 3 ] && exit 1; echo "browser install failed, try $i of 3"; sleep $((i * 20)); done
-      - name: Compare this PR with main, one suite at a time
-        working-directory: tests
+      - name: Pull Playwright image
         env:
-          BASE: origin/${{ github.event.pull_request.base.ref || 'main' }}
+          IMAGE: mcr.microsoft.com/playwright:v${{ needs.list.outputs.playwright_version }}-noble
+        run: |
+          t0=$SECONDS
+          docker pull "$IMAGE"
+          echo "Pulled $IMAGE in $((SECONDS - t0))s"
+      - name: Compare this PR with main, one suite at a time
+        env:
+          IMAGE: mcr.microsoft.com/playwright:v${{ needs.list.outputs.playwright_version }}-noble
+          FALLBACK_BASE: origin/${{ github.event.pull_request.base.ref || 'main' }}
           SUITES: ${{ matrix.suites }}
         # Each suite gets its own compare.js run and its own folder, as when each had its own job, so one that crashes or hangs
         # (cut off at 25 minutes, twice the slowest) costs only its own row in the report, which then says it did not finish.
+        # Runs inside the official Playwright image (#2380) so shards never call apt-get on the runner (which failed runs on Dec 9-11).
         run: |
-          mkdir -p results/by-suite
-          for s in $SUITES; do
-            echo "::group::$s"
-            start=$SECONDS
-            timeout 25m node compare.js "$s.js" || echo "::warning::$s did not finish (exit $?)"
-            mkdir -p "results/by-suite/$s"
-            if [ -f results/compare.md ]; then mv results/compare.md "results/by-suite/$s/"; fi
-            for d in new baseline; do if [ -d "results/$d" ]; then mv "results/$d" "results/by-suite/$s/"; fi; done
-            echo $((SECONDS - start)) > "results/by-suite/$s/seconds"
-            echo "::endgroup::"
-          done
+          if git rev-parse --verify -q HEAD^2 >/dev/null; then BASE=HEAD^1; else BASE="$FALLBACK_BASE"; fi
+          echo "Comparing HEAD with BASE=$BASE ($(git rev-parse "$BASE")) in $IMAGE"
+          docker run --rm --init --ipc=host \
+            --user "$(id -u):$(id -g)" \
+            -e HOME=/tmp \
+            -e npm_config_cache=/tmp/.npm \
+            -e GIT_CONFIG_COUNT=1 \
+            -e GIT_CONFIG_KEY_0=safe.directory \
+            -e GIT_CONFIG_VALUE_0='*' \
+            -e BASE="$BASE" \
+            -e SUITES="$SUITES" \
+            -e PPB_PRIVATE_DATA \
+            -e HFB_PRIVATE_DATA \
+            -v "$GITHUB_WORKSPACE:/w" \
+            -w /w/tests \
+            "$IMAGE" \
+            bash -euo pipefail -c '
+              node -e "if (+process.versions.node.split(\".\")[0] < 22) { console.error(\"Node >= 22 required, got \" + process.version); process.exit(1); }"
+              command -v git >/dev/null
+              npm ci --no-audit --no-fund
+              mkdir -p results/by-suite
+              for s in $SUITES; do
+                echo "::group::$s"
+                start=$SECONDS
+                timeout 25m node compare.js "$s.js" || echo "::warning::$s did not finish (exit $?)"
+                mkdir -p "results/by-suite/$s"
+                if [ -f results/compare.md ]; then mv results/compare.md "results/by-suite/$s/"; fi
+                for d in new baseline; do if [ -d "results/$d" ]; then mv "results/$d" "results/by-suite/$s/"; fi; done
+                echo $((SECONDS - start)) > "results/by-suite/$s/seconds"
+                echo "::endgroup::"
+              done
+            '
       - name: Keep the results
         if: always()
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9  # v7.0.2
