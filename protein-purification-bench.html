@@ -893,6 +893,94 @@ button,input,select,textarea{font-family:inherit}
 }
 .cloud-error{margin:0 0 12px;padding:10px 12px;border:1px solid #c0392b;border-radius:8px;background:#fdecea;color:#7b1d12;font-size:13px}.cloud-error .btn{margin-left:8px}
 .paper-scroll{margin:6px 2px 0;font-size:12px}
+/* tutorial section (#2366) */
+.tutorial{max-width:1180px;margin:4px auto 40px;display:grid;gap:14px;color:var(--ink)}
+.tut-head{display:flex;flex-wrap:wrap;align-items:flex-start;justify-content:space-between;gap:10px 16px;padding:2px}
+.tut-head h2{margin:0;font-size:20px;font-weight:700;letter-spacing:-.01em}
+.tut-sub{margin:4px 0 0;color:var(--muted);font-size:13px;max-width:72ch}
+.tut-head-acts{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tut-layout{display:grid;grid-template-columns:260px minmax(0,1fr);gap:14px;align-items:start}
+@media (max-width:820px){.tut-layout{grid-template-columns:minmax(0,1fr)}}
+.tut-nav{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:12px;display:grid;gap:10px;position:sticky;top:12px}
+@media (max-width:820px){.tut-nav{position:static}}
+.tut-prog-wrap{display:grid;gap:5px}
+.tut-prog-row{display:flex;justify-content:space-between;align-items:center;font-size:12px;color:var(--muted)}
+.tut-prog-row strong{color:var(--ink)}
+.tut-prog-bar{height:6px;border-radius:99px;background:var(--soft);overflow:hidden;border:1px solid var(--line)}
+.tut-prog-fill{height:100%;width:0;background:var(--t-ok);transition:width .2s ease}
+.tut-list{list-style:none;margin:0;padding:0;display:grid;gap:4px}
+.tut-nav-btn{width:100%;display:grid;grid-template-columns:22px minmax(0,1fr) 18px;align-items:center;gap:8px;padding:8px 9px;border:1px solid transparent;border-radius:var(--r-s);background:transparent;color:var(--ink);font:inherit;font-size:12.5px;text-align:left;cursor:pointer;line-height:1.3}
+.tut-nav-btn:hover{background:var(--hover)}
+.tut-nav-btn[aria-current="step"]{background:var(--accent-soft);border-color:var(--accent);font-weight:600}
+.tut-nav-num{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11px;font-weight:700;background:var(--soft);color:var(--muted);border:1px solid var(--line)}
+.tut-nav-btn[aria-current="step"] .tut-nav-num{background:var(--accent);color:var(--accent-ink);border-color:var(--accent)}
+.tut-nav-chk{color:var(--t-ok);font-weight:700;font-size:13px;text-align:center}
+.tut-main{display:grid;gap:12px;min-width:0}
+.tut-stage{background:var(--field);border:1px solid var(--line);border-radius:var(--r);padding:20px 22px;box-shadow:var(--shadow);display:grid;gap:16px;min-width:0}
+@media (max-width:600px){.tut-stage{padding:14px}}
+.tut-mod-kicker{font-size:11.5px;font-weight:700;text-transform:uppercase;letter-spacing:.05em;color:var(--accent);margin:0}
+.tut-mod-title{margin:2px 0 0;font-size:21px;font-weight:700;letter-spacing:-.015em;line-height:1.25}
+.tut-tldr{background:var(--accent-soft);border-left:4px solid var(--accent);border-radius:var(--r-s);padding:11px 14px;font-size:14px;line-height:1.5}
+.tut-tldr strong{display:block;font-size:11.5px;text-transform:uppercase;letter-spacing:.05em;color:var(--accent);margin-bottom:2px}
+.tut-body{display:grid;gap:10px;font-size:14px;line-height:1.58}
+.tut-body p{margin:0}
+.tut-body ul{margin:0;padding-left:20px;display:grid;gap:5px}
+.tut-term{background:none;border:0;border-bottom:1.5px dotted var(--accent);padding:0;color:var(--accent);font:inherit;font-weight:600;cursor:pointer}
+.tut-term:hover{background:var(--accent-soft);border-radius:2px}
+.tut-cards{display:grid;grid-template-columns:repeat(auto-fit,minmax(200px,1fr));gap:8px}
+.tut-card{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-s);padding:10px 12px;font-size:13px;display:grid;gap:3px;align-content:start}
+.tut-card strong{color:var(--ink);font-size:13px}
+.tut-deeper{background:var(--panel);border:1px solid var(--line);border-radius:var(--r-s);padding:8px 12px;font-size:13px}
+.tut-deeper summary{cursor:pointer;font-weight:600;color:var(--ink);user-select:none}
+.tut-deeper[open] summary{margin-bottom:8px}
+.tut-deeper p,.tut-deeper ul{margin:0 0 6px;line-height:1.5}
+.tut-deeper p:last-child,.tut-deeper ul:last-child{margin-bottom:0}
+.tut-lab{background:var(--paper);color:#151a28;border:1px solid var(--paper-edge);border-radius:var(--r);padding:14px;display:grid;gap:10px;min-width:0}
+.tut-lab-head{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px}
+.tut-lab-title{margin:0;font-size:14px;font-weight:700;color:#151a28}
+.tut-lab-prompt{margin:0;font-size:12.5px;color:#4d5468}
+.tut-lab-bar{display:flex;flex-wrap:wrap;gap:6px;align-items:center}
+.tut-pill{font:inherit;font-size:12.5px;padding:5px 10px;border-radius:99px;border:1px solid #b9c0d0;background:#f4f6fa;color:#151a28;cursor:pointer;font-weight:500}
+.tut-pill:hover{background:#e2e6f6;border-color:#2b3c9b}
+.tut-pill[aria-pressed="true"]{background:#2b3c9b;color:#fff;border-color:#2b3c9b;font-weight:600}
+.tut-svg-wrap{width:100%;overflow-x:auto}
+.tut-svg-wrap svg,.tut-svg-wrap canvas{display:block;max-width:100%;height:auto;margin:0 auto}
+.tut-lab-out{background:#f4f6fa;border:1px solid #d8dce6;border-radius:var(--r-s);padding:9px 12px;font-size:13px;color:#151a28;line-height:1.48}
+.tut-lab-out.ok{background:#e7f6f0;border-color:#137257;color:#0e4f3c}
+.tut-lab-out.warn{background:#fff6e5;border-color:#b36b00;color:#663d00}
+.tut-lab-out.bad{background:#fdecea;border-color:#b0201f;color:#7a1414}
+.tut-slider-row{display:flex;flex-wrap:wrap;align-items:center;gap:10px;font-size:13px;color:#151a28}
+.tut-slider-row input[type=range]{flex:1;min-width:140px;accent-color:#2b3c9b}
+.tut-table{width:100%;border-collapse:collapse;font-size:12.5px;color:#151a28}
+.tut-table th,.tut-table td{padding:6px 8px;border-bottom:1px solid #d8dce6;text-align:left;white-space:nowrap}
+.tut-table th{background:#eef0f6;font-weight:600}
+.tut-table-wrap{overflow-x:auto}
+.tut-callout{background:var(--soft);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:var(--r-s);padding:10px 13px;font-size:13px;display:grid;gap:5px}
+.tut-callout.gold{border-left-color:var(--t-ok)}
+.tut-callout strong{color:var(--ink)}
+.tut-callout ul{margin:0;padding-left:18px;display:grid;gap:4px}
+.tut-quiz{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:14px;display:grid;gap:12px}
+.tut-quiz h3{margin:0;font-size:14.5px;font-weight:700}
+.tut-q{display:grid;gap:7px}
+.tut-q-text{margin:0;font-size:13.5px;font-weight:600;line-height:1.45}
+.tut-opts{display:grid;gap:6px}
+.tut-opt{width:100%;text-align:left;padding:8px 11px;border:1px solid var(--line2);border-radius:var(--r-s);background:var(--field);color:var(--ink);font:inherit;font-size:13px;cursor:pointer;line-height:1.4}
+.tut-opt:hover{background:var(--hover);border-color:var(--accent)}
+.tut-opt.is-right{border-color:var(--t-ok);background:color-mix(in srgb,var(--t-ok) 14%,var(--field));font-weight:600}
+.tut-opt.is-wrong{border-color:var(--t-con);background:color-mix(in srgb,var(--t-con) 12%,var(--field))}
+.tut-fb{font-size:12.5px;padding:8px 10px;border-radius:var(--r-s);line-height:1.45}
+.tut-fb.ok{background:color-mix(in srgb,var(--t-ok) 14%,var(--field));border:1px solid var(--t-ok);color:var(--ink)}
+.tut-fb.bad{background:color-mix(in srgb,var(--t-con) 12%,var(--field));border:1px solid var(--t-con);color:var(--ink)}
+.tut-cta{background:var(--accent-soft);border:1px solid var(--accent);border-radius:var(--r);padding:14px 16px;display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px}
+.tut-cta p{margin:0;font-size:13.5px;max-width:56ch}
+.tut-foot{display:flex;align-items:center;justify-content:space-between;gap:10px}
+.tut-gloss-modal{max-width:min(620px,calc(100vw - 24px));width:100%}
+.tut-gloss-list{margin:0;max-height:58vh;overflow-y:auto;display:grid;gap:8px;padding-right:4px}
+.tut-gloss-item{padding:8px 10px;border:1px solid var(--line);border-radius:var(--r-s);background:var(--panel)}
+.tut-gloss-item dt{font-weight:700;font-size:13.5px;color:var(--ink)}
+.tut-gloss-item dd{margin:3px 0 0;font-size:12.5px;color:var(--muted);line-height:1.45}
+.tut-gloss-item.is-hi{border-color:var(--accent);background:var(--accent-soft)}
+
 </style>
 </head>
 <body>
@@ -1039,9 +1127,47 @@ button,input,select,textarea{font-family:inherit}
   <p class="home-where" id="homeWhere"></p>
   <div class="home-alt">
     <button class="btn" id="homeImport" type="button">Open project (.json)</button>
-    <button class="btn" id="homeQuick" type="button">Make a quick figure with example data</button><button class="btn" id="homeExample" type="button" title="A full project with invented data: PCR/Gibson cloning with agarose gel verification, construct and 3D model, OD600 growth curve, three runs, SDS-PAGE, NanoDrop spectra, SEC calibration and enzyme kinetics">Open an example project</button>
+    <button class="btn" id="homeQuick" type="button">Make a quick figure with example data</button><button class="btn" id="homeExample" type="button" title="A full project with invented data: PCR/Gibson cloning with agarose gel verification, construct and 3D model, OD600 growth curve, three runs, SDS-PAGE, NanoDrop spectra, SEC calibration and enzyme kinetics">Open an example project</button><button class="btn" id="homeTutorial" type="button" title="Interactive 8-module guide to recombinant protein purification using 100% synthetic data">Learn protein purification (Tutorial)</button>
   </div>
 </section>
+
+<section class="tutorial" id="tutorial" hidden aria-labelledby="tutTitle">
+  <div class="tut-head">
+    <div>
+      <h2 id="tutTitle">Protein Purification Tutorial</h2>
+      <p class="tut-sub">An interactive, beginner-friendly walkthrough of recombinant protein purification using 100% synthetic data (<strong>His6-SUMO-Standin</strong>).</p>
+    </div>
+    <div class="tut-head-acts">
+      <button type="button" class="btn" id="tutGlossaryBtn">Glossary</button>
+      <button type="button" class="btn quiet" id="tutResetBtn" title="Clear completed checkmarks and quiz answers">Reset progress</button>
+    </div>
+  </div>
+  <div class="tut-layout">
+    <aside class="tut-nav" aria-label="Tutorial modules">
+      <div class="tut-prog-wrap">
+        <div class="tut-prog-row"><span>Progress</span><strong id="tutProgText">0 / 8 completed</strong></div>
+        <div class="tut-prog-bar" aria-hidden="true"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+      </div>
+      <ol class="tut-list" id="tutList"></ol>
+    </aside>
+    <main class="tut-main">
+      <article class="tut-stage" id="tutStage" aria-live="polite"></article>
+      <nav class="tut-foot" aria-label="Lesson navigation">
+        <button type="button" class="btn" id="tutPrev">← Previous</button>
+        <span class="hint" id="tutStepCount"></span>
+        <button type="button" class="btn primary" id="tutNext">Next →</button>
+      </nav>
+    </main>
+  </div>
+</section>
+<dialog class="dir-modal tut-gloss-modal" id="tutGlossaryModal" aria-labelledby="tutGlossaryTitle">
+  <div class="dir-modal-box">
+    <h3 id="tutGlossaryTitle">Protein Purification Glossary</h3>
+    <input type="search" id="tutGlossSearch" class="dir-input" placeholder="Filter terms (e.g. kDa, imidazole, SEC, pellet)…" aria-label="Filter glossary terms" autocomplete="off">
+    <dl class="tut-gloss-list" id="tutGlossList"></dl>
+    <div class="dir-modal-acts"><button type="button" class="btn primary" id="tutGlossClose">Done</button></div>
+  </div>
+</dialog>
 
 <div class="app">
   <aside class="panel" id="panel">
@@ -15909,12 +16035,13 @@ $('#homeOrg').addEventListener('drop', e => {
 const QKEYS = ['pdbCode', 'protSeq', 'protSrc', 'tagSeq', 'targetName', 'taggedName', 'protKda', 'tagKda', 'eps', 'epsMode', 'secMono', 'secAutoMono'];
 let QUICK = null;
 function leaveWorkspace(){
-  ['#cloneArchiveModal', '#projExplorerModal', '#dirPromptModal', '#dirMoveModal', '#homePromptModal', '#homeMoveModal', '#homeSettingsModal'].forEach(sel => { const m = $(sel); if (m && m.open) m.close(); });
+  ['#cloneArchiveModal', '#projExplorerModal', '#dirPromptModal', '#dirMoveModal', '#homePromptModal', '#homeMoveModal', '#homeSettingsModal', '#tutGlossaryModal'].forEach(sel => { const m = $(sel); if (m && m.open) m.close(); });
   if (MODE === 'quick' && (runs.length || gels.length || struct || assays.length || (prep.growth && prep.growth.length) || traces.some(t => !t.ex))) { QUICK = {runs, traces, gels, struct, ndSamples, assays, prep, cur, customTagSeq, o: {}}; QKEYS.forEach(k => { QUICK.o[k] = opt[k]; }); }
   const p = PROJ ? flushSave() : saveChain; PROJ = null; MODE = 'home'; return p;
 }
-function showHome(){ document.title = 'Protein Purification Bench'; leaveWorkspace().then(() => { if (MODE === 'home') renderHome(); }); setSaveState(''); document.body.classList.remove('proj'); $('#home').hidden = false; document.querySelector('.app').hidden = true; window.scrollTo(0, 0); applyProjUI(); renderHome(); }
-function enterApp(){ $('#home').hidden = true; document.querySelector('.app').hidden = false; window.scrollTo(0, 0); }
+function showHome(){ document.title = 'Protein Purification Bench'; leaveWorkspace().then(() => { if (MODE === 'home') renderHome(); }); setSaveState(''); document.body.classList.remove('proj'); $('#home').hidden = false; $('#tutorial').hidden = true; document.querySelector('.app').hidden = true; window.scrollTo(0, 0); applyProjUI(); renderHome(); }
+function showTutorial(modIdx){ document.title = 'Tutorial — Protein Purification Bench'; leaveWorkspace().then(() => { if (MODE === 'home') renderHome(); }); MODE = 'tutorial'; setSaveState(''); document.body.classList.remove('proj'); $('#home').hidden = true; document.querySelector('.app').hidden = true; $('#tutorial').hidden = false; window.scrollTo(0, 0); applyProjUI(); if (typeof renderTutorial === 'function') renderTutorial(modIdx); }
+function enterApp(){ $('#home').hidden = true; $('#tutorial').hidden = true; document.querySelector('.app').hidden = false; window.scrollTo(0, 0); }
 function resetWorkspace(){ rawFiles = []; runs = []; traces = []; gels = []; struct = null; ndSamples = []; assays = []; srcDiag = {}; uid = 1; ndUid = 1; prep = JSON.parse(JSON.stringify(PREP_DEF)); prep.on = true;
   if (Array.isArray(opt.secCals) && opt.secCals.some(c => c && (c.ex || c.id === 'sc-example'))) { opt.secCals = opt.secCals.filter(c => c && !c.ex && c.id !== 'sc-example'); if (!opt.secCals.length) opt.secStds = DEF.secStds; saveOpt(); }
   QKEYS.forEach(k => { opt[k] = DEF[k]; }); customTagSeq = ''; cur = 'overlay'; marking = null; tagMode = ''; nextHidden.clear(); projUndo = null; undoStack.length = 0; clAll = false; clDoneOpen = false; tlHtml = ''; }
@@ -15971,6 +16098,7 @@ function enterQuickFromHome(){
 }
 $('#homeQuick').addEventListener('click', async () => { await leaveWorkspace(); enterQuickFromHome(); });
 $('#homeExample').addEventListener('click', () => openExampleProject().catch(e => toast('Could not open the example project: ' + (e && e.message || e))));
+$('#homeTutorial').addEventListener('click', () => showTutorial());
 $('#homeImport').addEventListener('click', () => $('#projFile').click());
 $('#homeBtn').addEventListener('click', showHome);
 $('#quickSave').addEventListener('click', async () => { stripBlobIds(); traces = traces.filter(t => !t.ex); QUICK = null;
@@ -15980,8 +16108,8 @@ $('#quickSave').addEventListener('click', async () => { stripBlobIds(); traces =
 function syncProjSum(){ const s = $('#projSettingsName'); if (!s || !PROJ) return; const n = (PROJ.name || '').trim() || 'Untitled project'; if (s.textContent !== n) s.textContent = n; s.parentElement.setAttribute('aria-label', `${n}, project settings`); }
 $('#projName').addEventListener('input', e => { if (!PROJ) return; PROJ.name = e.target.value; syncProjSum(); if (PROJ.directory && Array.isArray(PROJ.directory.folders)) { const rf = PROJ.directory.folders.find(f => f.id === 'root'); if (rf) rf.name = PROJ.name || 'Project'; } queueSave(); });
 function applyProjUI(){
-  const inP = !!PROJ; $('#projBackups').hidden = !inP || STORE.mode !== 'local'; $('#projBar').hidden = !inP; $('#homeBtn').hidden = MODE === 'home'; $('#quickSave').hidden = MODE !== 'quick';
-  $('#projOpen').hidden = MODE === 'home'; $('#projSave').hidden = MODE === 'home';
+  const inP = !!PROJ, inT = MODE === 'tutorial'; $('#projBackups').hidden = !inP || STORE.mode !== 'local'; $('#projBar').hidden = !inP; $('#homeBtn').hidden = MODE === 'home'; $('#quickSave').hidden = MODE !== 'quick';
+  $('#projOpen').hidden = MODE === 'home' || inT; $('#projSave').hidden = MODE === 'home' || inT;
   $('#stepsPanel').hidden = !inP; $('#stepSheet').hidden = !inP; $('#stepFoot').hidden = !inP;
   if (inP) { const n = $('#projName'); if (n !== document.activeElement) n.value = PROJ.name; syncProjSum(); syncCloneType(); clHtml = ''; clPickTpl = false; renderProjDirBar(); } document.body.classList.toggle('proj', inP); renderRaw();
 }
@@ -19352,6 +19480,740 @@ function toast(msg, act){ const box = $('#toast'); const dup = [...box.children]
   pill.addEventListener('mouseenter', hold); pill.addEventListener('focusin', hold);
   pill.addEventListener('mouseleave', () => setTimeout(go, 0)); pill.addEventListener('focusout', () => setTimeout(go, 0)); }
 
+/* ---------- tutorial: interactive protein purification guide ---------- */
+const TUT_KEY = 'ppb-tutorial-progress';
+const TUT_GLOSSARY = [
+  {k:'kDa', t:'Kilodalton (kDa)', d:'The unit used to measure protein weight. 1 kDa ≈ 1,000 Daltons (about 9 average amino acids). An average bacterial protein is ~30–60 kDa. Bigger number = heavier protein.'},
+  {k:'plasmid', t:'Plasmid', d:'A small circular DNA "recipe card" we slip into bacteria. It carries the gene for our target protein plus an antibiotic-resistance pass so only cells with our recipe survive.'},
+  {k:'inclusion', t:'Inclusion bodies', d:'Dense, misfolded protein "trash clumps" inside bacteria that will not dissolve in water. Usually caused by forcing cells to make protein too fast or too hot (e.g., 37 °C).'},
+  {k:'od600', t:'OD600 (Optical Density at 600 nm)', d:'A cloudiness measurement of liquid bacterial culture. Clear broth is ~0.0; mid-log growth (ready to induce) is ~0.6; dense harvest culture is ~2–5.'},
+  {k:'buffer', t:'Buffer', d:'Salt water tuned to a steady pH so the protein stays folded and soluble. Keeping buffer pH at least 1 unit away from the protein’s pI prevents clumping.'},
+  {k:'pi', t:'Isoelectric point (pI)', d:'The pH at which a protein has zero net electrical charge. Proteins are least soluble right at their pI and tend to precipitate.'},
+  {k:'sup', t:'Supernatant vs. Pellet', d:'After spinning broken cells in a centrifuge, the clear liquid on top is the supernatant (contains soluble proteins) and the solid gunk packed at the bottom is the pellet (cell debris + insoluble clumps).'},
+  {k:'resin', t:'Resin / Column', d:'A vertical tube packed with microscopic porous beads (resin). Liquid buffer flows through the beads while proteins interact with them.'},
+  {k:'imac', t:'IMAC (Immobilized Metal Affinity Chromatography)', d:'A column of beads coated with Ni²⁺ ions that specifically grab a 6×His tag ("molecular handle") attached to your protein while other proteins wash away.'},
+  {k:'imidazole', t:'Imidazole', d:'A small ring molecule that looks like the side chain of histidine. At low concentration (20 mM) it blocks weak background binding; at high concentration (250–500 mM) it outcompetes the 6×His tag and knocks your protein off the Ni²⁺ beads.'},
+  {k:'edta', t:'EDTA', d:'A "molecular claw" (chelator) that grabs divalent metal ions like Mg²⁺ and Ni²⁺. Great for stopping metal-dependent proteases, but it ruins Ni-NTA columns (strips the Ni²⁺) and blocks DNase I (steals Mg²⁺).'},
+  {k:'elute', t:'Elute / Flow-through (FT)', d:'Flow-through is liquid that passes straight through the column without sticking. Elution is when you change the buffer to wash your bound protein off the beads into numbered collection tubes.'},
+  {k:'dialysis', t:'Dialysis', d:'Placing your protein inside a semi-permeable membrane bag surrounded by fresh buffer. Small molecules like imidazole drift out through the tiny pores while large proteins stay trapped inside.'},
+  {k:'protease', t:'Protease (Ulp1 / SUMO protease)', d:'Molecular scissors that cut a specific tag off your protein. Ulp1 recognizes the 3D fold of the SUMO tag and cuts cleanly right after its Gly-Gly motif, leaving a scarless native N-terminus.'},
+  {k:'revimac', t:'Reverse (Subtractive) IMAC', d:'Running your cleaved protein back over a Ni²⁺ column: now the untagged target walks straight into the flow-through, while the cut His-SUMO tag, His-Ulp1 protease, and sticky host proteins stay trapped on the beads.'},
+  {k:'iex', t:'Ion Exchange Chromatography (IEX)', d:'Separating proteins by surface electrical charge using positively charged (anion exchange, Q) or negatively charged (cation exchange, SP) beads, eluting with an increasing salt gradient.'},
+  {k:'sec', t:'Size-Exclusion Chromatography (SEC)', d:'Sorting native proteins by hydrodynamic size using porous beads. Large proteins skip the pores ("express lane") and elute first; small proteins enter every pore and elute last.'},
+  {k:'v0', t:'Void volume (V₀) & Total volume (Vₜ)', d:'V₀ is the liquid volume outside the SEC beads—anything too large to enter any pore (like soluble aggregates) elutes right at V₀. Vₜ is the full column volume where tiny salts elute.'},
+  {k:'monodisperse', t:'Monodisperse vs. Aggregate', d:'Monodisperse means every protein molecule in the sample is the same healthy size (one sharp, symmetric SEC peak). Aggregates are misfolded proteins stuck together in huge clumps that elute at V₀.'},
+  {k:'sdspage', t:'SDS-PAGE', d:'A gel technique that unfolds ("denatures") proteins with SDS detergent, coats them with uniform negative charge, and pulls them through a mesh with electricity so small proteins race to the bottom and large ones stay near the top.'},
+  {k:'eps', t:'Extinction coefficient (ε₂₈₀ / A₂₈₀⁰·¹%)', d:'How strongly a protein absorbs 280 nm UV light, determined by its Trp, Tyr, and disulfide cystine count. NanoDrop divides A₂₈₀ by A₂₈₀⁰·¹% to calculate mg/mL (Beer-Lambert law).'},
+  {k:'mwco', t:'MWCO spin concentrator', d:'A centrifuge cup with a fine filter floor rated by Molecular Weight Cut-Off (kDa). Water and buffer pass through while your protein stays concentrated on top. Pick an MWCO 2–3× smaller than your protein.'}
+];
+const tutTerm = (k, label) => `<button type="button" class="tut-term" data-term="${k}">${label}</button>`;
+
+function tutLoadState(){
+  try { const s = JSON.parse(localStorage.getItem(TUT_KEY) || 'null'); if (s && typeof s === 'object') return {idx: Number.isInteger(s.idx) ? s.idx : 0, done: Array.isArray(s.done) ? s.done : [], ans: s.ans && typeof s.ans === 'object' ? s.ans : {}}; } catch (e) {}
+  return {idx: 0, done: [], ans: {}};
+}
+let tutState = tutLoadState();
+function tutSaveState(){ try { localStorage.setItem(TUT_KEY, JSON.stringify(tutState)); } catch (e) {} }
+
+/* synthetic visuals for each module */
+function tutLab0(host){
+  const stages = [
+    {n:'1. Design DNA', sub:'Construct', dots:60, tgt:1, pur:'~0.1%', yld:'—', note:'Insert the target gene into a plasmid with a 6×His-SUMO "handle" (64.0 kDa total fusion; target alone is 50.4 kDa).'},
+    {n:'2. Grow Bacteria', sub:'Expression', dots:60, tgt:8, pur:'~5–10%', yld:'100% (start)', note:'Induce E. coli BL21(DE3) with IPTG at 18 °C so bacteria mass-produce soluble His6-SUMO-Standin.'},
+    {n:'3. Pop Cells Open', sub:'Lysis', dots:52, tgt:8, pur:'~12%', yld:'~92%', note:'Sonicate on ice and spin at 30,000 × g to remove insoluble debris and keep the clear soluble supernatant.'},
+    {n:'4. Fish Out by Tag', sub:'IMAC', dots:8, tgt:7, pur:'~85%', yld:'~80%', note:'Ni²⁺ beads grab the 6×His tag while ~4,000 host proteins wash away in the flow-through. Elute with imidazole.'},
+    {n:'5. Snip Tag Off', sub:'Reverse IMAC', dots:3, tgt:6, pur:'~94%', yld:'~75% (molar)', note:'Ulp1 protease cuts off the 13.5 kDa His6-SUMO tag. Running a 2nd Ni column traps the cut tag, protease, and sticky host proteins while untagged Standin (50.4 kDa) flows through.'},
+    {n:'6. Sort by Size', sub:'SEC', dots:0, tgt:5, pur:'>98%', yld:'~58% (molar)', note:'Size-exclusion chromatography removes trace aggregates and free tag while exchanging into final storage buffer.'},
+    {n:'7. Check Purity & Amount', sub:'Gel + NanoDrop', dots:0, tgt:5, pur:'>98%', yld:'5.9 mg pure', note:'SDS-PAGE confirms a single 50.4 kDa band; NanoDrop A₂₈₀ measures concentration and verifies zero DNA or turbidity.'}
+  ];
+  let sel = 0;
+  host.innerHTML = `<div class="tut-lab-head"><h4 class="tut-lab-title">Interactive Pipeline: Purity vs. Yield Across 7 Steps</h4><p class="tut-lab-prompt">Click each stage to watch gray host proteins disappear while orange target protein concentrates.</p></div>
+    <div class="tut-lab-bar" id="tut0Bar"></div><div class="tut-svg-wrap" id="tut0Svg"></div><div class="tut-lab-out" id="tut0Out"></div>`;
+  const bar = host.querySelector('#tut0Bar'), svgW = host.querySelector('#tut0Svg'), out = host.querySelector('#tut0Out');
+  const draw = () => {
+    bar.innerHTML = stages.map((s, i) => `<button type="button" class="tut-pill" data-i="${i}" aria-pressed="${i === sel}">${s.n}</button>`).join('');
+    const s = stages[sel];
+    let seed = 42 + sel * 17; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+    const gray = Array.from({length: s.dots}, () => `<circle cx="${(34 + rnd() * 252).toFixed(1)}" cy="${(30 + rnd() * 100).toFixed(1)}" r="4.5" fill="#9aa2b6" opacity="0.78"/>`).join('');
+    const org = Array.from({length: s.tgt}, (_, k) => `<circle cx="${(52 + (k * 31 + rnd() * 18) % 215).toFixed(1)}" cy="${(36 + ((k * 37 + rnd() * 25) % 88)).toFixed(1)}" r="7" fill="#D55E00" stroke="#7c3200" stroke-width="1.2"/>`).join('');
+    svgW.innerHTML = `<svg viewBox="0 0 640 160" width="640" height="160" role="img" aria-label="Sample mixture at ${s.n}">
+      <rect x="20" y="16" width="280" height="128" rx="12" fill="#f7f8fb" stroke="#848a98" stroke-width="1.5"/>
+      <text x="160" y="12" text-anchor="middle" font-size="11" font-weight="700" fill="#4d5468">Inside your tube: ${s.sub}</text>
+      ${gray}${org}
+      <rect x="330" y="24" width="290" height="112" rx="10" fill="#f4f6fa" stroke="#d8dce6"/>
+      <circle cx="352" cy="48" r="6" fill="#D55E00" stroke="#7c3200"/><text x="366" y="52" font-size="12" fill="#151a28">Target protein (Standin)</text>
+      <circle cx="352" cy="70" r="4.5" fill="#9aa2b6"/><text x="366" y="74" font-size="12" fill="#4d5468">~4,000 E. coli host proteins</text>
+      <text x="346" y="102" font-size="12.5" font-weight="700" fill="#137257">Estimated purity: ${s.pur}</text>
+      <text x="346" y="122" font-size="12.5" font-weight="700" fill="#0072B2">Cumulative recovery: ${s.yld}</text>
+    </svg>`;
+    out.innerHTML = `<strong>${s.n} (${s.sub}):</strong> ${s.note}`;
+  };
+  bar.addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (!b) return; sel = +b.dataset.i; draw(); });
+  draw();
+}
+
+function tutLab1(host){
+  const parts = [
+    {id:'sw', x:26, w:112, c:'#0072B2', label:'On / Off Switch', tech:'T7 promoter + lac operator', desc:'Keeps the gene OFF while bacteria multiply, then switches protein production ON full blast when you add IPTG.'},
+    {id:'ab', x:146, w:112, c:'#009E73', label:'Antibiotic Pass', tech:'KanR (Kanamycin resistance)', desc:'Only bacteria that took up this plasmid can grow on kanamycin plates/broth—stopping unwanted bacteria from taking over.'},
+    {id:'tg', x:266, w:140, c:'#CC79A7', label:'Handle + Helper', tech:'6×His + SUMO + Ulp1 cut site (13.5 kDa)', desc:'6×His is the metal-binding handle for IMAC; SUMO helps the protein fold solubly; the Ulp1 site lets us snip the tag off cleanly later.'},
+    {id:'pr', x:414, w:200, c:'#D55E00', label:'Your Protein', tech:'Standin target gene (50.4 kDa)', desc:'The actual protein you want to study! Fused to His6-SUMO, the starting protein weighs 64.0 kDa.'}
+  ];
+  const pts = [
+    {t:0, od:0.05, lbl:'0 h — Inoculation', hazy:0.06, txt:'Fresh broth looks almost crystal clear (OD₆₀₀ = 0.05). Bacteria are waking up (lag phase).'},
+    {t:1.5, od:0.18, lbl:'1.5 h — Early log', hazy:0.16, txt:'Cells are doubling every ~25 min at 37 °C (OD₆₀₀ = 0.18). Still too few cells to induce.'},
+    {t:3.2, od:0.60, lbl:'3.2 h — Add IPTG! (0.60)', hazy:0.35, txt:'Sweet spot (OD₆₀₀ = 0.60)! Save an uninduced gel sample (T₀), add 0.5 mM IPTG, and cool to 18 °C overnight so folding keeps up with synthesis.'},
+    {t:12, od:3.14, lbl:'12 h — Expressing at 18 °C', hazy:0.68, txt:'Culture is visibly cloudy (OD₆₀₀ = 3.14). Cool temperature slows synthesis so His6-SUMO-Standin folds into soluble protein instead of clumps.'},
+    {t:19.2, od:4.18, lbl:'19.2 h — Harvest (4.18)', hazy:0.86, txt:'Opaque culture (OD₆₀₀ = 4.18). Save an induced sample (T₁), spin at 4,500 × g for 20 min to collect 9.4 g of wet cell pellet from 2 L.'}
+  ];
+  let selP = 0, selT = 2;
+  host.innerHTML = `<div class="tut-lab-head"><h4 class="tut-lab-title">Interactive Construct Map &amp; OD₆₀₀ Growth Curve</h4><p class="tut-lab-prompt">1) Click any colored piece of the DNA construct to inspect its job. 2) Click a growth timepoint to see the flask cloudiness.</p></div>
+    <div class="tut-svg-wrap" id="tut1Construct"></div><div class="tut-lab-out" id="tut1PartOut"></div>
+    <div class="tut-lab-bar" id="tut1TimeBar"></div><div class="tut-svg-wrap" id="tut1Growth"></div><div class="tut-lab-out" id="tut1TimeOut"></div>`;
+  const cWrap = host.querySelector('#tut1Construct'), pOut = host.querySelector('#tut1PartOut'), tBar = host.querySelector('#tut1TimeBar'), gWrap = host.querySelector('#tut1Growth'), tOut = host.querySelector('#tut1TimeOut');
+  const drawC = () => {
+    const rects = parts.map((p, i) => `<g data-p="${i}" style="cursor:pointer"><rect x="${p.x}" y="22" width="${p.w}" height="40" rx="6" fill="${p.c}" opacity="${i === selP ? 1 : 0.72}" stroke="${i === selP ? '#151a28' : 'none'}" stroke-width="2.5"/><text x="${p.x + p.w / 2}" y="46" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${p.label}</text></g>`).join('');
+    cWrap.innerHTML = `<svg viewBox="0 0 640 82" width="640" height="82" role="img" aria-label="Plasmid construct diagram"><line x1="12" y1="42" x2="628" y2="42" stroke="#848a98" stroke-width="3"/>${rects}<text x="320" y="76" text-anchor="middle" font-size="11" fill="#4d5468">Click a block above — 4 parts of plasmid pET28-SUMO-Standin (4,331 bp)</text></svg>`;
+    const p = parts[selP]; pOut.innerHTML = `<strong>${p.label}</strong> <em>(${p.tech})</em>: ${p.desc}`;
+  };
+  const drawG = () => {
+    tBar.innerHTML = pts.map((pt, i) => `<button type="button" class="tut-pill" data-t="${i}" aria-pressed="${i === selT}">${pt.lbl}</button>`).join('');
+    const px = t => 54 + (t / 20) * 350, py = od => 148 - (od / 4.6) * 116;
+    const path = pts.map((pt, i) => `${i ? 'L' : 'M'}${px(pt.t).toFixed(1)},${py(pt.od).toFixed(1)}`).join(' ');
+    const dots = pts.map((pt, i) => `<circle data-t="${i}" cx="${px(pt.t).toFixed(1)}" cy="${py(pt.od).toFixed(1)}" r="${i === selT ? 7 : 4.5}" fill="${i === 2 ? '#D55E00' : '#0072B2'}" stroke="#fff" stroke-width="1.5" style="cursor:pointer"/>`).join('');
+    const cur = pts[selT];
+    gWrap.innerHTML = `<svg viewBox="0 0 640 176" width="640" height="176" role="img" aria-label="Synthetic OD600 growth curve and culture flask">
+      <line x1="54" y1="148" x2="416" y2="148" stroke="#151a28" stroke-width="1.2"/><line x1="54" y1="24" x2="54" y2="148" stroke="#151a28" stroke-width="1.2"/>
+      <path d="${path}" fill="none" stroke="#0072B2" stroke-width="2.4"/>
+      <line x1="${px(3.2).toFixed(1)}" y1="26" x2="${px(3.2).toFixed(1)}" y2="148" stroke="#D55E00" stroke-dasharray="4 3" stroke-width="1.3"/>
+      <text x="${(px(3.2) + 5).toFixed(1)}" y="38" font-size="11" font-weight="700" fill="#D55E00">IPTG + cool to 18 °C</text>
+      ${dots}
+      <text x="235" y="168" text-anchor="middle" font-size="11.5" fill="#4d5468">Time after inoculation (hours)</text>
+      <text x="16" y="88" text-anchor="middle" font-size="11.5" fill="#4d5468" transform="rotate(-90 16 88)">OD₆₀₀</text>
+      <g transform="translate(465,18)">
+        <path d="M46,10 L74,10 L74,38 L108,118 Q112,130 98,130 L22,130 Q8,130 12,118 L46,38 Z" fill="#f7f8fb" stroke="#4d5468" stroke-width="2"/>
+        <path d="M31,74 L89,74 L106,116 Q109,126 96,126 L24,126 Q11,126 14,116 Z" fill="#e69f00" opacity="${cur.hazy.toFixed(2)}"/>
+        <text x="60" y="148" text-anchor="middle" font-size="12" font-weight="700" fill="#151a28">OD₆₀₀ = ${cur.od.toFixed(2)}</text>
+      </g>
+    </svg>`;
+    tOut.innerHTML = `<strong>${cur.lbl}:</strong> ${cur.txt}`;
+  };
+  cWrap.addEventListener('click', e => { const g = e.target.closest('g[data-p]'); if (!g) return; selP = +g.dataset.p; drawC(); });
+  tBar.addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (!b) return; selT = +b.dataset.t; drawG(); });
+  gWrap.addEventListener('click', e => { const c = e.target.closest('circle[data-t]'); if (!c) return; selT = +c.dataset.t; drawG(); });
+  drawC(); drawG();
+}
+
+function tutLab2(host){
+  const modes = {
+    good: {cls:'ok', title:'Healthy Prep (On Ice + DNase I + Mg²⁺ + EDTA-free inhibitors)', supTgt:10, pelTgt:1, dna:false, txt:'Clear soluble supernatant holds ~92% of your folded 64 kDa target protein. After spinning at 30,000 × g (45 min) and passing through a 0.45 µm filter, this liquid is ready for the IMAC column.'},
+    hot: {cls:'bad', title:'Forgot Ice (Sonicated Too Hot!)', supTgt:1, pelTgt:10, dna:false, txt:'Heat from the sonicator probe unfolded your protein! Denatured protein clumped together and crashed down into the insoluble pellet—almost nothing is left in the supernatant.'},
+    nodna: {cls:'warn', title:'Forgot DNase I (Viscous Genomic DNA)', supTgt:8, pelTgt:2, dna:true, txt:'Bacterial genomic DNA was released intact, turning the supernatant into thick, sticky "snot." Loading this onto an ÄKTA column will spike pressure and clog the column frit!'}
+  };
+  let cur = 'good';
+  host.innerHTML = `<div class="tut-lab-head"><h4 class="tut-lab-title">Interactive Centrifuge Tube Explorer (30,000 × g Clarification)</h4><p class="tut-lab-prompt">Toggle lab conditions below to see where your orange target protein ends up after spinning.</p></div>
+    <div class="tut-lab-bar" id="tut2Bar">
+      <button type="button" class="tut-pill" data-m="good" aria-pressed="true">Healthy Prep</button>
+      <button type="button" class="tut-pill" data-m="hot" aria-pressed="false">Forgot Ice</button>
+      <button type="button" class="tut-pill" data-m="nodna" aria-pressed="false">Forgot DNase I</button>
+    </div>
+    <div class="tut-svg-wrap" id="tut2Svg"></div><div class="tut-lab-out" id="tut2Out"></div>`;
+  const bar = host.querySelector('#tut2Bar'), svgW = host.querySelector('#tut2Svg'), out = host.querySelector('#tut2Out');
+  const draw = () => {
+    bar.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.m === cur));
+    const m = modes[cur];
+    const supDots = Array.from({length: m.supTgt}, (_, i) => `<circle cx="${86 + (i % 5) * 18}" cy="${48 + Math.floor(i / 5) * 20}" r="5.5" fill="#D55E00" stroke="#7c3200"/>`).join('');
+    const pelDots = Array.from({length: m.pelTgt}, (_, i) => `<circle cx="${88 + (i % 5) * 17}" cy="${122 + Math.floor(i / 5) * 11}" r="5" fill="#D55E00" stroke="#7c3200"/>`).join('');
+    const spaghetti = m.dna ? `<path d="M74,44 Q112,60 80,76 T140,94 M144,48 Q106,68 150,86 T88,104" fill="none" stroke="#CC79A7" stroke-width="2.4" opacity="0.85"/>` : '';
+    svgW.innerHTML = `<svg viewBox="0 0 640 165" width="640" height="165" role="img" aria-label="Centrifuge tube clarification diagram">
+      <path d="M68,20 L172,20 L172,118 Q172,148 120,148 Q68,148 68,118 Z" fill="#eef4fb" stroke="#4d5468" stroke-width="2"/>
+      <path d="M70,112 L170,112 L170,118 Q170,146 120,146 Q70,146 70,118 Z" fill="#9a8873" opacity="0.72"/>
+      ${spaghetti}${supDots}${pelDots}
+      <line x1="176" y1="68" x2="225" y2="68" stroke="#0072B2" stroke-width="1.8"/>
+      <text x="232" y="64" font-size="13" font-weight="700" fill="#0072B2">Supernatant (soluble lysate)</text>
+      <text x="232" y="81" font-size="11.5" fill="#4d5468">Contains soluble proteins → filter (0.45 µm) &amp; load onto IMAC column.</text>
+      <line x1="176" y1="128" x2="225" y2="128" stroke="#7c562c" stroke-width="1.8"/>
+      <text x="232" y="124" font-size="13" font-weight="700" fill="#7c562c">Pellet (insoluble debris + inclusion bodies)</text>
+      <text x="232" y="141" font-size="11.5" fill="#4d5468">Do NOT load on column! Save a tiny sample for SDS-PAGE before discarding.</text>
+    </svg>`;
+    out.className = 'tut-lab-out ' + m.cls;
+    out.innerHTML = `<strong>${m.title}:</strong> ${m.txt}`;
+  };
+  bar.addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (!b) return; cur = b.dataset.m; draw(); });
+  draw();
+}
+
+function tutLab3(host){
+  const g = (x, c, s) => Math.exp(-0.5 * ((x - c) / s) ** 2), sig = (x, c, w) => 1 / (1 + Math.exp(-(x - c) / w));
+  const imacB = v => v < 25 ? 4 : v < 30 ? 10 : v < 70 ? 10 + 90 * (v - 30) / 40 : 100;
+  const imacUv = v => 12 + imacB(v) * 0.12 + 1850 * sig(v, 2, 0.35) * (1 - sig(v, 14, 0.9)) + 120 * g(v, 27.2, 0.6) + 675 * g(v, 46.5, 2.1) + 140 * g(v, 58, 1.6);
+  const phases = {
+    ft: {x1:2, x2:20, lbl:'Flow-through (4% B = 20 mM imidazole)', col:'#4d5468', desc:'The huge 1,850 mAU peak is ~4,000 E. coli host proteins washing straight through! Your 6×His target stays stuck to the Ni²⁺ beads.'},
+    wash: {x1:25, x2:30, lbl:'10% B Wash (50 mM imidazole)', col:'#009E73', desc:'A small step to 50 mM imidazole knocks off weakly-bound host proteins (120 mAU bump) while your tightly-bound 6×His fusion stays attached.'},
+    elute: {x1:41, x2:53, lbl:'Elution Peak A8–A10 (~35–48% B)', col:'#D55E00', desc:'Rising imidazole (10 → 100% B) outcompetes the 6×His tag! Your 64 kDa fusion elutes cleanly in A8–A10 (44–50 mL). A later shoulder at 58 mL holds minor contaminants.'}
+  };
+  const fracs = [
+    {id:'A7', v:43, tgt:0.12, con:0.08}, {id:'A8', v:45, tgt:0.30, con:0.02},
+    {id:'A9', v:47, tgt:0.42, con:0.03}, {id:'A10', v:49, tgt:0.22, con:0.02},
+    {id:'A11', v:51, tgt:0.05, con:0.10}, {id:'A12', v:57, tgt:0.01, con:0.35}
+  ];
+  let phase = 'elute', picked = new Set(['A8', 'A9', 'A10']);
+  host.innerHTML = `<div class="tut-lab-head"><h4 class="tut-lab-title">Synced IMAC Column Cartoon, Chromatogram &amp; Fraction Pooling Challenge</h4><p class="tut-lab-prompt">1) Click a phase to see what happens inside the Ni²⁺ column. 2) Toggle tubes A7–A12 and click <strong>Check pool</strong>.</p></div>
+    <div class="tut-lab-bar" id="tut3Ph">
+      <button type="button" class="tut-pill" data-ph="ft" aria-pressed="false">1. Flow-through</button>
+      <button type="button" class="tut-pill" data-ph="wash" aria-pressed="false">2. 10% B Wash</button>
+      <button type="button" class="tut-pill" data-ph="elute" aria-pressed="true">3. Elution Gradient</button>
+    </div>
+    <div class="tut-svg-wrap" id="tut3Svg"></div>
+    <div class="tut-lab-out" id="tut3PhOut"></div>
+    <div class="tut-lab-bar" id="tut3FracBar"></div>
+    <div class="tut-lab-out" id="tut3PoolOut"></div>`;
+  const phBar = host.querySelector('#tut3Ph'), svgW = host.querySelector('#tut3Svg'), phOut = host.querySelector('#tut3PhOut'), fBar = host.querySelector('#tut3FracBar'), pOut = host.querySelector('#tut3PoolOut');
+  const drawSvg = () => {
+    phBar.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.ph === phase));
+    const px = v => 195 + (v / 80) * 405, py = u => 162 - (Math.min(u, 2000) / 2000) * 130, pyB = b => 162 - (b / 100) * 130;
+    let uvPath = '', bPath = '';
+    for (let v = 0; v <= 80; v += 0.5) {
+      uvPath += `${v ? 'L' : 'M'}${px(v).toFixed(1)},${py(imacUv(v)).toFixed(1)}`;
+      bPath += `${v ? 'L' : 'M'}${px(v).toFixed(1)},${pyB(imacB(v)).toFixed(1)}`;
+    }
+    const ph = phases[phase];
+    const beads = [42, 68, 94, 120].map(y => `<circle cx="48" cy="${y}" r="11" fill="#d9e7f7" stroke="#0072B2"/><circle cx="76" cy="${y + 4}" r="11" fill="#d9e7f7" stroke="#0072B2"/><circle cx="104" cy="${y}" r="11" fill="#d9e7f7" stroke="#0072B2"/>`).join('');
+    const colState = phase === 'ft'
+      ? `<circle cx="52" cy="46" r="5" fill="#D55E00"/><circle cx="80" cy="72" r="5" fill="#D55E00"/><circle cx="102" cy="96" r="5" fill="#D55E00"/><circle cx="62" cy="146" r="4" fill="#848a98"/><circle cx="78" cy="154" r="4" fill="#848a98"/><circle cx="92" cy="148" r="4" fill="#848a98"/><text x="76" y="176" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4d5468">Host proteins wash out</text>`
+      : phase === 'wash'
+      ? `<circle cx="52" cy="46" r="5" fill="#D55E00"/><circle cx="80" cy="72" r="5" fill="#D55E00"/><circle cx="102" cy="96" r="5" fill="#D55E00"/><polygon points="72,142 80,142 76,152" fill="#009E73"/><text x="76" y="176" text-anchor="middle" font-size="10.5" font-weight="700" fill="#009E73">Low imidazole rinses</text>`
+      : `<polygon points="48,40 54,50 42,50" fill="#009E73"/><polygon points="78,66 84,76 72,76" fill="#009E73"/><circle cx="64" cy="144" r="5.5" fill="#D55E00"/><circle cx="80" cy="154" r="5.5" fill="#D55E00"/><circle cx="94" cy="146" r="5.5" fill="#D55E00"/><text x="76" y="176" text-anchor="middle" font-size="10.5" font-weight="700" fill="#D55E00">Imidazole elutes target!</text>`;
+    svgW.innerHTML = `<svg viewBox="0 0 640 192" width="640" height="192" role="img" aria-label="IMAC column cartoon and chromatogram">
+      <rect x="26" y="22" width="100" height="118" rx="10" fill="#f7f8fb" stroke="#4d5468" stroke-width="1.8"/>
+      <text x="76" y="15" text-anchor="middle" font-size="11" font-weight="700" fill="#151a28">Ni²⁺ Column</text>
+      ${beads}${colState}
+      <rect x="${px(ph.x1).toFixed(1)}" y="30" width="${(px(ph.x2) - px(ph.x1)).toFixed(1)}" height="132" fill="${ph.col}" opacity="0.14"/>
+      <line x1="195" y1="162" x2="600" y2="162" stroke="#151a28" stroke-width="1.2"/>
+      <line x1="195" y1="30" x2="195" y2="162" stroke="#0072B2" stroke-width="1.2"/>
+      <line x1="600" y1="30" x2="600" y2="162" stroke="#009E73" stroke-width="1.2"/>
+      <path d="${bPath}" fill="none" stroke="#009E73" stroke-width="1.6" stroke-dasharray="5 3"/>
+      <path d="${uvPath}" fill="none" stroke="#0072B2" stroke-width="2.2"/>
+      <text x="${px(8).toFixed(1)}" y="44" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4d5468">FT (host)</text>
+      <text x="${px(46.5).toFixed(1)}" y="106" text-anchor="middle" font-size="10.5" font-weight="700" fill="#D55E00">Target (A8–A10)</text>
+      <text x="398" y="184" text-anchor="middle" font-size="11" fill="#4d5468">Elution Volume (mL)</text>
+      <text x="166" y="96" text-anchor="middle" font-size="10.5" fill="#0072B2" transform="rotate(-90 166 96)">UV A₂₈₀ (mAU)</text>
+      <text x="626" y="96" text-anchor="middle" font-size="10.5" fill="#009E73" transform="rotate(90 626 96)">%B (Imidazole)</text>
+    </svg>`;
+    phOut.innerHTML = `<strong>${ph.lbl}:</strong> ${ph.desc}`;
+  };
+  const drawPool = (checked) => {
+    fBar.innerHTML = `<span style="font-size:12.5px;font-weight:600;color:#151a28">Pool tubes:</span>` +
+      fracs.map(f => `<button type="button" class="tut-pill" data-fr="${f.id}" aria-pressed="${picked.has(f.id)}">${f.id}</button>`).join('') +
+      `<button type="button" class="btn primary" id="tut3Check">Check pool</button>`;
+    if (!checked) { pOut.className = 'tut-lab-out'; pOut.textContent = 'Select the fractions you want to combine (default: A8–A10) and click Check pool.'; return; }
+    const sel = fracs.filter(f => picked.has(f.id));
+    if (!sel.length) { pOut.className = 'tut-lab-out bad'; pOut.textContent = 'You didn’t select any tubes! Pick the main elution peak fractions.'; return; }
+    const sumT = sel.reduce((a, f) => a + f.tgt, 0), sumC = sel.reduce((a, f) => a + f.con, 0);
+    const yld = Math.round((sumT / 1.12) * 100), pur = Math.round((sumT / (sumT + sumC)) * 100);
+    const exact = picked.size === 3 && picked.has('A8') && picked.has('A9') && picked.has('A10');
+    pOut.className = 'tut-lab-out ' + (exact ? 'ok' : pur < 80 ? 'bad' : 'warn');
+    pOut.innerHTML = exact
+      ? `<strong>Optimal pool (A8–A10)!</strong> Recovery ≈ ${yld}% of eluted target at ~${pur}% purity—capturing the center of the main peak while leaving behind the A7/A11–A12 contaminant shoulders.`
+      : `<strong>Pool (${sel.map(f => f.id).join(', ')}):</strong> Recovery ≈ ${yld}%, Purity ≈ ${pur}%. ${picked.has('A12') || picked.has('A11') ? 'Including the trailing shoulder (A11–A12) pulls in a contaminant peak!' : picked.has('A7') ? 'A7 is mostly leading edge background.' : 'You left a big chunk of target behind—try combining A8, A9, and A10.'}`;
+  };
+  phBar.addEventListener('click', e => { const b = e.target.closest('button[data-ph]'); if (!b) return; phase = b.dataset.ph; drawSvg(); });
+  fBar.addEventListener('click', e => {
+    const b = e.target.closest('button[data-fr]');
+    if (b) { const id = b.dataset.fr; if (picked.has(id)) picked.delete(id); else picked.add(id); drawPool(false); return; }
+    if (e.target.closest('#tut3Check')) drawPool(true);
+  });
+  drawSvg(); drawPool(false);
+}
+
+function tutLab4(host){
+  const g = (x, c, s) => Math.exp(-0.5 * ((x - c) / s) ** 2), sig = (x, c, w) => 1 / (1 + Math.exp(-(x - c) / w));
+  const revB = v => v < 30 ? 4 : v < 40 ? 4 + 96 * (v - 30) / 10 : 100;
+  const revUv = v => 10 + revB(v) * 0.1 + 150 * sig(v, 4, 0.5) * (1 - sig(v, 24, 0.8)) + 260 * g(v, 35.5, 1.2) + 40 * g(v, 37.5, 0.9);
+  let after = true;
+  host.innerHTML = `<div class="tut-lab-head"><h4 class="tut-lab-title">Cleavage Schematic &amp; Reverse IMAC Chromatogram</h4><p class="tut-lab-prompt">Toggle before vs. after Ulp1 cleavage to see why the untagged target walks straight into the Flow-Through (B2–B6).</p></div>
+    <div class="tut-lab-bar" id="tut4Bar">
+      <button type="button" class="tut-pill" data-a="0" aria-pressed="false">Before Cleavage (64.0 kDa Fusion)</button>
+      <button type="button" class="tut-pill" data-a="1" aria-pressed="true">After Ulp1 Cleavage + Reverse IMAC</button>
+    </div>
+    <div class="tut-svg-wrap" id="tut4Svg"></div><div class="tut-lab-out" id="tut4Out"></div>`;
+  const bar = host.querySelector('#tut4Bar'), svgW = host.querySelector('#tut4Svg'), out = host.querySelector('#tut4Out');
+  const draw = () => {
+    bar.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.a === '1') === after));
+    const px = v => 245 + (v / 50) * 365, py = u => 156 - (Math.min(u, 340) / 340) * 120, pyB = b => 156 - (b / 100) * 120;
+    let uvP = '', bP = '';
+    for (let v = 0; v <= 50; v += 0.4) { uvP += `${v ? 'L' : 'M'}${px(v).toFixed(1)},${py(revUv(v)).toFixed(1)}`; bP += `${v ? 'L' : 'M'}${px(v).toFixed(1)},${pyB(revB(v)).toFixed(1)}`; }
+    const left = after
+      ? `<rect x="18" y="28" width="76" height="32" rx="6" fill="#CC79A7"/><text x="56" y="48" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">His-SUMO 13.5</text>
+         <text x="105" y="49" text-anchor="middle" font-size="14" font-weight="700" fill="#137257">✂</text>
+         <rect x="116" y="28" width="96" height="32" rx="6" fill="#D55E00"/><text x="164" y="48" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">Standin 50.4 kDa</text>
+         <text x="114" y="84" text-anchor="middle" font-size="11" font-weight="700" fill="#137257">Target has NO His-tag → flows through!</text>
+         <text x="114" y="102" text-anchor="middle" font-size="11" fill="#4d5468">His-SUMO + His-Ulp1 (27 kDa)</text>
+         <text x="114" y="117" text-anchor="middle" font-size="11" fill="#4d5468">+ sticky host proteins bind Ni²⁺.</text>`
+      : `<rect x="26" y="38" width="76" height="34" rx="6" fill="#CC79A7"/><rect x="102" y="38" width="102" height="34" rx="6" fill="#D55E00"/>
+         <text x="64" y="59" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">His-SUMO</text>
+         <text x="153" y="59" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">Standin (64.0 kDa)</text>
+         <text x="115" y="96" text-anchor="middle" font-size="11" fill="#4d5468">Still fused together after IMAC #1.</text>
+         <text x="115" y="114" text-anchor="middle" font-size="11" fill="#4d5468">Dialyze overnight at 4 °C with His6-Ulp1</text>
+         <text x="115" y="129" text-anchor="middle" font-size="11" fill="#4d5468">to cut tag AND remove high imidazole.</text>`;
+    svgW.innerHTML = `<svg viewBox="0 0 640 182" width="640" height="182" role="img" aria-label="Cleavage schematic and Reverse IMAC chromatogram">
+      <rect x="10" y="14" width="210" height="148" rx="8" fill="#f7f8fb" stroke="#d8dce6"/>
+      ${left}
+      <rect x="${px(4).toFixed(1)}" y="34" width="${(px(24) - px(4)).toFixed(1)}" height="122" fill="#137257" opacity="${after ? 0.14 : 0.04}"/>
+      <rect x="${px(32).toFixed(1)}" y="34" width="${(px(40) - px(32)).toFixed(1)}" height="122" fill="#CC79A7" opacity="${after ? 0.14 : 0.04}"/>
+      <line x1="245" y1="156" x2="610" y2="156" stroke="#151a28" stroke-width="1.2"/><line x1="245" y1="34" x2="245" y2="156" stroke="#0072B2" stroke-width="1.2"/>
+      <path d="${bP}" fill="none" stroke="#009E73" stroke-width="1.5" stroke-dasharray="5 3"/>
+      <path d="${uvP}" fill="none" stroke="#0072B2" stroke-width="2.2"/>
+      <text x="${px(14).toFixed(1)}" y="78" text-anchor="middle" font-size="10.5" font-weight="700" fill="#137257">KEEP FT (B2–B6)</text>
+      <text x="${px(14).toFixed(1)}" y="92" text-anchor="middle" font-size="10" fill="#137257">Cleaved 50.4 kDa</text>
+      <text x="${px(36).toFixed(1)}" y="50" text-anchor="middle" font-size="10" font-weight="700" fill="#6a2f77">Bound waste (B7–B10)</text>
+      <text x="428" y="175" text-anchor="middle" font-size="11" fill="#4d5468">Volume (mL) — Reverse IMAC</text>
+    </svg>`;
+    out.className = 'tut-lab-out ' + (after ? 'ok' : '');
+    out.innerHTML = after
+      ? '<strong>Reverse IMAC Result:</strong> Untagged Standin (50.4 kDa) cannot bind Ni²⁺, so you <strong>collect the Flow-Through (B2–B6)</strong>. Meanwhile, cleaved His-SUMO, His-Ulp1 protease, and any His-binding E. coli contaminants stick to the column until the imidazole wash (B7–B10).'
+      : '<strong>Before Cleavage:</strong> Your 64.0 kDa fusion just eluted from IMAC #1 in ~250 mM imidazole. Adding His6-Ulp1 while dialyzing overnight both snips off the tag and drops imidazole back down so the 2nd Ni²⁺ column can capture the tag.';
+  };
+  bar.addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (!b) return; after = b.dataset.a === '1'; draw(); });
+  draw();
+}
+
+function tutLab5(host){
+  const g = (x, c, s) => Math.exp(-0.5 * ((x - c) / s) ** 2);
+  let agg = false, focus = 'mono';
+  const info = {
+    v0: 'Void volume V₀ (8.2 mL): Huge soluble aggregates cannot fit inside any bead pores, so they take the "express lane" around the beads and elute first (~8.6 mL).',
+    mono: 'Healthy Monomer Peak (13.3 mL): Sharp, symmetric ("monodisperse") peak sitting between 75 kDa Conalbumin (12.28 mL) and 44 kDa Ovalbumin (13.74 mL) → confirms a ~50 kDa monomer! Pool C11–D1.',
+    tag: 'Small Fragments / Free Tag (17.4 mL): Small molecules wander deep into every pore, taking the longest path and eluting late. Salts elute near Vₜ (24.0 mL).'
+  };
+  host.innerHTML = `<div class="tut-lab-head"><h4 class="tut-lab-title">Porous-Bead "Express Lane" &amp; Synthetic Superdex 200 SEC Trace</h4><p class="tut-lab-prompt">Toggle Healthy vs. Aggregated prep, or click V₀ / Monomer / Free Tag to inspect each elution zone.</p></div>
+    <div class="tut-lab-bar" id="tut5Bar">
+      <button type="button" class="tut-pill" data-agg="0" aria-pressed="true">Healthy Monodisperse Prep</button>
+      <button type="button" class="tut-pill" data-agg="1" aria-pressed="false">Aggregated Prep (Trouble!)</button>
+      <span style="margin-left:auto;display:inline-flex;gap:4px;flex-wrap:wrap">
+        <button type="button" class="tut-pill" data-f="v0" aria-pressed="false">V₀ (8.2 mL)</button>
+        <button type="button" class="tut-pill" data-f="mono" aria-pressed="true">Monomer (13.3 mL)</button>
+        <button type="button" class="tut-pill" data-f="tag" aria-pressed="false">Free Tag (17.4 mL)</button>
+      </span>
+    </div>
+    <div class="tut-svg-wrap" id="tut5Svg"></div><div class="tut-lab-out" id="tut5Out"></div>`;
+  const bar = host.querySelector('#tut5Bar'), svgW = host.querySelector('#tut5Svg'), out = host.querySelector('#tut5Out');
+  const draw = () => {
+    bar.querySelectorAll('[data-agg]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.agg === '1') === agg));
+    bar.querySelectorAll('[data-f]').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === focus));
+    const uv = v => agg ? (2 + 1950 * g(v, 8.6, 0.42) + 480 * g(v, 11.4, 0.7) + 320 * g(v, 13.3, 0.5)) : (1.5 + 90 * g(v, 8.6, 0.28) + 2550 * g(v, 13.3, 0.42) + 120 * g(v, 17.4, 0.4));
+    const px = v => 235 + ((v - 6) / 19) * 380, py = u => 158 - (Math.min(u, 2700) / 2700) * 124;
+    let d = ''; for (let v = 6; v <= 25; v += 0.1) d += `${v === 6 ? 'M' : 'L'}${px(v).toFixed(1)},${py(uv(v)).toFixed(1)}`;
+    const fx = focus === 'v0' ? 8.6 : focus === 'mono' ? 13.3 : 17.4;
+    svgW.innerHTML = `<svg viewBox="0 0 640 184" width="640" height="184" role="img" aria-label="SEC porous bead cartoon and chromatogram">
+      <rect x="10" y="14" width="196" height="150" rx="8" fill="#f7f8fb" stroke="#d8dce6"/>
+      <text x="108" y="30" text-anchor="middle" font-size="11" font-weight="700" fill="#151a28">Why BIG elutes FIRST</text>
+      <circle cx="62" cy="76" r="24" fill="#e2e6f6" stroke="#2b3c9b" stroke-dasharray="3 2"/><circle cx="144" cy="76" r="24" fill="#e2e6f6" stroke="#2b3c9b" stroke-dasharray="3 2"/>
+      <circle cx="104" cy="126" r="22" fill="#e2e6f6" stroke="#2b3c9b" stroke-dasharray="3 2"/>
+      <path d="M104,40 L104,96 L154,148" fill="none" stroke="#b0201f" stroke-width="2.4"/>
+      <circle cx="104" cy="52" r="9" fill="#b0201f"/><text x="166" y="156" font-size="10" font-weight="700" fill="#b0201f">Big = fast</text>
+      <path d="M40,42 C58,56 76,66 56,82 C44,94 82,118 104,126 C116,132 94,146 62,154" fill="none" stroke="#0072B2" stroke-width="1.8" stroke-dasharray="3 2"/>
+      <circle cx="58" cy="78" r="4" fill="#0072B2"/><text x="20" y="156" font-size="10" font-weight="700" fill="#0072B2">Small = slow</text>
+      <rect x="${(px(fx) - 18).toFixed(1)}" y="30" width="36" height="128" fill="#E69F00" opacity="0.18"/>
+      <line x1="235" y1="158" x2="615" y2="158" stroke="#151a28" stroke-width="1.2"/><line x1="235" y1="30" x2="235" y2="158" stroke="#0072B2" stroke-width="1.2"/>
+      <line x1="${px(8.2).toFixed(1)}" y1="30" x2="${px(8.2).toFixed(1)}" y2="158" stroke="#848a98" stroke-dasharray="4 3"/>
+      <text x="${px(8.2).toFixed(1)}" y="25" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4d5468">V₀ 8.2</text>
+      <line x1="${px(24).toFixed(1)}" y1="30" x2="${px(24).toFixed(1)}" y2="158" stroke="#848a98" stroke-dasharray="4 3"/>
+      <text x="${px(24).toFixed(1)}" y="25" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4d5468">Vₜ 24</text>
+      <path d="${d}" fill="none" stroke="${agg ? '#b0201f' : '#0072B2'}" stroke-width="2.4"/>
+      <text x="${px(13.3).toFixed(1)}" y="${agg ? 132 : 42}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#137257">Monomer (13.3 mL)</text>
+      <text x="425" y="177" text-anchor="middle" font-size="11" fill="#4d5468">Elution Volume (mL) — Superdex 200 Increase 10/300 GL</text>
+    </svg>`;
+    out.className = 'tut-lab-out ' + (agg ? 'bad' : 'ok');
+    out.innerHTML = agg
+      ? `<strong>Aggregated Prep Warning:</strong> Most of the protein crashed into soluble clumps eluting right at the void volume V₀ (~8.6 mL)! Check salt concentration, buffer pH vs. pI, reducing agent (TCEP), or lower protein concentration.`
+      : `<strong>${focus === 'v0' ? 'Void Peak' : focus === 'mono' ? 'Monomer Peak' : 'Free Tag Peak'}:</strong> ${info[focus]}`;
+  };
+  bar.addEventListener('click', e => {
+    const ba = e.target.closest('[data-agg]'), bf = e.target.closest('[data-f]');
+    if (ba) { agg = ba.dataset.agg === '1'; draw(); }
+    if (bf) { focus = bf.dataset.f; draw(); }
+  });
+  draw();
+}
+
+function tutLab6(host){
+  const lanes = [
+    {nm:'M', step:'MW Ladder', bands:[[250,.5],[150,.55],[100,.6],[75,.9],[50,.65],[37,.7],[25,.6],[20,.55],[15,.5],[10,.45]], note:'Molecular weight standards (kDa) used to read the size of every band.'},
+    {nm:'Lysate', step:'Clarified Lysate', bands:[[150,.3],[110,.28],[85,.4],[70,.45],[64,.5],[55,.32],[45,.5],[40,.4],[33,.45],[28,.32],[24,.36],[19,.3],[15,.26]], note:'Thousands of E. coli proteins plus our overexpressed 64.0 kDa His6-SUMO-Standin band.'},
+    {nm:'FT2', step:'IMAC Flow-Through', bands:[[150,.3],[110,.28],[85,.4],[70,.42],[64,.07],[55,.32],[45,.48],[40,.38],[33,.42],[28,.3],[24,.34],[19,.28],[15,.25]], note:'All host proteins passed through, while the 64.0 kDa target band is strongly depleted (it stuck to the Ni²⁺ column!).'},
+    {nm:'A8', step:'IMAC Elution A8', bands:[[64,.62]], note:'Early IMAC elution fraction: clean 64.0 kDa fusion protein.'},
+    {nm:'A9', step:'IMAC Peak A9', bands:[[70,.16],[64,1]], note:'Peak IMAC fraction: strong 64.0 kDa fusion plus a faint ~70 kDa band—classic co-purifying E. coli chaperone DnaK (69.1 kDa).'},
+    {nm:'A10', step:'IMAC Elution A10', bands:[[64,.65]], note:'Late IMAC elution fraction: 64.0 kDa fusion.'},
+    {nm:'Cleaved', step:'After Ulp1 Cleavage', bands:[[64,.14],[50.4,.9],[27,.3],[13.5,.6]], note:'Proof cleavage worked! The 64.0 kDa band shifted down to 50.4 kDa (target) + 13.5 kDa (free His-SUMO) + 27 kDa (His-Ulp1 protease).'},
+    {nm:'B3', step:'Reverse IMAC FT (B3)', bands:[[50.4,.92]], note:'Clean cleaved 50.4 kDa target! All three His-tagged bands (64, 27, 13.5 kDa) were removed by the 2nd Ni column.'},
+    {nm:'B9', step:'Reverse IMAC Bound (B9)', bands:[[64,.14],[27,.34],[13.5,.65]], note:'What stuck to the 2nd Ni column: cleaved His-SUMO (13.5 kDa), His-Ulp1 (27 kDa), and trace uncut fusion (64 kDa).'},
+    {nm:'C11', step:'SEC Peak C11', bands:[[50.4,.72]], note:'Final polished monomer fraction C11 (>98% pure 50.4 kDa).'},
+    {nm:'C12', step:'SEC Peak C12', bands:[[50.4,1]], note:'Center of the SEC monomer peak: single clean 50.4 kDa band (>98% pure).'},
+    {nm:'D2', step:'SEC Tail D2', bands:[[50.4,.45]], note:'Trailing edge of SEC peak: pure 50.4 kDa target.'}
+  ];
+  let sel = 6, spot = '';
+  host.innerHTML = `<div class="tut-lab-head"><h4 class="tut-lab-title">Interactive Synthetic Coomassie SDS-PAGE Gel (12 Lanes)</h4><p class="tut-lab-prompt">Click any lane to inspect its bands, or try the quick challenge: <strong>click the lane where cleavage first appears</strong>.</p></div>
+    <div class="tut-svg-wrap" id="tut6Svg"></div>
+    <div class="tut-lab-bar"><button type="button" class="tut-pill" id="tut6SpotBtn">Challenge: Spot the band-shift lane (64 → 50.4 kDa)</button></div>
+    <div class="tut-lab-out" id="tut6Out"></div>`;
+  const svgW = host.querySelector('#tut6Svg'), out = host.querySelector('#tut6Out'), spotBtn = host.querySelector('#tut6SpotBtn');
+  const yMw = mw => 34 + ((Math.log10(250) - Math.log10(mw)) / (Math.log10(250) - Math.log10(10))) * 158;
+  const draw = () => {
+    const x0 = 66, lw = 44;
+    const cols = lanes.map((l, i) => {
+      const x = x0 + i * lw;
+      const bSvg = l.bands.map(([mw, a]) => `<rect x="${x + 5}" y="${(yMw(mw) - 2.4).toFixed(1)}" width="${lw - 10}" height="${(3.2 + 2.8 * a).toFixed(1)}" rx="2" fill="#1d2b6c" opacity="${Math.min(1, a).toFixed(2)}"/>`).join('');
+      return `<g data-l="${i}" style="cursor:pointer"><rect x="${x}" y="22" width="${lw}" height="182" fill="${i === sel ? '#fff8dc' : '#e6e9f2'}" stroke="${i === sel ? '#D55E00' : '#cfd4df'}" stroke-width="${i === sel ? 2 : 0.8}"/>${bSvg}<text x="${x + lw / 2}" y="16" text-anchor="middle" font-size="9.5" font-weight="${i === sel ? 700 : 500}" fill="${i === sel ? '#D55E00' : '#151a28'}">${l.nm}</text></g>`;
+    }).join('');
+    const mwLbls = [250, 75, 50, 25, 15].map(m => `<text x="58" y="${(yMw(m) + 3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="#4d5468">${m}</text>`).join('');
+    svgW.innerHTML = `<svg viewBox="0 0 640 218" width="640" height="218" role="img" aria-label="Synthetic 12-lane SDS-PAGE Coomassie gel">
+      ${cols}${mwLbls}
+      <text x="16" y="42" font-size="10" font-weight="700" fill="#2b3c9b">BIG</text>
+      <text x="10" y="53" font-size="9" fill="#4d5468">(slow)</text>
+      <line x1="25" y1="62" x2="25" y2="162" stroke="#2b3c9b" stroke-width="1.6"/>
+      <polygon points="25,172 20,160 30,160" fill="#2b3c9b"/>
+      <text x="7" y="186" font-size="10" font-weight="700" fill="#2b3c9b">SMALL</text>
+      <text x="11" y="197" font-size="9" fill="#4d5468">(fast)</text>
+      <text x="614" y="${(yMw(64) + 3).toFixed(1)}" font-size="9.5" font-weight="700" fill="#CC79A7">64 kDa</text>
+      <text x="614" y="${(yMw(50.4) + 3).toFixed(1)}" font-size="9.5" font-weight="700" fill="#D55E00">50.4</text>
+      <text x="614" y="${(yMw(13.5) + 3).toFixed(1)}" font-size="9.5" font-weight="700" fill="#6a2f77">13.5</text>
+    </svg>`;
+    const l = lanes[sel];
+    out.className = 'tut-lab-out ' + (spot === 'ok' ? 'ok' : spot === 'try' ? 'warn' : '');
+    out.innerHTML = (spot === 'ok' ? '<strong>Spot on!</strong> ' : spot === 'try' ? '<strong>Keep looking:</strong> Click the lane right after A10 where the 64 kDa band drops to 50.4 kDa + 13.5 kDa.<br>' : '') +
+      `<strong>Lane ${l.nm} (${l.step}):</strong> ${l.note}`;
+  };
+  let challenge = false;
+  spotBtn.addEventListener('click', () => { challenge = true; spot = 'try'; draw(); });
+  svgW.addEventListener('click', e => {
+    const gEl = e.target.closest('g[data-l]'); if (!gEl) return;
+    sel = +gEl.dataset.l;
+    if (challenge) { spot = sel === 6 ? 'ok' : 'try'; if (sel === 6) challenge = false; } else spot = '';
+    draw();
+  });
+  draw();
+}
+
+function tutLab7(host){
+  const g = (w, c, s) => Math.exp(-0.5 * ((w - c) / s) ** 2);
+  let specMode = 'pure', a280 = 6.80;
+  const eps01 = 1.741, volMl = 1.5;
+  const specs = {
+    pure: {cls:'ok', r:'0.56', a340:'0.002', title:'Pure Protein (A₂₆₀/A₂₈₀ = 0.56, A₃₄₀ = 0.002)', fn: w => 0.86 * g(w, 280, 11.2) + 0.22 * g(w, 289, 5.2) + 0.65 * Math.exp(-(w - 220) / 9.2), callX:280, callY:1.0, callTxt:'Clean 280 nm Trp/Tyr peak!', msg:'Classic pure protein spectrum: peak centered at 280 nm, ratio A₂₆₀/A₂₈₀ ≈ 0.56, and flat baseline at 340 nm (no light scattering).'},
+    dna: {cls:'bad', r:'1.25', a340:'0.004', title:'DNA / RNA Contamination (A₂₆₀/A₂₈₀ = 1.25)', fn: w => 0.86 * g(w, 280, 11.2) + 1.15 * g(w, 260, 11.5) + 0.7 * Math.exp(-(w - 220) / 9.2), callX:260, callY:1.45, callTxt:'Peak shifted left to 260 nm = DNA/RNA!', msg:'Even ~5% nucleic acid by mass shifts the peak toward 260 nm and pushes A₂₆₀/A₂₈₀ > 1.0—causing Beer-Lambert at 280 nm to OVERESTIMATE protein concentration!'},
+    turbid: {cls:'warn', r:'0.68', a340:'0.180', title:'Turbid / Aggregated Sample (A₃₄₀ = 0.18 AU)', fn: w => 0.86 * g(w, 280, 11.2) + 0.22 * g(w, 289, 5.2) + 0.65 * Math.exp(-(w - 220) / 9.2) + 0.18 * Math.pow(340 / w, 1.4), callX:330, callY:0.22, callTxt:'Lifted baseline at 340 nm = scattering!', msg:'Suspended aggregates scatter light across all wavelengths, lifting A₃₄₀ well above 0.05 AU (>2% of A₂₈₀). Spin at 17,000 × g or filter before measuring.'}
+  };
+  host.innerHTML = `<div class="tut-lab-head"><h4 class="tut-lab-title">Synthetic NanoDrop UV Spectrum, Beer-Lambert Slider &amp; Purification Table</h4><p class="tut-lab-prompt">1) Toggle spectrum states to spot DNA or turbidity. 2) Slide A₂₈₀ to compute concentration for Standin (A₂₈₀⁰·¹% = 1.741).</p></div>
+    <div class="tut-lab-bar" id="tut7Bar">
+      <button type="button" class="tut-pill" data-s="pure" aria-pressed="true">Pure Protein (0.56)</button>
+      <button type="button" class="tut-pill" data-s="dna" aria-pressed="false">DNA-Contaminated (1.25)</button>
+      <button type="button" class="tut-pill" data-s="turbid" aria-pressed="false">Turbid / Aggregated</button>
+    </div>
+    <div class="tut-svg-wrap" id="tut7Svg"></div>
+    <div class="tut-lab-out" id="tut7Out"></div>
+    <div class="tut-slider-row"><label for="tut7Slider"><strong>Measured A₂₈₀ (1 cm eq.):</strong> <span id="tut7AVal">6.80</span> AU</label><input type="range" id="tut7Slider" min="0.5" max="12" step="0.1" value="6.8"><span id="tut7Calc"></span></div>
+    <div class="tut-table-wrap"><table class="tut-table"><thead><tr><th>Step</th><th>Volume</th><th>A₂₈₀</th><th>A₂₈₀⁰·¹%</th><th>Conc (mg/mL)</th><th>Total Mass</th><th>Purity</th></tr></thead>
+    <tbody>
+      <tr><td>IMAC pool (A8–A10, tagged 64.0 kDa)</td><td>6.0 mL</td><td>2.43</td><td>1.395</td><td>1.74 mg/mL</td><td>10.4 mg</td><td>~85%</td></tr>
+      <tr><td>Reverse IMAC FT (B2–B6, cleaved 50.4 kDa)</td><td>20.0 mL</td><td>0.67</td><td>1.741</td><td>0.38 mg/mL</td><td>7.7 mg*</td><td>~94%</td></tr>
+      <tr><td>SEC pool (C11–D1, concentrated)</td><td>1.5 mL</td><td>6.80</td><td>1.741</td><td>3.91 mg/mL</td><td>5.9 mg</td><td>&gt;98%</td></tr>
+    </tbody></table></div>
+    <p class="tut-lab-prompt">*Cleaving the 13.5 kDa tag off a 64.0 kDa fusion removes <strong>21.1% of total mass</strong> even at 100% molar recovery (10.4 mg tagged = 8.2 mg theoretical untagged target → 7.7 mg is ~94% molar recovery!).</p>`;
+  const bar = host.querySelector('#tut7Bar'), svgW = host.querySelector('#tut7Svg'), out = host.querySelector('#tut7Out'), sl = host.querySelector('#tut7Slider'), aVal = host.querySelector('#tut7AVal'), calc = host.querySelector('#tut7Calc');
+  const drawSpec = () => {
+    bar.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === specMode));
+    const s = specs[specMode], px = w => 56 + ((w - 220) / 130) * 540, py = a => 148 - (Math.min(a, 1.8) / 1.8) * 120;
+    let d = ''; for (let w = 220; w <= 350; w += 2) d += `${w === 220 ? 'M' : 'L'}${px(w).toFixed(1)},${py(s.fn(w)).toFixed(1)}`;
+    svgW.innerHTML = `<svg viewBox="0 0 640 174" width="640" height="174" role="img" aria-label="Synthetic NanoDrop UV spectrum">
+      <line x1="56" y1="148" x2="596" y2="148" stroke="#151a28" stroke-width="1.2"/><line x1="56" y1="22" x2="56" y2="148" stroke="#151a28" stroke-width="1.2"/>
+      <line x1="${px(260).toFixed(1)}" y1="24" x2="${px(260).toFixed(1)}" y2="148" stroke="#CC79A7" stroke-dasharray="4 3"/>
+      <line x1="${px(280).toFixed(1)}" y1="24" x2="${px(280).toFixed(1)}" y2="148" stroke="#0072B2" stroke-dasharray="4 3"/>
+      <line x1="${px(340).toFixed(1)}" y1="24" x2="${px(340).toFixed(1)}" y2="148" stroke="#848a98" stroke-dasharray="4 3"/>
+      <text x="${px(260).toFixed(1)}" y="18" text-anchor="middle" font-size="10" fill="#CC79A7">260 nm</text>
+      <text x="${px(280).toFixed(1)}" y="18" text-anchor="middle" font-size="10" font-weight="700" fill="#0072B2">280 nm</text>
+      <text x="${px(340).toFixed(1)}" y="18" text-anchor="middle" font-size="10" fill="#4d5468">340 nm</text>
+      <path d="${d}" fill="none" stroke="${specMode === 'pure' ? '#0072B2' : specMode === 'dna' ? '#b0201f' : '#b36b00'}" stroke-width="2.5"/>
+      <text x="${Math.min(580, px(s.callX) + 8).toFixed(1)}" y="${Math.max(36, py(s.callY) - 8).toFixed(1)}" font-size="11.5" font-weight="700" fill="${specMode === 'pure' ? '#137257' : specMode === 'dna' ? '#b0201f' : '#8a5a00'}">← ${s.callTxt}</text>
+      <text x="326" y="167" text-anchor="middle" font-size="11" fill="#4d5468">Wavelength (nm)</text>
+      <text x="18" y="88" text-anchor="middle" font-size="11" fill="#4d5468" transform="rotate(-90 18 88)">Absorbance (AU)</text>
+    </svg>`;
+    out.className = 'tut-lab-out ' + s.cls;
+    out.innerHTML = `<strong>${s.title}:</strong> ${s.msg}`;
+  };
+  const drawCalc = () => {
+    const c = a280 / eps01, mg = c * volMl;
+    aVal.textContent = a280.toFixed(2);
+    calc.innerHTML = `→ <strong>${c.toFixed(2)} mg/mL</strong> × ${volMl} mL = <strong>${mg.toFixed(2)} mg total</strong>`;
+  };
+  bar.addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (!b) return; specMode = b.dataset.s; drawSpec(); });
+  sl.addEventListener('input', () => { a280 = +sl.value; drawCalc(); });
+  drawSpec(); drawCalc();
+}
+
+const TUT_MODS = [
+  {
+    short:'The Big Picture',
+    title:'The Big Picture: What Is Protein Purification?',
+    tldr:'Protein purification separates ONE protein you want to study out of ~4,000 other bacterial proteins—while keeping it folded and active—by balancing Purity against Yield.',
+    body:`<p>Why purify a protein at all? Inside an <em>E. coli</em> cell, thousands of different proteins are mixed together. If you want to test what one enzyme does, measure drug binding, or solve its 3D structure, those other 4,000 proteins get in the way.</p>
+      <p>Protein weight is measured in ${tutTerm('kDa','kilodaltons (kDa)')}—bigger number = heavier protein (an average protein is ~30–60 kDa). Throughout this tutorial we will follow one completely synthetic teaching protein: <strong>His6-SUMO-Standin</strong> (64.0 kDa with its tag; 50.4 kDa after the tag is removed).</p>
+      <div class="tut-cards">
+        <div class="tut-card"><strong>1. Affinity (Tag)</strong><span>Grab your protein by a built-in molecular "handle" (${tutTerm('imac','IMAC')}).</span></div>
+        <div class="tut-card"><strong>2. Charge (Optional)</strong><span>Separate by surface electrical charge (${tutTerm('iex','Ion Exchange, IEX')})—great for removing sticky DNA or stubborn contaminants.</span></div>
+        <div class="tut-card"><strong>3. Size (Polishing)</strong><span>Sort healthy single proteins from clumps and scraps (${tutTerm('sec','Size-Exclusion, SEC')}).</span></div>
+      </div>`,
+    deeper:`<p><strong>Orthogonal purification:</strong> Running the same separation method twice rarely helps because contaminants that behave like your protein on column #1 will behave the same way again. Combining independent properties—<strong>Affinity → (optional Ion Exchange) → Size</strong>—gets you to &gt;95–98% purity in 2–3 steps while limiting yield loss.</p>`,
+    lab:tutLab0,
+    warn:`<strong>The Core Trade-off:</strong> Every extra column makes your sample cleaner (higher <em>purity</em>), but you inevitably lose some protein to tubes, resin, and cut-off shoulders (lower <em>yield</em>). Aim for the fewest orthogonal steps needed for your downstream experiment.`,
+    quiz:[{
+      q:'Why do biochemists usually combine two DIFFERENT column types (like Affinity IMAC followed by Size-Exclusion SEC) instead of running the same IMAC column twice?',
+      opts:[
+        {t:'Each column separates by a different physical property, so contaminants that slipped through step 1 get caught in step 2.', ok:true, fb:'Correct! Combining orthogonal properties (tag affinity + hydrodynamic size) removes contaminants that co-purified on the first column.'},
+        {t:'Running the same column twice destroys the protein’s amino acid sequence.', ok:false, fb:'Not quite—chromatography doesn’t break peptide bonds. The real issue is that contaminants with similar affinity would just co-elute again.'},
+        {t:'Because IMAC columns can only be used once and then must be thrown away.', ok:false, fb:'Actually, Ni-NTA / HisTrap columns are routinely stripped, recharged, and reused many times!'}
+      ]
+    }]
+  },
+  {
+    short:'Design DNA & Expression',
+    title:'Design DNA & Grow Bacteria (Construct & Expression)',
+    tldr:'Turn bacteria into tiny factories that make huge amounts of your protein—with a molecular "handle" attached so you can fish it out later.',
+    body:`<p>Before purifying anything, we put a circular DNA recipe (${tutTerm('plasmid','plasmid')}) into <em>E. coli</em> bacteria. Every expression plasmid has 4 simple jobs: an <strong>On/Off Switch</strong>, an <strong>Antibiotic Pass</strong>, a <strong>Handle + Solubility Helper</strong>, and <strong>Your Protein</strong>.</p>
+      <ul>
+        <li>Grow the bacteria at 37 °C until the broth reaches mid-log phase (${tutTerm('od600','OD₆₀₀')} ≈ 0.6).</li>
+        <li>Save a tiny <strong>pre-induction (T₀)</strong> cell sample, then add <strong>IPTG</strong> to flip the switch ON and drop the temperature to <strong>18 °C overnight</strong>.</li>
+        <li>Why cool to 18 °C? Making protein too fast at 37 °C causes it to misfold into insoluble ${tutTerm('inclusion','inclusion bodies')}. Slower synthesis at 18 °C gives newly made chains time to fold properly.</li>
+      </ul>`,
+    deeper:`<p><strong>Molecular details:</strong> Our synthetic plasmid <code>pET28-SUMO-Standin</code> uses a <strong>T7 promoter / lac operator</strong> in <em>E. coli</em> <strong>BL21(DE3)</strong> with <strong>Kanamycin (50 µg/mL)</strong> selection. Saving both uninduced (T₀) and induced (T₁) whole-cell aliquots lets you verify on SDS-PAGE that IPTG actually triggered expression before spending hours on chromatography.</p>`,
+    lab:tutLab1,
+    warn:`<strong>What Can Go Wrong?</strong><ul><li><strong>No protein band at all:</strong> Wrong antibiotic, expired IPTG, or a frameshift mutation in the plasmid (always sequence-verify your plasmid!).</li><li><strong>Huge band in the pellet, none in soluble liquid:</strong> Protein went into ${tutTerm('inclusion','inclusion bodies')}—try lower induction temperature (16–18 °C), lower IPTG (0.1–0.5 mM), or a solubility tag like SUMO.</li></ul>`,
+    quiz:[{
+      q:'You induced your culture at OD₆₀₀ = 1.8 at 37 °C for 4 hours. An SDS-PAGE gel shows a huge 64 kDa band in the insoluble pellet and nothing in the soluble supernatant. What happened, and what are the two best fixes?',
+      opts:[
+        {t:'The plasmid was lost; add more kanamycin and raise the temperature to 42 °C.', ok:false, fb:'A huge 64 kDa band proves the plasmid is there and expressing strongly! Raising temperature would make misfolding even worse.'},
+        {t:'The protein misfolded into insoluble inclusion bodies; next time induce earlier (~OD₆₀₀ 0.6) and cool to 18 °C overnight.', ok:true, fb:'Exactly right! Inducing in healthy mid-log phase (OD₆₀₀ ~0.6) and cooling to 18 °C slows synthesis so the protein can fold into soluble form.'},
+        {t:'The 6×His tag fell off inside the cell; switch to a different chromatography column.', ok:false, fb:'If the tag fell off, the band would shift down to 50.4 kDa, not stay at 64 kDa in the insoluble pellet.'}
+      ]
+    }]
+  },
+  {
+    short:'Lysis & Clarification',
+    title:'Pop Cells Open & Spin Down Debris (Lysis & Clarification)',
+    tldr:'Break open the bacteria gently on ice to release soluble protein into protective buffer, then spin out the solid cell debris so only clear liquid enters your column.',
+    body:`<p>Your protein is still trapped inside the harvested cell pellet. We resuspend the cells in a protective ${tutTerm('buffer','lysis buffer')}, pop them open with pulsed ultrasound (<strong>sonication on ice</strong>), and spin at high speed (<strong>30,000 × g, 45 min, 4 °C</strong>) to separate the clear ${tutTerm('sup','supernatant')} from the solid ${tutTerm('sup','pellet')}.</p>
+      <div class="tut-cards">
+        <div class="tut-card"><strong>Keep Protein Happy</strong><span>Buffer pH ≥ 1 unit away from ${tutTerm('pi','pI')}, 300 mM NaCl, and 1 mM <strong>TCEP</strong> reducing agent.</span></div>
+        <div class="tut-card"><strong>Stop Protein-Chewing</strong><span>Work strictly on ice + add <strong>EDTA-free</strong> protease inhibitors.</span></div>
+        <div class="tut-card"><strong>Chop Sticky DNA</strong><span>Add <strong>DNase I + Mg²⁺</strong> so released genomic DNA doesn’t clog the column.</span></div>
+      </div>`,
+    deeper:`<p><strong>Why EDTA-free inhibitors &amp; TCEP?</strong> Standard inhibitor tablets contain ${tutTerm('edta','EDTA')}, which chelates the Mg²⁺ that DNase I needs <em>and</em> strips Ni²⁺ right off your IMAC column in Step 3. Similarly, high DTT (&gt;5 mM) reduces Ni²⁺ to brown metallic Ni⁰, so 0.5–1 mM <strong>TCEP</strong> is safer for IMAC. Also distinguish <em>cell harvest</em> (~4,500 × g) from <em>clarification</em> (30,000 × g + 0.45 µm filtration to protect ÄKTA column frits).</p>`,
+    lab:tutLab2,
+    gold:`<strong>The #1 Golden Rule of Protein Purification:</strong> Save a tiny 20 µL aliquot of <em>every</em> fraction—total lysate, insoluble pellet, and clarified supernatant—and never throw anything away until you see your protein on an SDS-PAGE gel!`,
+    warn:`<strong>What Can Go Wrong?</strong><ul><li><strong>Viscous, "snotty" lysate:</strong> Intact genomic DNA—add DNase I + 2 mM MgCl₂ or sonicate more thoroughly on ice.</li><li><strong>Foaming or warm tube during sonication:</strong> Causes instant protein denaturation; use short pulses (5 s on / 10 s off) with the tube buried in ice.</li></ul>`,
+    quiz:[{
+      q:'You accidentally used a protease inhibitor tablet containing 5 mM EDTA and forgot to add DNase I / MgCl₂. What two problems will hit you next?',
+      opts:[
+        {t:'The lysate will be viscous from uncut genomic DNA, AND the EDTA will inhibit DNase (chelated Mg²⁺) and strip Ni²⁺ off your upcoming IMAC column.', ok:true, fb:'Spot on! EDTA grabs both Mg²⁺ (needed by DNase I) and Ni²⁺ (needed on IMAC beads), making it a double trap.'},
+        {t:'The supernatant will turn bright blue and the protein will cleave its own tag.', ok:false, fb:'EDTA does not cleave SUMO tags or turn lysate blue—it chelates divalent metal ions like Mg²⁺ and Ni²⁺.'},
+        {t:'Nothing—EDTA makes His-tags bind even tighter to Ni²⁺ resin.', ok:false, fb:'The exact opposite! EDTA steals Ni²⁺ away from the resin so your His-tagged protein washes straight into the flow-through.'}
+      ]
+    }]
+  },
+  {
+    short:'Affinity Capture (IMAC)',
+    title:'Fish Out by Tag (IMAC Affinity Chromatography)',
+    tldr:'Pour the clear cell lysate through metal-coated (Ni²⁺) beads that grab only your protein’s 6×His handle, wash away the other ~4,000 proteins, then knock your protein off into clean tubes using imidazole.',
+    body:`<p>In ${tutTerm('imac','IMAC')} (e.g., a 5 mL HisTrap column), immobilized <strong>Ni²⁺ ions</strong> coordinate the six histidines on your 6×His tag. As liquid leaves the column on an ÄKTA FPLC, a UV beam measures protein absorbance at 280 nm (the blue chromatogram curve) while tubes collect fractions.</p>
+      <ul>
+        <li><strong>Load &amp; Low-Imidazole Wash (20 mM ${tutTerm('imidazole','imidazole')}):</strong> Nearly all ~4,000 host proteins fail to bind and pour out in the ${tutTerm('elute','flow-through')}—creating a huge UV peak (1,850 mAU). <em>That giant flow-through peak is good news!</em></li>
+        <li><strong>Elution Gradient (20 → 500 mM imidazole):</strong> Rising imidazole outcompetes the 6×His tag for Ni²⁺, releasing your fusion protein cleanly into tubes <strong>A8–A10</strong>.</li>
+      </ul>`,
+    deeper:`<p><strong>Reading chromatograms honestly:</strong> UV peak height does <em>not</em> tell you purity or identity—a giant flow-through peak is just thousands of host proteins leaving, and imidazole itself causes a gentle upward UV baseline drift as %B rises. Always verify which tubes actually contain your 64 kDa target by SDS-PAGE! Also keep ${tutTerm('edta','EDTA')} out of IMAC buffers—EDTA is a molecular claw that strips Ni²⁺ right off the beads.</p>`,
+    lab:tutLab3,
+    warn:`<strong>What Can Go Wrong?</strong><ul><li><strong>Target found in the Flow-Through:</strong> Buffer contained EDTA (stripped Ni²⁺), tag is buried inside the folded protein, or column capacity was exceeded.</li><li><strong>Broad elution peak with extra bands:</strong> E. coli has natural histidine-rich proteins (like SlyD, ArnA) that bind weakly; adding a 10% B (50 mM imidazole) wash step cleans most of them out.</li></ul>`,
+    quiz:[{
+      q:'Your IMAC chromatogram shows a massive 1,850 mAU Flow-Through peak and a smaller 675 mAU peak at 35% B (A8–A10). A labmate panics: "We lost all our protein in the flow-through!" How do you respond?',
+      opts:[
+        {t:'Agree and immediately re-load the flow-through without checking.', ok:false, fb:'Hold on! Before re-running anything, remember what is actually in a cell lysate: ~90% of the total protein is E. coli host protein that SHOULD be in the flow-through.'},
+        {t:'Reassure them that a huge FT peak is expected host proteins leaving, and run Lysate, FT, and A8–A10 on SDS-PAGE to confirm the 64 kDa band bound and eluted.', ok:true, fb:'Exactly right! UV A₂₈₀ measures ALL protein, not just your target. The gel confirms whether your 64 kDa band disappeared from FT and enriched in A8–A10.'},
+        {t:'Add 10 mM EDTA to the sample so the protein binds tighter next time.', ok:false, fb:'Never add EDTA to an IMAC load—EDTA strips Ni²⁺ ions right off the resin!'}
+      ]
+    }]
+  },
+  {
+    short:'Tag Removal & Rev. IMAC',
+    title:'Snip the Tag Off & Run Reverse IMAC',
+    tldr:'Cut off the His6-SUMO tag with Ulp1 protease while dialyzing out imidazole, then run a second Ni²⁺ column where your clean untagged protein walks straight into the flow-through while the tag and leftover junk stay trapped.',
+    body:`<p>Why bother removing the tag? Large tags can block an active site, disturb oligomerization, or stop crystallization. We mix our IMAC pool with ${tutTerm('protease','His6-Ulp1 protease')} (1:100 w/w) and ${tutTerm('dialysis','dialyze')} overnight at 4 °C into imidazole-free buffer.</p>
+      <div class="tut-callout gold"><strong>Wait—why do we KEEP the Flow-Through here when we THREW IT AWAY in Step 3?</strong><span>In Step 3, your protein wore a 6×His handle, so it stuck to Ni²⁺. Now Ulp1 has snipped that handle off! Your untagged 50.4 kDa target cannot bind Ni²⁺ and walks straight into <strong>Flow-Through tubes B2–B6</strong>. Meanwhile, the cut His6-SUMO tag (13.5 kDa), His6-Ulp1 protease (27 kDa), AND any sticky E. coli proteins that bound Ni²⁺ in Step 3 all stick to the column again and stay behind!</span></div>`,
+    deeper:`<p><strong>How Ulp1 works:</strong> Unlike short-sequence proteases (TEV, thrombin) that leave a 1–3 amino acid "scar", Ulp1 recognizes the entire <strong>3D fold of SUMO</strong> and cleaves right after its C-terminal Gly-Gly motif (<code>GG↓X</code>), leaving a scarless native N-terminus (as long as X is not Proline). That is also why SUMO only works as an N-terminal tag.</p><p><strong>Why include 20 mM imidazole (4% B) in Reverse IMAC load buffer?</strong> Low imidazole prevents your cleaved target from sticking weakly via surface histidines while still letting the 6×His tag and His-Ulp1 bind tightly.</p>`,
+    lab:tutLab4,
+    warn:`<strong>What Can Go Wrong? (Two Opposite Failure Modes!)</strong><ul><li><strong>Cut tag &amp; His-Ulp1 leak into your Flow-Through:</strong> You forgot to dialyze out the high imidazole (~250 mM) from IMAC #1, so imidazole blocked the His-tags from binding the 2nd Ni²⁺ column.</li><li><strong>Cleaved target sticks to the column (poor FT yield):</strong> Either Ulp1 cleavage was incomplete (64 kDa fusion still has its tag), or your untagged protein has an endogenous surface His-patch (fix: include 15–20 mM imidazole in the Reverse IMAC load buffer).</li></ul>`,
+    quiz:[{
+      q:'You cleaved your His6-SUMO fusion overnight in the IMAC #1 elution tube WITHOUT dialyzing out the ~250 mM imidazole, then loaded it onto Reverse IMAC. Where do the cleaved target AND the His6-SUMO tag end up?',
+      opts:[
+        {t:'Both end up together in the Flow-Through, because high imidazole blocks the His6-SUMO tag and His6-Ulp1 from binding Ni²⁺.', ok:true, fb:'Correct! Without dialysis/desalting, 250 mM imidazole outcompetes the His-tags, so Reverse IMAC cannot trap the tag or protease.'},
+        {t:'Both stick tightly to the column and elute only at 500 mM imidazole.', ok:false, fb:'High imidazole prevents binding rather than causing it—and the cleaved target has no His-tag anyway.'},
+        {t:'The cleaved target binds the column while the His6-SUMO tag flows through.', ok:false, fb:'That’s backwards! High imidazole stops His-tagged species from binding, and the cleaved target lacks a His-tag.'}
+      ]
+    }]
+  },
+  {
+    short:'Size Exclusion (SEC)',
+    title:'Sort by Size (Size-Exclusion Chromatography, SEC)',
+    tldr:'Sort native proteins by hydrodynamic size using porous beads—BIG molecules skip the pores and elute FIRST, while SMALL molecules explore every pore and elute LAST—removing clumps and exchanging into final storage buffer.',
+    body:`<p>${tutTerm('sec','Size-Exclusion Chromatography (SEC)')} is the classic polishing step. Unlike IMAC, nothing sticks to the resin. Instead, the column is packed with sponge-like porous beads:</p>
+      <ul>
+        <li><strong>Huge soluble aggregates</strong> are too big to enter any pore, so they take the express lane around the beads and elute first at the ${tutTerm('v0','void volume (V₀ = 8.2 mL)')}.</li>
+        <li><strong>Your healthy folded target</strong> enters some pores and elutes in the middle as one sharp, symmetric (${tutTerm('monodisperse','monodisperse')}) peak at <strong>13.3 mL</strong> (pool <strong>C11–D1</strong>).</li>
+        <li><strong>Tiny fragments &amp; salts</strong> explore every pore and elute last toward the total column volume (<strong>Vₜ = 24.0 mL</strong>)—meaning your protein exits completely exchanged into your final storage buffer!</li>
+      </ul>`,
+    deeper:`<p><strong>Checking oligomeric state with K<sub>av</sub>:</strong> Calibration standards on a Superdex 200 Increase 10/300 GL column plot partition coefficient <code>K_av = (V_e − V_0) / (V_t − V_0)</code> against <code>log₁₀(MW)</code>. Standin elutes at <strong>13.3 mL</strong>—between <strong>Conalbumin (75 kDa @ 12.28 mL)</strong> and <strong>Ovalbumin (44 kDa @ 13.74 mL)</strong>—confirming a ~50 kDa monomer. <em>Shape caveat:</em> SEC actually measures <strong>hydrodynamic (Stokes) radius</strong>, so elongated or intrinsically disordered proteins elute earlier and look larger than globular standards. Keep injection volume ≤ 2% of column volume (≤ 0.5 mL on a 24 mL column) for sharp peaks.</p>`,
+    lab:tutLab5,
+    warn:`<strong>What Can Go Wrong?</strong><ul><li><strong>Huge peak at V₀ (8.2–8.6 mL):</strong> Protein is aggregating—try adjusting NaCl, keeping pH away from pI, adding fresh TCEP, or concentrating less aggressively.</li><li><strong>Wide, flat-topped peak:</strong> Injected too large a sample volume (&gt;2% CV), overloading the column’s resolution.</li></ul>`,
+    quiz:[{
+      q:'Your 50.4 kDa protein gives a single sharp band at ~50 kDa on SDS-PAGE, but on a calibrated Superdex 200 SEC column it elutes at 11.6 mL—EARLIER than the 75 kDa Conalbumin standard (12.28 mL). What is the most likely explanation?',
+      opts:[
+        {t:'The protein degraded into smaller 25 kDa pieces.', ok:false, fb:'Smaller pieces enter more pores and elute LATER (higher volume, >15 mL), not earlier!'},
+        {t:'It forms a native ~100 kDa homodimer (or has a very elongated shape) in solution, which SDS denatures into 50 kDa monomers on the gel.', ok:true, fb:'Excellent! SEC measures native size in solution (bigger elutes earlier), whereas SDS-PAGE unfolds complexes into individual monomers.'},
+        {t:'The column ran backwards because small proteins elute first in SEC.', ok:false, fb:'Watch out for the classic trap! In SEC, BIGGER molecules elute FIRST (lower volume), and smaller ones elute later.'}
+      ]
+    }]
+  },
+  {
+    short:'SDS-PAGE Gel Analysis',
+    title:'See What You Have (SDS-PAGE Gel Analysis)',
+    tldr:'Pull denatured proteins through a gel mesh with electricity so small proteins race to the bottom and large ones stay near the top—giving visual proof of purity, molecular weight, and tag cleavage.',
+    body:`<p>Chromatograms tell you <em>when</em> UV-absorbing material left a column; ${tutTerm('sdspage','SDS-PAGE')} shows you <em>what</em> is actually inside each tube. Boiling samples with SDS detergent and reducing agent unfolds every protein into a linear chain coated with uniform negative charge, so they sort purely by monomer weight (kDa).</p>
+      <div class="tut-callout"><strong>Watch Out — SEC vs. SDS-PAGE Sort in OPPOSITE Orders!</strong><span><strong>SEC (native):</strong> BIG elutes first, SMALL elutes last; keeps dimers/oligomers intact.<br><strong>SDS-PAGE (denatured):</strong> SMALL moves fastest (bottom of gel), BIG stays slow (top of gel); breaks dimers into monomers.</span></div>`,
+    deeper:`<p><strong>Real-lab gel nuances:</strong> (1) Why does the 13.5 kDa free His-SUMO tag look strong on Coomassie gel (lane <code>Cleaved</code> &amp; <code>B9</code>) yet barely show up on UV A₂₈₀? Because His6-SUMO has 0 Trp and only 1 Tyr (<strong>ε₂₈₀ = 1,490 M⁻¹cm⁻¹</strong> vs. 87,780 for Standin)! (2) Don’t overload a lane—saturating the main band makes faint contaminants look smaller and artificially inflates densitometric purity. (3) Acidic tags like SUMO often migrate 2–4 kDa higher than their true sequence mass on real gels.</p>`,
+    lab:tutLab6,
+    warn:`<strong>What Can Go Wrong?</strong><ul><li><strong>Extra ~70 kDa band in IMAC (like lane A9):</strong> Often co-purifying E. coli chaperone <strong>DnaK</strong> (69.1 kDa) or GroEL (57.3 kDa)—usually removed by Reverse IMAC, ATP/Mg²⁺ wash, or SEC.</li><li><strong>Smearing or multiple smaller bands in final lane:</strong> Proteolytic degradation—work faster at 4 °C and verify fresh protease inhibitors were used at lysis.</li></ul>`,
+    quiz:[{
+      q:'On our synthetic gel, the "Cleaved" lane has bands at 50.4, 27, 13.5, and a faint 64.0 kDa. In the next lane ("B3", Reverse IMAC Flow-Through), ONLY the 50.4 kDa band remains. What were the three bands that vanished, and why did they disappear?',
+      opts:[
+        {t:'Cleaved His-SUMO (13.5 kDa), His-Ulp1 protease (27 kDa), and trace uncut fusion (64.0 kDa)—all three carry a 6×His tag, so they bound the 2nd Ni²⁺ column.', ok:true, fb:'Nailed it! Reading that band disappearance across lanes is the definitive proof that both cleavage and Reverse IMAC succeeded.'},
+        {t:'They evaporated during dialysis overnight.', ok:false, fb:'Proteins (13.5–64 kDa) do not evaporate or pass through 10 kDa dialysis tubing—they were captured by the Ni²⁺ resin in Reverse IMAC.'},
+        {t:'They were all degraded by SDS detergent before loading the gel.', ok:false, fb:'SDS denatures (unfolds) proteins, it does not digest them—and lane B9 (Reverse IMAC elution) proves all three eluted off the column!'}
+      ]
+    }]
+  },
+  {
+    short:'Concentration, Yield & QC',
+    title:'Measure Amount, Purity & Storage (NanoDrop & Purification Table)',
+    tldr:'Measure how much pure protein you recovered using UV light (A₂₈₀), check for hidden DNA or turbidity, verify activity, and freeze single-use aliquots safely.',
+    body:`<p>A NanoDrop measures UV absorbance (normalized to a <strong>1.0 cm pathlength</strong>) using just 1–2 µL of protein—always <strong>blank with the exact sample buffer</strong> first! Under the hood it uses the <strong>Beer-Lambert law</strong>: <code>c (mg/mL) = A₂₈₀ / A₂₈₀⁰·¹%</code>, where ${tutTerm('eps','A₂₈₀⁰·¹%')} comes from your sequence’s Trp and Tyr residues (for cleaved Standin: 10 Trp, 22 Tyr → <strong>ε₂₈₀ = 87,780 M⁻¹cm⁻¹</strong>, <strong>A₂₈₀⁰·¹% = 1.741</strong>).</p>
+      <ul>
+        <li><strong>A₂₆₀/A₂₈₀ ratio:</strong> Pure protein ≈ <strong>0.56–0.60</strong>. Even ~5% DNA/RNA contamination pushes it &gt;1.0 (because nucleic acids absorb ~25× more strongly per mg).</li>
+        <li><strong>A₃₄₀ baseline:</strong> Should be near zero (<strong>&lt; 0.02–0.05 AU and &lt; 2% of A₂₈₀</strong>). Elevated A₃₄₀ means light scattering from aggregates.</li>
+        <li><strong>Pure ≠ Active!</strong> Good QC checks three pillars: <strong>Purity</strong> (SDS-PAGE), <strong>Homogeneity</strong> (SEC), and <strong>Function</strong> (e.g., specific activity U/mg or ligand binding—included in the app’s Example Project).</li>
+      </ul>`,
+    deeper:`<p><strong>5-Second Final Storage Checklist:</strong> (1) Concentrate using an ${tutTerm('mwco','MWCO spin filter')} rated <strong>2–3× smaller</strong> than your protein (10–30 kDa MWCO for 50.4 kDa Standin—never 50 kDa!). (2) Spin briefly (17,000 × g, 5 min) to clear micro-aggregates. (3) Measure final A₂₈₀ in duplicate. (4) Divide into small single-use aliquots (avoid freeze-thaw cycles!). (5) Flash-freeze in liquid nitrogen (LN₂) and store at −80 °C.</p>`,
+    lab:tutLab7,
+    warn:`<strong>Watch Out for Proteins Without Trp/Tyr:</strong> If a protein has zero Trp and few Tyr residues, A₂₈₀ is unreliable—use a colorimetric assay like <strong>Bradford</strong> or <strong>BCA</strong> instead.`,
+    quiz:[
+      {
+        q:'Your purified Standin SEC pool (1.5 mL, A₂₈₀⁰·¹% = 1.741) reads A₂₈₀ = 6.80, A₂₆₀/A₂₈₀ = 0.56, A₃₄₀ = 0.002. What are its concentration and total mass?',
+        opts:[
+          {t:'~3.91 mg/mL and ~5.86 mg total (pure, non-turbid sample).', ok:true, fb:'Correct! 6.80 / 1.741 = 3.91 mg/mL; 3.91 mg/mL × 1.5 mL = 5.86 mg total, with clean A₂₆₀/A₂₈₀ and flat A₃₄₀.'},
+          {t:'~11.84 mg/mL and ~17.76 mg total.', ok:false, fb:'You multiplied instead of dividing! Beer-Lambert gives c = A₂₈₀ / A₂₈₀⁰·¹% = 6.80 / 1.741.'},
+          {t:'~6.80 mg/mL and ~10.20 mg total.', ok:false, fb:'That assumes A₂₈₀⁰·¹% = 1.0, which overestimates concentration by 74% for a Trp/Tyr-rich protein like Standin.'}
+        ]
+      },
+      {
+        q:'Another sample reads A₂₈₀ = 2.0 AU, but its A₂₆₀/A₂₈₀ ratio is 1.35. Is the Beer-Lambert protein concentration accurate, overestimated, or underestimated?',
+        opts:[
+          {t:'Accurate—only proteins absorb at 280 nm.', ok:false, fb:'Nucleic acids peak at 260 nm, but they still absorb strongly at 280 nm too!'},
+          {t:'Overestimated—contaminating DNA/RNA adds extra absorbance at 280 nm.', ok:true, fb:'Exactly right! Nucleic acid contamination inflates A₂₈₀, making you think you have far more protein than is really there.'},
+          {t:'Underestimated—DNA blocks UV light from reaching the protein.', ok:false, fb:'Absorbances are additive in Beer-Lambert law, so extra UV-absorbing contaminants push A₂₈₀ upward.'}
+        ]
+      }
+    ],
+    cta:true
+  }
+];
+
+function tutOpenGlossary(focusKey){
+  const m = $('#tutGlossaryModal'), list = $('#tutGlossList'), inp = $('#tutGlossSearch');
+  if (!m || !list) return;
+  const draw = q => {
+    const f = String(q || '').trim().toLowerCase();
+    const rows = TUT_GLOSSARY.filter(g => !f || g.t.toLowerCase().includes(f) || g.d.toLowerCase().includes(f) || g.k.toLowerCase().includes(f));
+    list.innerHTML = rows.length
+      ? rows.map(g => `<div class="tut-gloss-item${g.k === focusKey ? ' is-hi' : ''}" data-gk="${g.k}"><dt>${g.t}</dt><dd>${g.d}</dd></div>`).join('')
+      : '<p class="hint">No matching glossary terms.</p>';
+  };
+  if (inp) { inp.value = ''; inp.oninput = () => draw(inp.value); }
+  draw('');
+  if (!m.open) m.showModal();
+  if (focusKey) { const el = list.querySelector(`[data-gk="${focusKey}"]`); if (el) el.scrollIntoView({block:'center'}); }
+}
+
+function renderTutorial(modIdx){
+  if (typeof modIdx === 'number' && modIdx >= 0 && modIdx < TUT_MODS.length) { tutState.idx = modIdx; tutSaveState(); }
+  const idx = Math.max(0, Math.min(TUT_MODS.length - 1, tutState.idx || 0));
+  tutState.idx = idx;
+  const doneSet = new Set(tutState.done || []);
+  const pct = Math.round((doneSet.size / TUT_MODS.length) * 100);
+  if ($('#tutProgText')) $('#tutProgText').textContent = `${doneSet.size} / ${TUT_MODS.length} completed`;
+  if ($('#tutProgFill')) $('#tutProgFill').style.width = `${pct}%`;
+  const nav = $('#tutList');
+  if (nav) {
+    nav.innerHTML = TUT_MODS.map((m, i) => `<li><button type="button" class="tut-nav-btn" data-mod="${i}" aria-current="${i === idx ? 'step' : 'false'}"><span class="tut-nav-num">${i}</span><span>${m.short}</span><span class="tut-nav-chk" aria-label="${doneSet.has(i) ? 'Completed' : ''}">${doneSet.has(i) ? '✓' : ''}</span></button></li>`).join('');
+  }
+  const m = TUT_MODS[idx], stage = $('#tutStage');
+  if (!stage) return;
+  const quizHtml = m.quiz.map((q, qi) => {
+    const key = `${idx}:${qi}`, picked = tutState.ans[key];
+    const opts = q.opts.map((o, oi) => {
+      const cls = picked === oi ? (o.ok ? ' is-right' : ' is-wrong') : '';
+      return `<button type="button" class="tut-opt${cls}" data-qi="${qi}" data-oi="${oi}">${o.t}</button>`;
+    }).join('');
+    const fb = picked != null && q.opts[picked]
+      ? `<div class="tut-fb ${q.opts[picked].ok ? 'ok' : 'bad'}">${q.opts[picked].fb}</div>` : '';
+    return `<div class="tut-q"><p class="tut-q-text">${qi + 1}. ${q.q}</p><div class="tut-opts">${opts}</div>${fb}</div>`;
+  }).join('');
+  stage.innerHTML = `
+    <div><p class="tut-mod-kicker">Module ${idx} of ${TUT_MODS.length - 1}</p><h3 class="tut-mod-title">${m.title}</h3></div>
+    <div class="tut-tldr"><strong>Main Point</strong>${m.tldr}</div>
+    <div class="tut-body">${m.body}</div>
+    ${m.deeper ? `<details class="tut-deeper"><summary>Go deeper (optional biochemistry details)</summary>${m.deeper}</details>` : ''}
+    <section class="tut-lab" id="tutLabHost" aria-label="Interactive synthetic mini-lab"></section>
+    ${m.gold ? `<div class="tut-callout gold">${m.gold}</div>` : ''}
+    <div class="tut-callout">${m.warn}</div>
+    <section class="tut-quiz" aria-label="Quick Check"><h3>Quick Check</h3>${quizHtml}</section>
+    ${m.cta ? `<div class="tut-cta"><p><strong>Ready to explore real figures?</strong> Open the full synthetic <em>His6-SUMO-Standin</em> project in Protein Purification Bench to inspect the live chromatograms, gel densitometry, SEC calibration, and Methods text.</p><button type="button" class="btn primary" id="tutOpenEx">Open synthetic example project →</button></div>` : ''}`;
+  const labHost = stage.querySelector('#tutLabHost');
+  if (labHost && typeof m.lab === 'function') m.lab(labHost);
+  if ($('#tutPrev')) $('#tutPrev').disabled = idx === 0;
+  if ($('#tutNext')) { $('#tutNext').disabled = idx === TUT_MODS.length - 1; $('#tutNext').textContent = idx === TUT_MODS.length - 1 ? 'Finished ✓' : 'Next →'; }
+  if ($('#tutStepCount')) $('#tutStepCount').textContent = `Module ${idx} / ${TUT_MODS.length - 1}`;
+  const exBtn = stage.querySelector('#tutOpenEx');
+  if (exBtn) exBtn.addEventListener('click', () => openExampleProject().catch(e => toast('Could not open the example project: ' + (e && e.message || e))));
+}
+
+{
+  const list = $('#tutList'), stage = $('#tutStage'), prev = $('#tutPrev'), next = $('#tutNext'), gBtn = $('#tutGlossaryBtn'), gClose = $('#tutGlossClose'), rBtn = $('#tutResetBtn');
+  if (list) list.addEventListener('click', e => { const b = e.target.closest('button[data-mod]'); if (!b) return; renderTutorial(+b.dataset.mod); window.scrollTo(0, 0); });
+  if (prev) prev.addEventListener('click', () => { if (tutState.idx > 0) { renderTutorial(tutState.idx - 1); window.scrollTo(0, 0); } });
+  if (next) next.addEventListener('click', () => { if (tutState.idx < TUT_MODS.length - 1) { renderTutorial(tutState.idx + 1); window.scrollTo(0, 0); } });
+  if (gBtn) gBtn.addEventListener('click', () => tutOpenGlossary());
+  if (gClose) gClose.addEventListener('click', () => { const m = $('#tutGlossaryModal'); if (m && m.open) m.close(); });
+  if (rBtn) rBtn.addEventListener('click', () => { tutState = {idx: 0, done: [], ans: {}}; tutSaveState(); renderTutorial(0); toast('Tutorial progress reset.'); });
+  if (stage) stage.addEventListener('click', e => {
+    const t = e.target.closest('button.tut-term[data-term]');
+    if (t) { tutOpenGlossary(t.dataset.term); return; }
+    const o = e.target.closest('button.tut-opt[data-qi]');
+    if (!o) return;
+    const idx = tutState.idx, qi = +o.dataset.qi, oi = +o.dataset.oi;
+    tutState.ans[`${idx}:${qi}`] = oi;
+    const allOk = TUT_MODS[idx].quiz.every((q, k) => { const p = tutState.ans[`${idx}:${k}`]; return p != null && q.opts[p] && q.opts[p].ok; });
+    if (allOk && !tutState.done.includes(idx)) tutState.done.push(idx);
+    tutSaveState();
+    renderTutorial(idx);
+  });
+}
 /* ---------- example data ---------- */
 function exampleTraces(){
   let seed = 11; const rnd = () => (seed = (seed*16807) % 2147483647) / 2147483647;
@@ -19750,7 +20612,9 @@ exampleTraces();
 syncControls();
 renderList();
 render();
-if (!/quick|selftest/.test(location.hash)) showHome(); else { MODE = 'quick'; applyProjUI(); }
+if (location.hash === '#tutorial') showTutorial();
+else if (!/quick|selftest/.test(location.hash)) showHome();
+else { MODE = 'quick'; applyProjUI(); }
 storeInit();
 })();
 </script>

@@ -144,9 +144,47 @@
   <p class="home-where" id="homeWhere"></p>
   <div class="home-alt">
     <button class="btn" id="homeImport" type="button">Open project (.json)</button>
-    <button class="btn" id="homeQuick" type="button">Make a quick figure with example data</button><button class="btn" id="homeExample" type="button" title="A full project with invented data: PCR/Gibson cloning with agarose gel verification, construct and 3D model, OD600 growth curve, three runs, SDS-PAGE, NanoDrop spectra, SEC calibration and enzyme kinetics">Open an example project</button>
+    <button class="btn" id="homeQuick" type="button">Make a quick figure with example data</button><button class="btn" id="homeExample" type="button" title="A full project with invented data: PCR/Gibson cloning with agarose gel verification, construct and 3D model, OD600 growth curve, three runs, SDS-PAGE, NanoDrop spectra, SEC calibration and enzyme kinetics">Open an example project</button><button class="btn" id="homeTutorial" type="button" title="Interactive 8-module guide to recombinant protein purification using 100% synthetic data">Learn protein purification (Tutorial)</button>
   </div>
 </section>
+
+<section class="tutorial" id="tutorial" hidden aria-labelledby="tutTitle">
+  <div class="tut-head">
+    <div>
+      <h2 id="tutTitle">Protein Purification Tutorial</h2>
+      <p class="tut-sub">An interactive, beginner-friendly walkthrough of recombinant protein purification using 100% synthetic data (<strong>His6-SUMO-Standin</strong>).</p>
+    </div>
+    <div class="tut-head-acts">
+      <button type="button" class="btn" id="tutGlossaryBtn">Glossary</button>
+      <button type="button" class="btn quiet" id="tutResetBtn" title="Clear completed checkmarks and quiz answers">Reset progress</button>
+    </div>
+  </div>
+  <div class="tut-layout">
+    <aside class="tut-nav" aria-label="Tutorial modules">
+      <div class="tut-prog-wrap">
+        <div class="tut-prog-row"><span>Progress</span><strong id="tutProgText">0 / 8 completed</strong></div>
+        <div class="tut-prog-bar" aria-hidden="true"><div class="tut-prog-fill" id="tutProgFill"></div></div>
+      </div>
+      <ol class="tut-list" id="tutList"></ol>
+    </aside>
+    <main class="tut-main">
+      <article class="tut-stage" id="tutStage" aria-live="polite"></article>
+      <nav class="tut-foot" aria-label="Lesson navigation">
+        <button type="button" class="btn" id="tutPrev">← Previous</button>
+        <span class="hint" id="tutStepCount"></span>
+        <button type="button" class="btn primary" id="tutNext">Next →</button>
+      </nav>
+    </main>
+  </div>
+</section>
+<dialog class="dir-modal tut-gloss-modal" id="tutGlossaryModal" aria-labelledby="tutGlossaryTitle">
+  <div class="dir-modal-box">
+    <h3 id="tutGlossaryTitle">Protein Purification Glossary</h3>
+    <input type="search" id="tutGlossSearch" class="dir-input" placeholder="Filter terms (e.g. kDa, imidazole, SEC, pellet)…" aria-label="Filter glossary terms" autocomplete="off">
+    <dl class="tut-gloss-list" id="tutGlossList"></dl>
+    <div class="dir-modal-acts"><button type="button" class="btn primary" id="tutGlossClose">Done</button></div>
+  </div>
+</dialog>
 
 <div class="app">
   <aside class="panel" id="panel">
