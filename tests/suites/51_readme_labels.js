@@ -1,6 +1,7 @@
 // README labels must be words the user can find in the app (#1806). Two README forms name a control: a bold label followed
 // by its element id, **Label** (`#id`), and a bold quoted button name, **"Label"**. Each one must appear in the app's page,
 // or a user searching the UI for the README's words concludes the feature is missing.
+// baseline: fresh
 const {spawnSync} = require('child_process');
 const {open, suite, APP, ROOT, RES, path, fs} = require('../lib/harness');
 (async () => { const T = suite('51_readme_labels'), {p, errs, close} = await open();

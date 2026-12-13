@@ -1,5 +1,6 @@
 // 00 preflight: AGENTS.md-derived repository preflight to prevent scope rejections
 // Runs before PR creation (as part of the local test suite) and fails on stray files.
+// baseline: fresh
 const { execSync } = require('child_process');
 const { suite } = require('../lib/harness');
 
