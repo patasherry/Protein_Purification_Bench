@@ -1033,8 +1033,14 @@ function assayStepSummary(assay){
   const baseRelU = baseU > 0 && baseRow.sdTotalU != null ? baseRow.sdTotalU/baseU : 0;
   const baseRelSa = baseSa > 0 && baseRow.sdSa != null ? baseRow.sdSa/baseSa : 0;
   return pre.map(p => {
-    if (p.unassayed) return p;
-    const e = p._e, warnings = p.warnings;
+    const warnings = p.warnings;
+    if (p.isBaseline) {
+      if (p.index !== 0) warnings.push('Fold/yield baseline is not the first step');
+      if (baseSa == null) warnings.push('Baseline row lacks specific activity (protein) for fold calculation');
+      if (baseU == null) warnings.push('Baseline row lacks total activity (volume) for yield calculation');
+    }
+    if (p.unassayed) return Object.assign({}, p, {warn: warnings.length > 0});
+    const e = p._e;
     const fold = p.sa != null && baseSa > 0 ? p.sa/baseSa : null;
     const sdFold = !p.isBaseline && p.sa != null && baseSa > 0 ? assayPropDiv(p.sa, p.sdSa, baseSa, baseRelSa) : null;
     const rawYieldPct = p.totalU != null && baseU > 0 ? (100*p.totalU)/baseU : null;
@@ -1042,6 +1048,9 @@ function assayStepSummary(assay){
     const adjTotalU = p.totalU != null && p.splitFactor > 0 ? p.totalU/p.splitFactor : null;
     const yieldPct = adjTotalU != null && baseU > 0 ? (100*adjTotalU)/baseU : null;
     const sdYieldPct = !p.isBaseline && adjTotalU != null && baseU > 0 && p.splitFactor > 0 ? assayPropDiv(100*adjTotalU, p.sdTotalU != null ? 100*p.sdTotalU/p.splitFactor : null, baseU, baseRelU) : null;
+    if (yieldPct != null && yieldPct > 105) {
+      warnings.push('Activity yield exceeds 105% (possible inhibitor removal or dilution/volume error)');
+    }
     const rFold = assayNum(e.reportedFold);
     if (rFold != null && fold != null) {
       if (p.isBaseline && rFold === 0) warnings.push('Baseline purification fold reported as 0 instead of 1.00×');
