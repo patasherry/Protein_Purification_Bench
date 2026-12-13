@@ -176,7 +176,7 @@ function assaySeriesData(a, run){
   const color = safeAssayColor(disp.color, Math.max(0, assays.indexOf(a)));
   const mode = a.mode || 'steps';
   const rawEntries = Array.isArray(a.entries) && a.entries.length ? a.entries
-    : (Array.isArray(a.replicates) && a.replicates.length ? [{fracLabel: '', stepRef: a.stepId || a.runId || '', rawVals: a.replicates, dil: Array.isArray(a.dilutions) && a.dilutions[0] ? a.dilutions[0] : 1}] : []);
+    : (Array.isArray(a.replicates) && a.replicates.length ? [assayLegacyUpgrade(a)] : []);
   const items = [];
   rawEntries.forEach((e, i) => {
     if (!e || e.excluded) return;
@@ -196,7 +196,7 @@ function assaySeriesData(a, run){
     }
     const mgMl = assayEntryMgMl(e, a, run, x);
     const conv = rc.uPerMl != null || (rc.sa != null && rc.rawUnit === 'U/mg');
-    const ptsU = rc.vals.map(v => (v - rc.blankMean)*rc.fRate);
+    const ptsU = rc.vals.map(v => (v - rc.blankMean)*rc.fRate*(rc.sign || 1));
     const baseU = rc.uPerMl != null ? rc.uPerMl : rc.rate;
     const sdU = rc.uPerMl != null ? rc.sdUPerMl : rc.sdRate;
     const semU = rc.uPerMl != null ? rc.semUPerMl : rc.semRate;
@@ -214,6 +214,20 @@ function assaySeriesData(a, run){
     const pts = ptsU.map(v => v*mul);
     items.push({x, xLabel, y, sd, sem, pts, n: rc.n, idx: i, fracIdx: fracIdxVal, matched, mul, conv, rawUnit: rc.rawUnit, series: String(e.series || '')});
   });
+  let flipped = false;
+  if (mode === 'kinetics' && items.length) {
+    const sKeys = [];
+    items.forEach(q => { const k = String(q.series || '').trim(); if (!sKeys.includes(k)) sKeys.push(k); });
+    if (sKeys.length >= 2) {
+      sKeys.forEach(k => {
+        const gf = fitAssayKinetics(a, {series: k});
+        if (gf && gf.flipped) { flipped = true; items.forEach(q => { if (String(q.series || '').trim() === k) { q.y = -q.y; q.pts = q.pts.map(v => -v); } }); }
+      });
+    } else {
+      const f = fitAssayKinetics(a);
+      if (f && f.flipped) { flipped = true; items.forEach(q => { q.y = -q.y; q.pts = q.pts.map(v => -v); }); }
+    }
+  }
   const anyConv = items.some(q => q.conv);
   const yUnit = wantUnit === 'rel%' ? 'rel%' : (!anyConv && items.length ? assayRawUnitTxt(items[0].rawUnit) : wantUnit);
   const yLabel = assayAxisLabel(yUnit);
@@ -225,7 +239,7 @@ function assaySeriesData(a, run){
     items.forEach(q => { q.y *= k; if (q.sd != null) q.sd *= k; if (q.sem != null) q.sem *= k; q.pts = q.pts.map(v => v*k); });
   }
   items.forEach(q => { q.err = showErr === 'sem' ? q.sem : showErr === 'sd' ? q.sd : null; });
-  return {disp, mode, color, yUnit, yLabel, showErr, placement, items, fitScale};
+  return {disp, mode, color, yUnit, yLabel, showErr, placement, items, fitScale, flipped};
 }
 function assayErrNote(pts, showErr){
   if (showErr !== 'sd' && showErr !== 'sem') return '';
@@ -286,7 +300,7 @@ function buildAssaySVG(assay, ov){
     const gFit = mode === 'kinetics' ? fitAssayKinetics(assay, ser.yUnit === 'rel%' ? {series: s.key} : {series: s.key, yUnit: ser.yUnit}) : null;
     return {name: s.name, color: PAL.okabe[si % PAL.okabe.length], shape: shapes[si % shapes.length], pts: gPts, scale: gScale, fit: gFit};
   }) : null;
-  const errNote = assayErrNote(pts, ser.showErr);
+  const errNote = assayErrNote(pts, ser.showErr), flipNote = ser.flipped ? '|rate| plotted (falling signal)' : '';
   const allLow = pts.length ? pts.flatMap(q => ser.showErr === 'points' && q.pts.length ? q.pts : [q.y - (q.err || 0)]) : [0];
   const allHigh = pts.length ? pts.flatMap(q => ser.showErr === 'points' && q.pts.length ? q.pts : [q.y + (q.err || 0)]) : [1];
   const fit = !isMulti && mode === 'kinetics' ? fitAssayKinetics(assay, ser.yUnit === 'rel%' ? undefined : {yUnit: ser.yUnit}) : null;
@@ -306,7 +320,7 @@ function buildAssaySVG(assay, ov){
   const mT = Math.max(fs*0.75, 5) + titleH, mB = tOut + 3 + fs + catExtra + 4 + fs*1.25;
   const T = mT, B = Math.max(T + 24, H - mB), plotH = Math.max(12, B - T);
   const legF = fs*0.72, errF = Math.max(5.2, fs*0.7);
-  const topOverlayPts = (isMulti ? groups.length*legF*1.28 + 2 : 0) + (errNote ? errF*1.28 + 2 : 0);
+  const topOverlayPts = (isMulti ? groups.length*legF*1.28 + 2 : 0) + (errNote ? errF*1.28 + 2 : 0) + (flipNote ? errF*1.28 + 2 : 0);
   const yMin0 = Math.min(0, ...allLow), yMax0 = Math.max(0, ...allHigh), ySpan = (yMax0 - yMin0) || 1;
   const y0 = yMin0 < 0 ? yMin0 - ySpan*0.06 : 0;
   const headFrac = topOverlayPts > 0 ? Math.min(0.42, (topOverlayPts + 4)/Math.max(24, plotH)) : 0;
@@ -401,7 +415,8 @@ function buildAssaySVG(assay, ov){
       s.push(`<text class="assay-legend-item" x="${r2(gx1 + fs*0.35)}" y="${r2(curLy)}" font-size="${r2(legF)}" fill="#222222">${esc(txt)}</text>`);
       curLy += legF*1.28;
     });
-    if (errNote) s.push(`<text class="assay-err-def" x="${r2(L + fs*0.35)}" y="${r2(curLy)}" font-size="${r2(errF)}" fill="#555555">${esc(errNote)}</text>`);
+    if (errNote) { s.push(`<text class="assay-err-def" x="${r2(L + fs*0.35)}" y="${r2(curLy)}" font-size="${r2(errF)}" fill="#555555">${esc(errNote)}</text>`); curLy += errF*1.28; }
+    if (flipNote) s.push(`<text class="assay-flip-note" x="${r2(L + fs*0.35)}" y="${r2(curLy)}" font-size="${r2(errF)}" fill="#555555">${esc(flipNote)}</text>`);
     s.push(`</g>`);
   } else {
     if (numX && mode === 'kinetics' && fit) {
@@ -426,7 +441,7 @@ function buildAssaySVG(assay, ov){
     if (fit) {
       const kLbl = fit.model === 'hill' ? 'K₀.₅' : 'Km';
       const kf = fs*0.76, lines = [`${kLbl} = ${sig2(fit.Km)} ${cUnit}`, fit.kcat != null ? `kcat = ${sig2(fit.kcat)} s⁻¹` : `Vmax = ${sig2(fit.Vmax*ser.fitScale)} ${vUnitTxt}`, fit.kcatKm != null ? `kcat/Km = ${fmtKcatKm(fit.kcatKm)} M⁻¹ s⁻¹` : '', fit.r2 != null ? `R² = ${fmt(fit.r2, 3)}` : ''].filter(Boolean);
-      const topY = T + kf + (errNote ? errF*1.3 : 0), botY = Math.max(topY, B - fs*0.4 - (lines.length - 1)*kf*1.2);
+      const topY = T + kf + (errNote ? errF*1.3 : 0) + (flipNote ? errF*1.3 : 0), botY = Math.max(topY, B - fs*0.4 - (lines.length - 1)*kf*1.2);
       /* the first corner clear of the data, bottom right first as before: a substrate-inhibition curve falls into the bottom right (#2244).
          A point (with its error bar) costs far more than a stretch of the fitted curve. */
       const bw = Math.max(...lines.map(ln => textW(ln, kf))), pad = Math.max(1.8, fs*0.3) + 1.5;
@@ -440,6 +455,7 @@ function buildAssaySVG(assay, ov){
       lines.forEach((ln, li) => s.push(`<text x="${r2(best[0])}" y="${r2(best[1] + li*kf*1.2)}" text-anchor="${best[2]}" font-size="${r2(kf)}" fill="#333333">${esc(ln)}</text>`));
     }
     if (errNote) s.push(`<text class="assay-err-def" x="${r2(L + fs*0.35)}" y="${r2(T + errF*0.95)}" font-size="${r2(errF)}" fill="#555555">${esc(errNote)}</text>`);
+    if (flipNote) s.push(`<text class="assay-flip-note" x="${r2(L + fs*0.35)}" y="${r2(T + errF*0.95 + (errNote ? errF*1.28 : 0))}" font-size="${r2(errF)}" fill="#555555">${esc(flipNote)}</text>`);
   }
   s.push(`</g>`);
   const dir = o.ticksOut ? 1 : -1;

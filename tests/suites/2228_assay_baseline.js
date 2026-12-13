@@ -13,14 +13,17 @@ const {open, H, suite, src} = require('../lib/harness');
       await fill('eps_mM', 6.22); await fill('rxnVolMl', 1); await fill('enzVolMl', 0.01); await h.wait(300);
       const rows = await card.locator('.assay-tbl tr[data-entry-idx]').evaluateAll(rs => rs.map(r => ({
         fold: (r.querySelector('.as-fold') || {}).textContent?.trim() || '',
-        yld: (r.querySelector('.as-yld') || {}).textContent?.trim() || ''
+        yld: (r.querySelector('.as-yld') || {}).textContent?.trim() || '',
+        warn: r.classList.contains('warnc'),
+        title: r.getAttribute('title') || ''
       })));
-      return {rows, errs, close};
+      const warnList = (await card.locator('.assay-warns').textContent().catch(() => '')).trim();
+      return {rows, warnList, errs, close};
     } catch (e) { await close(); throw e; }
   };
 
   await T.t('lysate-without-protein', async () => {
-    const {rows, errs, close} = await pasteAndRead(
+    const {rows, warnList, errs, close} = await pasteAndRead(
       'Step,Volume (mL),Dilution,Protein (mg/mL),Rep1,Rep2,Rep3\n' +
       'Blank,,,,0.002,0.002,0.003\n' +
       'Clarified lysate,40,10,,0.110,0.112,0.108\n' +
@@ -32,12 +35,13 @@ const {open, H, suite, src} = require('../lib/harness');
       T.check('step2.fold-nd-not-1', rows[1] && rows[1].fold === 'n.d.', JSON.stringify(rows));
       T.check('step3.fold-nd', rows[2] && rows[2].fold === 'n.d.', JSON.stringify(rows));
       T.check('lysate.yield-100', rows[0] && rows[0].yld === '100.00%', JSON.stringify(rows));
+      T.check('lysate.baseline-warn', rows[0] && rows[0].warn && /baseline/i.test(rows[0].title) && /baseline/i.test(warnList), JSON.stringify({row0: rows[0], warnList}));
       T.check('no-page-errors', !errs.length, errs.join(' | '));
     } finally { await close(); }
   });
 
   await T.t('lysate-without-volume', async () => {
-    const {rows, errs, close} = await pasteAndRead(
+    const {rows, warnList, errs, close} = await pasteAndRead(
       'Step,Volume (mL),Dilution,Protein (mg/mL),Rep1,Rep2,Rep3\n' +
       'Blank,,,,0.002,0.002,0.003\n' +
       'Clarified lysate,,10,12.0,0.110,0.112,0.108\n' +
@@ -49,6 +53,21 @@ const {open, H, suite, src} = require('../lib/harness');
       T.check('lysate.yield-nd', rows[0] && rows[0].yld === 'n.d.', JSON.stringify(rows));
       T.check('step2.yield-nd-not-100', rows[1] && rows[1].yld === 'n.d.', JSON.stringify(rows));
       T.check('step3.yield-nd', rows[2] && rows[2].yld === 'n.d.', JSON.stringify(rows));
+      T.check('lysate.no-vol-baseline-warn', rows[0] && rows[0].warn && /baseline/i.test(rows[0].title) && /baseline/i.test(warnList), JSON.stringify({row0: rows[0], warnList}));
+      T.check('no-page-errors', !errs.length, errs.join(' | '));
+    } finally { await close(); }
+  });
+
+  await T.t('yield-over-105', async () => {
+    const {rows, warnList, errs, close} = await pasteAndRead(
+      'Step,Volume (mL),Dilution,Protein (mg/mL),Rep1,Rep2,Rep3\n' +
+      'Blank,,,,0.002,0.002,0.003\n' +
+      'Clarified lysate,10,1,10.0,0.100,0.100,0.100\n' +
+      'IMAC pool,10,1,2.0,0.120,0.120,0.120'
+    );
+    try {
+      T.check('lysate.no-false-warn-when-valid', rows[0] && !rows[0].warn, JSON.stringify(rows[0]));
+      T.check('step2.yield-over-105-warn', rows[1] && rows[1].warn && /105%/.test(rows[1].title) && /105%/.test(warnList), JSON.stringify({row1: rows[1], warnList}));
       T.check('no-page-errors', !errs.length, errs.join(' | '));
     } finally { await close(); }
   });
