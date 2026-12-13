@@ -1031,6 +1031,8 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
     const seriesCfg = fitOpts && Object.prototype.hasOwnProperty.call(fitOpts, 'series') ? fitOpts : (a.fit && Object.prototype.hasOwnProperty.call(a.fit, 'series') ? a.fit : null);
     const hasSeriesFilter = !!seriesCfg, seriesFilter = hasSeriesFilter ? String(seriesCfg.series || '').trim() : '';
     const B = assayBlankStats(a), prot = a.protocol || {}, entryUnits = new Set();
+    const wantY = fitOpts && ['U/mL', 'U/mg', 'nkat/mL'].includes(fitOpts.yUnit) ? fitOpts.yUnit : '';
+    const linkedRun = wantY && a.runId && typeof runs !== 'undefined' ? runs.find(r => r.id === a.runId) : null;
     (a.entries || []).forEach(e => {
       if (!e || e.excluded || (hasSeriesFilter && String(e.series || '').trim() !== seriesFilter)) return;
       const x = assayNum(e.conc ?? e.x); if (x == null || x < 0) return;
@@ -1042,13 +1044,29 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
       const useBlank = B.n > 0 && e.subtractBlank !== false;
       const eps = assayNum(e.eps_mM) ?? assayNum(prot.eps_mM), pathCm = (assayNum(e.pathCm) ?? assayNum(prot.pathCm) ?? 1) || 1;
       const rxnV = assayNum(e.rxnVolMl) ?? assayNum(prot.rxnVolMl), enzV = assayNum(e.enzVolMl) ?? assayNum(prot.enzVolMl);
+      const volMl = assayNum(e.volMl);
       const beerConv = ru === 'dA/min' && eps > 0 && pathCm > 0 && rxnV > 0 && enzV > 0;
-      const scale = beerConv ? (rxnV*df)/(eps*pathCm*enzV)
-        : /^nkat\/mL$/i.test(ru) ? df/KAT_PER_U : df;
+      const uVolConv = ru === 'U' && volMl > 0;
+      const canConv = beerConv || uVolConv || /^nkat\/mL$/i.test(ru) || ru === 'U/mL' || ru === 'U/mg';
+      let mul = 1;
+      if (wantY && canConv) {
+        const mgMl = assayEntryMgMl(e, a, linkedRun, x);
+        if (wantY === 'nkat/mL') mul = ru === 'U/mg' ? mgMl*KAT_PER_U : KAT_PER_U;
+        else if (wantY === 'U/mg') mul = ru === 'U/mg' ? 1 : 1/mgMl;
+        else if (wantY === 'U/mL' && ru === 'U/mg') mul = mgMl;
+      }
+      const scale = (beerConv ? (rxnV*df)/(eps*pathCm*enzV)
+        : /^nkat\/mL$/i.test(ru) ? df/KAT_PER_U
+        : uVolConv ? df/volMl : df)*mul;
       /* the Beer-Lambert path gives U per mL of undiluted enzyme; [E] is in the assay well, so kcat takes both volumes and DF back to the well (#2044, #2212) */
-      const ew = beerConv ? enzV/(rxnV*df) : (/^(?:U\/mg|s\^-1|s⁻¹)$/i.test(assayNormUnit(ru) || ru) ? 1 : 1/df);
-      if (beerConv || /^nkat\/mL$/i.test(ru)) vUnit = 'U/mL';
-      entryUnits.add(beerConv || /^nkat\/mL$/i.test(ru) ? 'U/mL' : (assayNormUnit(ru) || ru || 'dA/min'));
+      const explicitProt = wantY === 'U/mg' && ru !== 'U/mg' && (assayNum(e.protMgMl) != null || assayNum(a.proteinOverride) != null || !!e.stepRef);
+      const ew = wantY === 'U/mg' && ru !== 'U/mg' ? (explicitProt ? 1 : 1/df)
+        : (beerConv ? enzV/(rxnV*df) : (/^(?:U\/mg|s\^-1|s⁻¹)$/i.test(assayNormUnit(ru) || ru) ? 1 : 1/df));
+      const baseUnit = beerConv || /^nkat\/mL$/i.test(ru) || uVolConv ? 'U/mL' : (assayNormUnit(ru) || ru || 'dA/min');
+      const effUnit = wantY && canConv ? wantY : baseUnit;
+      if (wantY && canConv) vUnit = wantY;
+      else if (beerConv || /^nkat\/mL$/i.test(ru) || uVolConv) vUnit = 'U/mL';
+      entryUnits.add(effUnit);
       const conv = vs.map(v => (v - (useBlank ? B.mean : 0))*scale);
       const m = conv.reduce((s, v) => s + v, 0)/conv.length;
       const sdSample = conv.length > 1 ? Math.sqrt(conv.reduce((t, v) => t + (v - m)**2, 0)/(conv.length - 1)) : (assayNum(e.rawSd) != null ? Math.abs(assayNum(e.rawSd))*Math.abs(scale) : null);

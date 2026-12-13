@@ -217,7 +217,7 @@ function assaySeriesData(a, run){
   const anyConv = items.some(q => q.conv);
   const yUnit = wantUnit === 'rel%' ? 'rel%' : (!anyConv && items.length ? assayRawUnitTxt(items[0].rawUnit) : wantUnit);
   const yLabel = assayAxisLabel(yUnit);
-  let fitScale = items.length ? items[0].mul : (yUnit === 'nkat/mL' ? KAT_PER_U : yUnit === 'U/mg' ? 1/assayEntryMgMl(null, a, run, null) : 1);
+  let fitScale = 1;
   if (yUnit === 'rel%') {
     const peak = Math.max(0, ...items.map(q => Math.abs(q.y)));
     const k = peak > 0 ? 100/peak : 1;
@@ -282,14 +282,14 @@ function buildAssaySVG(assay, ov){
   const isMulti = series.length >= 2, shapes = ['circle', 'rect', 'tri'];
   const groups = isMulti ? series.map((s, si) => {
     const gPts = pts.filter(q => String(q.series || '').trim() === s.key);
-    const gScale = ser.yUnit === 'rel%' ? ser.fitScale : (gPts[0] ? gPts[0].mul : ser.fitScale);
-    const gFit = mode === 'kinetics' ? fitAssayKinetics(assay, {series: s.key}) : null;
+    const gScale = ser.fitScale;
+    const gFit = mode === 'kinetics' ? fitAssayKinetics(assay, ser.yUnit === 'rel%' ? {series: s.key} : {series: s.key, yUnit: ser.yUnit}) : null;
     return {name: s.name, color: PAL.okabe[si % PAL.okabe.length], shape: shapes[si % shapes.length], pts: gPts, scale: gScale, fit: gFit};
   }) : null;
   const errNote = assayErrNote(pts, ser.showErr);
   const allLow = pts.length ? pts.flatMap(q => ser.showErr === 'points' && q.pts.length ? q.pts : [q.y - (q.err || 0)]) : [0];
   const allHigh = pts.length ? pts.flatMap(q => ser.showErr === 'points' && q.pts.length ? q.pts : [q.y + (q.err || 0)]) : [1];
-  const fit = !isMulti && mode === 'kinetics' ? fitAssayKinetics(assay) : null;
+  const fit = !isMulti && mode === 'kinetics' ? fitAssayKinetics(assay, ser.yUnit === 'rel%' ? undefined : {yUnit: ser.yUnit}) : null;
   if (isMulti && pts.length) {
     const xm = Math.max(...pts.map(q => q.x));
     groups.forEach(g => { if (g.fit) allHigh.push(g.fit.predict(xm)*g.scale); });
