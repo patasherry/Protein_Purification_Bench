@@ -3891,7 +3891,7 @@ function assayEntryMgMl(e, a, run, x){
   const pm = assayOverrideMgMl(e && e.protMgMl, kda) ?? assayOverrideMgMl(a && a.proteinOverride, kda);
   if (pm != null && pm > 0) return pm;
   if (e && e.stepRef) { const sp = assayStepProt(e.stepRef); if (sp && sp.mgMl > 0) return sp.mgMl; }
-  if (run && !run.prep) {
+  if (a && a.mode === 'fractions' && run && !run.prep) {
     if (x != null) {
       const uv = uvOf(run);
       if (uv && uv.xs.length) {
@@ -13354,12 +13354,14 @@ function renderAssays(){
 }
 function createNewAssay(opts){
   const r = curRun();
+  const o = opts || {};
+  const mode = o.mode || (r ? 'fractions' : 'steps');
   const a = makeAssay(Object.assign({
     name: `Assay ${assays.length + 1}`,
-    mode: r ? 'fractions' : 'steps',
-    runId: r ? r.id : '',
+    mode,
+    runId: mode === 'fractions' && r ? r.id : '',
     entries: []
-  }, opts || {}));
+  }, o));
   assays.push(a);
   activeAssayId = a.id;
   render();
@@ -13467,7 +13469,7 @@ $('#assayCalcList').addEventListener('change', e => {
     a.display[t.dataset.ad] = t.type === 'checkbox' ? t.checked : t.value;
   } else if (t.dataset.ak) {
     a[t.dataset.ak] = t.value;
-    if (t.dataset.ak === 'mode') { a._modeTouched = true; a.display = Object.assign({}, ASSAY_DISPLAY_DEF, a.display || {}, {placement: t.value === 'fractions' ? 'track' : 'panel'}); }
+    if (t.dataset.ak === 'mode') { a._modeTouched = true; if (t.value !== 'fractions') a.runId = ''; a.display = Object.assign({}, ASSAY_DISPLAY_DEF, a.display || {}, {placement: t.value === 'fractions' ? 'track' : 'panel'}); }
   } else if (t.dataset.sunit) { (a.entries || []).forEach(en => { if (en) en.concUnit = t.value; }); if (a.kinetics) a.kinetics.unit = t.value; }
   else if (t.dataset.af) a.fit[t.dataset.af] = t.value;
   else if (t.dataset.ek) {
@@ -14133,7 +14135,7 @@ $('#nextHide').addEventListener('click', () => { const k = $('#nextBar').dataset
 const SCHEMA_VERSION = 1;
 /* the build a figure or project came from (#1844): shown on Home and written into every saved and exported project as appVersion,
    so results made before a scientific fix can be told apart. Calendar version; bump it when a change to reported numbers merges. */
-const APP_VERSION = '2026.12.12';
+const APP_VERSION = '2026.12.13';
 { const v = document.getElementById('appVersion'); if (v) v.textContent = 'Version ' + APP_VERSION; }
 const plain = o => { const out = {}; Object.keys(o).forEach(k => { if (k[0] === '_' || typeof o[k] === 'function') return; if ((k === 'injX' || k === 'injShift' || k === 'pathFromFile' || k === 'shift' || k === 'poolConc' || k === 'poolFinalVol' || k === 'ndFinalVol') && !Object.prototype.hasOwnProperty.call(o, k)) return; out[k] = o[k]; }); return out; };
 function clonePlain(v){
