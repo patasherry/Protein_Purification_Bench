@@ -39,5 +39,29 @@ const {open, H, suite, src} = require('../lib/harness');
       T.check('da-blank.first-rate-net', /^0\.02\d* dA\/min/.test((r.rates[0] || [])[5] || ''), JSON.stringify(r.rates.map(x => x[5])));
     } finally { await r.close(); }
   });
+  /* a blank-corrected rate below 3× the blank SD shows an LOQ warning on the card (#2258) */
+  await T.t('loq-warn', async () => {
+    const r = await assayCase('Substrate (mM),Rate,Unit\nBlank,0.010,dA/min\nBlank,0.014,dA/min\nBlank,0.012,dA/min\n0.1,0.015,dA/min\n0.5,0.030,dA/min\n1,0.050,dA/min\n5,0.080,dA/min');
+    try {
+      const wTxt = (await r.card.locator('.assay-warns-wrap').textContent().catch(() => '')).replace(/\s+/g, ' ').trim();
+      const row0Warn = await r.card.locator('tr[data-entry-idx="0"]').evaluate(el => el.classList.contains('warnc'));
+      const row2Warn = await r.card.locator('tr[data-entry-idx="2"]').evaluate(el => el.classList.contains('warnc'));
+      T.check('loq-warn.shown-on-card', /LOQ/i.test(wTxt) && row0Warn && !row2Warn, JSON.stringify({wTxt, row0Warn, row2Warn}));
+      T.check('loq-warn.no-page-errors', !r.errs.length, r.errs.join(' | '));
+    } finally { await r.close(); }
+  });
+  /* an absorbance reading above 1.5 in a timecourse is flagged as outside the linear range (#2258) */
+  await T.t('abs-linear-range', async () => {
+    const ts = [0, 0.5, 1.0, 1.5, 2.0, 2.5];
+    const csv = ['Time (min), High A, Normal B'].concat(ts.map(t => `${t}, ${(0.2 + 0.65 * t).toFixed(3)}, ${(0.1 + 0.10 * t).toFixed(3)}`)).join('\n');
+    const r = await assayCase(csv);
+    try {
+      const wTxt = (await r.card.locator('.assay-warns-wrap').textContent().catch(() => '')).replace(/\s+/g, ' ').trim();
+      const row0Warn = await r.card.locator('tr[data-entry-idx="0"]').evaluate(el => el.classList.contains('warnc'));
+      const row1Warn = await r.card.locator('tr[data-entry-idx="1"]').evaluate(el => el.classList.contains('warnc'));
+      T.check('abs-linear-range.flagged', /1\.5|linear/i.test(wTxt) && row0Warn && !row1Warn, JSON.stringify({wTxt, row0Warn, row1Warn}));
+      T.check('abs-linear-range.no-page-errors', !r.errs.length, r.errs.join(' | '));
+    } finally { await r.close(); }
+  });
   T.done();
 })();
