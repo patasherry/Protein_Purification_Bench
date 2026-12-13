@@ -851,10 +851,20 @@ function assayRate(entryOrAssay, parentAssay){
   if (totalU == null && uPerMl != null && volMl > 0) { totalU = uPerMl*volMl; sdTotalU = assayPropMul(uPerMl, sdUPerMl, volMl, relVol); }
   const nkatPerMl = uPerMl != null ? uPerMl*KAT_PER_U : null;
   const sdNkatPerMl = sdUPerMl != null ? sdUPerMl*KAT_PER_U : null;
+  const warnings = [];
+  const absVals = rawArr.filter(v => v && typeof v === 'object').flatMap(v => [numOr(v.abs, null), numOr(v.abs0, null)]).filter(v => v != null);
+  if (numOr(e.maxAbs, null) != null) absVals.push(+e.maxAbs);
+  if (numOr(e.abs, null) != null) absVals.push(+e.abs);
+  const noteMaxA = typeof e.rateNote === 'string' ? e.rateNote.match(/max A\s*=\s*([-+]?\d+(?:\.\d+)?)/i) : null;
+  if (noteMaxA) absVals.push(+noteMaxA[1]);
+  if (/^(?:a|au|abs|od|da)(?:\d+)?$/i.test(rawUnit)) absVals.push(...vals);
+  const maxAbs = absVals.length ? Math.max(...absVals) : null;
+  if (maxAbs != null && maxAbs > 1.5) warnings.push(`Absorbance (${fmt(maxAbs, 3)}) is above 1.5 (outside linear range)`);
+  if (useBlank && B.n > 1 && B.sd > 0 && Math.abs(netRaw) < 3*B.sd) warnings.push(`Blank-corrected rate (${assayRateTxt(netRaw)} ${rawUnit}) is below LOQ (3× blank SD = ${assayRateTxt(3*B.sd)} ${rawUnit})`);
   /* n for the export and the error note: the count when known, 1 for a single reading with no SD, blank when an SD came without a count (#2229) */
   const nOut = semN != null ? semN : (sdRaw == null ? n : null);
   return {n: nOut, vals, meanRaw, sdRaw, blankMean: useBlank ? B.mean : 0, blankSd: useBlank ? B.sd : 0, netRaw, sdNet, semNet, df, fRate, rawUnit,
-    uPerMl, sdUPerMl, semUPerMl, nkatPerMl, sdNkatPerMl, totalU, sdTotalU, sa, sdSa, semSa, rate, sdRate, semRate};
+    uPerMl, sdUPerMl, semUPerMl, nkatPerMl, sdNkatPerMl, totalU, sdTotalU, sa, sdSa, semSa, rate, sdRate, semRate, warnings};
 }
 function assayStepMwKda(stepRef){
   const ref = String(stepRef || '').trim(), rid = ref.startsWith('btw:') || ref.startsWith('nc:') ? ref.slice(ref.indexOf(':') + 1) : ref.startsWith('run:') ? ref.slice(4) : ref;
@@ -979,7 +989,7 @@ function assayStepSummary(assay){
     const activeSites = assayNum(a.fit && a.fit.activeSitesPerMol) > 0 ? +a.fit.activeSitesPerMol : 1;
     const kcat = sa != null && mwKda > 0 ? (sa*mwKda)/(60*activeSites) : null;
     const sdKcat = sdSa != null && mwKda > 0 ? (sdSa*mwKda)/(60*activeSites) : null;
-    const warnings = [];
+    const warnings = (rc.warnings || []).slice();
     if (eMgMl != null && vMl > 0 && eTotMg != null && eTotMg > 0 && totalU != null && sa != null) {
       const saPrinted = totalU/eTotMg, rel = saPrinted > 0 ? (sa - saPrinted)/saPrinted : 0;
       if (Math.abs(rel) > 0.02) warnings.push(`Rounded protein mass (${eTotMg} mg) shifts SA by ${rel >= 0 ? '+' : ''}${fmt(rel*100, 2)}% (${fmt(saPrinted, 2)} vs ${fmt(sa, 2)} U/mg)`);
@@ -1405,8 +1415,8 @@ function parseAssayText(text, modeHint){
         });
         if (pts.length < 3) continue;
         const w = tcFit(pts); if (!w) continue;
-        const sl = +w.slope.toPrecision(6), se = w.se > 0 ? +w.se.toPrecision(4) : null;
-        const note = `Initial rate from A vs time: ${sl}${se != null ? ` ± ${se}` : ''} dA/min (${fmt(w.t0, 2)}–${fmt(w.t1, 2)} min, n = ${w.k}, R² = ${fmt(w.r2, 4)})`;
+        const sl = +w.slope.toPrecision(6), se = w.se > 0 ? +w.se.toPrecision(4) : null, maxA = Math.max(...pts.map(q => q.a));
+        const note = `Initial rate from A vs time: ${sl}${se != null ? ` ± ${se}` : ''} dA/min (${fmt(w.t0, 2)}–${fmt(w.t1, 2)} min, n = ${w.k}, R² = ${fmt(w.r2, 4)}${maxA > 1.5 ? `; max A = ${fmt(maxA, 3)}` : ''})`;
         if (/^(?:blank|blk|buffer\s*blank|no\s*enz(?:yme)?)$/i.test(hdr)) blanks.push({val: sl, note: `${hdr}: ${note}`});
         else rawCols.push({hdr, sl, se, note});
       }
@@ -1561,6 +1571,11 @@ function fitSummaryHtml(f, a, fits, sName){
     (f.aicc != null ? ` <span class="af-aicc">AICc ${fmt(f.aicc, 2)}</span>${dAiccHtml}` : '') +
     (f.warn ? ` <span class="af-warn warnc">${esc(f.warn)}</span>` : '') + `</div>`;
 }
+const assayEntryLabel = (a, mode, e, i) => mode === 'kinetics' ? (e.conc != null ? `[S] ${e.conc} ${concUnitTxt(assayConcUnit(a))}` : `Row ${i + 1}`) : mode === 'fractions' ? (String(e.fracLabel || '').trim() || `Fraction ${i + 1}`) : (String(e.xLabel || '').trim() || `Row ${i + 1}`);
+const assayEntryWarnsHtml = (a, mode, entries) => {
+  const items = entries.flatMap(({entry: e, rate: r}, i) => (r && r.warnings || []).map(w => `<li class="warnc">${esc(assayEntryLabel(a, mode, e, i))}: ${esc(w)}</li>`));
+  return items.length ? `<ul class="assay-warns">${items.join('')}</ul>` : '';
+};
 function updateAssayLive(card, a, skipDerived){
   if (!skipDerived) syncAssayDerived();
   if (!card || !a) return;
@@ -1569,10 +1584,14 @@ function updateAssayLive(card, a, skipDerived){
     const fb = card.querySelector('.assay-fit-wrap'); if (fb) fb.innerHTML = fitSummaryHtml(c.fit, a, c.fits);
     c.entries.forEach(({rate: r}, i) => {
       const tr = card.querySelector(`tr[data-entry-idx="${i}"]`); if (!tr) return;
+      const ws = (r && r.warnings) || [];
+      tr.classList.toggle('warnc', ws.length > 0);
+      tr.title = ws.join('; ');
       const vEl = tr.querySelector('.ar-val'), sEl = tr.querySelector('.ar-sd');
       if (vEl) vEl.textContent = r ? (r.uPerMl != null ? `${assayRateTxt(r.uPerMl)} U/mL` : `${assayRateTxt(r.rate)} ${r.rawUnit}`) : 'n.d.';
       if (sEl) sEl.textContent = r && (r.sdUPerMl ?? r.sdRate) != null ? assayRateTxt(r.sdUPerMl ?? r.sdRate) : '';
     });
+    const wBox = card.querySelector('.assay-warns-wrap'); if (wBox) wBox.innerHTML = assayEntryWarnsHtml(a, c.mode, c.entries);
     return;
   }
   if (c.mode === 'fractions' || c.mode === 'profile') {
@@ -1580,17 +1599,20 @@ function updateAssayLive(card, a, skipDerived){
     c.entries.forEach(({entry: e, rate: r}, i) => {
       const tr = card.querySelector(`tr[data-entry-idx="${i}"]`); if (!tr) return;
       tr.dataset.entryLabel = String(e.fracLabel ?? e.xLabel ?? '');
+      const rowWarns = [];
       if (c.mode === 'fractions') {
         const fm = assayFracMatch(linkedRun, e), bad = !!(linkedRun && Array.isArray(linkedRun.fracs) && linkedRun.fracs.length && !fm.matched);
-        tr.classList.toggle('warnc', bad);
-        tr.title = bad ? 'Fraction label does not match run fractions' : '';
-        if (bad) badFracs.push(String(e.fracLabel || '').trim() || `row ${i + 1}`);
+        if (bad) { rowWarns.push('Fraction label does not match run fractions'); badFracs.push(String(e.fracLabel || '').trim() || `row ${i + 1}`); }
       }
+      if (r && r.warnings && r.warnings.length) rowWarns.push(...r.warnings);
+      tr.classList.toggle('warnc', rowWarns.length > 0);
+      tr.title = rowWarns.join('; ');
       const vEl = tr.querySelector('.ar-val'), sEl = tr.querySelector('.ar-sd');
       if (vEl) vEl.textContent = r ? (r.uPerMl != null ? `${assayRateTxt(r.uPerMl)} U/mL` : `${assayRateTxt(r.rate)} ${r.rawUnit}`) : 'n.d.';
       if (sEl) sEl.textContent = r && (r.sdUPerMl ?? r.sdRate) != null ? assayRateTxt(r.sdUPerMl ?? r.sdRate) : '';
     });
     if (c.mode === 'fractions') { const fw = card.querySelector('.assay-frac-warns'); if (fw) { fw.textContent = badFracs.length ? `Unmatched fraction labels: ${badFracs.join(', ')}` : ''; fw.hidden = !badFracs.length; } }
+    const wBox = card.querySelector('.assay-warns-wrap'); if (wBox) wBox.innerHTML = assayEntryWarnsHtml(a, c.mode, c.entries);
     return;
   }
   const rows = c.steps || [];
@@ -1678,21 +1700,24 @@ function renderAssays(){
         `<label class="f" title="Enzyme concentration in the assay (in the well or cuvette), not in the stock added">[E] in assay (µM)<input type="number" step="any" min="0" data-af="enzConc_uM" value="${esc(fCfg.enzConc_uM ?? '')}"></label><label class="f">Sites<input type="number" step="any" min="1" data-af="activeSitesPerMol" value="${esc(fCfg.activeSitesPerMol ?? 1)}"></label>` +
         `<label class="f">Weight<select data-af="weight"><option value="none"${fCfg.weight !== 'sd' ? ' selected' : ''}>Unweighted</option><option value="sd"${fCfg.weight === 'sd' ? ' selected' : ''}>1/SD²</option></select></label></div>`;
       const tbl = `<div class="tablewrap"><table class="assay-tbl"><tr><th>[S] (${esc(concUnitTxt(assayConcUnit(a)))})</th><th>Replicates</th><th>Unit</th><th>DF</th><th>Series</th><th>Rate</th><th>SD</th><th>Excl.</th><th></th></tr>` +
-        c.entries.map(({entry: e, rate: r}, ei) => `<tr data-entry-idx="${ei}"${e.excluded ? ' class="excluded"' : ''}><td><input type="number" step="any" min="0" data-ek="conc" value="${esc(e.conc ?? '')}" aria-label="Substrate concentration"></td><td><input type="text" data-ek="rawVals" value="${esc(rawStr(e.rawVals))}" aria-label="Replicates"></td><td><input type="text" data-ek="rawUnit" value="${esc(e.rawUnit || 'dA/min')}" aria-label="Raw unit"></td><td><input type="number" step="any" min="0" data-ek="dil" value="${esc(e.dil ?? 1)}" aria-label="Dilution"></td><td><input type="text" data-ek="series" value="${esc(e.series || '')}" aria-label="Series"></td><td class="ar-val">${r ? (r.uPerMl != null ? `${assayRateTxt(r.uPerMl)} U/mL` : `${assayRateTxt(r.rate)} ${esc(r.rawUnit)}`) : 'n.d.'}</td><td class="ar-sd">${r && (r.sdUPerMl ?? r.sdRate) != null ? assayRateTxt(r.sdUPerMl ?? r.sdRate) : ''}</td>${exclCell(e)}<td><button type="button" class="xbtn" data-entry-del="${ei}" aria-label="Remove row">×</button></td></tr>`).join('') + `</table></div>`;
+        c.entries.map(({entry: e, rate: r}, ei) => { const ws = (r && r.warnings) || [], cls = [ws.length ? 'warnc' : '', e.excluded ? 'excluded' : ''].filter(Boolean).join(' ');
+          return `<tr data-entry-idx="${ei}"${cls ? ` class="${cls}"` : ''}${ws.length ? ` title="${esc(ws.join('; '))}"` : ''}><td><input type="number" step="any" min="0" data-ek="conc" value="${esc(e.conc ?? '')}" aria-label="Substrate concentration"></td><td><input type="text" data-ek="rawVals" value="${esc(rawStr(e.rawVals))}" aria-label="Replicates"></td><td><input type="text" data-ek="rawUnit" value="${esc(e.rawUnit || 'dA/min')}" aria-label="Raw unit"></td><td><input type="number" step="any" min="0" data-ek="dil" value="${esc(e.dil ?? 1)}" aria-label="Dilution"></td><td><input type="text" data-ek="series" value="${esc(e.series || '')}" aria-label="Series"></td><td class="ar-val">${r ? (r.uPerMl != null ? `${assayRateTxt(r.uPerMl)} U/mL` : `${assayRateTxt(r.rate)} ${esc(r.rawUnit)}`) : 'n.d.'}</td><td class="ar-sd">${r && (r.sdUPerMl ?? r.sdRate) != null ? assayRateTxt(r.sdUPerMl ?? r.sdRate) : ''}</td>${exclCell(e)}<td><button type="button" class="xbtn" data-entry-del="${ei}" aria-label="Remove row">×</button></td></tr>`; }).join('') + `</table></div><div class="assay-warns-wrap">${assayEntryWarnsHtml(a, c.mode, c.entries)}</div>`;
       return `<div class="assay-card" data-assay-id="${esc(a.id)}" data-assay-mode="kinetics">${headHtml}${dispHtml}${protoHtml}${blanksHtml}${fitCtrl}<div class="assay-fit-wrap">${fitSummaryHtml(c.fit, a, c.fits)}</div>${tbl}<div class="btns"><button type="button" class="btn mini quiet" data-entry-add="${esc(a.id)}">+ Add row</button></div></div>`;
     }
     if (c.mode === 'fractions') {
       const badFracs = [];
       const tbl = `<div class="tablewrap"><table class="assay-tbl"><tr><th>Fraction</th><th>Replicates</th><th>DF</th><th>Vol (mL)</th><th>Rate</th><th>SD</th><th>Excl.</th><th></th></tr>` +
         c.entries.map(({entry: e, rate: r}, ei) => { const fm = assayFracMatch(linkedRun, e), bad = !!(linkedRun && Array.isArray(linkedRun.fracs) && linkedRun.fracs.length && !fm.matched); if (bad) badFracs.push(String(e.fracLabel || '').trim() || `row ${ei + 1}`);
-          const cls = [bad ? 'warnc' : '', e.excluded ? 'excluded' : ''].filter(Boolean).join(' ');
-          return `<tr data-entry-idx="${ei}" data-entry-label="${esc(e.fracLabel ?? '')}"${cls ? ` class="${cls}"` : ''}${bad ? ' title="Fraction label does not match run fractions"' : ''}><td><input type="text" data-ek="fracLabel" value="${esc(e.fracLabel ?? '')}" aria-label="Fraction label"></td><td><input type="text" data-ek="rawVals" value="${esc(rawStr(e.rawVals))}" aria-label="Replicates"></td><td><input type="number" step="any" min="0" data-ek="dil" value="${esc(e.dil ?? 1)}" aria-label="Dilution"></td><td><input type="number" step="any" min="0" data-ek="volMl" value="${esc(e.volMl ?? '')}" aria-label="Volume mL"></td><td class="ar-val">${r ? (r.uPerMl != null ? `${assayRateTxt(r.uPerMl)} U/mL` : `${assayRateTxt(r.rate)} ${esc(r.rawUnit)}`) : 'n.d.'}</td><td class="ar-sd">${r && (r.sdUPerMl ?? r.sdRate) != null ? assayRateTxt(r.sdUPerMl ?? r.sdRate) : ''}</td>${exclCell(e)}<td><button type="button" class="xbtn" data-entry-del="${ei}" aria-label="Remove row">×</button></td></tr>`; }).join('') + `</table></div>` +
-        `<div class="assay-frac-warns warnc"${badFracs.length ? '' : ' hidden'}>${badFracs.length ? esc(`Unmatched fraction labels: ${badFracs.join(', ')}`) : ''}</div>`;
+          const rowWarns = (bad ? ['Fraction label does not match run fractions'] : []).concat((r && r.warnings) || []);
+          const cls = [rowWarns.length ? 'warnc' : '', e.excluded ? 'excluded' : ''].filter(Boolean).join(' ');
+          return `<tr data-entry-idx="${ei}" data-entry-label="${esc(e.fracLabel ?? '')}"${cls ? ` class="${cls}"` : ''}${rowWarns.length ? ` title="${esc(rowWarns.join('; '))}"` : ''}><td><input type="text" data-ek="fracLabel" value="${esc(e.fracLabel ?? '')}" aria-label="Fraction label"></td><td><input type="text" data-ek="rawVals" value="${esc(rawStr(e.rawVals))}" aria-label="Replicates"></td><td><input type="number" step="any" min="0" data-ek="dil" value="${esc(e.dil ?? 1)}" aria-label="Dilution"></td><td><input type="number" step="any" min="0" data-ek="volMl" value="${esc(e.volMl ?? '')}" aria-label="Volume mL"></td><td class="ar-val">${r ? (r.uPerMl != null ? `${assayRateTxt(r.uPerMl)} U/mL` : `${assayRateTxt(r.rate)} ${esc(r.rawUnit)}`) : 'n.d.'}</td><td class="ar-sd">${r && (r.sdUPerMl ?? r.sdRate) != null ? assayRateTxt(r.sdUPerMl ?? r.sdRate) : ''}</td>${exclCell(e)}<td><button type="button" class="xbtn" data-entry-del="${ei}" aria-label="Remove row">×</button></td></tr>`; }).join('') + `</table></div>` +
+        `<div class="assay-frac-warns warnc"${badFracs.length ? '' : ' hidden'}>${badFracs.length ? esc(`Unmatched fraction labels: ${badFracs.join(', ')}`) : ''}</div><div class="assay-warns-wrap">${assayEntryWarnsHtml(a, c.mode, c.entries)}</div>`;
       return `<div class="assay-card" data-assay-id="${esc(a.id)}" data-assay-mode="fractions">${headHtml}${dispHtml}${protoHtml}${blanksHtml}${tbl}<div class="btns"><button type="button" class="btn mini quiet" data-entry-add="${esc(a.id)}">+ Add fraction</button></div></div>`;
     }
     if (c.mode === 'profile') {
       const tbl = `<div class="tablewrap"><table class="assay-tbl"><tr><th>Group</th><th>Condition</th><th>Replicates</th><th>Rate</th><th>SD</th><th>Excl.</th><th></th></tr>` +
-        c.entries.map(({entry: e, rate: r}, ei) => `<tr data-entry-idx="${ei}" data-entry-label="${esc(e.xLabel ?? '')}"${e.excluded ? ' class="excluded"' : ''}><td><select data-ek="group"><option value="pH"${e.group === 'pH' ? ' selected' : ''}>pH</option><option value="temp"${e.group === 'temp' ? ' selected' : ''}>Temp</option><option value="substrate"${e.group === 'substrate' ? ' selected' : ''}>Substrate</option><option value="additive"${e.group === 'additive' ? ' selected' : ''}>Additive</option></select></td><td><input type="text" data-ek="xLabel" value="${esc(e.xLabel ?? '')}" aria-label="Condition"></td><td><input type="text" data-ek="rawVals" value="${esc(rawStr(e.rawVals))}" aria-label="Replicates"></td><td class="ar-val">${r ? (r.uPerMl != null ? `${assayRateTxt(r.uPerMl)} U/mL` : `${assayRateTxt(r.rate)} ${esc(r.rawUnit)}`) : 'n.d.'}</td><td class="ar-sd">${r && (r.sdUPerMl ?? r.sdRate) != null ? assayRateTxt(r.sdUPerMl ?? r.sdRate) : ''}</td>${exclCell(e)}<td><button type="button" class="xbtn" data-entry-del="${ei}" aria-label="Remove row">×</button></td></tr>`).join('') + `</table></div>`;
+        c.entries.map(({entry: e, rate: r}, ei) => { const ws = (r && r.warnings) || [], cls = [ws.length ? 'warnc' : '', e.excluded ? 'excluded' : ''].filter(Boolean).join(' ');
+          return `<tr data-entry-idx="${ei}" data-entry-label="${esc(e.xLabel ?? '')}"${cls ? ` class="${cls}"` : ''}${ws.length ? ` title="${esc(ws.join('; '))}"` : ''}><td><select data-ek="group"><option value="pH"${e.group === 'pH' ? ' selected' : ''}>pH</option><option value="temp"${e.group === 'temp' ? ' selected' : ''}>Temp</option><option value="substrate"${e.group === 'substrate' ? ' selected' : ''}>Substrate</option><option value="additive"${e.group === 'additive' ? ' selected' : ''}>Additive</option></select></td><td><input type="text" data-ek="xLabel" value="${esc(e.xLabel ?? '')}" aria-label="Condition"></td><td><input type="text" data-ek="rawVals" value="${esc(rawStr(e.rawVals))}" aria-label="Replicates"></td><td class="ar-val">${r ? (r.uPerMl != null ? `${assayRateTxt(r.uPerMl)} U/mL` : `${assayRateTxt(r.rate)} ${esc(r.rawUnit)}`) : 'n.d.'}</td><td class="ar-sd">${r && (r.sdUPerMl ?? r.sdRate) != null ? assayRateTxt(r.sdUPerMl ?? r.sdRate) : ''}</td>${exclCell(e)}<td><button type="button" class="xbtn" data-entry-del="${ei}" aria-label="Remove row">×</button></td></tr>`; }).join('') + `</table></div><div class="assay-warns-wrap">${assayEntryWarnsHtml(a, c.mode, c.entries)}</div>`;
       return `<div class="assay-card" data-assay-id="${esc(a.id)}" data-assay-mode="profile">${headHtml}${dispHtml}${protoHtml}${blanksHtml}${tbl}<div class="btns"><button type="button" class="btn mini quiet" data-entry-add="${esc(a.id)}">+ Add condition</button></div></div>`;
     }
     const rows = c.steps || [];
