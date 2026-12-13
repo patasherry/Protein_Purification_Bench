@@ -49,5 +49,51 @@ const {open, H, suite, src, fs} = require('../lib/harness');
     } finally { await close(); }
   });
 
+  await T.t('beer-lambert-kcat-without-volumes-and-stoich', async () => {
+    const {p, errs, close} = await open(), h = H(p); p.setDefaultTimeout(10000); p.on('dialog', d => d.accept());
+    try {
+      await p.click('#homeQuick'); await h.wait(350); await p.setInputFiles('#file', src('his')); await h.wait(900);
+      await p.locator('#assayOpenBtn').click(); await h.wait(200);
+      const S = [0.2, 0.5, 1, 2, 5];
+      const csv = 'Substrate (mM),Rate,Unit\n' + S.map(s => `${s},${(0.104496 * s / (1 + s)).toFixed(6)},dA/min`).join('\n');
+      await p.click('#assayPasteToggle');
+      await p.fill('#assayPaste', csv);
+      await p.click('#assayPasteGo'); await h.wait(300);
+
+      const card = p.locator('#assayPanel .assay-card').first();
+      await card.locator('details.assay-proto > summary').click(); await h.wait(100);
+      await card.locator('[data-eps-preset="1"]').selectOption('nadh'); await h.wait(150);
+      const pathSel = card.locator('[data-path-preset="1"]');
+      T.check('path-preset.visible', (await pathSel.count()) > 0 && await pathSel.isVisible());
+      if ((await pathSel.count()) > 0) {
+        await pathSel.selectOption('96well'); await h.wait(150);
+      } else {
+        await card.locator('[data-ap="pathCm"]').fill('0.56'); await h.wait(150);
+      }
+      const pathVal = await card.locator('[data-ap="pathCm"]').inputValue();
+      T.check('path-preset.96well-sets-0.56', pathVal === '0.56', `pathVal="${pathVal}"`);
+
+      await card.locator('[data-af="enzConc_uM"]').fill('0.1'); await h.wait(250);
+      const fit1 = (await card.locator('.assay-fit').textContent().catch(() => '')).replace(/\s+/g, ' ').trim();
+      const vmax1 = +((fit1.match(/Vmax ([\d.]+)/) || [])[1]);
+      const kcat1 = +((fit1.match(/kcat ([\d.]+) s/) || [])[1]);
+      const hasKcatKm1 = /kcat\/Km [\d.e+]+/.test(fit1) && /µM\/min/.test(fit1);
+      T.check('no-vol.kcat-and-kcatkm-appear', hasKcatKm1 && Math.abs(vmax1 - 30) < 0.2 && Math.abs(kcat1 - 5) < 0.05, fit1);
+
+      const stoichInp = card.locator('[data-ap="stoichiometry"]');
+      T.check('stoich.input-visible', (await stoichInp.count()) > 0 && await stoichInp.isVisible());
+      if ((await stoichInp.count()) > 0) {
+        await stoichInp.fill('2'); await h.wait(250);
+        const fit2 = (await card.locator('.assay-fit').textContent().catch(() => '')).replace(/\s+/g, ' ').trim();
+        const vmax2 = +((fit2.match(/Vmax ([\d.]+)/) || [])[1]);
+        const kcat2 = +((fit2.match(/kcat ([\d.]+) s/) || [])[1]);
+        T.check('stoich.2-halves-vmax-and-kcat', Math.abs(vmax2 - vmax1 / 2) < 0.2 && Math.abs(kcat2 - kcat1 / 2) < 0.05, JSON.stringify({fit1, fit2, vmax1, vmax2, kcat1, kcat2}));
+      } else {
+        T.check('stoich.2-halves-vmax-and-kcat', false, 'stoichiometry input missing');
+      }
+      T.check('no-vol.no-errors', !errs.length, errs.join(' | '));
+    } finally { await close(); }
+  });
+
   T.done();
 })();

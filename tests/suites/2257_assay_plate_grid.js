@@ -15,8 +15,9 @@ const {open, H, suite, src} = require('../lib/harness');
       const mode = await card.getAttribute('data-assay-mode');
       const rows = await card.locator('.assay-tbl tr[data-entry-idx]').evaluateAll(rs => rs.map(r => [...r.querySelectorAll('input,select')].map(i => i.value)));
       const blanks = await card.locator('.assay-blank-row').evaluateAll(bs => bs.map(b => [...b.querySelectorAll('input')].map(i => i.value)));
+      const warns = (await card.locator('.assay-warns-wrap').textContent().catch(() => '')).replace(/\s+/g, ' ').trim();
       const toasts = (await h.toasts()).join(' | ');
-      return {mode, rows, blanks, toasts, errs: errs.slice(), close};
+      return {p, h, card, mode, rows, blanks, warns, toasts, errs: errs.slice(), close};
     } catch (e) { await close(); throw e; }
   };
 
@@ -36,6 +37,16 @@ const {open, H, suite, src} = require('../lib/harness');
       T.check('plate96.imports-96-rows', r.rows.length === 96, `got ${r.rows.length} rows`);
       T.check('plate96.first-last-wells', r.rows[0]?.[0] === 'A1' && r.rows[0]?.[1] === '0.1' && r.rows[95]?.[0] === 'H12' && r.rows[95]?.[1] === '0.181', JSON.stringify([r.rows[0], r.rows[95]]));
       T.check('plate96.toast-count', /Imported 96 rows/.test(r.toasts), r.toasts);
+      T.check('plate96.untouched-path-warns', /96-well.*1 cm|path\s*length/i.test(r.warns), `warns="${r.warns}"`);
+      const pathSel = r.card.locator('[data-path-preset="1"]');
+      if ((await pathSel.count()) > 0) {
+        await r.card.locator('details.assay-proto > summary').click(); await r.h.wait(100);
+        await pathSel.selectOption('96well'); await r.h.wait(200);
+        const warnsAfter = (await r.card.locator('.assay-warns-wrap').textContent().catch(() => '')).replace(/\s+/g, ' ').trim();
+        T.check('plate96.path-preset-clears-warn', !/1 cm|path\s*length/i.test(warnsAfter), `warnsAfter="${warnsAfter}"`);
+      } else {
+        T.check('plate96.path-preset-clears-warn', false, 'path preset selector missing');
+      }
       T.check('plate96.no-errors', !r.errs.length, r.errs.join(' | '));
     } finally { await r.close(); }
   });
