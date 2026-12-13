@@ -1673,12 +1673,14 @@ function renderAssays(){
 }
 function createNewAssay(opts){
   const r = curRun();
+  const o = opts || {};
+  const mode = o.mode || (r ? 'fractions' : 'steps');
   const a = makeAssay(Object.assign({
     name: `Assay ${assays.length + 1}`,
-    mode: r ? 'fractions' : 'steps',
-    runId: r ? r.id : '',
+    mode,
+    runId: mode === 'fractions' && r ? r.id : '',
     entries: []
-  }, opts || {}));
+  }, o));
   assays.push(a);
   activeAssayId = a.id;
   render();
@@ -1786,7 +1788,7 @@ $('#assayCalcList').addEventListener('change', e => {
     a.display[t.dataset.ad] = t.type === 'checkbox' ? t.checked : t.value;
   } else if (t.dataset.ak) {
     a[t.dataset.ak] = t.value;
-    if (t.dataset.ak === 'mode') { a._modeTouched = true; a.display = Object.assign({}, ASSAY_DISPLAY_DEF, a.display || {}, {placement: t.value === 'fractions' ? 'track' : 'panel'}); }
+    if (t.dataset.ak === 'mode') { a._modeTouched = true; if (t.value !== 'fractions') a.runId = ''; a.display = Object.assign({}, ASSAY_DISPLAY_DEF, a.display || {}, {placement: t.value === 'fractions' ? 'track' : 'panel'}); }
   } else if (t.dataset.sunit) { (a.entries || []).forEach(en => { if (en) en.concUnit = t.value; }); if (a.kinetics) a.kinetics.unit = t.value; }
   else if (t.dataset.af) a.fit[t.dataset.af] = t.value;
   else if (t.dataset.ek) {

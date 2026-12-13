@@ -134,7 +134,7 @@ function assayEntryMgMl(e, a, run, x){
   const pm = assayOverrideMgMl(e && e.protMgMl, kda) ?? assayOverrideMgMl(a && a.proteinOverride, kda);
   if (pm != null && pm > 0) return pm;
   if (e && e.stepRef) { const sp = assayStepProt(e.stepRef); if (sp && sp.mgMl > 0) return sp.mgMl; }
-  if (run && !run.prep) {
+  if (a && a.mode === 'fractions' && run && !run.prep) {
     if (x != null) {
       const uv = uvOf(run);
       if (uv && uv.xs.length) {
