@@ -731,6 +731,60 @@ function assayBlankStats(assay){
   const sd = n > 1 ? Math.sqrt(bs.reduce((t, x) => t + (x - mean)**2, 0)/(n - 1)) : 0;
   return {n, mean, sd, sem: n > 1 ? sd/Math.sqrt(n) : 0};
 }
+function assayLegacyUpgrade(a, mutate){
+  if (!a || typeof a !== 'object') return null;
+  const op = a.optics && typeof a.optics === 'object' ? a.optics : {};
+  const vl = a.volumes && typeof a.volumes === 'object' ? a.volumes : {};
+  const vUnit = vl.unit || 'uL';
+  const prot = a.protocol && typeof a.protocol === 'object' ? a.protocol : {};
+  const epsOpt = assayNum(op.epsilon);
+  const eps_mM = assayNum(prot.eps_mM) ?? (epsOpt > 0 ? epsOpt/1000 : null);
+  const pathCm = (assayNum(op.pathCm) > 0 && +op.pathCm !== 1 && (prot.pathCm == null || +prot.pathCm === 1)) ? +op.pathCm : (assayNum(prot.pathCm) ?? assayNum(op.pathCm) ?? 1);
+  const stoich = assayNum(prot.stoichiometry) ?? (assayNum(op.stoichiometry) > 0 ? +op.stoichiometry : 1);
+  const rxnVolMl = assayNum(prot.rxnVolMl) ?? (assayNum(vl.assay) > 0 ? assayVolToMl(vl.assay, vUnit) : null);
+  const enzVolMl = assayNum(prot.enzVolMl) ?? (assayNum(vl.sample) > 0 ? assayVolToMl(vl.sample, vUnit) : null);
+  const wl = assayNum(prot.wavelengthNm) ?? assayNum(op.wavelength);
+  const d0 = assayNum(a.dilution) ?? (Array.isArray(a.dilutions) && a.dilutions.length ? assayNum(a.dilutions[0]) : null);
+  const dil = d0 != null && d0 > 0 ? d0 : 1;
+  const rawUnit = String(assayNormUnit(a.rawUnit) || a.rawUnit || prot.readoutUnit || 'dA/min').trim();
+  const ov = a.proteinOverride && typeof a.proteinOverride === 'object' ? a.proteinOverride : null;
+  let protMgMl = ov ? assayNum(ov.conc) : assayNum(a.proteinOverride), protSd = ov ? assayNum(ov.concSd) : null;
+  if (protMgMl != null && ov && ov.unit) {
+    const cu = String(ov.unit).trim().replace(/[µμ]/g, 'u').replace(/\s+/g, '');
+    if (/^(ug\/mL|ng\/uL)$/i.test(cu)) { protMgMl = protMgMl/1000; if (protSd != null) protSd = protSd/1000; }
+  }
+  const volMl = a.poolVolMl ?? (ov && assayNum(ov.vol) > 0 ? (ov.volUnit ? assayVolToMl(ov.vol, ov.volUnit) : +ov.vol) : null);
+  const entry = {
+    stepRef: a.stepId || a.runId || '',
+    name: a.stepId || a.runId || 'Step 1',
+    rawVals: Array.isArray(a.replicates) ? a.replicates.slice() : [],
+    rawUnit,
+    dil,
+    volMl: volMl ?? null,
+    volSd: ov ? (assayNum(ov.volSd) ?? null) : null,
+    protMgMl: protMgMl ?? null,
+    protSd: protSd ?? null
+  };
+  if (eps_mM != null) entry.eps_mM = eps_mM;
+  if (pathCm !== 1) entry.pathCm = pathCm;
+  if (stoich !== 1) entry.stoichiometry = stoich;
+  if (rxnVolMl != null) entry.rxnVolMl = rxnVolMl;
+  if (enzVolMl != null) entry.enzVolMl = enzVolMl;
+  if (mutate) {
+    if (!a.protocol || typeof a.protocol !== 'object') a.protocol = Object.assign({}, ASSAY_PROTOCOL_DEF);
+    if (a.protocol.eps_mM == null && eps_mM != null) a.protocol.eps_mM = eps_mM;
+    if ((a.protocol.pathCm == null || +a.protocol.pathCm === 1) && pathCm !== 1) a.protocol.pathCm = pathCm;
+    if (a.protocol.stoichiometry == null && stoich !== 1) a.protocol.stoichiometry = stoich;
+    if (a.protocol.rxnVolMl == null && rxnVolMl != null) a.protocol.rxnVolMl = rxnVolMl;
+    if (a.protocol.enzVolMl == null && enzVolMl != null) a.protocol.enzVolMl = enzVolMl;
+    if (a.protocol.wavelengthNm == null && wl != null) a.protocol.wavelengthNm = wl;
+    if ((!Array.isArray(a.entries) || !a.entries.length) && Array.isArray(a.replicates) && a.replicates.length) {
+      a.entries = [entry];
+      a.replicates = [];
+    }
+  }
+  return entry;
+}
 /* Beer-Lambert rate conversion & quadrature blank variance propagation (STRENDA Level 1A) */
 function assayRate(entryOrAssay, parentAssay){
   const e = entryOrAssay && typeof entryOrAssay === 'object' ? entryOrAssay : null; if (!e || e.excluded) return null;
@@ -756,14 +810,18 @@ function assayRate(entryOrAssay, parentAssay){
   const sdNet = hasSd ? Math.hypot(sdRaw, useBlank && B.n > 1 ? B.sd : 0) : null;
   /* no SEM without a known count (#2229) */
   const semNet = semRaw != null ? Math.hypot(semRaw, useBlank && B.n > 1 ? B.sem : 0) : null;
-  const d0 = assayNum(e.dil) ?? (Array.isArray(a.dilutions) && a.dilutions.length ? assayNum(a.dilutions[0]) : null);
+  const d0 = assayNum(e.dil) ?? (e === a ? assayNum(a.dilution) : null) ?? (Array.isArray(a.dilutions) && a.dilutions.length ? assayNum(a.dilutions[0]) : null);
   const df = d0 != null && d0 > 0 ? d0 : 1;
-  const epsRaw = assayNum(e.eps_mM) ?? assayNum(prot.eps_mM);
+  const op = (a && a.optics && typeof a.optics === 'object') ? a.optics : {};
+  const epsOpt = assayNum(op.epsilon);
+  const epsRaw = assayNum(e.eps_mM) ?? assayNum(prot.eps_mM) ?? (epsOpt > 0 ? epsOpt/1000 : null);
   const extLegacy = assayNum(e.extCoeff) ?? assayNum(a.extCoeff) ?? assayNum(a.extinctionCoefficient);
   const eps_mM = epsRaw != null && epsRaw > 0 ? epsRaw : (extLegacy != null && extLegacy > 0 ? (a.extCoeffUnit === 'mM' || extLegacy < 100 ? extLegacy : extLegacy/1000) : null);
-  const pathCm = (assayNum(e.pathCm) ?? assayNum(prot.pathCm) ?? 1) || 1;
-  const rxnVolMl = assayNum(e.rxnVolMl) ?? assayNum(prot.rxnVolMl) ?? (assayNum(a.assayVolumeMl) ?? (assayNum(a.assayVolume) != null ? (+a.assayVolume > 10 ? +a.assayVolume/1000 : +a.assayVolume) : null));
-  const enzVolMl = assayNum(e.enzVolMl) ?? assayNum(prot.enzVolMl) ?? assayNum(a.enzVolMl);
+  const pathCm = (assayNum(e.pathCm) ?? (assayNum(op.pathCm) > 0 && +op.pathCm !== 1 && (prot.pathCm == null || +prot.pathCm === 1) ? +op.pathCm : assayNum(prot.pathCm)) ?? assayNum(op.pathCm) ?? 1) || 1;
+  const stoich = (assayNum(e.stoichiometry) ?? assayNum(prot.stoichiometry) ?? (assayNum(op.stoichiometry) > 0 ? +op.stoichiometry : 1)) || 1;
+  const vl = (a && a.volumes && typeof a.volumes === 'object') ? a.volumes : {}, vUnit = vl.unit || 'uL';
+  const rxnVolMl = assayNum(e.rxnVolMl) ?? assayNum(prot.rxnVolMl) ?? (assayNum(vl.assay) > 0 ? assayVolToMl(vl.assay, vUnit) : null) ?? (assayNum(a.assayVolumeMl) ?? (assayNum(a.assayVolume) != null ? (+a.assayVolume > 10 ? +a.assayVolume/1000 : +a.assayVolume) : null));
+  const enzVolMl = assayNum(e.enzVolMl) ?? assayNum(prot.enzVolMl) ?? (assayNum(vl.sample) > 0 ? assayVolToMl(vl.sample, vUnit) : null) ?? assayNum(a.enzVolMl);
   const volMl = assayNum(e.volMl);
   const volSdRaw = assayNum(e.volSd);
   const volCvPct = assayNum(e.volCvPct) ?? assayNum(prot.volCvPct);
@@ -771,8 +829,8 @@ function assayRate(entryOrAssay, parentAssay){
   const relVol = volSd > 0 && volMl > 0 ? volSd / volMl : 0;
   let uPerMl = null, sdUPerMl = null, semUPerMl = null, totalU = null, sdTotalU = null, sa = null, sdSa = null, semSa = null, fRate = df, rate = netRaw*df, sdRate = sdNet != null ? sdNet*df : null, semRate = semNet != null ? semNet*df : null;
   if (rawUnit === 'dA/min') {
-    if (eps_mM > 0 && pathCm > 0 && rxnVolMl > 0 && enzVolMl > 0) {
-      const f = (rxnVolMl*df)/(eps_mM*pathCm*enzVolMl);
+    if (eps_mM > 0 && pathCm > 0 && rxnVolMl > 0 && enzVolMl > 0 && stoich > 0) {
+      const f = (rxnVolMl*df)/(eps_mM*pathCm*stoich*enzVolMl);
       fRate = f; uPerMl = netRaw*f; sdUPerMl = sdNet != null ? sdNet*Math.abs(f) : null; semUPerMl = semNet != null ? semNet*Math.abs(f) : null;
       rate = uPerMl; sdRate = sdUPerMl; semRate = semUPerMl;
     }
@@ -863,7 +921,8 @@ function assayStepSummary(assay){
   const volCvPct = assayNum(prot.volCvPct) ?? assayNum(a.volCvPct);
   const volCvDef = volCvPct > 0 ? volCvPct / 100 : 0;
   const rawList = Array.isArray(a.entries) && a.entries.length ? a.entries
-    : (Array.isArray(a.replicates) && a.replicates.length ? [{stepRef: a.stepId || a.runId || '', rawVals: a.replicates, protMgMl: a.proteinOverride, protSd: ov ? ov.concSd : null, volMl: a.poolVolMl ?? (ov ? ov.vol : null), volSd: ov ? ov.volSd : null}] : []);
+    /* the legacy upgrade gives unit, dilution, optics and volumes; the override itself goes in whole, so #2221's unit conversion (µM with the MW) applies */
+    : (Array.isArray(a.replicates) && a.replicates.length ? [Object.assign(assayLegacyUpgrade(a), {protMgMl: a.proteinOverride ?? null, protSd: ov ? ov.concSd ?? null : null})] : []);
   const baseIdx = (() => { const i = rawList.findIndex(e => e && e.isBaseline); return i >= 0 ? i : 0; })();
   let cumSplit = 1, prevLoadedU = null, prevLoadedSdU = null;
   const pre = rawList.map((e, idx) => {
@@ -1794,7 +1853,7 @@ function renderAssays(){
     const rows = c.steps || [];
     const hasEntries = Array.isArray(a.entries) && a.entries.length > 0;
     const tbl = `<div class="tablewrap"><table class="assay-tbl"><tr><th>Step</th><th>Replicates</th><th>Unit</th><th>DF</th><th>Vol (mL)</th><th>Vol SD</th><th>Prot (mg/mL)</th><th>Prot SD</th><th>Activity (U/mL)</th><th>SD</th><th>SI (nkat/mL)</th><th>Total (U)</th><th>Total SD</th><th>SA (U/mg)</th><th>SA SD</th><th>Fold</th><th>Fold SD</th><th>Yield (%)</th><th>Yield SD</th><th>Step yield (%)</th><th title="Apparent turnover number per active site (SA × MW / 60, divided by the active sites per molecule set for this assay, 1 if none), assuming the protein is pure enzyme. Shown only for the final step.">app. kcat (s⁻¹)</th><th>Excl.</th><th></th></tr>` +
-      rows.map((r, ei) => { const e = hasEntries ? a.entries[ei] : {name: r.label, stepRef: r.stepRef, rawVals: a.replicates, rawUnit: 'dA/min', dil: 1, volMl: r.volMl, volSd: r.volSd, protMgMl: r.protMgMl, protSd: r.protSd}, isFinal = ei === rows.length - 1 && !(rows.length === 1 && (r.stepRef === 'lysis' || /lysate|crude/i.test(r.label)));
+      rows.map((r, ei) => { const e = hasEntries ? a.entries[ei] : Object.assign(assayLegacyUpgrade(a), {name: r.label, stepRef: r.stepRef, volMl: r.volMl, volSd: r.volSd, protMgMl: r.protMgMl, protSd: r.protSd}), isFinal = ei === rows.length - 1 && !(rows.length === 1 && (r.stepRef === 'lysis' || /lysate|crude/i.test(r.label)));
         const cls = [r.warn ? 'warnc' : '', e.excluded ? 'excluded' : ''].filter(Boolean).join(' ');
         return `<tr data-entry-idx="${ei}" data-step-ref="${esc(r.stepRef)}"${cls ? ` class="${cls}"` : ''} title="${esc(r.warnings.join('; '))}"><td><input type="text" data-ek="name" value="${esc(e.name ?? r.label)}" aria-label="Step name"></td><td><input type="text" data-ek="rawVals" value="${esc(rawStr(e.rawVals))}" aria-label="Replicates"></td><td><select data-ek="rawUnit" aria-label="Raw unit"><option value="dA/min"${(e.rawUnit || 'dA/min') === 'dA/min' ? ' selected' : ''}>dA/min</option><option value="U/mL"${e.rawUnit === 'U/mL' ? ' selected' : ''}>U/mL</option><option value="U"${e.rawUnit === 'U' ? ' selected' : ''}>U</option><option value="U/mg"${e.rawUnit === 'U/mg' ? ' selected' : ''}>U/mg</option></select></td><td><input type="number" step="any" min="0" data-ek="dil" value="${esc(e.dil ?? 1)}" aria-label="Dilution"></td><td><input type="number" step="any" min="0" data-ek="volMl" value="${esc(e.volMl ?? '')}" aria-label="Volume mL"></td><td><input type="number" step="any" min="0" data-ek="volSd" value="${esc(e.volSd ?? '')}" aria-label="Volume SD mL"></td><td><input type="number" step="any" min="0" data-ek="protMgMl" value="${esc(e.protMgMl ?? '')}" aria-label="Protein mg/mL"></td><td><input type="number" step="any" min="0" data-ek="protSd" value="${esc(e.protSd ?? '')}" aria-label="Protein SD mg/mL"></td><td class="as-upml"${r.sdUPerMl != null ? ` title="${esc(`${fmt(r.uPerMl, 2)} ± ${assayRateTxt(r.sdUPerMl)} U/mL`)}"` : ''}>${r.uPerMl != null ? fmt(r.uPerMl, 2) : ''}</td><td class="as-upml-sd">${r.sdUPerMl != null ? assayRateTxt(r.sdUPerMl) : ''}</td><td class="as-nkat">${r.nkatPerMl != null ? fmt(r.nkatPerMl, 2) : ''}</td><td class="as-totu"${r.sdTotalU != null ? ` title="${esc(`${fmt(r.totalU, 2)} ± ${assayRateTxt(r.sdTotalU)} U`)}"` : ''}>${r.totalU != null ? fmt(r.totalU, 2) : ''}</td><td class="as-totu-sd">${r.sdTotalU != null ? assayRateTxt(r.sdTotalU) : ''}</td><td class="as-sa"${r.sdSa != null ? ` title="${esc(`${fmt(r.sa, 2)} ± ${assayRateTxt(r.sdSa)} U/mg`)}"` : ''}>${r.sa != null ? fmt(r.sa, 2) : ''}</td><td class="as-sa-sd">${r.sdSa != null ? assayRateTxt(r.sdSa) : ''}</td><td class="as-fold"${r.sdFold != null ? ` title="${esc(`${fmt(r.fold, 2)} ± ${assayRateTxt(r.sdFold)}×`)}"` : ''}>${r.unassayed ? '' : r.fold != null ? fmt(r.fold, 2) + '×' : 'n.d.'}</td><td class="as-fold-sd">${r.sdFold != null ? assayRateTxt(r.sdFold) + '×' : ''}</td><td class="as-yld" data-raw-yield="${r.rawYieldPct != null ? fmt(r.rawYieldPct, 2) : ''}"${r.sdYieldPct != null ? ` title="${esc(`${fmt(r.yieldPct, 2)} ± ${assayRateTxt(r.sdYieldPct)}%`)}"` : ''}>${r.unassayed ? '' : r.yieldPct != null ? fmt(r.yieldPct, 2) + '%' : 'n.d.'}</td><td class="as-yld-sd">${r.sdYieldPct != null ? assayRateTxt(r.sdYieldPct) + '%' : ''}</td><td class="as-stepy"${r.sdStepYieldPct != null ? ` title="${esc(`${fmt(r.stepYieldPct, 2)} ± ${assayRateTxt(r.sdStepYieldPct)}%`)}"` : ''}>${r.stepYieldPct != null ? fmt(r.stepYieldPct, 2) + '%' : ''}</td><td class="as-kcat"${isFinal && r.sdKcat != null ? ` title="${esc(`${fmt(r.kcat, 2)} ± ${assayRateTxt(r.sdKcat)} s⁻¹`)}"` : ''}>${isFinal && r.kcat != null ? fmt(r.kcat, 2) : ''}</td>${exclCell(e)}<td><button type="button" class="xbtn" data-entry-del="${ei}" aria-label="Remove row">×</button></td></tr>`; }).join('') +
       `</table></div><div class="assay-warns-wrap">${rows.some(r => r.warn) ? `<ul class="assay-warns">${rows.flatMap(r => r.warnings.map(w => `<li class="warnc">${esc(r.label)}: ${esc(w)}</li>`)).join('')}</ul>` : ''}</div>`;
@@ -1893,7 +1952,7 @@ $('#assayCalcList').addEventListener('input', e => {
   }
   if (t.dataset.ek) {
     const row = t.closest('[data-entry-idx]'), ei = row ? +row.dataset.entryIdx : -1; if (ei < 0) return;
-    if (!a.entries.length && Array.isArray(a.replicates) && a.replicates.length) a.entries = [{stepRef: a.stepId || a.runId || '', name: 'Step 1', rawVals: a.replicates.slice(), rawUnit: 'dA/min', dil: 1}];
+    if (!a.entries.length && Array.isArray(a.replicates) && a.replicates.length) assayLegacyUpgrade(a, true);
     const ent = a.entries[ei]; if (!ent) return;
     const k = t.dataset.ek;
     if (k === 'rawVals') ent.rawVals = parseRawValsInput(t.value);
@@ -1923,7 +1982,7 @@ $('#assayCalcList').addEventListener('change', e => {
   else if (t.dataset.af) a.fit[t.dataset.af] = t.value;
   else if (t.dataset.ek) {
     const row = t.closest('[data-entry-idx]'), ei = row ? +row.dataset.entryIdx : -1;
-    if (ei >= 0 && !a.entries.length && Array.isArray(a.replicates) && a.replicates.length) a.entries = [{stepRef: a.stepId || a.runId || '', name: 'Step 1', rawVals: a.replicates.slice(), rawUnit: 'dA/min', dil: 1}];
+    if (ei >= 0 && !a.entries.length && Array.isArray(a.replicates) && a.replicates.length) assayLegacyUpgrade(a, true);
     if (ei >= 0 && a.entries[ei]) a.entries[ei][t.dataset.ek] = t.type === 'checkbox' ? t.checked : t.value;
   }
   render(); if (PROJ) queueSave();
@@ -1957,7 +2016,7 @@ $('#assayCalcList').addEventListener('click', e => {
     render(); if (PROJ) queueSave(); return;
   }
   const delE = e.target.closest('[data-entry-del]');
-  if (delE) { const card = delE.closest('.assay-card'), a = card && assays.find(x => x.id === card.dataset.assayId); if (!a) return; if (!a.entries.length && Array.isArray(a.replicates) && a.replicates.length) { a.entries = [{stepRef: a.stepId || a.runId || '', name: 'Step 1', rawVals: a.replicates.slice(), rawUnit: 'dA/min', dil: 1}]; a.replicates = []; } a.entries.splice(+delE.dataset.entryDel, 1); render(); if (PROJ) queueSave(); }
+  if (delE) { const card = delE.closest('.assay-card'), a = card && assays.find(x => x.id === card.dataset.assayId); if (!a) return; if (!a.entries.length && Array.isArray(a.replicates) && a.replicates.length) assayLegacyUpgrade(a, true); a.entries.splice(+delE.dataset.entryDel, 1); render(); if (PROJ) queueSave(); }
 });
 const splitRow = (line, d) => { const out = []; let cur = '', q = false; for (let i = 0; i < line.length; i++) { const c = line[i];
   if (q) { if (c === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; } else if (c === '"') q = true; else if (c === d) { out.push(cur); cur = ''; } else cur += c; } out.push(cur); return out.map(v => v.trim()); };
