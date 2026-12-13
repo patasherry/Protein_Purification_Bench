@@ -41,16 +41,19 @@ jobs:
       skip: ${{ steps.done.outputs.skip }}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
-        with:
-          node-version: 22
       - name: Compute cache key and shards
         id: key
         env:
           SHARDS: 12
         run: |
           node tests/shard.js --check
-          node tests/baseline-key.js --github-output >> "$GITHUB_OUTPUT"
+          pw=$(node -p "(require('./tests/package-lock.json').packages['node_modules/playwright'] || {}).version || ''")
+          [ -n "$pw" ] || { echo "Could not read Playwright version from tests/package-lock.json" >&2; exit 1; }
+          IMAGE="mcr.microsoft.com/playwright:v${pw}-noble"
+          docker pull "$IMAGE"
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$GITHUB_WORKSPACE:/w" -w /w/tests "$IMAGE" \
+            node baseline-key.js --github-output >> "$GITHUB_OUTPUT"
           echo "shards=$(node tests/shard.js "$SHARDS")" >> "$GITHUB_OUTPUT"
       - name: Check existing cache entry (refreshes 7-day eviction timer on hit)
         id: hit
@@ -144,18 +147,20 @@ jobs:
       actions: write  # required by actions/cache/save when permissions are declared explicitly
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1  # v7.0.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce  # v7.2.0
-        with:
-          node-version: 22
       - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333  # v8.0.2
         with:
           pattern: baseline-shard-*
           path: ${{ runner.temp }}/raw-shards
       - name: Assemble manifest and suite bundle
+        env:
+          IMAGE: mcr.microsoft.com/playwright:v${{ needs.plan.outputs.playwright_version }}-noble
         run: |
           mkdir -p "$RUNNER_TEMP/baseline-cache/suites"
           find "$RUNNER_TEMP/raw-shards" -type f -name '*.json' -exec cp {} "$RUNNER_TEMP/baseline-cache/suites/" \;
-          node tests/baseline-key.js --write-manifest "$RUNNER_TEMP/baseline-cache" | tee -a "$GITHUB_STEP_SUMMARY"
+          docker pull "$IMAGE"
+          docker run --rm --user "$(id -u):$(id -g)" -e HOME=/tmp \
+            -v "$GITHUB_WORKSPACE:/w" -v "$RUNNER_TEMP/baseline-cache:/cache" -w /w/tests "$IMAGE" \
+            node baseline-key.js --write-manifest /cache | tee -a "$GITHUB_STEP_SUMMARY"
       - name: Save baseline cache
         uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9  # v6.1.0
         with:
