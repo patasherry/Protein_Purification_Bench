@@ -746,10 +746,11 @@ function assayRate(entryOrAssay, parentAssay){
   const semRaw = sdRaw != null && semN != null ? sdRaw/Math.sqrt(semN) : null;
   const prot = (a && a.protocol) || {};
   const rawUnit = String(e.rawUnit || (e === a && a.rawUnit) || prot.readoutUnit || 'dA/min').trim();
+  const sign = a && a.signalDecreases ? -1 : 1;
   const B = a ? assayBlankStats(a) : {n: 0, mean: 0, sd: 0, sem: 0};
   /* the blank is entered in the same unit as the rates, so it is subtracted whatever the unit; subtractBlank: false is the only opt-out (#2043) */
   const useBlank = B.n > 0 && e.subtractBlank !== false;
-  const netRaw = useBlank ? meanRaw - B.mean : meanRaw;
+  const netRaw = (useBlank ? meanRaw - B.mean : meanRaw)*sign;
   /* a single sample (sdRaw == null) with n > 1 blanks must not report the blank SD alone (#2230) */
   const hasSd = sdRaw != null;
   const sdNet = hasSd ? Math.hypot(sdRaw, useBlank && B.n > 1 ? B.sd : 0) : null;
@@ -805,7 +806,7 @@ function assayRate(entryOrAssay, parentAssay){
   if (useBlank && B.n > 1 && B.sd > 0 && Math.abs(netRaw) < 3*B.sd) warnings.push(`Blank-corrected rate (${assayRateTxt(netRaw)} ${rawUnit}) is below LOQ (3× blank SD = ${assayRateTxt(3*B.sd)} ${rawUnit})`);
   /* n for the export and the error note: the count when known, 1 for a single reading with no SD, blank when an SD came without a count (#2229) */
   const nOut = semN != null ? semN : (sdRaw == null ? n : null);
-  return {n: nOut, vals, meanRaw, sdRaw, blankMean: useBlank ? B.mean : 0, blankSd: useBlank ? B.sd : 0, netRaw, sdNet, semNet, df, fRate, rawUnit,
+  return {n: nOut, vals, meanRaw, sdRaw, blankMean: useBlank ? B.mean : 0, blankSd: useBlank ? B.sd : 0, netRaw, sdNet, semNet, df, fRate, sign, rawUnit,
     uPerMl, sdUPerMl, semUPerMl, nkatPerMl, sdNkatPerMl, totalU, sdTotalU, sa, sdSa, semSa, rate, sdRate, semRate, warnings};
 }
 function assayStepMwKda(stepRef){
@@ -1059,7 +1060,7 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
       const ew = beerConv ? enzV/(rxnV*df) : (/^(?:U\/mg|s\^-1|s⁻¹)$/i.test(assayNormUnit(ru) || ru) ? 1 : 1/df);
       if (beerConv || /^nkat\/mL$/i.test(ru)) vUnit = 'U/mL';
       entryUnits.add(beerConv || /^nkat\/mL$/i.test(ru) ? 'U/mL' : (assayNormUnit(ru) || ru || 'dA/min'));
-      const conv = vs.map(v => (v - (useBlank ? B.mean : 0))*scale);
+      const conv = vs.map(v => (v - (useBlank ? B.mean : 0))*scale*(a.signalDecreases ? -1 : 1));
       const m = conv.reduce((s, v) => s + v, 0)/conv.length;
       const sdSample = conv.length > 1 ? Math.sqrt(conv.reduce((t, v) => t + (v - m)**2, 0)/(conv.length - 1)) : (assayNum(e.rawSd) != null ? Math.abs(assayNum(e.rawSd))*Math.abs(scale) : null);
       const sd = sdSample != null ? Math.hypot(sdSample, useBlank && B.n > 1 ? B.sd*Math.abs(scale) : 0) : null;
@@ -1069,7 +1070,8 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
   }
   const cleanPts = pts.filter(p => p && isFinite(p.x) && isFinite(p.y) && p.x >= 0);
   /* plate readers export a falling signal (NADH consumed in a coupled assay) as negative slopes: when most rates are negative, fit their size and say so (#2045) */
-  let flipNote = ''; if (cleanPts.length && cleanPts.filter(q => q.y < 0).length > cleanPts.length/2) { cleanPts.forEach(q => { q.y = -q.y; }); flipNote = 'Rates are negative (signal falling, e.g. NADH consumed), so |rate| was fitted.'; }
+  let flipNote = ''; const flipped = !!(cleanPts.length && cleanPts.filter(q => q.y < 0).length > cleanPts.length/2);
+  if (flipped) { cleanPts.forEach(q => { q.y = -q.y; }); flipNote = 'Rates are negative (signal falling, e.g. NADH consumed), so |rate| was fitted.'; }
   const modelName = cfg.model === 'hill' ? 'hill' : cfg.model === 'subInhib' ? 'subInhib' : 'mm';
   const pDim = modelName === 'mm' ? 2 : 3, n = cleanPts.length;
   const distinctS = new Set(cleanPts.map(q => q.x)).size;
@@ -1181,13 +1183,13 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
     poor.length ? `Poorly determined: relative SE over 50% for ${poor.join(', ')}.` : '', distinctS < 5 ? `Fewer than 5 distinct [S] (${distinctS}).` : '', modelName === 'subInhib' && !kiOut && bestP[2] > 10*maxX ? 'Ki is over 10× the highest [S]: substrate inhibition is barely sampled.' : ''].filter(Boolean).join(' ');
   return {model: modelName, Vmax: bestP[0], Km: bestP[1], hillN: modelName === 'hill' ? bestP[2] : null, Ki: modelName === 'subInhib' ? bestP[2] : null, kiOut,
     seVmax: se[0], seKm: se[1], seHillN: modelName === 'hill' ? se[2] : null, seKi: modelName === 'subInhib' ? se[2] : null,
-    kcat, seKcat, kcatKm, seKcatKm, n, p: pDim, rss, wrss: ssrW, r2, rmse, aic, aicc, warn: [warn, designWarn].filter(Boolean).join(' '), sUnit: sUnit || 'mM', vUnit: vUnit || null, predict: x => evalF(bestP, x)};
+    kcat, seKcat, kcatKm, seKcatKm, n, p: pDim, rss, wrss: ssrW, r2, rmse, aic, aicc, flipped, warn: [warn, designWarn].filter(Boolean).join(' '), sUnit: sUnit || 'mM', vUnit: vUnit || null, predict: x => evalF(bestP, x)};
 }
 const _fitAssayKinetics = fitAssayKinetics, assayFitCache = new WeakMap();
 fitAssayKinetics = function(assayOrPoints, fitOpts){
   if (!assayOrPoints || typeof assayOrPoints !== 'object' || Array.isArray(assayOrPoints)) return _fitAssayKinetics(assayOrPoints, fitOpts);
   const a = assayOrPoints, protKda = assayResolveProtein(a).kda;
-  const sig = JSON.stringify([fitOpts || null, a.fit || null, a.protocol || null, a.blanks || null, a.kinetics || null, a.dilutions || null, a.entries || null, protKda]);
+  const sig = JSON.stringify([fitOpts || null, !!a.signalDecreases, a.fit || null, a.protocol || null, a.blanks || null, a.kinetics || null, a.dilutions || null, a.entries || null, protKda]);
   let m = assayFitCache.get(a);
   if (m && m.has(sig)) { const hit = m.get(sig); if (hit.why) assayFitWhy.set(a, hit.why); else assayFitWhy.delete(a); return hit.res; }
   const res = _fitAssayKinetics(a, fitOpts), why = assayFitWhy.get(a) || '';
@@ -1616,7 +1618,7 @@ function renderAssays(){
       `<label class="f">Y unit<select data-ad="yUnit" aria-label="Activity unit"><option value="U/mL"${disp.yUnit === 'U/mL' ? ' selected' : ''}>U/mL</option><option value="U/mg"${disp.yUnit === 'U/mg' ? ' selected' : ''}>U/mg</option><option value="nkat/mL"${disp.yUnit === 'nkat/mL' ? ' selected' : ''}>nkat/mL</option><option value="rel%"${disp.yUnit === 'rel%' ? ' selected' : ''}>rel%</option></select></label>` +
       `<label class="f">Error<select data-ad="showErr" aria-label="Error display"><option value="sd"${disp.showErr === 'sd' ? ' selected' : ''}>± SD</option><option value="sem"${disp.showErr === 'sem' ? ' selected' : ''}>± SEM</option><option value="points"${disp.showErr === 'points' ? ' selected' : ''}>Points</option></select></label>` +
       `<label class="f">Color<input type="color" data-ad="color" value="${esc(safeAssayColor(disp.color, 0))}" aria-label="Activity color"></label>` +
-      (c.mode === 'kinetics' ? `<label class="chk"><input type="checkbox" data-ad="logX"${disp.logX ? ' checked' : ''}>Log₁₀ [S]</label>` : '') + `</div>`;
+      (c.mode === 'kinetics' ? `<label class="chk"><input type="checkbox" data-ad="logX"${disp.logX ? ' checked' : ''}>Log₁₀ [S]</label>` : `<label class="chk" title="Flip negative rates (e.g. NADH consumed) to positive activity"><input type="checkbox" data-ak="signalDecreases"${a.signalDecreases ? ' checked' : ''}>Signal decreases</label>`) + `</div>`;
     const protoHtml = `<details class="cardtext assay-proto"${assayProtoOpen.has(a.id) ? ' open' : ''}><summary>STRENDA Assay Protocol</summary>` +
       `<div class="row"><label class="f">Substrate<input type="text" data-ap="substrate" value="${esc(p.substrate ?? '')}"></label><label class="f">Substrate conc.<input type="text" data-ap="substrateConc" value="${esc(p.substrateConc ?? '')}"></label></div>` +
       `<div class="row"><label class="f">Buffer<input type="text" data-ap="buffer" value="${esc(p.buffer ?? '')}"></label><label class="f">pH<input type="number" step="any" data-ap="pH" value="${esc(p.pH ?? '')}"></label><label class="f">Temp (°C)<input type="number" step="any" data-ap="tempC" value="${esc(p.tempC ?? '')}"></label></div>` +
@@ -1787,7 +1789,7 @@ $('#assayCalcList').addEventListener('change', e => {
     a.display = Object.assign({}, ASSAY_DISPLAY_DEF, a.display || {});
     a.display[t.dataset.ad] = t.type === 'checkbox' ? t.checked : t.value;
   } else if (t.dataset.ak) {
-    a[t.dataset.ak] = t.value;
+    a[t.dataset.ak] = t.type === 'checkbox' ? t.checked : t.value;
     if (t.dataset.ak === 'mode') { a._modeTouched = true; if (t.value !== 'fractions') a.runId = ''; a.display = Object.assign({}, ASSAY_DISPLAY_DEF, a.display || {}, {placement: t.value === 'fractions' ? 'track' : 'panel'}); }
   } else if (t.dataset.sunit) { (a.entries || []).forEach(en => { if (en) en.concUnit = t.value; }); if (a.kinetics) a.kinetics.unit = t.value; }
   else if (t.dataset.af) a.fit[t.dataset.af] = t.value;

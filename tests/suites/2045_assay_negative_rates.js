@@ -31,6 +31,30 @@ const {open, H, suite, src} = require('../lib/harness');
       const km = +((r.fit.match(/Km ([\d.]+)/) || [])[1]);
       T.check('negative.no-runaway', !/e\+/.test(r.fit) && km > 12 && km < 18, r.fit);
       T.check('negative.note-shown', /Rates are negative/.test(r.fit), r.fit);
+      const tab = r.p.locator('.figtab[data-fig^="assay:"]').first();
+      if (await tab.isVisible()) { await tab.click(); await r.h.wait(300); }
+      const svg = await r.h.exportSvg();
+      const boxes = await r.h.svgBoxes(svg);
+      const fig = await r.p.evaluate(svgText => {
+        const d = document.createElement('div');
+        d.style.cssText = 'position:fixed;left:-9999px;top:0';
+        d.innerHTML = svgText;
+        document.body.appendChild(d);
+        try {
+          const curve = d.querySelector('.assay-fit-curve');
+          const pts = [...d.querySelectorAll('.assay-pt')];
+          if (!curve || !pts.length) return {ok: false, reason: 'missing curve or pts'};
+          const cb = curve.getBBox();
+          const pbs = pts.map(pt => pt.getBBox());
+          const ptMinY = Math.min(...pbs.map(b => b.y + b.height/2));
+          const ptMaxY = Math.max(...pbs.map(b => b.y + b.height/2));
+          /* curve starts near y=0 (bottom of curve bbox) and rises (smaller y); all points must sit within the curve's vertical span, not below y=0 */
+          const sameSide = ptMaxY <= cb.y + cb.height + 4 && ptMinY >= cb.y - 4;
+          return {ok: true, sameSide, curveY: [cb.y, cb.y + cb.height], ptY: [ptMinY, ptMaxY]};
+        } finally { d.remove(); }
+      }, svg);
+      T.check('negative.figure-curve-and-pts-same-side', fig.ok && fig.sameSide, JSON.stringify(fig));
+      T.check('negative.figure-flip-legend', boxes.texts.some(t => /falling signal/i.test(t.t)) && boxes.clipped.length === 0, JSON.stringify({texts: boxes.texts.map(t => t.t), clipped: boxes.clipped}));
       T.check('negative.no-page-errors', !r.errs.length, r.errs.join(' | '));
     } finally { await r.close(); }
   });
@@ -39,6 +63,31 @@ const {open, H, suite, src} = require('../lib/harness');
     const r = await assayCase('Substrate (mM),Rate\n1,0.010\n2,0.020\n3,0.030\n4,0.040\n5,0.050');
     try {
       T.check('runaway.refused-with-reason', !/e\+/.test(r.fit) && !/Vmax/.test(r.fit) && /No fit/.test(r.fit) && !/Steady-state kinetics[^\n]*e\+/.test(r.methods), JSON.stringify({fit: r.fit, res: (r.methods.match(/Steady-state kinetics[^\n]*/) || [''])[0]}));
+    } finally { await r.close(); }
+  });
+  /* steps path: checking 'Signal decreases' flips negative NADH slopes to positive U/mL, SA, fold and yield */
+  await T.t('steps-signal-decreases', async () => {
+    const csv = [
+      'Step,Volume (mL),Protein (mg/mL),Rate',
+      'Lysate,50,5.0,-0.020',
+      'IMAC pool,10,1.0,-0.080'
+    ].join('\n');
+    const r = await assayCase(csv, {eps_mM: 6.22, rxnVolMl: 1.0, enzVolMl: 0.05});
+    try {
+      const readRows = () => r.card.locator('.assay-tbl tr[data-entry-idx]').evaluateAll(rs => rs.map(tr => ({
+        upml: (tr.querySelector('.as-upml')?.textContent || '').trim(),
+        sa: (tr.querySelector('.as-sa')?.textContent || '').trim(),
+        fold: (tr.querySelector('.as-fold')?.textContent || '').trim(),
+        yld: (tr.querySelector('.as-yld')?.textContent || '').trim()
+      })));
+      const before = await readRows();
+      const chk = r.card.locator('[data-ak="signalDecreases"]');
+      await chk.check();
+      await r.h.wait(300);
+      const after = await readRows();
+      T.check('steps.negative-before-flip', Number(before[0].upml) < 0 && Number(before[1].upml) < 0, JSON.stringify(before));
+      T.check('steps.positive-after-flip', Number(after[0].upml) > 0 && Number(after[1].upml) > 0 && Number(after[1].sa) > Number(after[0].sa) && /20\.00×/.test(after[1].fold) && after[1].yld === '80.00%', JSON.stringify(after));
+      T.check('steps.no-page-errors', !r.errs.length, r.errs.join(' | '));
     } finally { await r.close(); }
   });
   T.done();
