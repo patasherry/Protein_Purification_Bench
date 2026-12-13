@@ -14,7 +14,7 @@ const ASSAY_DEF = {
   kinetics: {substrate: '', unit: 'mM', vUnit: '', points: []},
   fit: {model: 'mm', enzConc_uM: null, activeSitesPerMol: 1, weight: 'none'},
   conditions: {buffer: '', temp: '', ph: ''},
-  notes: '', hide: false
+  notes: '', hide: false, signalDecreases: false
 };
 function assayClone(v){
   if (Array.isArray(v)) return v.map(assayClone);
@@ -56,5 +56,6 @@ function makeAssay(obj, noAlloc){
   out.display = sub(ASSAY_DISPLAY_DEF, s.display);
   out.notes = s.notes == null ? '' : String(s.notes);
   out.hide = !!s.hide;
+  out.signalDecreases = !!s.signalDecreases;
   return out;
 }
