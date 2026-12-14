@@ -382,6 +382,29 @@ async function loadFiles(files){
   const faf = files.filter(f => /\.(fasta|fa|faa)$/i.test(f.name)); for (const f of faf) await loadFastaFile(f); files = files.filter(f => !faf.includes(f)); if (!files.length) return;
   const imgs = files.filter(isImage), data = files.filter(f => !isImage(f));
   const added = [], newRuns = [], bad = [], lost = [];
+  let didAssay = false;
+  const looksAssayTable = txt => {
+    const rawL = String(txt || '').replace(/^\uFEFF/, '').split(/\r\n|\n|\r/).filter(l => { const t = l.trim(); return t && !t.startsWith('#') && !t.startsWith('//'); });
+    if (rawL.length < 2) return false;
+    const dOf = l => (l.match(/\t/g) || []).length >= 1 ? '\t' : (l.match(/;/g) || []).length > (l.match(/,/g) || []).length ? ';' : (l.includes(',') ? ',' : 'ws');
+    if (typeof parseAssayPlateGrid === 'function') { const pg = parseAssayPlateGrid(rawL, dOf, ''); if (pg && (pg.entries.length || pg.blanks.length)) return true; }
+    const chromRe = /\b(?:r\.?\s*time|ret(?:ention)?\s*time|elution|mAU\b|uv\s*\d{3}|\d{3}\s*nm|cond(?:uctivity)?|mS\/cm|pressure|flow\s*rate|inject|intensity|detector)\b/i;
+    for (let i = 0; i < Math.min(rawL.length - 1, 15); i++) {
+      const l = rawL[i].trim(), d = dOf(l); if (d === 'ws') continue;
+      const H = splitFields(l, d).map(clean); if (H.length < 2 || H.some(h => chromRe.test(h))) continue;
+      const hasSub = H.some(h => /\b(?:substrate|\[\s*s\s*\])/i.test(h) || (/\(\s*[pnuµμm]?M\s*\)\s*$/.test(h) && !/\b(?:time|vol|buffer|ph|temp)\b/i.test(h)));
+      const hasRate = H.some(h => /\b(?:rate|velocity|v0|initial\s*rate|activit(?:y|ies)|rep(?:licate)?\s*\d+)\b|(?:m?I?U\/mL|nkat\/mL|dA\/min|ΔA\/min|[uµ]M\/min)/i.test(h));
+      if (hasSub && hasRate) return true;
+      const hasStep = H.some(h => /^(?:step|stage|pool|fraction)\b/i.test(h));
+      const hasAct = H.some(h => /\b(?:total\s*(?:u\b|units?|activit)|specific\s*activit|enzyme\s*activit|volumetric\s*activit|purification\s*\(?fold)\b|(?:I?U\/mg|m?I?U\/mL|nkat\/mL|dA\/min|ΔA\/min)/i.test(h));
+      if (hasStep && hasAct) return true;
+      if (/^(?:time|elapsed(?:\s*time)?)\s*(?:[\[(][^)\]]+[\])])?$/i.test(H[0]) && H.slice(1).filter(h => /^(?:\[\s*s\s*\]\s*=?\s*)?\d+(?:[.,]\d+)?\s*[pnuµμm]?M(?=$|[\s_.,;:/()\[\]-]|rep)/i.test(h)).length >= 2) return true;
+    }
+    if (PROJ && typeof curStep === 'string' && curStep.startsWith('assay:') && !rawL.slice(0, 10).some(l => chromRe.test(l))) {
+      try { const own = parseAssayText(txt, ''); if (own && own.sure && own.entries.length >= 2) return true; } catch (_) {}
+    }
+    return false;
+  };
   for (const f of data) {
     try {
       if (/\.pdf$/i.test(f.name)) { bad.push(`${f.name} (${PDF_MSG})`); continue; }
@@ -425,6 +448,9 @@ async function loadFiles(files){
         delete ak.saturated; delete ak.satMax; delete ak.dupX; delete ak.dupDiff;
         ak.source = f.name;
         newRuns.push(makeRun(ak));
+      } else if (typeof applyImportedAssayText === 'function' && looksAssayTable(text)) {
+        if (applyImportedAssayText(text, f.name) !== false) didAssay = true;
+        continue;
       } else {
         const parsed = parseText(text, f.name), tBase = parsed.name || nm;
         const diag = genericDiag(f.name, tBase, parsed);
@@ -440,6 +466,10 @@ async function loadFiles(files){
         }
       }
     } catch (err) { bad.push(f.size === 0 ? `${f.name} (the file is empty)` : err.message === 'has no data points' ? `${f.name} (a chromatogram file, but has no data points: check that data was exported)` : `${f.name} (no columns of numbers found)`); }
+  }
+  if (didAssay && !added.length && !newRuns.length && !bad.length && !imgs.length) {
+    if (!PROJ && activeAssayId) selectFig('assay:' + activeAssayId);
+    return;
   }
   if ((added.length || newRuns.length) && traces.length && traces.every(t => t.ex)) { traces = []; opt.xmin = opt.xmax = opt.ymin = opt.ymax = ''; }
   /* a run already loaded (same file and points) is added again, but left out of the workflow until it is ticked in */
