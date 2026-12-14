@@ -13863,6 +13863,17 @@ $('#assayCalcList').addEventListener('change', e => {
   }
   render(); if (PROJ) queueSave();
 });
+const snapAssayState = () => ({list: JSON.stringify(assays), act: activeAssayId, step: PROJ ? curStep : '', fig: cur, pOpen: [...assayProtoOpen], bOpen: [...assayBlankOpen]});
+const applyAssaySnap = s => {
+  assays = JSON.parse(s.list).map(x => { const o = makeAssay(x); if (x && x._modeTouched) o._modeTouched = true; return o; }).filter(Boolean);
+  activeAssayId = s.act && assays.some(x => x.id === s.act) ? s.act : (assays[assays.length - 1] ? assays[assays.length - 1].id : '');
+  assayProtoOpen.clear(); s.pOpen.forEach(x => { if (assays.some(a => a.id === x)) assayProtoOpen.add(x); });
+  assayBlankOpen.clear(); s.bOpen.forEach(x => { if (assays.some(a => a.id === x)) assayBlankOpen.add(x); });
+  if (PROJ && s.step) { if (s.step.startsWith('assay:') && !assays.some(a => 'assay:' + a.id === s.step)) selectStep(assays.length ? 'assay:' + assays[assays.length - 1].id : 'final'); else selectStep(s.step); }
+  else { if (s.fig) cur = s.fig; render(); }
+  if (PROJ) queueSave();
+};
+const pushAssayUndo = label => { const prev = snapAssayState(); pushUndo({label, now: () => { const curS = snapAssayState(); return () => applyAssaySnap(curS); }, fn: () => applyAssaySnap(prev)}); };
 $('#assayCalcList').addEventListener('click', e => {
   const csvA = e.target.closest('[data-assay-act="csv"]');
   if (csvA) { const card = csvA.closest('.assay-card'), a = card && assays.find(x => x.id === card.dataset.assayId); if (!a) return; const csv = buildAssayCsvString([a]); if (!csv) return toast('No assay results to export yet'); saveFile(`assay_${safe(a.name || a.id)}.csv`, csv); return; }
@@ -13877,11 +13888,11 @@ $('#assayCalcList').addEventListener('click', e => {
     if (PROJ) queueSave(); return;
   }
   const delA = e.target.closest('[data-assay-del]');
-  if (delA) { const id = delA.dataset.assayDel; assays = assays.filter(x => x.id !== id); assayProtoOpen.delete(id); assayBlankOpen.delete(id); if (PROJ && curStep === 'assay:' + id) selectStep(assays.length ? 'assay:' + assays[assays.length - 1].id : 'final'); else render(); if (PROJ) queueSave(); return; }
+  if (delA) { const id = delA.dataset.assayDel; if (!assays.some(x => x.id === id)) return; pushAssayUndo('delete assay'); assays = assays.filter(x => x.id !== id); if (activeAssayId === id) activeAssayId = assays[assays.length - 1] ? assays[assays.length - 1].id : ''; assayProtoOpen.delete(id); assayBlankOpen.delete(id); if (PROJ && curStep === 'assay:' + id) selectStep(assays.length ? 'assay:' + assays[assays.length - 1].id : 'final'); else render(); if (PROJ) queueSave(); return; }
   const addB = e.target.closest('[data-blank-add]');
   if (addB) { const a = assays.find(x => x.id === addB.dataset.blankAdd); if (!a) return; a.blanks.push({val: 0, note: ''}); assayBlankOpen.add(a.id); render(); if (PROJ) queueSave(); return; }
   const delB = e.target.closest('[data-blank-del]');
-  if (delB) { const card = delB.closest('.assay-card'), a = card && assays.find(x => x.id === card.dataset.assayId); if (!a) return; a.blanks.splice(+delB.dataset.blankDel, 1); render(); if (PROJ) queueSave(); return; }
+  if (delB) { const card = delB.closest('.assay-card'), a = card && assays.find(x => x.id === card.dataset.assayId); if (!a || !a.blanks[+delB.dataset.blankDel]) return; pushAssayUndo('delete blank'); a.blanks.splice(+delB.dataset.blankDel, 1); render(); if (PROJ) queueSave(); return; }
   const addE = e.target.closest('[data-entry-add]');
   if (addE) {
     const a = assays.find(x => x.id === addE.dataset.entryAdd); if (!a) return;
@@ -13892,7 +13903,7 @@ $('#assayCalcList').addEventListener('click', e => {
     render(); if (PROJ) queueSave(); return;
   }
   const delE = e.target.closest('[data-entry-del]');
-  if (delE) { const card = delE.closest('.assay-card'), a = card && assays.find(x => x.id === card.dataset.assayId); if (!a) return; if (!a.entries.length && Array.isArray(a.replicates) && a.replicates.length) assayLegacyUpgrade(a, true); a.entries.splice(+delE.dataset.entryDel, 1); render(); if (PROJ) queueSave(); }
+  if (delE) { const card = delE.closest('.assay-card'), a = card && assays.find(x => x.id === card.dataset.assayId); if (!a) return; if (!a.entries.length && Array.isArray(a.replicates) && a.replicates.length) assayLegacyUpgrade(a, true); if (!a.entries[+delE.dataset.entryDel]) return; pushAssayUndo('delete assay row'); a.entries.splice(+delE.dataset.entryDel, 1); render(); if (PROJ) queueSave(); }
 });
 const splitRow = (line, d) => { const out = []; let cur = '', q = false; for (let i = 0; i < line.length; i++) { const c = line[i];
   if (q) { if (c === '"') { if (line[i + 1] === '"') { cur += '"'; i++; } else q = false; } else cur += c; } else if (c === '"') q = true; else if (c === d) { out.push(cur); cur = ''; } else cur += c; } out.push(cur); return out.map(v => v.trim()); };
