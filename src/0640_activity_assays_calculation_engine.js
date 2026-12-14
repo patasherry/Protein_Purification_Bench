@@ -1589,18 +1589,30 @@ function parseAssayText(text, modeHint){
           const conv = span > 1e-9 ? Math.abs(ys[hi] - ys[lo])/span : 0;
           return {lo, hi, k, slope: b1, se, r2, conv, t0: ts[lo], t1: ts[hi]};
         };
-        const qual = []; let bestR2 = null;
-        for (let i = 0; i <= N - wMin; i++) for (let j = i + wMin - 1; j < N; j++) {
-          const w = fitWin(i, j); if (!w) continue;
-          if (!bestR2 || w.r2 > bestR2.r2) bestR2 = w;
-          if (w.r2 > 0.98 || (w.conv > 0 && w.conv < 0.10 && w.r2 > 0.90)) qual.push(w);
+        const d2 = []; for (let i = 1; i < N - 1; i++) d2.push(Math.abs(ys[i + 1] - 2*ys[i] + ys[i - 1])/Math.sqrt(6));
+        d2.sort((a, b) => a - b); const noise = d2.length ? d2[d2.length >> 1] : 0;
+        const tailN = Math.max(2, Math.min(Math.floor(N/3) || 2, Math.round(N*0.2)));
+        let tailSum = 0; for (let i = N - tailN; i < N; i++) tailSum += ys[i];
+        const yEnd = tailSum/tailN, excur = yEnd - ys[0], full = fitWin(0, N - 1);
+        if (Math.abs(excur) <= Math.max(1e-9, 3*noise) && (!full || full.r2 < 0.25)) return full;
+        const sgn = excur >= 0 ? 1 : -1, maxLag = N >= 8 ? Math.min(3, Math.max(1, Math.floor(N/12))) : 1;
+        const snr = Math.abs(excur)/Math.max(noise, 1e-9), maxFrac = snr > 25 ? 0.35 : snr > 10 ? 0.65 : 1.15;
+        const early = []; let bestEarly = null;
+        for (let lo = 0; lo <= Math.min(maxLag, N - wMin); lo++) {
+          for (let hi = lo + wMin - 1; hi < N; hi++) {
+            const w = fitWin(lo, hi); if (!w || w.slope*sgn <= 0) continue;
+            const frac = ((ys[hi] - ys[lo])*sgn)/Math.max(Math.abs(excur), 1e-9);
+            if (!bestEarly || (w.r2 > bestEarly.r2 && frac <= 1.15)) bestEarly = w;
+            if ((frac <= maxFrac && (w.r2 >= 0.985 || (snr <= 25 && w.r2 >= 0.90) || (snr <= 8 && hi === lo + wMin - 1 && lo === 0))) || (frac <= 0.85 && w.r2 >= 0.998)) early.push(w);
+          }
         }
-        if (qual.length) {
-          const top = Math.max(...qual.map(w => Math.abs(w.slope)));
-          return qual.filter(w => Math.abs(w.slope) >= top*0.998).sort((a, b) => (b.k - a.k) || (Math.abs(b.slope) - Math.abs(a.slope)) || (a.lo - b.lo))[0];
+        if (early.length) {
+          const pool = early.filter(w => w.r2 >= 0.99);
+          const pick = pool.length ? pool : (early.some(w => w.r2 >= 0.97) ? early.filter(w => w.r2 >= 0.97) : early);
+          pick.sort((a, b) => (a.lo - b.lo) || (Math.min(b.k, 22) - Math.min(a.k, 22)) || (Math.abs(b.slope) - Math.abs(a.slope)));
+          return pick[0];
         }
-        const full = fitWin(0, N - 1);
-        return (full && full.r2 < 0.5) ? full : (bestR2 || full);
+        return bestEarly || full;
       };
       const maxC = Math.max(head.length, ...dataRows.map(r => r.length));
       for (let c = 1; c < maxC; c++) {
@@ -1618,16 +1630,25 @@ function parseAssayText(text, modeHint){
         else rawCols.push({hdr, sl, se, note});
       }
       if (rawCols.length || blanks.length) {
-        const parseConcH = s => { const m = s.match(/^(?:\[\s*s\s*\]\s*=?\s*)?([-+]?\d+(?:[.,]\d+)?(?:[eE][-+]?\d+)?)\s*([pnuµμm]?M)\b/i); if (!m) return null; const u = m[2].length === 1 ? 'M' : ({m:'mM', u:'uM', 'µ':'µM', 'μ':'µM', n:'nM', p:'pM'})[m[2][0].toLowerCase()] || 'mM'; return {conc: +m[1].replace(',', '.'), concUnit: u}; };
-        const isKin = rawCols.length >= 2 && rawCols.every(x => !!parseConcH(x.hdr));
+        const parseConcH = s => { const m = String(s || '').trim().match(/^(?:\[\s*s\s*\]\s*=?\s*)?([-+]?\d+(?:[.,]\d+)?(?:[eE][-+]?\d+)?)\s*([pnuµμm]?M)(?=$|[\s_.,;:/()\[\]-]|rep)/i); if (!m) return null; const u = m[2].length === 1 ? 'M' : ({m:'mM', u:'uM', 'µ':'µM', 'μ':'µM', n:'nM', p:'pM'})[m[2][0].toLowerCase()] || 'mM'; return {conc: +m[1].replace(',', '.'), concUnit: u}; };
+        const parsedCols = rawCols.map(x => ({x, ch: parseConcH(x.hdr)}));
+        const isKin = parsedCols.filter(q => q.ch && q.ch.conc > 0).length >= 2 && parsedCols.every(q => !!q.ch);
         const outMode = isKin ? 'kinetics' : (modeHint || 'steps');
-        const entries = rawCols.map((x, idx) => {
-          if (outMode === 'kinetics') { const ch = parseConcH(x.hdr); return {conc: ch ? ch.conc : parseAssayCell(x.hdr, dc), concUnit: ch ? ch.concUnit : 'mM', rawVals: [x.sl], rawSd: x.se, rawUnit: 'dA/min', dil: 1, series: '', rateNote: x.note}; }
-          if (outMode === 'fractions') return {fracLabel: x.hdr || `F${idx + 1}`, rawVals: [x.sl], rawSd: x.se, rawUnit: 'dA/min', dil: 1, volMl: null, excluded: false, rateNote: x.note};
-          if (outMode === 'profile') return {group: 'pH', xLabel: x.hdr, xNum: parseAssayCell(x.hdr, dc), series: '', rawVals: [x.sl], rawSd: x.se, rawUnit: 'dA/min', rateNote: x.note};
+        const entries = [], kinMap = new Map();
+        parsedCols.forEach(({x, ch}, idx) => {
+          if (outMode === 'kinetics') {
+            const conc = ch ? ch.conc : parseAssayCell(x.hdr, dc); if (conc == null) return;
+            if (isKin && conc === 0) { blanks.push({val: x.sl, note: `${x.hdr}: ${x.note}`}); return; }
+            const cUnit = ch ? ch.concUnit : 'mM', key = `${conc}|${cUnit}`;
+            if (kinMap.has(key)) { const e0 = kinMap.get(key); e0.rawVals.push(x.sl); e0.rawSd = null; return; }
+            const e = {conc, concUnit: cUnit, rawVals: [x.sl], rawSd: x.se, rawUnit: 'dA/min', dil: 1, series: '', rateNote: x.note};
+            kinMap.set(key, e); entries.push(e); return;
+          }
+          if (outMode === 'fractions') { entries.push({fracLabel: x.hdr || `F${idx + 1}`, rawVals: [x.sl], rawSd: x.se, rawUnit: 'dA/min', dil: 1, volMl: null, excluded: false, rateNote: x.note}); return; }
+          if (outMode === 'profile') { entries.push({group: 'pH', xLabel: x.hdr, xNum: parseAssayCell(x.hdr, dc), series: '', rawVals: [x.sl], rawSd: x.se, rawUnit: 'dA/min', rateNote: x.note}); return; }
           const gRun = ndGuessRun(x.hdr);
-          return {stepRef: gRun.id || (/^lysis|crude/i.test(x.hdr) ? 'lysis' : /^final/i.test(x.hdr) ? 'final' : ''), name: x.hdr, rawVals: [x.sl], rawSd: x.se, rawUnit: 'dA/min', dil: 1, volMl: null, protMgMl: null, protTotalMg: null, protSource: 'auto', rateNote: x.note};
-        }).filter(e => outMode !== 'kinetics' || e.conc != null);
+          entries.push({stepRef: gRun.id || (/^lysis|crude/i.test(x.hdr) ? 'lysis' : /^final/i.test(x.hdr) ? 'final' : ''), name: x.hdr, rawVals: [x.sl], rawSd: x.se, rawUnit: 'dA/min', dil: 1, volMl: null, protMgMl: null, protTotalMg: null, protSource: 'auto', rateNote: x.note});
+        });
         return {mode: outMode, blanks, entries, skipped, skippedCols: [], sure: isKin};
       }
     }
