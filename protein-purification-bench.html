@@ -4281,7 +4281,8 @@ function buildAssaySVG(assay, ov){
         drawAssayPointErr(s, X, py(q.y), q, py, ser.showErr, g.color, lw, fs, g.shape);
       });
     });
-    const maxLegChars = Math.max(16, Math.floor((R - L - fs*2.3)/(legF*0.58)));
+    const legMaxW = Math.max(12, R - L - fs*1.85);
+    const fitLeg = str => { if (textW(str, legF) <= legMaxW) return str; let q = String(str || ''); while (q.length > 2 && textW(q + '…', legF) > legMaxW) q = q.slice(0, -1).trimEnd(); return q + '…'; };
     s.push(`<g class="assay-series-legend">`);
     let curLy = T + legF*0.95;
     groups.forEach(g => {
@@ -4290,8 +4291,9 @@ function buildAssaySVG(assay, ov){
         const kLbl = g.fit.model === 'hill' ? 'K₀.₅' : 'Km';
         const vPart = g.fit.kcat != null ? `kcat ${sig2(g.fit.kcat)} s⁻¹` : `Vmax ${sig2(g.fit.Vmax*g.scale)} ${vUnitTxt}`;
         const full = `${g.name}: ${kLbl} ${sig2(g.fit.Km)} ${cUnit}, ${vPart}`;
-        txt = full.length <= maxLegChars ? full : `${g.name} (${kLbl} ${sig2(g.fit.Km)} ${cUnit})`.slice(0, maxLegChars);
-      } else if (txt.length > maxLegChars) txt = txt.slice(0, maxLegChars - 1) + '…';
+        const mid = `${g.name} (${kLbl} ${sig2(g.fit.Km)} ${cUnit})`;
+        txt = textW(full, legF) <= legMaxW ? full : textW(mid, legF) <= legMaxW ? mid : fitLeg(g.name);
+      } else txt = fitLeg(txt);
       const gx0 = L + fs*0.35, gx1 = L + fs*1.45, gy = curLy - legF*0.32;
       s.push(`<line x1="${r2(gx0)}" y1="${r2(gy)}" x2="${r2(gx1)}" y2="${r2(gy)}" stroke="${g.color}" stroke-width="${r2(lw)}"/>`);
       drawAssayGlyph(s, (gx0 + gx1)/2, gy, Math.max(1.6, legF*0.34), g.shape, g.color, '#ffffff', '0.35', 'assay-leg-pt');
@@ -4323,7 +4325,8 @@ function buildAssaySVG(assay, ov){
     pts.forEach((q, j) => { if (useLogX && !(q.x > 0)) return; const X = numX ? px(q.x) : px(j), Y = py(q.y); drawAssayPointErr(s, X, Y, q, py, ser.showErr, ser.color, lw, fs); });
     if (fit) {
       const kLbl = fit.model === 'hill' ? 'K₀.₅' : 'Km';
-      const kf = fs*0.76, lines = [`${kLbl} = ${sig2(fit.Km)} ${cUnit}`, fit.kcat != null ? `kcat = ${sig2(fit.kcat)} s⁻¹` : `Vmax = ${sig2(fit.Vmax*ser.fitScale)} ${vUnitTxt}`, fit.kcatKm != null ? `kcat/Km = ${fmtKcatKm(fit.kcatKm)} M⁻¹ s⁻¹` : '', fit.r2 != null ? `R² = ${fmt(fit.r2, 3)}` : ''].filter(Boolean);
+      const extraP = fit.model === 'hill' && fit.hillN != null ? `nH = ${fmt(fit.hillN, 2)}` : (fit.model === 'subInhib' && !fit.kiOut && fit.Ki != null ? `Ki = ${sig2(fit.Ki)} ${cUnit}` : '');
+      const kf = fs*0.76, lines = [`${kLbl} = ${sig2(fit.Km)} ${cUnit}`, fit.kcat != null ? `kcat = ${sig2(fit.kcat)} s⁻¹` : `Vmax = ${sig2(fit.Vmax*ser.fitScale)} ${vUnitTxt}`, extraP, fit.kcatKm != null ? `kcat/Km = ${fmtKcatKm(fit.kcatKm)} M⁻¹ s⁻¹` : '', fit.r2 != null ? `R² = ${fmt(fit.r2, 3)}` : ''].filter(Boolean);
       const topY = T + kf + (errNote ? errF*1.3 : 0) + (flipNote ? errF*1.3 : 0), botY = Math.max(topY, B - fs*0.4 - (lines.length - 1)*kf*1.2);
       /* the first corner clear of the data, bottom right first as before: a substrate-inhibition curve falls into the bottom right (#2244).
          A point (with its error bar) costs far more than a stretch of the fitted curve. */
@@ -13213,11 +13216,16 @@ function parseAssayPlateGrid(lines, delimOf, modeHint){
   for (const [nRows, nCols, rowChars] of specs) {
     if (grids.length) break;
     for (let i = 0; i <= lines.length - nRows; i++) {
+      const hLine = i > 0 ? lines[i - 1] : '', hDelim = hLine ? delimOf(hLine) : '';
+      const hFs = hLine ? splitFields(hLine, hDelim).map(clean) : [];
+      const hNums = hFs.length && !hFs[0] ? hFs.slice(1) : hFs;
+      const hasColHdr = hNums.length === nCols && hNums.every((v, k) => v === String(k + 1));
       const rows = []; let ok = true, numCnt = 0, txtCnt = 0;
       for (let r = 0; r < nRows; r++) {
-        const l = lines[i + r], d = delimOf(l), dc = d === ';', fs = splitFields(l, d).map(clean);
-        if (fs.length < 1 + nCols || fs.slice(1 + nCols).some(Boolean) || fs[0].toUpperCase() !== rowChars[r]) { ok = false; break; }
+        const l = lines[i + r], d0 = delimOf(l), d = d0 === 'ws' && hasColHdr ? hDelim : d0, dc = d === ';', fs = splitFields(l, d).map(clean);
+        if ((!hasColHdr && fs.length < 1 + nCols) || !fs.length || fs.slice(1 + nCols).some(Boolean) || fs[0].toUpperCase() !== rowChars[r]) { ok = false; break; }
         const cells = fs.slice(1, 1 + nCols);
+        while (cells.length < nCols) cells.push('');
         for (const c of cells) {
           if (!c) continue;
           if (parseAssayCell(c, dc) != null) numCnt++;
@@ -13227,7 +13235,7 @@ function parseAssayPlateGrid(lines, delimOf, modeHint){
       }
       if (!ok || (!numCnt && !txtCnt)) continue;
       const kind = (numCnt > 0 && txtCnt === 0) ? 'data' : (txtCnt > 0 ? 'layout' : '');
-      if (kind) { grids.push({start: i, end: i + nRows - 1, nRows, nCols, rowChars, rows, kind}); i += nRows - 1; }
+      if (kind) { grids.push({start: i, end: i + nRows - 1, hdrIdx: hasColHdr ? i - 1 : -1, nRows, nCols, rowChars, rows, kind}); i += nRows - 1; }
     }
   }
   const dataGrid = grids.find(g => g.kind === 'data');
@@ -13259,10 +13267,10 @@ function parseAssayPlateGrid(lines, delimOf, modeHint){
     }
   } else {
     const used = new Set();
-    grids.forEach(g => { for (let k = g.start; k <= g.end; k++) used.add(k); });
+    grids.forEach(g => { if (g.hdrIdx >= 0) used.add(g.hdrIdx); for (let k = g.start; k <= g.end; k++) used.add(k); });
     for (let li = 0; li < lines.length; li++) {
       if (used.has(li)) continue;
-      const line = lines[li];
+      const line = lines[li].trim();
       const bm = line.match(/^(?:blanks?|blk|buffer\s*blank|no\s*enz(?:yme)?)\s*:\s*(.+)$/i);
       if (bm) { expandWells(bm[1]).forEach(w => roleMap.set(w, 'Blank')); continue; }
       const sm = line.match(/^(?:std|standards?)\s*:\s*(.+)$/i);
@@ -13347,11 +13355,12 @@ function rateUnitFromHeader(h){
 /* CSV/TSV/plate-reader assay import reusing splitFields and measurementNumber(), preserving 0 and scrubbing OVRFLW/Masked/>3.5 */
 function parseAssayText(text, modeHint){
   const raw = String(text ?? '').replace(/^\uFEFF/, '');
-  let lines = raw.split(/\r\n|\n|\r/).map(l => l.trim()).filter(l => l && !l.startsWith('#') && !l.startsWith('//'));
-  if (!lines.length) return {mode: modeHint || 'steps', blanks: [], entries: []};
+  const rawLines = raw.split(/\r\n|\n|\r/).filter(l => { const t = l.trim(); return t && !t.startsWith('#') && !t.startsWith('//'); });
+  if (!rawLines.length) return {mode: modeHint || 'steps', blanks: [], entries: []};
   const delimOf = l => (l.match(/\t/g) || []).length >= 1 ? '\t' : (l.match(/;/g) || []).length > (l.match(/,/g) || []).length ? ';' : (l.includes(',') ? ',' : 'ws');
-  const plateParsed = parseAssayPlateGrid(lines, delimOf, modeHint);
+  const plateParsed = parseAssayPlateGrid(rawLines, delimOf, modeHint);
   if (plateParsed) return plateParsed;
+  let lines = rawLines.map(l => l.trim());
   /* plate-reader preamble (Gen5, BMG, SoftMax: software, path, plate, date lines): skip leading lines until the delimiter and column count settle
      on an all-text header row followed by rows of the same shape (#2236) */
   const shape = l => { const dd = delimOf(l); return dd + splitFields(l, dd).length; };

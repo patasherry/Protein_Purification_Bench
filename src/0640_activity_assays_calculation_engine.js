@@ -1365,11 +1365,16 @@ function parseAssayPlateGrid(lines, delimOf, modeHint){
   for (const [nRows, nCols, rowChars] of specs) {
     if (grids.length) break;
     for (let i = 0; i <= lines.length - nRows; i++) {
+      const hLine = i > 0 ? lines[i - 1] : '', hDelim = hLine ? delimOf(hLine) : '';
+      const hFs = hLine ? splitFields(hLine, hDelim).map(clean) : [];
+      const hNums = hFs.length && !hFs[0] ? hFs.slice(1) : hFs;
+      const hasColHdr = hNums.length === nCols && hNums.every((v, k) => v === String(k + 1));
       const rows = []; let ok = true, numCnt = 0, txtCnt = 0;
       for (let r = 0; r < nRows; r++) {
-        const l = lines[i + r], d = delimOf(l), dc = d === ';', fs = splitFields(l, d).map(clean);
-        if (fs.length < 1 + nCols || fs.slice(1 + nCols).some(Boolean) || fs[0].toUpperCase() !== rowChars[r]) { ok = false; break; }
+        const l = lines[i + r], d0 = delimOf(l), d = d0 === 'ws' && hasColHdr ? hDelim : d0, dc = d === ';', fs = splitFields(l, d).map(clean);
+        if ((!hasColHdr && fs.length < 1 + nCols) || !fs.length || fs.slice(1 + nCols).some(Boolean) || fs[0].toUpperCase() !== rowChars[r]) { ok = false; break; }
         const cells = fs.slice(1, 1 + nCols);
+        while (cells.length < nCols) cells.push('');
         for (const c of cells) {
           if (!c) continue;
           if (parseAssayCell(c, dc) != null) numCnt++;
@@ -1379,7 +1384,7 @@ function parseAssayPlateGrid(lines, delimOf, modeHint){
       }
       if (!ok || (!numCnt && !txtCnt)) continue;
       const kind = (numCnt > 0 && txtCnt === 0) ? 'data' : (txtCnt > 0 ? 'layout' : '');
-      if (kind) { grids.push({start: i, end: i + nRows - 1, nRows, nCols, rowChars, rows, kind}); i += nRows - 1; }
+      if (kind) { grids.push({start: i, end: i + nRows - 1, hdrIdx: hasColHdr ? i - 1 : -1, nRows, nCols, rowChars, rows, kind}); i += nRows - 1; }
     }
   }
   const dataGrid = grids.find(g => g.kind === 'data');
@@ -1411,10 +1416,10 @@ function parseAssayPlateGrid(lines, delimOf, modeHint){
     }
   } else {
     const used = new Set();
-    grids.forEach(g => { for (let k = g.start; k <= g.end; k++) used.add(k); });
+    grids.forEach(g => { if (g.hdrIdx >= 0) used.add(g.hdrIdx); for (let k = g.start; k <= g.end; k++) used.add(k); });
     for (let li = 0; li < lines.length; li++) {
       if (used.has(li)) continue;
-      const line = lines[li];
+      const line = lines[li].trim();
       const bm = line.match(/^(?:blanks?|blk|buffer\s*blank|no\s*enz(?:yme)?)\s*:\s*(.+)$/i);
       if (bm) { expandWells(bm[1]).forEach(w => roleMap.set(w, 'Blank')); continue; }
       const sm = line.match(/^(?:std|standards?)\s*:\s*(.+)$/i);
@@ -1499,11 +1504,12 @@ function rateUnitFromHeader(h){
 /* CSV/TSV/plate-reader assay import reusing splitFields and measurementNumber(), preserving 0 and scrubbing OVRFLW/Masked/>3.5 */
 function parseAssayText(text, modeHint){
   const raw = String(text ?? '').replace(/^\uFEFF/, '');
-  let lines = raw.split(/\r\n|\n|\r/).map(l => l.trim()).filter(l => l && !l.startsWith('#') && !l.startsWith('//'));
-  if (!lines.length) return {mode: modeHint || 'steps', blanks: [], entries: []};
+  const rawLines = raw.split(/\r\n|\n|\r/).filter(l => { const t = l.trim(); return t && !t.startsWith('#') && !t.startsWith('//'); });
+  if (!rawLines.length) return {mode: modeHint || 'steps', blanks: [], entries: []};
   const delimOf = l => (l.match(/\t/g) || []).length >= 1 ? '\t' : (l.match(/;/g) || []).length > (l.match(/,/g) || []).length ? ';' : (l.includes(',') ? ',' : 'ws');
-  const plateParsed = parseAssayPlateGrid(lines, delimOf, modeHint);
+  const plateParsed = parseAssayPlateGrid(rawLines, delimOf, modeHint);
   if (plateParsed) return plateParsed;
+  let lines = rawLines.map(l => l.trim());
   /* plate-reader preamble (Gen5, BMG, SoftMax: software, path, plate, date lines): skip leading lines until the delimiter and column count settle
      on an all-text header row followed by rows of the same shape (#2236) */
   const shape = l => { const dd = delimOf(l); return dd + splitFields(l, dd).length; };
