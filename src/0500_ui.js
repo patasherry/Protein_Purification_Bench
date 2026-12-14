@@ -92,7 +92,7 @@ function renderPass(){
     s2 = `window ${fmt(lo,2)}–${fmt(hi,2)} ${xUnit(r)}, ${segs.length} fractions${segs.length ? ` (${segs[0].label}–${segs[segs.length-1].label})` : ''}`; }
   else if (kind === 'workflow' && geo && geo.fitted && geo.H <= 9.5*72) s2 = `Fitted to a 9.5 in page: traces and gels at ${Math.round(geo.fitted*100)}%. Untick Fit to page to keep your sizes`;
   else if (kind === 'workflow' && geo && geo.H > 9.5*72) s2 = `Taller than a journal page (9.5 in). Try ${opt.wfLayout === 'stack' ? 'the Grid layout, ' : ''}a shorter chromatogram, smaller gels (All gels %), or fewer steps`;
-  else if (kind === 'workflow') s2 = geo && (geo.widened || geo.taller) ? [geo.widened && `Widened from ${fmt(geo.widened/72, 1)} in`, geo.taller && `traces made taller than ${fmt(geo.taller/72, 1)} in`].filter(Boolean).join(', ').replace(/^t/, 'T') + ' to fit the traces and gels at ' + fontSize() + ' pt' : (n => `${n} step${n === 1 ? '' : 's'}, ${prepSteps().concat(wfList()).filter(r => gelsFor(r).length).length} with gel lanes`)(prepSteps().length + wfList().length);
+  else if (kind === 'workflow') s2 = geo && (geo.widened || geo.taller) ? [geo.widened && `Widened from ${fmt(geo.widened/72, 1)} in`, geo.taller && `traces made taller than ${fmt(geo.taller/72, 1)} in`].filter(Boolean).join(', ').replace(/^t/, 'T') + ' to fit the traces and gels at ' + fontSize() + ' pt' : (n => `${n} step${n === 1 ? '' : 's'}, ${prepSteps().concat(wfList()).filter(r => gelsFor(r).length).length} with gel lanes`)(prepSteps().length + (wfList().length || wfFigList().length));
   else if (kind === 'gel' && f) s2 = `${gelLabels(f.gel).length} lanes, ${f.gel.marks.length} ladder bands marked`;
   else if (kind === 'nd') s2 = `${ndSamples.filter(x => x.spec && !x.hide).length} spectra plotted, absorbance at 10 mm path`;
   else if (kind === 'conc') s2 = 'NanoDrop readings of the concentrated pool, 10 mm path';
@@ -134,7 +134,9 @@ function renderPass(){
   else { $('#o-xmin').placeholder = 'auto'; $('#o-xmax').placeholder = 'auto'; }
   if (kind === 'gel' && f) { const cp = cleavePlan(f.gel), el = $('#cleaveInfo'); $('#o-tagKda').placeholder = (TAG_PRESETS[opt.tagPreset] || [])[1] ? String(TAG_PRESETS[opt.tagPreset][1]) : 'kDa';
     el.textContent = cp ? `Looking for cleaved ${fmt(cp.P, 1)} kDa, uncleaved ${fmt(cp.P + cp.T, 1)} kDa and free ${cp.tagName} ${fmt(cp.T, 1)} kDa (±${numOr(opt.knownTol, 7)}%). Tags often run off their calculated size, so adjust the tag size to what you see on your gels.` : 'Enter the protein size, or mark its band as the target, and the expected sizes appear here.'; }
-  $('#sumPanel').hidden = kind !== 'workflow' || (!runs.some(r => r.inWf && (poolRows(r) || ndForRun(r))) && !hasAssaySummaryData() && !hasFracYieldData()); if (kind === 'workflow') renderSumTable();
+  { const hasSumTbl = runs.some(r => r.inWf && (poolRows(r) || ndForRun(r))) || hasAssaySummaryData() || hasFracYieldData(), showSum = kind === 'workflow' && (hasSumTbl || !!PROJ);
+    $('#sumPanel').hidden = !showSum;
+    if (showSum) { const sh = $('#sumPanel > .intp-head'), tw = $('#sumTable') && $('#sumTable').parentElement, sb = $('#sumBasis'); if (sh) sh.hidden = !hasSumTbl; if (tw) tw.hidden = !hasSumTbl; if (sb) sb.hidden = !hasSumTbl; renderSumTable(); } }
   const ovPeaks = kind === 'overlay' && traces.some(t => t.visible && t.peaks && t.peaks.length);
   const ip = $('#intPanel'); ip.hidden = kind !== 'run' && !ovPeaks; if (kind === 'run' && f) renderIntTable(f.run); else { renderUcCheck(null); if (ovPeaks) renderOverlayPeakTable(); }
   $('#bandPanel').hidden = kind !== 'gel'; if (kind === 'gel' && f) renderBandTable(f.gel);
