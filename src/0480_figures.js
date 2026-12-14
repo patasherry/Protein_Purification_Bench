@@ -148,7 +148,7 @@ function buildQcPassportSVG(){
 function figures(){
   const f = [];
   if (traces.length) f.push({kind:'overlay', id:'overlay', name: traces.every(t=>t.ex) ? 'HPLC example' : 'HPLC overlay'});
-  { const nwf = runs.filter(r => r.inWf).length, fp = prep.on && prep.finPanel && FIN_KEYS.some(k => hasTxt(prep[k])) && !finHasPlot() ? 1 : 0, sp = hasWfStruct() ? 1 : 0; if (nwf >= 2 || (nwf === 1 && (prepSteps().length || prep.cleave || fp || sp)) || (PROJ && nwf + prepSteps().length + manSteps().length + fp + sp >= 1)) f.push({kind:'workflow', id:'workflow', name:'Purification workflow'}); }
+  { const nwf = runs.filter(r => r.inWf).length, fp = prep.on && prep.finPanel && FIN_KEYS.some(k => hasTxt(prep[k])) && !finHasPlot() ? 1 : 0, sp = hasWfStruct() ? 1 : 0, ap = PROJ && !nwf && !manSteps().length && !fp && assays.some(a => isWfAssayPanel(a, false)) ? 1 : 0; if (nwf >= 2 || (nwf === 1 && (prepSteps().length || prep.cleave || fp || sp)) || (PROJ && nwf + prepSteps().length + manSteps().length + fp + sp + ap >= 1)) f.push({kind:'workflow', id:'workflow', name:'Purification workflow'}); }
   if (runs.some(r => r && r.inWf && !r.isStd) && (opt.qcPassport || cur === 'passport')) f.push({kind:'passport', id:'passport', name:'QC Passport'});
   /* in a project each upstream step has its own figure */
   if (PROJ && CL().type === 'cloning') clSteps().forEach(s => f.push({kind: 'step', id: 'step:' + s.k, name: s.t, step: s.k}));

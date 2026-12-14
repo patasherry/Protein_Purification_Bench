@@ -934,7 +934,7 @@ function assayStepSummary(assay){
   const rawList = Array.isArray(a.entries) && a.entries.length ? a.entries
     /* the legacy upgrade gives unit, dilution, optics and volumes; the override itself goes in whole, so #2221's unit conversion (µM with the MW) applies */
     : (Array.isArray(a.replicates) && a.replicates.length ? [Object.assign(assayLegacyUpgrade(a), {protMgMl: a.proteinOverride ?? null, protSd: ov ? ov.concSd ?? null : null})] : []);
-  const baseIdx = (() => { const i = rawList.findIndex(e => e && e.isBaseline); return i >= 0 ? i : 0; })();
+  const baseIdx = (() => { const i = rawList.findIndex(e => e && !e.excluded && e.isBaseline); if (i >= 0) return i; const j = rawList.findIndex(e => e && !e.excluded); return j >= 0 ? j : 0; })();
   let cumSplit = 1, prevLoadedU = null, prevLoadedSdU = null;
   const pre = rawList.map((e, idx) => {
     const ref = String(e.stepRef || e.stepId || e.runId || (rawList.length === 1 ? (a.stepId || a.runId || '') : '')).trim();

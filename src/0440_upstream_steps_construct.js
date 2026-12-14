@@ -151,11 +151,14 @@ const finHasPlot = () => ndSamples.some(s => s.stage === 'final' && s.spec && !s
 function finObj(){ const o = prepObj.final || (prepObj.final = {id: 'final', prep: 'final', gelOff: {}, fracs: [], integ: []});
   const nm = hasTxt((prep.titles || {}).final) ? prep.titles.final.trim() : PREP_NAME.final;
   return Object.assign(o, {name: nm, stepName: nm, inWf: true, shade: '', note: '', wfW: numOr((prep.wfW || {}).final, 0.9), gelZ: 1}, wfPos('final')); }
+const assayHasRows = a => !!(a && ((Array.isArray(a.entries) && a.entries.length) || (Array.isArray(a.replicates) && a.replicates.length) || (Array.isArray(a.kinetics && a.kinetics.points) && a.kinetics.points.length)));
+const isWfAssayPanel = (a, hasSteps) => !!(a && (!a.display || a.display.visible !== false) && (hasSteps ? (a.display && a.display.placement === 'panel') : (PROJ && assayHasRows(a) && ((a.display && a.display.placement === 'panel') || a.mode === 'kinetics' || a.mode === 'profile' || !a.runId || !runs.some(r => r.id === a.runId)))));
 /* the workflow figure's panels: the steps, plus a Concentrated and NanoDrop panel after each column that has one */
 function wfFigListRaw(){ const L = wfList(), out = [];
   L.forEach(x => { out.push(x); if (prep.on && prep.btw && !x.prep && prep.btw[x.id]) out.push(ncObj(x)); });
   if (prep.on && prep.finPanel && FIN_KEYS.some(k => hasTxt(prep[k])) && !finHasPlot()) out.push(finObj());
-  if (out.length) assays.forEach(a => { if (a && (!a.display || a.display.visible !== false) && a.display && a.display.placement === 'panel') out.push(assayPanelObj(a)); });
+  const hasSteps = out.length > 0;
+  assays.forEach(a => { if (isWfAssayPanel(a, hasSteps)) out.push(assayPanelObj(a)); });
   if (hasWfStruct() && prep.structPos !== 'start') out.push(structPanelObj());
   return out; }
 /* branches: a step may come from an earlier step (wfFrom, with a note wfFromNote); with none set, each step follows the one before, as always */
