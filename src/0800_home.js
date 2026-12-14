@@ -703,7 +703,7 @@ async function newProject(name, protein, include, skip, adds){
   initProjectDirectory(PROJ);
   prep.includeCloning = include === true || include === 'cloning'; CL();
   const sk = [].concat(skip || []).filter(k => SKIPPABLE.includes(k)); if (sk.length) prep.skip = Object.fromEntries(sk.map(k => [k, true]));
-  const ad = [].concat(adds || []); ad.forEach(w => { if (w === 'cleave') prep.cleave = true; else if (/^man:/.test(w) && MAN_KINDS[w.slice(4)]) pushMan(w.slice(4)); });
+  const ad = [].concat(adds || []); ad.forEach(w => { if (w === 'cleave') prep.cleave = true; else if (w === 'assay') { const a = makeAssay({name: `Assay ${assays.length + 1}`, mode: 'steps', runId: '', display: {placement: 'panel'}}); assays.push(a); activeAssayId = a.id; } else if (/^man:/.test(w) && MAN_KINDS[w.slice(4)]) pushMan(w.slice(4)); });
   MODE = 'proj'; enterApp(); applyProjUI(); renderList(); selectStep(CL().type === 'cloning' ? 'clone:setup' : (stepList().find(x => !x.skip && !x.add) || {k: 'construct'}).k); await flushSave(true);
 }
 let opening = 0;
@@ -728,16 +728,17 @@ $('#npCloning').addEventListener('click', () => npSw($('#npCloning').getAttribut
 /* Choose steps (#2126): an unticked box starts that step skipped */
 const npBoxes = () => [...document.querySelectorAll('#npSteps [data-npstep]')];
 const npAdds = () => [...document.querySelectorAll('#npSteps [data-npadd]')];
-const npStepsHint = () => { const off = npBoxes().filter(b => !b.checked).map(b => PREP_NAME[b.dataset.npstep]), on = npAdds().filter(b => b.checked).map(b => b.parentElement.textContent.trim());
+const npExtras = () => [...document.querySelectorAll('#npSteps [data-npextra]')];
+const npStepsHint = () => { const off = npBoxes().filter(b => !b.checked).map(b => PREP_NAME[b.dataset.npstep]), on = npAdds().concat(npExtras()).filter(b => b.checked).map(b => b.parentElement.textContent.trim());
   $('#npStepsHint').textContent = [$('#npCloning').getAttribute('aria-checked') === 'true' ? 'Cloning' : '', off.length ? `Leaving out ${off.join(', ')}` : 'All steps', on.length ? `adding ${on.join(', ')}` : ''].filter(Boolean).join(', '); };
 $('#npSteps').addEventListener('change', npStepsHint);
 /* the last choice is the next project's default (#2127): kept in opt (npSkip, npClone), so it survives a reload */
 const npSet = (skip, clone) => { const sk = Array.isArray(skip) ? skip : []; npBoxes().forEach(b => { b.checked = !sk.includes(b.dataset.npstep); }); npSw(!!clone); npStepsHint(); };
-$('#npStepsReset').addEventListener('click', () => { opt.npSkip = []; saveOpt(); npSet([], $('#npCloning').getAttribute('aria-checked') === 'true'); });
+$('#npStepsReset').addEventListener('click', () => { opt.npSkip = []; saveOpt(); npAdds().concat(npExtras()).forEach(b => { b.checked = false; }); npSet([], $('#npCloning').getAttribute('aria-checked') === 'true'); });
 npSet(opt.npSkip, opt.npClone);
-$('#newProj').addEventListener('submit', e => { e.preventDefault(); const on = $('#npCloning').getAttribute('aria-checked') === 'true', skip = npBoxes().filter(b => !b.checked).map(b => b.dataset.npstep), adds = npAdds().filter(b => b.checked).map(b => b.dataset.npadd);
+$('#newProj').addEventListener('submit', e => { e.preventDefault(); const on = $('#npCloning').getAttribute('aria-checked') === 'true', skip = npBoxes().filter(b => !b.checked).map(b => b.dataset.npstep), adds = npAdds().filter(b => b.checked).map(b => b.dataset.npadd).concat(npExtras().filter(b => b.checked).map(b => b.dataset.npextra));
   opt.npSkip = skip; opt.npClone = on; saveOpt();
-  newProject($('#npName').value, $('#npProt').value, on, skip, adds); $('#npName').value = ''; $('#npProt').value = ''; npAdds().forEach(b => { b.checked = false; }); npSet(skip, on); });
+  newProject($('#npName').value, $('#npProt').value, on, skip, adds); $('#npName').value = ''; $('#npProt').value = ''; npAdds().concat(npExtras()).forEach(b => { b.checked = false; }); npSet(skip, on); });
 function enterQuickFromHome(){
   MODE = 'quick'; enterApp();
   if (QUICK) { ({runs, traces, gels, struct, ndSamples, assays, prep} = QUICK); assays = Array.isArray(assays) ? assays : []; QKEYS.forEach(k => { opt[k] = QUICK.o[k]; }); customTagSeq = QUICK.customTagSeq || ''; cur = QUICK.cur; QUICK = null; }

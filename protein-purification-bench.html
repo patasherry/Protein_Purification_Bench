@@ -1045,7 +1045,7 @@ button,input,select,textarea{font-family:inherit}
     <details class="np-steps" id="npSteps"><summary>Choose steps <span class="hint" id="npStepsHint">All steps</span></summary>
       <div class="np-steps-g np-clone"><button type="button" id="npCloning" class="tgl" role="switch" aria-checked="false" aria-describedby="npCloningHint"><span class="tgl-t" aria-hidden="true"></span>Cloning</button><span class="hint" id="npCloningHint">Off: starts at Construct</span></div>
       <div class="np-steps-g" role="group" aria-label="Steps this project starts with"><label><input type="checkbox" id="npSt-construct" data-npstep="construct" checked>Construct</label><label><input type="checkbox" id="npSt-transform" data-npstep="transform" checked>Transformation</label><label><input type="checkbox" id="npSt-expr" data-npstep="expr" checked>Expression</label><label><input type="checkbox" id="npSt-lysis" data-npstep="lysis" checked>Lysis</label></div>
-      <div class="np-steps-g" role="group" aria-label="Purification steps to add now (optional)"><span class="hint">Add now (optional):</span><label><input type="checkbox" id="npAdd-column" data-npadd="man:column">Gravity or spin column</label><label><input type="checkbox" id="npAdd-batch" data-npadd="man:batch">Batch binding</label><label><input type="checkbox" id="npAdd-precip" data-npadd="man:precip">Precipitation</label><label><input type="checkbox" id="npAdd-cleave" data-npadd="cleave">Protease cleavage</label></div>
+      <div class="np-steps-g" role="group" aria-label="Purification steps to add now (optional)"><span class="hint">Add now (optional):</span><label><input type="checkbox" id="npAdd-column" data-npadd="man:column">Gravity or spin column</label><label><input type="checkbox" id="npAdd-batch" data-npadd="man:batch">Batch binding</label><label><input type="checkbox" id="npAdd-precip" data-npadd="man:precip">Precipitation</label><label><input type="checkbox" id="npAdd-cleave" data-npadd="cleave">Protease cleavage</label><label><input type="checkbox" id="npAdd-assay" data-npextra="assay">Enzyme activity</label></div>
       <p class="hint">Unticked steps start skipped, out of the figure and methods. <b>Include this step</b> on a step's sheet brings it back. Added steps join in this order, with cleavage after the first column. These choices are kept for your next project. <button type="button" class="linkbtn" id="npStepsReset">Reset to all steps</button></p></details>
   </form>
   <div class="home-org" id="homeOrg">
@@ -7232,11 +7232,14 @@ const finHasPlot = () => ndSamples.some(s => s.stage === 'final' && s.spec && !s
 function finObj(){ const o = prepObj.final || (prepObj.final = {id: 'final', prep: 'final', gelOff: {}, fracs: [], integ: []});
   const nm = hasTxt((prep.titles || {}).final) ? prep.titles.final.trim() : PREP_NAME.final;
   return Object.assign(o, {name: nm, stepName: nm, inWf: true, shade: '', note: '', wfW: numOr((prep.wfW || {}).final, 0.9), gelZ: 1}, wfPos('final')); }
+const assayHasRows = a => !!(a && ((Array.isArray(a.entries) && a.entries.length) || (Array.isArray(a.replicates) && a.replicates.length) || (Array.isArray(a.kinetics && a.kinetics.points) && a.kinetics.points.length)));
+const isWfAssayPanel = (a, hasSteps) => !!(a && (!a.display || a.display.visible !== false) && (hasSteps ? (a.display && a.display.placement === 'panel') : (PROJ && assayHasRows(a) && ((a.display && a.display.placement === 'panel') || a.mode === 'kinetics' || a.mode === 'profile' || !a.runId || !runs.some(r => r.id === a.runId)))));
 /* the workflow figure's panels: the steps, plus a Concentrated and NanoDrop panel after each column that has one */
 function wfFigListRaw(){ const L = wfList(), out = [];
   L.forEach(x => { out.push(x); if (prep.on && prep.btw && !x.prep && prep.btw[x.id]) out.push(ncObj(x)); });
   if (prep.on && prep.finPanel && FIN_KEYS.some(k => hasTxt(prep[k])) && !finHasPlot()) out.push(finObj());
-  if (out.length) assays.forEach(a => { if (a && (!a.display || a.display.visible !== false) && a.display && a.display.placement === 'panel') out.push(assayPanelObj(a)); });
+  const hasSteps = out.length > 0;
+  assays.forEach(a => { if (isWfAssayPanel(a, hasSteps)) out.push(assayPanelObj(a)); });
   if (hasWfStruct() && prep.structPos !== 'start') out.push(structPanelObj());
   return out; }
 /* branches: a step may come from an earlier step (wfFrom, with a note wfFromNote); with none set, each step follows the one before, as always */
@@ -8484,7 +8487,7 @@ function buildQcPassportSVG(){
 function figures(){
   const f = [];
   if (traces.length) f.push({kind:'overlay', id:'overlay', name: traces.every(t=>t.ex) ? 'HPLC example' : 'HPLC overlay'});
-  { const nwf = runs.filter(r => r.inWf).length, fp = prep.on && prep.finPanel && FIN_KEYS.some(k => hasTxt(prep[k])) && !finHasPlot() ? 1 : 0, sp = hasWfStruct() ? 1 : 0; if (nwf >= 2 || (nwf === 1 && (prepSteps().length || prep.cleave || fp || sp)) || (PROJ && nwf + prepSteps().length + manSteps().length + fp + sp >= 1)) f.push({kind:'workflow', id:'workflow', name:'Purification workflow'}); }
+  { const nwf = runs.filter(r => r.inWf).length, fp = prep.on && prep.finPanel && FIN_KEYS.some(k => hasTxt(prep[k])) && !finHasPlot() ? 1 : 0, sp = hasWfStruct() ? 1 : 0, ap = PROJ && !nwf && !manSteps().length && !fp && assays.some(a => isWfAssayPanel(a, false)) ? 1 : 0; if (nwf >= 2 || (nwf === 1 && (prepSteps().length || prep.cleave || fp || sp)) || (PROJ && nwf + prepSteps().length + manSteps().length + fp + sp + ap >= 1)) f.push({kind:'workflow', id:'workflow', name:'Purification workflow'}); }
   if (runs.some(r => r && r.inWf && !r.isStd) && (opt.qcPassport || cur === 'passport')) f.push({kind:'passport', id:'passport', name:'QC Passport'});
   /* in a project each upstream step has its own figure */
   if (PROJ && CL().type === 'cloning') clSteps().forEach(s => f.push({kind: 'step', id: 'step:' + s.k, name: s.t, step: s.k}));
@@ -8629,7 +8632,7 @@ function renderPass(){
     s2 = `window ${fmt(lo,2)}–${fmt(hi,2)} ${xUnit(r)}, ${segs.length} fractions${segs.length ? ` (${segs[0].label}–${segs[segs.length-1].label})` : ''}`; }
   else if (kind === 'workflow' && geo && geo.fitted && geo.H <= 9.5*72) s2 = `Fitted to a 9.5 in page: traces and gels at ${Math.round(geo.fitted*100)}%. Untick Fit to page to keep your sizes`;
   else if (kind === 'workflow' && geo && geo.H > 9.5*72) s2 = `Taller than a journal page (9.5 in). Try ${opt.wfLayout === 'stack' ? 'the Grid layout, ' : ''}a shorter chromatogram, smaller gels (All gels %), or fewer steps`;
-  else if (kind === 'workflow') s2 = geo && (geo.widened || geo.taller) ? [geo.widened && `Widened from ${fmt(geo.widened/72, 1)} in`, geo.taller && `traces made taller than ${fmt(geo.taller/72, 1)} in`].filter(Boolean).join(', ').replace(/^t/, 'T') + ' to fit the traces and gels at ' + fontSize() + ' pt' : (n => `${n} step${n === 1 ? '' : 's'}, ${prepSteps().concat(wfList()).filter(r => gelsFor(r).length).length} with gel lanes`)(prepSteps().length + wfList().length);
+  else if (kind === 'workflow') s2 = geo && (geo.widened || geo.taller) ? [geo.widened && `Widened from ${fmt(geo.widened/72, 1)} in`, geo.taller && `traces made taller than ${fmt(geo.taller/72, 1)} in`].filter(Boolean).join(', ').replace(/^t/, 'T') + ' to fit the traces and gels at ' + fontSize() + ' pt' : (n => `${n} step${n === 1 ? '' : 's'}, ${prepSteps().concat(wfList()).filter(r => gelsFor(r).length).length} with gel lanes`)(prepSteps().length + (wfList().length || wfFigList().length));
   else if (kind === 'gel' && f) s2 = `${gelLabels(f.gel).length} lanes, ${f.gel.marks.length} ladder bands marked`;
   else if (kind === 'nd') s2 = `${ndSamples.filter(x => x.spec && !x.hide).length} spectra plotted, absorbance at 10 mm path`;
   else if (kind === 'conc') s2 = 'NanoDrop readings of the concentrated pool, 10 mm path';
@@ -8671,7 +8674,9 @@ function renderPass(){
   else { $('#o-xmin').placeholder = 'auto'; $('#o-xmax').placeholder = 'auto'; }
   if (kind === 'gel' && f) { const cp = cleavePlan(f.gel), el = $('#cleaveInfo'); $('#o-tagKda').placeholder = (TAG_PRESETS[opt.tagPreset] || [])[1] ? String(TAG_PRESETS[opt.tagPreset][1]) : 'kDa';
     el.textContent = cp ? `Looking for cleaved ${fmt(cp.P, 1)} kDa, uncleaved ${fmt(cp.P + cp.T, 1)} kDa and free ${cp.tagName} ${fmt(cp.T, 1)} kDa (±${numOr(opt.knownTol, 7)}%). Tags often run off their calculated size, so adjust the tag size to what you see on your gels.` : 'Enter the protein size, or mark its band as the target, and the expected sizes appear here.'; }
-  $('#sumPanel').hidden = kind !== 'workflow' || (!runs.some(r => r.inWf && (poolRows(r) || ndForRun(r))) && !hasAssaySummaryData() && !hasFracYieldData()); if (kind === 'workflow') renderSumTable();
+  { const hasSumTbl = runs.some(r => r.inWf && (poolRows(r) || ndForRun(r))) || hasAssaySummaryData() || hasFracYieldData(), showSum = kind === 'workflow' && (hasSumTbl || !!PROJ);
+    $('#sumPanel').hidden = !showSum;
+    if (showSum) { const sh = $('#sumPanel > .intp-head'), tw = $('#sumTable') && $('#sumTable').parentElement, sb = $('#sumBasis'); if (sh) sh.hidden = !hasSumTbl; if (tw) tw.hidden = !hasSumTbl; if (sb) sb.hidden = !hasSumTbl; renderSumTable(); } }
   const ovPeaks = kind === 'overlay' && traces.some(t => t.visible && t.peaks && t.peaks.length);
   const ip = $('#intPanel'); ip.hidden = kind !== 'run' && !ovPeaks; if (kind === 'run' && f) renderIntTable(f.run); else { renderUcCheck(null); if (ovPeaks) renderOverlayPeakTable(); }
   $('#bandPanel').hidden = kind !== 'gel'; if (kind === 'gel' && f) renderBandTable(f.gel);
@@ -16055,7 +16060,7 @@ async function newProject(name, protein, include, skip, adds){
   initProjectDirectory(PROJ);
   prep.includeCloning = include === true || include === 'cloning'; CL();
   const sk = [].concat(skip || []).filter(k => SKIPPABLE.includes(k)); if (sk.length) prep.skip = Object.fromEntries(sk.map(k => [k, true]));
-  const ad = [].concat(adds || []); ad.forEach(w => { if (w === 'cleave') prep.cleave = true; else if (/^man:/.test(w) && MAN_KINDS[w.slice(4)]) pushMan(w.slice(4)); });
+  const ad = [].concat(adds || []); ad.forEach(w => { if (w === 'cleave') prep.cleave = true; else if (w === 'assay') { const a = makeAssay({name: `Assay ${assays.length + 1}`, mode: 'steps', runId: '', display: {placement: 'panel'}}); assays.push(a); activeAssayId = a.id; } else if (/^man:/.test(w) && MAN_KINDS[w.slice(4)]) pushMan(w.slice(4)); });
   MODE = 'proj'; enterApp(); applyProjUI(); renderList(); selectStep(CL().type === 'cloning' ? 'clone:setup' : (stepList().find(x => !x.skip && !x.add) || {k: 'construct'}).k); await flushSave(true);
 }
 let opening = 0;
@@ -16080,16 +16085,17 @@ $('#npCloning').addEventListener('click', () => npSw($('#npCloning').getAttribut
 /* Choose steps (#2126): an unticked box starts that step skipped */
 const npBoxes = () => [...document.querySelectorAll('#npSteps [data-npstep]')];
 const npAdds = () => [...document.querySelectorAll('#npSteps [data-npadd]')];
-const npStepsHint = () => { const off = npBoxes().filter(b => !b.checked).map(b => PREP_NAME[b.dataset.npstep]), on = npAdds().filter(b => b.checked).map(b => b.parentElement.textContent.trim());
+const npExtras = () => [...document.querySelectorAll('#npSteps [data-npextra]')];
+const npStepsHint = () => { const off = npBoxes().filter(b => !b.checked).map(b => PREP_NAME[b.dataset.npstep]), on = npAdds().concat(npExtras()).filter(b => b.checked).map(b => b.parentElement.textContent.trim());
   $('#npStepsHint').textContent = [$('#npCloning').getAttribute('aria-checked') === 'true' ? 'Cloning' : '', off.length ? `Leaving out ${off.join(', ')}` : 'All steps', on.length ? `adding ${on.join(', ')}` : ''].filter(Boolean).join(', '); };
 $('#npSteps').addEventListener('change', npStepsHint);
 /* the last choice is the next project's default (#2127): kept in opt (npSkip, npClone), so it survives a reload */
 const npSet = (skip, clone) => { const sk = Array.isArray(skip) ? skip : []; npBoxes().forEach(b => { b.checked = !sk.includes(b.dataset.npstep); }); npSw(!!clone); npStepsHint(); };
-$('#npStepsReset').addEventListener('click', () => { opt.npSkip = []; saveOpt(); npSet([], $('#npCloning').getAttribute('aria-checked') === 'true'); });
+$('#npStepsReset').addEventListener('click', () => { opt.npSkip = []; saveOpt(); npAdds().concat(npExtras()).forEach(b => { b.checked = false; }); npSet([], $('#npCloning').getAttribute('aria-checked') === 'true'); });
 npSet(opt.npSkip, opt.npClone);
-$('#newProj').addEventListener('submit', e => { e.preventDefault(); const on = $('#npCloning').getAttribute('aria-checked') === 'true', skip = npBoxes().filter(b => !b.checked).map(b => b.dataset.npstep), adds = npAdds().filter(b => b.checked).map(b => b.dataset.npadd);
+$('#newProj').addEventListener('submit', e => { e.preventDefault(); const on = $('#npCloning').getAttribute('aria-checked') === 'true', skip = npBoxes().filter(b => !b.checked).map(b => b.dataset.npstep), adds = npAdds().filter(b => b.checked).map(b => b.dataset.npadd).concat(npExtras().filter(b => b.checked).map(b => b.dataset.npextra));
   opt.npSkip = skip; opt.npClone = on; saveOpt();
-  newProject($('#npName').value, $('#npProt').value, on, skip, adds); $('#npName').value = ''; $('#npProt').value = ''; npAdds().forEach(b => { b.checked = false; }); npSet(skip, on); });
+  newProject($('#npName').value, $('#npProt').value, on, skip, adds); $('#npName').value = ''; $('#npProt').value = ''; npAdds().concat(npExtras()).forEach(b => { b.checked = false; }); npSet(skip, on); });
 function enterQuickFromHome(){
   MODE = 'quick'; enterApp();
   if (QUICK) { ({runs, traces, gels, struct, ndSamples, assays, prep} = QUICK); assays = Array.isArray(assays) ? assays : []; QKEYS.forEach(k => { opt[k] = QUICK.o[k]; }); customTagSeq = QUICK.customTagSeq || ''; cur = QUICK.cur; QUICK = null; }
