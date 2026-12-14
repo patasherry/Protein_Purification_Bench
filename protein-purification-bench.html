@@ -4013,35 +4013,48 @@ function runHasSecAxis(run){
   return !(opt.sec === 'grad' ? hi - lo < 0.5 : hi - lo < 0.03*Math.max(1e-9, Math.abs(ys[ys.length >> 1])));
 }
 function assayEntryMgMl(e, a, run, x){
+  const mode = (a && a.mode) || 'steps', noAuto = !!(e && e.protSource === 'none');
+  const rawLen = a && Array.isArray(a.entries) && a.entries.length ? a.entries.length : 1;
   const kda = assayNum(e && e.mwKda) ?? assayNum(a && a.protocol && a.protocol.mwKda) ?? assayStepMwKda((e && e.stepRef) || (a && (a.stepId || a.runId)) || '');
-  const pm = assayOverrideMgMl(e && e.protMgMl, kda) ?? assayOverrideMgMl(a && a.proteinOverride, kda);
+  const pm = assayOverrideMgMl(e && e.protMgMl, kda) ?? (!noAuto && (mode !== 'steps' || rawLen === 1) ? assayOverrideMgMl(a && a.proteinOverride, kda) : null);
   if (pm != null && pm > 0) return pm;
-  if (e && e.stepRef) { const sp = assayStepProt(e.stepRef); if (sp && sp.mgMl > 0) return sp.mgMl; }
-  if (a && a.mode === 'fractions' && run && !run.prep) {
+  const sp = !noAuto && e && e.stepRef ? assayStepProt(e.stepRef) : null;
+  const vMl = assayNum(e && e.volMl) ?? (sp && sp.volMl);
+  const totMg = assayNum(e && e.protTotalMg);
+  if (totMg != null && totMg > 0 && vMl > 0) return totMg/vMl;
+  if (sp) {
+    if (sp.mgMl > 0) return sp.mgMl;
+    if (sp.mg > 0 && vMl > 0) return sp.mg/vMl;
+  }
+  if (!noAuto && mode === 'fractions' && run && !run.prep) {
     if (x != null) {
       const uv = uvOf(run);
       if (uv && uv.xs.length) {
-        const k = nearestIdx(uv.xs, x), mAU = uv.ys[k];
-        if (mAU > 0.5) { const pathCm = effPathMm(run)/10, e1 = (ndEpsFor(run.id) || {}).e || 1; return (mAU/1000)/(pathCm*e1); }
+        const k = nearestIdx(uv.xs, x), mAU = uv.ys[k], ep = ndEpsFor(run.id);
+        if (mAU > 0.5 && ep && ep.e > 0) { const pathCm = effPathMm(run)/10; return (mAU/1000)/(pathCm*ep.e); }
       }
     }
     const nd = ndForRun(run); if (nd && nd.mgml > 0) return nd.mgml;
     const pr = poolRows(run); if (pr && pr.conc > 0) return pr.conc;
+    if (pr && pr.mg > 0 && (pr.measVol > 0 || pr.volMl > 0)) return pr.mg/(pr.measVol > 0 ? pr.measVol : pr.volMl);
   }
-  if (a && a.mode === 'kinetics' && assayNum(a.fit && a.fit.enzConc_uM) > 0) {
-    const mw = assayStepMwKda(a.stepId || a.runId || 'final') || 50, pr = a.protocol || {}, rv = assayNum(pr.rxnVolMl), ev = assayNum(pr.enzVolMl);
-    /* [E] is in the assay; rates converted by Beer-Lambert are per mL of the enzyme added, so the mg/mL they are divided by is the enzyme added's (#2044) */
-    const toStock = rv > 0 && ev > 0 && assayNum(pr.eps_mM) > 0 ? rv/ev : 1;
-    return (+a.fit.enzConc_uM)*mw/1000*toStock;
+  if (mode === 'kinetics' && assayNum(a.fit && a.fit.enzConc_uM) > 0) {
+    const mw = kda ?? assayStepMwKda('final');
+    if (mw > 0) {
+      const pr = a.protocol || {}, rv = assayNum(pr.rxnVolMl), ev = assayNum(pr.enzVolMl);
+      /* [E] is in the assay; rates converted by Beer-Lambert are per mL of the enzyme added, so the mg/mL they are divided by is the enzyme added's (#2044) */
+      const toStock = rv > 0 && ev > 0 && assayNum(pr.eps_mM) > 0 ? rv/ev : 1;
+      return (+a.fit.enzConc_uM)*mw/1000*toStock;
+    }
   }
-  return 1;
+  return null;
 }
 function assayEntryRelProt(e, a, run, mgMl){
   if (!(mgMl > 0)) return 0;
   const eSd = assayNum(e && (e.protSd ?? e.protMgMlSd ?? e.concSd));
   if (eSd != null && eSd >= 0) return eSd / mgMl;
-  const hasExplicit = assayNum(e && e.protMgMl) != null;
-  if (!hasExplicit) {
+  const hasExplicit = assayNum(e && e.protMgMl) != null || assayNum(e && e.protTotalMg) != null;
+  if (!hasExplicit && !(e && e.protSource === 'none')) {
     const ov = a && a.proteinOverride && typeof a.proteinOverride === 'object' ? a.proteinOverride : null;
     if (ov && assayNum(ov.concSd) != null && +ov.concSd >= 0) return +ov.concSd / mgMl;
     if (e && e.stepRef) { const sp = assayStepProt(e.stepRef); if (sp && sp.mgMlSd != null && sp.mgMlSd >= 0) return sp.mgMlSd / mgMl; }
@@ -4060,10 +4073,13 @@ function assaySeriesData(a, run){
   const mode = a.mode || 'steps';
   const rawEntries = Array.isArray(a.entries) && a.entries.length ? a.entries
     : (Array.isArray(a.replicates) && a.replicates.length ? [assayLegacyUpgrade(a)] : []);
-  const items = [];
+  const stepRows = mode === 'steps' ? assayStepSummary(a) : null;
+  const rawItems = [];
+  let needProt = false;
   rawEntries.forEach((e, i) => {
     if (!e || e.excluded) return;
     const rc = assayRate(e, a); if (!rc) return;
+    const sr = stepRows ? stepRows[i] : null;
     let x = null, xLabel = '', matched = true, fracIdxVal = -1;
     if (mode === 'fractions') {
       const fm = assayFracMatch(run, e);
@@ -4075,28 +4091,50 @@ function assaySeriesData(a, run){
     } else if (mode === 'profile') {
       x = assayNum(e.xNum); xLabel = String(e.xLabel || (x != null ? x : i + 1));
     } else {
-      x = i; xLabel = String(e.name || e.stepRef || `Step ${i + 1}`);
+      x = i; xLabel = String((sr && sr.label) || e.name || e.stepRef || `Step ${i + 1}`);
     }
-    const mgMl = assayEntryMgMl(e, a, run, x);
-    const conv = rc.uPerMl != null || (rc.sa != null && rc.rawUnit === 'U/mg');
+    const mgMl = sr ? (sr.protMgMl > 0 ? sr.protMgMl : (sr.protMg > 0 && sr.volMl > 0 ? sr.protMg/sr.volMl : null)) : assayEntryMgMl(e, a, run, x);
+    const effUPerMl = sr && sr.uPerMl != null ? sr.uPerMl : rc.uPerMl;
+    const conv = effUPerMl != null || (rc.sa != null && rc.rawUnit === 'U/mg') || !!(sr && sr.sa != null);
     const ptsU = rc.vals.map(v => (v - rc.blankMean)*rc.fRate*(rc.sign || 1));
-    const baseU = rc.uPerMl != null ? rc.uPerMl : rc.rate;
-    const sdU = rc.uPerMl != null ? rc.sdUPerMl : rc.sdRate;
-    const semU = rc.uPerMl != null ? rc.semUPerMl : rc.semRate;
-    let mul = 1, useProt = false;
+    const baseU = effUPerMl != null ? effUPerMl : rc.rate;
+    const sdU = effUPerMl != null ? (sr && sr.uPerMl != null ? sr.sdUPerMl : rc.sdUPerMl) : rc.sdRate;
+    const semU = effUPerMl != null ? (sr && sr.uPerMl != null ? sr.semUPerMl : rc.semUPerMl) : rc.semRate;
+    if (sr && wantUnit === 'U/mg') {
+      if (sr.sa != null) {
+        const ptScale = rc.uPerMl != null && rc.uPerMl !== 0 ? sr.sa/rc.uPerMl : (rc.rate !== 0 ? sr.sa/rc.rate : 1);
+        const semSa = sr.sdSa != null && rc.n > 1 ? sr.sdSa/Math.sqrt(rc.n) : sr.sdSa;
+        rawItems.push({x, xLabel, y: sr.sa, sd: sr.sdSa, sem: semSa, pts: ptsU.map(v => v*ptScale), n: rc.n, idx: i, fracIdx: fracIdxVal, matched, mul: ptScale, conv: true, protOk: true, rawUnit: rc.rawUnit, series: String(e.series || '')});
+        return;
+      }
+      if (conv) needProt = true;
+    }
+    let mul = 1, useProt = false, protOk = true;
     /* skip U/mL -> nkat/mL or U/mg conversions when rates were never converted from their raw unit (#2214) */
     if (conv) {
-      if (wantUnit === 'nkat/mL') { mul = rc.rawUnit === 'U/mg' ? mgMl*KAT_PER_U : KAT_PER_U; useProt = rc.rawUnit === 'U/mg'; }
-      else if (wantUnit === 'U/mg') { mul = rc.sa != null && rc.rawUnit === 'U/mg' ? 1 : 1/mgMl; useProt = !(rc.sa != null && rc.rawUnit === 'U/mg'); }
-      else if (wantUnit === 'U/mL' && rc.rawUnit === 'U/mg') { mul = mgMl; useProt = true; }
+      if (wantUnit === 'nkat/mL') {
+        if (rc.rawUnit === 'U/mg') { if (mgMl > 0) { mul = mgMl*KAT_PER_U; useProt = true; } else { needProt = true; protOk = false; } }
+        else mul = KAT_PER_U;
+      } else if (wantUnit === 'U/mg') {
+        if (rc.sa != null && rc.rawUnit === 'U/mg') mul = 1;
+        else if (mgMl > 0) { mul = 1/mgMl; useProt = true; }
+        else { needProt = true; protOk = false; }
+      } else if (wantUnit === 'U/mL' && rc.rawUnit === 'U/mg') {
+        if (mgMl > 0) { mul = mgMl; useProt = true; }
+        else { needProt = true; protOk = false; }
+      }
     }
     const relProt = useProt ? assayEntryRelProt(e, a, run, mgMl) : 0;
     const y = baseU*mul;
     const sd = sdU != null ? Math.hypot(sdU*mul, relProt > 0 ? y*relProt : 0) : null;
     const sem = semU != null ? Math.hypot(semU*mul, relProt > 0 ? y*relProt : 0) : null;
     const pts = ptsU.map(v => v*mul);
-    items.push({x, xLabel, y, sd, sem, pts, n: rc.n, idx: i, fracIdx: fracIdxVal, matched, mul, conv, rawUnit: rc.rawUnit, series: String(e.series || '')});
+    rawItems.push({x, xLabel, y, sd, sem, pts, n: rc.n, idx: i, fracIdx: fracIdxVal, matched, mul, conv, protOk, rawUnit: rc.rawUnit, series: String(e.series || '')});
   });
+  const wantsProt = wantUnit === 'U/mg' || rawItems.some(q => q.conv && q.rawUnit === 'U/mg' && (wantUnit === 'U/mL' || wantUnit === 'nkat/mL'));
+  const anyProtOk = rawItems.some(q => q.protOk);
+  const items = wantsProt && needProt && anyProtOk ? rawItems.filter(q => q.protOk) : rawItems;
+  const protNote = needProt ? 'needs protein concentration / MW' : '';
   let flipped = false;
   if (mode === 'kinetics' && items.length) {
     const sKeys = [];
@@ -4112,7 +4150,7 @@ function assaySeriesData(a, run){
     }
   }
   const anyConv = items.some(q => q.conv);
-  const yUnit = wantUnit === 'rel%' ? 'rel%' : (!anyConv && items.length ? assayRawUnitTxt(items[0].rawUnit) : wantUnit);
+  const yUnit = wantUnit === 'rel%' ? 'rel%' : (!anyConv && items.length ? assayRawUnitTxt(items[0].rawUnit) : (wantsProt && !anyProtOk && items.length ? (items[0].rawUnit === 'U/mg' ? 'U/mg' : 'U/mL') : wantUnit));
   const yLabel = assayAxisLabel(yUnit);
   let fitScale = 1;
   if (yUnit === 'rel%') {
@@ -4122,7 +4160,7 @@ function assaySeriesData(a, run){
     items.forEach(q => { q.y *= k; if (q.sd != null) q.sd *= k; if (q.sem != null) q.sem *= k; q.pts = q.pts.map(v => v*k); });
   }
   items.forEach(q => { q.err = showErr === 'sem' ? q.sem : showErr === 'sd' ? q.sd : null; });
-  return {disp, mode, color, yUnit, yLabel, showErr, placement, items, fitScale, flipped};
+  return {disp, mode, color, yUnit, yLabel, showErr, placement, items, fitScale, flipped, protNote};
 }
 function assayErrNote(pts, showErr){
   if (showErr !== 'sd' && showErr !== 'sem') return '';
@@ -4183,7 +4221,7 @@ function buildAssaySVG(assay, ov){
     const gFit = mode === 'kinetics' ? fitAssayKinetics(assay, ser.yUnit === 'rel%' ? {series: s.key} : {series: s.key, yUnit: ser.yUnit}) : null;
     return {name: s.name, color: PAL.okabe[si % PAL.okabe.length], shape: shapes[si % shapes.length], pts: gPts, scale: gScale, fit: gFit};
   }) : null;
-  const errNote = assayErrNote(pts, ser.showErr), flipNote = ser.flipped ? '|rate| plotted (falling signal)' : '';
+  const errNote = assayErrNote(pts, ser.showErr), flipNote = [ser.flipped ? '|rate| plotted (falling signal)' : '', ser.protNote || ''].filter(Boolean).join(' · ');
   const allLow = pts.length ? pts.flatMap(q => ser.showErr === 'points' && q.pts.length ? q.pts : [q.y - (q.err || 0)]) : [0];
   const allHigh = pts.length ? pts.flatMap(q => ser.showErr === 'points' && q.pts.length ? q.pts : [q.y + (q.err || 0)]) : [1];
   const fit = !isMulti && mode === 'kinetics' ? fitAssayKinetics(assay, ser.yUnit === 'rel%' ? undefined : {yUnit: ser.yUnit}) : null;
@@ -5156,7 +5194,7 @@ function buildRunPlainSVG(run, ov){
   if (hasRight) st.v.forEach(v => { const y = r2(py2(v)); s.push(`<line x1="${r2(R)}" y1="${y}" x2="${r2(R + dir*tl)}" y2="${y}"/>`); });
   s.push('</g>');
   if (hasActTrack) {
-    const pyA = v => B - (v - ay0)/(ay1 - ay0)*(B - trkT), sortedA = actPts.slice().sort((a, b) => a.x - b.x), trkErr = assayErrNote(sortedA, actSer.showErr), aCol = o.palette === 'gray' ? '#444444' : actSer.color;
+    const pyA = v => B - (v - ay0)/(ay1 - ay0)*(B - trkT), sortedA = actPts.slice().sort((a, b) => a.x - b.x), trkErr = [assayErrNote(sortedA, actSer.showErr), actSer.protNote || ''].filter(Boolean).join(' · '), aCol = o.palette === 'gray' ? '#444444' : actSer.color;
     const trkYtf = Math.min(trkTf, Math.max(5.5, (B - trkT - 4)/Math.max(1, actSer.yLabel.length*0.6)));
     s.push(`<g class="assay-track" data-assay-id="${esc(runAssays[0].id)}">`);
     if (pBlocks.length && o.poolStyle !== 'none') {
@@ -14613,7 +14651,7 @@ $('#nextHide').addEventListener('click', () => { const k = $('#nextBar').dataset
 const SCHEMA_VERSION = 1;
 /* the build a figure or project came from (#1844): shown on Home and written into every saved and exported project as appVersion,
    so results made before a scientific fix can be told apart. Calendar version; bump it when a change to reported numbers merges. */
-const APP_VERSION = '2026.12.13';
+const APP_VERSION = '2026.12.14';
 { const v = document.getElementById('appVersion'); if (v) v.textContent = 'Version ' + APP_VERSION; }
 const plain = o => { const out = {}; Object.keys(o).forEach(k => { if (k[0] === '_' || typeof o[k] === 'function') return; if ((k === 'injX' || k === 'injShift' || k === 'pathFromFile' || k === 'shift' || k === 'poolConc' || k === 'poolFinalVol' || k === 'ndFinalVol') && !Object.prototype.hasOwnProperty.call(o, k)) return; out[k] = o[k]; }); return out; };
 function clonePlain(v){

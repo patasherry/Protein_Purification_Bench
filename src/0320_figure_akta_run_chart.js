@@ -271,7 +271,7 @@ function buildRunPlainSVG(run, ov){
   if (hasRight) st.v.forEach(v => { const y = r2(py2(v)); s.push(`<line x1="${r2(R)}" y1="${y}" x2="${r2(R + dir*tl)}" y2="${y}"/>`); });
   s.push('</g>');
   if (hasActTrack) {
-    const pyA = v => B - (v - ay0)/(ay1 - ay0)*(B - trkT), sortedA = actPts.slice().sort((a, b) => a.x - b.x), trkErr = assayErrNote(sortedA, actSer.showErr), aCol = o.palette === 'gray' ? '#444444' : actSer.color;
+    const pyA = v => B - (v - ay0)/(ay1 - ay0)*(B - trkT), sortedA = actPts.slice().sort((a, b) => a.x - b.x), trkErr = [assayErrNote(sortedA, actSer.showErr), actSer.protNote || ''].filter(Boolean).join(' · '), aCol = o.palette === 'gray' ? '#444444' : actSer.color;
     const trkYtf = Math.min(trkTf, Math.max(5.5, (B - trkT - 4)/Math.max(1, actSer.yLabel.length*0.6)));
     s.push(`<g class="assay-track" data-assay-id="${esc(runAssays[0].id)}">`);
     if (pBlocks.length && o.poolStyle !== 'none') {
