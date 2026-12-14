@@ -81,7 +81,7 @@ function buildAssayCsvString(list){
       const sFits = assaySeriesFits(a), fList = sFits ? sFits.filter(s => s.fit) : (f => f ? [{name: '', fit: f}] : [])(fitAssayKinetics(a));
       fList.forEach(({name: sName, fit: f}) => {
         const df = f.n - f.p, t = tCrit95(df);
-        const ci = (v, se, d) => v != null && se != null && isFinite(se) && t != null && df > 0 ? [csvNum(v - t*se, d), csvNum(v + t*se, d)] : ['', ''];
+        const ci = (v, se, d) => v != null && se != null && isFinite(se) && t != null && df > 0 ? [csvNum(Math.max(0, v - t*se), d), csvNum(v + t*se, d)] : ['', ''];
         const vmCi = ci(f.Vmax, f.seVmax, 4), kmCi = ci(f.Km, f.seKm, 6), nhCi = ci(f.hillN, f.seHillN, 4), kiVal = !f.kiOut ? f.Ki : null, kiSe = !f.kiOut ? f.seKi : null, kiCi = ci(kiVal, kiSe, 4), kcCi = ci(f.kcat, f.seKcat, 4);
         const modLbl = f.model === 'hill' ? 'Hill' : f.model === 'subInhib' ? 'Substrate inhibition' : 'Michaelis-Menten';
         kinRows.push([q(nm), q(sName || ''), q(modLbl), csvNum(f.Vmax, 4), csvNum(f.seVmax, 4), vmCi[0], vmCi[1], q(f.vUnit ? String(f.vUnit).replace(/^u(?=M)/, 'µ') : ''),

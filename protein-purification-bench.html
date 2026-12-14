@@ -8325,16 +8325,15 @@ function assayMethodsParts(lc, v){
     const hasKcat = kFits.some(x => x.fit && x.fit.kcat != null);
     const enzTxt = hasKcat && enzU > 0 ? ` Turnover numbers (kcat) were calculated with [E] = ${fmtAuto(enzU)} µM in the assay and ${sites} active site${sites === 1 ? '' : 's'} per molecule.` : hasKcat ? ` Turnover numbers (kcat) assume ${sites} active site${sites === 1 ? '' : 's'} per molecule.` : '';
     const flipTxt = kFits.some(x => x.fit && /\|rate\|/.test(x.fit.warn || '')) ? ' Negative slopes (signal falling) were fitted as |rate|.' : '';
-    const fitMeth = fit ? ` Steady-state kinetic data were fitted${sFits ? ', each series separately,' : ''} to ${fit.model === 'hill' ? 'the Hill equation' : fit.model === 'subInhib' ? 'the Haldane substrate-inhibition model' : 'the Michaelis-Menten equation'} by ${a.fit && a.fit.weight === 'sd' ? '1/SD²-weighted ' : ''}nonlinear least-squares (Levenberg-Marquardt) regression.${enzTxt}${flipTxt}` : '';
+    const fitMeth = fit ? ` Steady-state kinetic data were fitted${sFits ? ', each series separately,' : ''} to ${fit.model === 'hill' ? 'the Hill equation' : fit.model === 'subInhib' ? 'the Haldane substrate-inhibition model' : 'the Michaelis-Menten equation'} by ${kFits.some(x => x.fit && x.fit.weighted) ? '1/SD²-weighted ' : ''}nonlinear least-squares (Levenberg-Marquardt) regression.${enzTxt}${flipTxt}` : '';
     P.push(`Enzyme activity assay${nm ? ` (${nm})` : ''}: activity was measured with ${subPart} in ${bufTxt}${phTxt}${tempTxt}${volTxt}${optTxt}.${unitTxt}${repTxt}${errTxt}${fitMeth}`);
 
     if (mode === 'kinetics' && fit) {
-      const isBeerOrNkat = entries.some(e => { const ru = String((e && e.rawUnit) || 'dA/min').trim(); return (ru === 'dA/min' && eps > 0 && rxnV > 0 && enzV > 0) || /^nkat\/mL$/i.test(ru); });
-      const vUnitTxt = isBeerOrNkat ? 'U/mL' : String((entries[0] && entries[0].rawUnit) || 'U/mL');
       const kLbl = fit.model === 'hill' ? 'K₀.₅' : 'Km';
       kFits.forEach(({name: sName, fit}) => {
+        const vUnitTxt = fit.vUnit ? String(fit.vUnit).replace(/^u(?=M)/, 'µ') : String((entries[0] && entries[0].rawUnit) || 'U/mL');
         const hasSe = [fit.seKm, fit.seVmax, fit.seHillN, fit.seKi, fit.seKcat, fit.seKcatKm].some(x => x != null);
-        R.push(`Steady-state kinetics${nm || sName ? ` (${[nm, sName].filter(Boolean).join(', ')})` : ''}: ${kLbl} = ${sig2(fit.Km)}${fit.seKm != null ? ` ± ${sig2(fit.seKm)}` : ''} ${cUnit}, Vmax = ${sig2(fit.Vmax)}${fit.seVmax != null ? ` ± ${sig2(fit.seVmax)}` : ''} ${vUnitTxt}${fit.hillN != null ? `, nH = ${fmt(fit.hillN, 2)}${fit.seHillN != null ? ` ± ${fmt(fit.seHillN, 2)}` : ''}` : ''}${fit.kiOut ? ', with no substrate inhibition detected in the range tested' : fit.Ki != null ? `, Ki = ${sig2(fit.Ki)}${fit.seKi != null ? ` ± ${sig2(fit.seKi)}` : ''} ${cUnit}` : ''}${fit.kcat != null ? `, kcat = ${sig2(fit.kcat)}${fit.seKcat != null ? ` ± ${sig2(fit.seKcat)}` : ''} s⁻¹` : ''} (R² = ${fit.r2 != null ? fmt(fit.r2, 4) : 'n.d.'}${fit.aicc != null ? `, AICc = ${fmt(fit.aicc, 2)}` : ''}${fit.kcatKm != null ? `, kcat/Km = ${fmtKcatKm(fit.kcatKm)}${fit.seKcatKm != null ? ` ± ${fmtKcatKm(fit.seKcatKm)}` : ''} M⁻¹ s⁻¹` : ''}${hasSe ? ', ± fit SE' : ''}).${(() => { const df = fit.n - fit.p, t = tCrit95(df), ci = (v, se) => se != null && isFinite(se) && t ? `${sig2(v - t*se)} to ${sig2(v + t*se)}` : ''; const parts = [fit.seKm != null ? `${kLbl} ${ci(fit.Km, fit.seKm)} ${cUnit}` : '', fit.seVmax != null ? `Vmax ${ci(fit.Vmax, fit.seVmax)} ${vUnitTxt}` : '', fit.kcat != null && fit.seKcat != null ? `kcat ${ci(fit.kcat, fit.seKcat)} s⁻¹` : ''].filter(Boolean); return df > 0 && t && parts.length ? ` 95% confidence intervals (n = ${fit.n}, df = ${df}): ${parts.join(', ')}.` : ''; })()}`);
+        R.push(`Steady-state kinetics${nm || sName ? ` (${[nm, sName].filter(Boolean).join(', ')})` : ''}: ${kLbl} = ${sig2(fit.Km)}${fit.seKm != null ? ` ± ${sig2(fit.seKm)}` : ''} ${cUnit}, Vmax = ${sig2(fit.Vmax)}${fit.seVmax != null ? ` ± ${sig2(fit.seVmax)}` : ''} ${vUnitTxt}${fit.hillN != null ? `, nH = ${fmt(fit.hillN, 2)}${fit.seHillN != null ? ` ± ${fmt(fit.seHillN, 2)}` : ''}` : ''}${fit.kiOut ? ', with no substrate inhibition detected in the range tested' : fit.Ki != null ? `, Ki = ${sig2(fit.Ki)}${fit.seKi != null ? ` ± ${sig2(fit.seKi)}` : ''} ${cUnit}` : ''}${fit.kcat != null ? `, kcat = ${sig2(fit.kcat)}${fit.seKcat != null ? ` ± ${sig2(fit.seKcat)}` : ''} s⁻¹` : ''} (R² = ${fit.r2 != null ? fmt(fit.r2, 4) : 'n.d.'}${fit.aicc != null ? `, AICc = ${fmt(fit.aicc, 2)}` : ''}${fit.kcatKm != null ? `, kcat/Km = ${fmtKcatKm(fit.kcatKm)}${fit.seKcatKm != null ? ` ± ${fmtKcatKm(fit.seKcatKm)}` : ''} M⁻¹ s⁻¹` : ''}${hasSe ? ', ± fit SE' : ''}).${(() => { const df = fit.n - fit.p, t = tCrit95(df), ci = (v, se) => se != null && isFinite(se) && t ? `${sig2(Math.max(0, v - t*se))} to ${sig2(v + t*se)}` : ''; const parts = [fit.seKm != null ? `${kLbl} ${ci(fit.Km, fit.seKm)} ${cUnit}` : '', fit.seVmax != null ? `Vmax ${ci(fit.Vmax, fit.seVmax)} ${vUnitTxt}` : '', fit.hillN != null && fit.seHillN != null ? `nH ${ci(fit.hillN, fit.seHillN)}` : '', !fit.kiOut && fit.Ki != null && fit.seKi != null ? `Ki ${ci(fit.Ki, fit.seKi)} ${cUnit}` : '', fit.kcat != null && fit.seKcat != null ? `kcat ${ci(fit.kcat, fit.seKcat)} s⁻¹` : ''].filter(Boolean); return df > 0 && t && parts.length ? ` 95% confidence intervals (n = ${fit.n}, df = ${df}): ${parts.join(', ')}.` : ''; })()}`);
       });
     } else if (mode === 'fractions') {
       const scored = entries.filter(e => e && !e.excluded).map(e => ({e, r: assayRate(e, a)})).filter(x => x.r && (x.r.uPerMl != null || x.r.rate != null));
@@ -13222,11 +13221,13 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
   const kiOut = modelName === 'subInhib' && (!(bestP[2] <= 100*maxX) || se[2] == null) /* no inhibition in the range: Ki runs away (#2047) */;
   /* STRENDA: [S] should span about 0.2–5 Km. Say when the design leaves a parameter poorly determined; the values are unchanged (#2237) */
   const kNm = modelName === 'hill' ? 'K0.5' : 'Km', minX = Math.min(...cleanPts.map(q => q.x).filter(x => x > 0)), poor = [[bestP[0], se[0], 'Vmax'], [bestP[1], se[1], kNm], [modelName === 'hill' ? bestP[2] : null, se[2], 'nH'], [modelName === 'subInhib' && !kiOut ? bestP[2] : null, se[2], 'Ki']].filter(([v, s]) => v != null && s != null && v > 0 && s/v > 0.5).map(q => q[2]);
+  const weighted = !!(cfg.weight === 'sd' && medSd > 0);
+  const weightWarn = cfg.weight === 'sd' && !weighted ? '1/SD² weighting needs replicates or row SDs (unweighted fit used).' : '';
   const designWarn = [bestP[1] > maxX ? `${kNm} is above the highest [S] (Vmax extrapolated): extend [S] to about 5 ${kNm}.` : '', isFinite(minX) && minX > bestP[1] ? `The lowest [S] is above ${kNm}: add [S] down to about 0.2 ${kNm}.` : '',
     poor.length ? `Poorly determined: relative SE over 50% for ${poor.join(', ')}.` : '', distinctS < 5 ? `Fewer than 5 distinct [S] (${distinctS}).` : '', modelName === 'subInhib' && !kiOut && bestP[2] > 10*maxX ? 'Ki is over 10× the highest [S]: substrate inhibition is barely sampled.' : ''].filter(Boolean).join(' ');
   return {model: modelName, Vmax: bestP[0], Km: bestP[1], hillN: modelName === 'hill' ? bestP[2] : null, Ki: modelName === 'subInhib' ? bestP[2] : null, kiOut,
     seVmax: se[0], seKm: se[1], seHillN: modelName === 'hill' ? se[2] : null, seKi: modelName === 'subInhib' ? se[2] : null,
-    kcat, seKcat, kcatKm, seKcatKm, n, p: pDim, rss, wrss: ssrW, r2, rmse, aic, aicc, flipped, warn: [warn, designWarn].filter(Boolean).join(' '), sUnit: sUnit || 'mM', vUnit: vUnit || null, predict: x => evalF(bestP, x)};
+    kcat, seKcat, kcatKm, seKcatKm, n, p: pDim, rss, wrss: ssrW, r2, rmse, aic, aicc, flipped, weighted, warn: [warn, weightWarn, designWarn].filter(Boolean).join(' '), sUnit: sUnit || 'mM', vUnit: vUnit || null, predict: x => evalF(bestP, x)};
 }
 const _fitAssayKinetics = fitAssayKinetics, assayFitCache = new WeakMap();
 fitAssayKinetics = function(assayOrPoints, fitOpts){
@@ -13686,9 +13687,9 @@ function fitSummaryHtml(f, a, fits, sName){
   const kLbl = f.model === 'hill' ? 'K₀.₅' : 'Km';
   const fmtFit = (v, d) => v != null && isFinite(v) && v !== 0 && Math.abs(v) < Math.pow(10, 1 - d) ? (Math.abs(v) < 1e-4 ? (+v).toExponential(2) : String(+(+v).toPrecision(3))) : fmt(v, d);
   const df = f.n - f.p, t = tCrit95(df);
-  const ciTxt = (v, se, dec) => t != null && v != null && se != null && isFinite(se) ? ` (95% CI ${fmtFit(v - t*se, dec)}–${fmtFit(v + t*se, dec)})` : '';
+  const ciTxt = (v, se, dec) => t != null && v != null && se != null && isFinite(se) ? ` (95% CI ${fmtFit(Math.max(0, v - t*se), dec)}–${fmtFit(v + t*se, dec)})` : '';
   const kcatTxt = v => Math.abs(v) < 0.1 ? String(+(+v).toPrecision(3)) : fmt(v, 2);
-  const kcatCiTxt = t != null && f.kcat != null && f.seKcat != null && isFinite(f.seKcat) ? ` (95% CI ${kcatTxt(f.kcat - t*f.seKcat)}–${kcatTxt(f.kcat + t*f.seKcat)})` : '';
+  const kcatCiTxt = t != null && f.kcat != null && f.seKcat != null && isFinite(f.seKcat) ? ` (95% CI ${kcatTxt(Math.max(0, f.kcat - t*f.seKcat))}–${kcatTxt(f.kcat + t*f.seKcat)})` : '';
   let dAiccHtml = '';
   if (a && f.aicc != null && isFinite(f.aicc)) {
     const prevWhy = assayFitWhy.get(a);
@@ -13704,7 +13705,7 @@ function fitSummaryHtml(f, a, fits, sName){
   }
   return `<div class="assay-fit" data-model="${esc(f.model)}"><span class="af-vmax">Vmax ${fmtFit(f.Vmax, 4)}${f.seVmax != null ? ` ± ${fmtFit(f.seVmax, 4)}` : ''}${f.vUnit ? ` ${esc(String(f.vUnit).replace(/^u(?=M)/, 'µ'))}` : ''}${ciTxt(f.Vmax, f.seVmax, 4)}</span> <span class="af-km">${kLbl} ${fmtFit(f.Km, 6)}${f.seKm != null ? ` ± ${fmtFit(f.seKm, 6)}` : ''}${f.sUnit ? ` ${esc(concUnitTxt(f.sUnit))}` : ''}${ciTxt(f.Km, f.seKm, 6)}</span>` +
     (f.hillN != null ? ` <span class="af-hill">n ${fmt(f.hillN, 4)}${f.seHillN != null ? ` ± ${fmt(f.seHillN, 4)}` : ''}${ciTxt(f.hillN, f.seHillN, 4)}</span>` : '') +
-    (f.kiOut ? ` <span class="af-ki muted">no substrate inhibition detected in range (Ki > max [S])</span>` : f.Ki != null ? ` <span class="af-ki">Ki ${fmtFit(f.Ki, 4)}${f.seKi != null ? ` ± ${fmtFit(f.seKi, 4)}` : ''}${ciTxt(f.Ki, f.seKi, 4)}</span>` : '') +
+    (f.kiOut ? ` <span class="af-ki muted">no substrate inhibition detected in range (Ki > max [S])</span>` : f.Ki != null ? ` <span class="af-ki">Ki ${fmtFit(f.Ki, 4)}${f.seKi != null ? ` ± ${fmtFit(f.seKi, 4)}` : ''}${f.sUnit ? ` ${esc(concUnitTxt(f.sUnit))}` : ''}${ciTxt(f.Ki, f.seKi, 4)}</span>` : '') +
     /* a slow enzyme keeps its digits: two decimals hide kcat 0.004 as 0.00 (#2049) */
     (f.kcat != null ? ` <span class="af-kcat">kcat ${kcatTxt(f.kcat)} s⁻¹${f.seKcat != null ? ` (± ${String(+(+f.seKcat).toPrecision(2))})` : ''}${kcatCiTxt}</span>` : '') +
     (f.kcatKm != null ? ` <span class="af-kcatkm">kcat/Km ${fmtKcatKm(f.kcatKm)}${f.seKcatKm != null ? ` ± ${fmtKcatKm(f.seKcatKm)}` : ''} M⁻¹ s⁻¹</span>` : '') +
@@ -19505,7 +19506,7 @@ function buildAssayCsvString(list){
       const sFits = assaySeriesFits(a), fList = sFits ? sFits.filter(s => s.fit) : (f => f ? [{name: '', fit: f}] : [])(fitAssayKinetics(a));
       fList.forEach(({name: sName, fit: f}) => {
         const df = f.n - f.p, t = tCrit95(df);
-        const ci = (v, se, d) => v != null && se != null && isFinite(se) && t != null && df > 0 ? [csvNum(v - t*se, d), csvNum(v + t*se, d)] : ['', ''];
+        const ci = (v, se, d) => v != null && se != null && isFinite(se) && t != null && df > 0 ? [csvNum(Math.max(0, v - t*se), d), csvNum(v + t*se, d)] : ['', ''];
         const vmCi = ci(f.Vmax, f.seVmax, 4), kmCi = ci(f.Km, f.seKm, 6), nhCi = ci(f.hillN, f.seHillN, 4), kiVal = !f.kiOut ? f.Ki : null, kiSe = !f.kiOut ? f.seKi : null, kiCi = ci(kiVal, kiSe, 4), kcCi = ci(f.kcat, f.seKcat, 4);
         const modLbl = f.model === 'hill' ? 'Hill' : f.model === 'subInhib' ? 'Substrate inhibition' : 'Michaelis-Menten';
         kinRows.push([q(nm), q(sName || ''), q(modLbl), csvNum(f.Vmax, 4), csvNum(f.seVmax, 4), vmCi[0], vmCi[1], q(f.vUnit ? String(f.vUnit).replace(/^u(?=M)/, 'µ') : ''),
