@@ -8860,8 +8860,14 @@ function syncGelLoadStatus(g){
 /* ---------- UI: gel lanes, panel layout and gel controls ---------- */
 function onLane(el){
   const g = curGel(); if (!g) return; const i = +el.dataset.lane;
-  if (el.dataset.lk === 'label') { const labs = gelLabels(g); labs[i] = el.value.replace(/,/g, ' '); g.labels = labs.join(', '); $('#g-labels').value = g.labels; render(); return; }
-  g.assign = g.assign || []; g.assign[i] = el.value; { const r = runs.find(x => x.id === el.value); if (r) el.title = r.name; else { const m = (typeof el.value === 'string' && /^m\d+$/.test(el.value) && manSteps().some(mx => mx.id === el.value)) ? manSteps().find(x => x.id === el.value) : null; el.title = PREP_NAME[el.value] || (m ? m.name || MAN_NAME[m.kind] || 'Other step' : (el.value === 'marker' ? 'Ladder' : 'Not shown with a run')); } } renderList(); render();
+  const laTitle = v => { const r = runs.find(x => x.id === v); if (r) return r.name; const m = isManId(v) ? manSteps().find(x => x.id === v) : null; return PREP_NAME[v] || (m ? m.name || MAN_NAME[m.kind] || 'Other step' : (v === 'marker' ? 'Ladder' : 'Not shown with a run')); };
+  if (el.dataset.lk === 'label') { const labs = gelLabels(g); labs[i] = el.value.replace(/,/g, ' '); g.labels = labs.join(', '); $('#g-labels').value = g.labels; }
+  else { g.assign = g.assign || []; g.assign[i] = el.value; }
+  autoAssign(g);
+  gelLabels(g).forEach((l, j) => { const a = laneAssign(g, j), sel = document.getElementById('la' + j), row = sel && sel.closest('.lrow'), am = !(g.assign || [])[j] && a === '' && g._auto && g._auto.amb && g._auto.amb[j];
+    if (sel) { if (sel.value !== a) sel.value = a; sel.title = laTitle(a); }
+    if (row) { row.classList.toggle('amb', !!am); if (am) row.title = `${l} is a fraction in ${am.length} runs. Pick the run it came from, or set the runs' pooled fractions.`; else row.removeAttribute('title'); } });
+  renderLanePrepTable(); renderList(); render();
 }
 const runFolds = new WeakMap(), traceFolds = new WeakMap(), MORE_COND_KEYS = ['mCV', 'mFrac', 'mPh', 'mTemp', 'mLoad', 'mWash', 'mInst', 'mOther'], hasMoreCond = r => MORE_COND_KEYS.some(k => (k !== 'mWash' || !isSec(r)) && hasTxt(r[k])) || (r.mPh == null && hasTxt(r.mPH)); function renderList(){
   if (!document.body.classList.contains('searching')) {
