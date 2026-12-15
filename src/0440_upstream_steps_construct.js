@@ -191,9 +191,10 @@ function ncObj(r){ const id = 'nc:' + r.id, o = prepObj[id] || (prepObj[id] = {i
   return Object.assign(o, {name: nm, stepName: nm, inWf: true, shade: '', note: String(b.arrow || '').trim(), wfW: numOr(b.wfW, 0.85), gelZ: 1, run: r, wfDx: numOr(b.wfDx, 0), wfDy: numOr(b.wfDy, 0)}); }
 /* what a Concentrated panel says: the NanoDrop mean, the volume and the mg */
 function ncLines(r){ const p = poolRows(r), ms = poolMeas(r), b = (prep.btw || {})[r.id] || {}, out = [], v = numOr(b.vOut, 0), u = runVolUnit(r);
-  if (ms.src === 'btw' || ms.nd) out.push(`${fmt(ms.c || (ms.nd && ms.nd.m), 2)}${ms.nd && ms.nd.sd != null ? ` ± ${fmt(ms.nd.sd, 2)}` : ''} mg/mL`);
-  if (v > 0) out.push(`${fmtAuto(v)} ${u}${p && p.measured && p.src === 'btw' ? `, ${sig2(p.mg)} mg` : ''}`);
-  const dv = [String(b.device || '').trim(), String(b.mwco || '').trim() ? `${String(b.mwco).trim()} kDa` : ''].filter(Boolean).join(', '); if (dv) out.push({t: dv, c: '#555555'});
+  const c = ms.c ?? (ms.nd && ms.nd.m), mg = p ? (p.measured && p.src === 'btw' ? p.mg : null) : (btwMg(r) || {}).mg;
+  if ((ms.src === 'btw' || ms.nd) && c != null) out.push(`${fmt(c, 2)}${ms.nd && ms.nd.sd != null ? ` ± ${fmt(ms.nd.sd, 2)}` : ''} mg/mL`);
+  if (v > 0) out.push(`${fmtAuto(v)} ${u}${mg != null ? `, ${sig2(mg)} mg` : ''}`);
+  const mw = String(b.mwco || '').trim().replace(/(?:\s*kda)+$/i, '').trim(), dv = [String(b.device || '').trim(), mw ? `${mw} kDa` : ''].filter(Boolean).join(', '); if (dv) out.push({t: dv, c: '#555555'});
   return out; }
 /* a purification step with no chromatogram: a gravity or batch column, a precipitation, a dialysis, a concentration, anything else */
 const MAN_KINDS = {column: 'Column without a chromatogram', batch: 'Batch binding', precip: 'Precipitation', dialysis: 'Dialysis or buffer exchange', conc: 'Concentration', other: 'Other step'};
