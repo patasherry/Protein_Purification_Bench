@@ -22,7 +22,7 @@ const safe = n => (String(n).replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '') |
 /* #1850: the saved or copied SVG carries a <title> naming the figure (Illustrator, Inkscape and screen readers show it), and the
    layout-only class the zoom inset uses to find labels is left out of the file */
 function figLabel(f){ return ((PROJ && PROJ.name) ? PROJ.name + ': ' : '') + ((f && f.name) || 'Figure'); }
-function svgForFile(svg, f){ if (!svg) return svg; svg = svg.replace(/ class="zoom-inset-avoid"/g, '');
+function svgForFile(svg, f){ if (!svg) return svg; svg = svg.replace(XML_BAD_RE, '').replace(/ class="zoom-inset-avoid"/g, '');
   return /^<svg\b[^>]*>\s*<title>/.test(svg) ? svg : svg.replace(/<svg\b[^>]*>/, m => m + `<title>${esc(figLabel(f))}</title>`); }
 function baseName(f){
   if (f && f.kind === 'run') return safe(f.run.name);
@@ -51,7 +51,7 @@ async function withDpi(blob, dpi){
 function toPng(svg, geo, dpi){
   return new Promise((res, rej) => {
     const k = dpi/72, w = Math.round(geo.W*k), h = Math.round(geo.H*k);
-    const sized = svg.replace(/width="[^"]*in" height="[^"]*in"/, `width="${w}" height="${h}"`);
+    const sized = svg.replace(XML_BAD_RE, '').replace(/width="[^"]*in" height="[^"]*in"/, `width="${w}" height="${h}"`);
     const img = new Image(), url = URL.createObjectURL(new Blob([sized], {type: 'image/svg+xml'}));
     img.onload = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; const ctx = c.getContext('2d');
       ctx.drawImage(img, 0, 0, w, h); URL.revokeObjectURL(url); c.toBlob(b => b ? res(b) : rej(new Error('PNG failed')), 'image/png'); };
