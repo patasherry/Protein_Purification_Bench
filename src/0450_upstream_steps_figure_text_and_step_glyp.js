@@ -21,8 +21,8 @@ function protAdded(){
 /* the amount for the figure line */
 function protAddedTxt(){ const d = protAdded(); return d.ratio || d.amt || (d.vol ? `${d.vol}${d.conc ? ` at ${d.conc} (${d.tot})` : ''}` : d.conc ? `${d.conc} stock` : ''); }
 /* the protease and its amount for the methods sentence */
-function protMethods(pr){ const d = protAdded(); if (d.mode === 'ratio') return pr ? `${pr}${d.ratio ? ` at ${d.ratio}` : ''}` : '';
-  const nm = pr || 'protease'; return d.amt ? `${d.amt} of ${nm}` : d.vol ? `${d.vol} of ${d.conc ? `${d.conc} ` : ''}${nm}${d.tot ? ` (${d.tot})` : ''}` : d.conc ? `${nm} from a ${d.conc} stock` : pr; }
+function protMethods(pr){ const d = protAdded(), nm = pr || 'protease'; if (d.mode === 'ratio') return d.ratio ? `${nm} at ${d.ratio}` : (pr || '');
+  return d.amt ? `${d.amt} of ${nm}` : d.vol ? `${d.vol} of ${d.conc ? `${d.conc} ` : ''}${nm}${d.tot ? ` (${d.tot})` : ''}` : d.conc ? `${nm} from a ${d.conc} stock` : pr; }
 function prepLines(k){
   const p = prep, v = x => String(p[x] == null ? '' : p[x]).trim(), out = [];
   if (k === 'transform') { const pl = v('trPlasmid') || v('name') || (p.gb && p.gb.name) || ''; if (pl) out.push(pl);
@@ -40,7 +40,8 @@ function prepLines(k){
     const pg = numOr(p.pellet, 0), cl = numOr(p.cultureL, 0); if (pg > 0) out.push(`${fmtAuto(pg)} g wet cells${cl > 0 ? ` (${fmt(pg/cl, 1)} g/L)` : ''}`);
     const q = exprQuant(); if (q.level) out.push({t: `Tagged protein ≈${fmt(q.level.pct, 0)}% of total protein in lane ${q.level.lane}`, gap: true});
     if (q.sol) out.push({t: `≈${fmt(q.sol.pct, 0)}% soluble (${q.sol.s} vs ${q.sol.p})`, gap: !q.level});
-    const lg = q.legend.filter(x => x[1] !== 'marker'); if (lg.length) out.push({t: lg.map(x => `${x[0]}\u00a0${x[1]}`).join(', ') + (q.sol ? '. S and P from equal culture volumes' : ''), c: '#555555'}); }
+    const lg = q.legend.filter(x => x[1] !== 'marker'), solNote = q.sol ? `${q.sol.s} and ${q.sol.p} ${q.sol.volNorm ? 'fraction-volume normalized' : 'from equal culture volumes'}` : '';
+    if (lg.length || solNote) out.push({t: [lg.map(x => `${x[0]}\u00a0${x[1]}`).join(', '), solNote].filter(Boolean).join('. '), c: '#555555'}); }
   else if (k === 'cleave') { const pr = cleaveProtease(), ra = protAddedTxt();
     if (pr || ra) out.push([pr, ra].filter(Boolean).join(', '));
     const bf = v('dialBuffer'); if (bf) out.push(`Dialyzed into ${bf}`);
