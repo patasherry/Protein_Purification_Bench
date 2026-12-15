@@ -68,7 +68,7 @@ function tutLab0(host){
     {n:'3. Pop Cells Open', sub:'Lysis', dots:52, tgt:8, pur:'~12%', yld:'~92%', note:'Sonicate on ice and spin at 30,000 × g to remove insoluble debris and keep the clear soluble supernatant.'},
     {n:'4. Fish Out by Tag', sub:'IMAC', dots:8, tgt:7, pur:'~85%', yld:'~80%', note:'Ni²⁺ beads grab the 6×His tag while a few thousand host proteins wash away in the flow-through. Elute with imidazole.'},
     {n:'5. Snip Tag Off', sub:'Reverse IMAC', dots:3, tgt:6, pur:'~94%', yld:'~75% (molar)', note:'Ulp1 protease cuts off the 13.5 kDa His6-SUMO tag. Running a 2nd Ni column traps the cut tag, protease, and sticky host proteins while untagged Standin (50.4 kDa) flows through.'},
-    {n:'6. Sort by Size', sub:'SEC', dots:0, tgt:5, pur:'>98%', yld:'~58% (molar)', note:'Size-exclusion chromatography removes trace aggregates and free tag while exchanging into final storage buffer.'},
+    {n:'6. Sort by Size', sub:'SEC', dots:0, tgt:5, pur:'>98%', yld:'~60% (molar)', note:'Size-exclusion chromatography removes trace aggregates and free tag while exchanging into final storage buffer.'},
     {n:'7. Check Purity & Amount', sub:'Gel + NanoDrop', dots:0, tgt:5, pur:'>98%', yld:'5.9 mg pure', note:'SDS-PAGE confirms a single 50.4 kDa band; NanoDrop A₂₈₀ measures concentration and verifies zero DNA or turbidity.'}
   ];
   let sel = 0;
@@ -106,7 +106,7 @@ function tutLab1(host){
     {id:'pr', x:414, w:200, c:'#D55E00', label:'Your Protein', tech:'Standin target gene (50.4 kDa)', desc:'The actual protein you want to study! Fused to His6-SUMO, the starting protein weighs 64.0 kDa.'}
   ];
   const pts = [
-    {t:0, od:0.05, lbl:'0 h — Inoculation', hazy:0.06, txt:'Fresh broth looks almost crystal clear (OD₆₀₀ = 0.05). Bacteria are waking up (lag phase).'},
+    {t:0, od:0.05, lbl:'0 h — Inoculation', hazy:0.06, txt:'Fresh broth looks almost crystal clear (OD₆₀₀ = 0.05). Cells from a starter culture already in log phase start doubling at once, so this curve shows almost no lag phase.'},
     {t:0.75, od:0.19, lbl:'0.75 h — Early log', hazy:0.16, txt:'Cells are doubling every ~25 min at 37 °C (OD₆₀₀ = 0.19). Still too few cells to induce.'},
     {t:1.5, od:0.60, lbl:'1.5 h — Add IPTG! (0.60)', hazy:0.35, txt:'Sweet spot (OD₆₀₀ = 0.60)! Save an uninduced gel sample (T₀), add 0.5 mM IPTG, and cool to 18 °C overnight so folding keeps up with synthesis.'},
     {t:12, od:3.14, lbl:'12 h — Expressing at 18 °C', hazy:0.68, txt:'Culture is visibly cloudy (OD₆₀₀ = 3.14). Cool temperature slows synthesis so His6-SUMO-Standin folds into soluble protein instead of clumps.'},
@@ -470,7 +470,7 @@ function tutLab7(host){
   const prot = w => 0.86 * g(w, 278, 16.6) + 0.08 * g(w, 289, 5.2) + 0.65 * Math.exp(-(w - 220) / 9.2);
   const specs = {
     pure: {cls:'ok', r:'0.56', a340:0.002, title:'Pure Protein (A₂₆₀/A₂₈₀ = 0.56, A₃₄₀ = 0.002)', fn: w => 0.001 + prot(w), callX:280, callY:1.0, callTxt:'Clean 280 nm Trp/Tyr peak!', msg:'Classic pure protein spectrum: peak centered at 280 nm, ratio A₂₆₀/A₂₈₀ ≈ 0.56, and flat baseline at 340 nm (no light scattering).'},
-    dna: {cls:'bad', r:'1.25', a340:0.004, title:'DNA / RNA Contamination (A₂₆₀/A₂₈₀ = 1.25)', fn: w => 0.003 + 0.6 * prot(w) + 1.12 * g(w, 260, 18), callX:260, callY:1.6, callTxt:'Peak shifted left to 260 nm = DNA/RNA!', msg:'Nucleic acid absorbs ~20× more per mg at 260 nm than protein does, so it shifts the peak toward 260 nm and makes Beer-Lambert at 280 nm OVERESTIMATE protein concentration. For Standin it takes ~8 to 10% DNA by mass (RNA, which absorbs a little more, needs somewhat less) to push A₂₆₀/A₂₈₀ above 1.0. A raised ratio tells you nucleic acid is present, not how much.'},
+    dna: {cls:'bad', r:'1.25', a340:0.004, title:'DNA / RNA Contamination (A₂₆₀/A₂₈₀ = 1.25)', fn: w => 0.003 + 0.6 * prot(w) + 1.12 * g(w, 260, 18), callX:260, callY:1.6, callTxt:'Peak shifts toward 260 nm (max ≈ 265 nm) = DNA/RNA!', msg:'Nucleic acid absorbs ~20× more per mg at 260 nm than Standin does (a Trp/Tyr-rich protein; for a typical protein with A₂₈₀⁰·¹% ≈ 1 it is ~35 to 45×), so it shifts the peak toward 260 nm and makes Beer-Lambert at 280 nm OVERESTIMATE protein concentration. For Standin it takes ~8 to 10% DNA by mass (RNA, which absorbs a little more, needs somewhat less) to push A₂₆₀/A₂₈₀ above 1.0. A raised ratio tells you nucleic acid is present, not how much.'},
     turbid: {cls:'warn', r:'0.68', a340:0.180, title:'Turbid / Aggregated Sample (A₃₄₀ = 0.18 AU)', fn: w => 0.001 + prot(w) + 0.18 * Math.pow(340 / w, 1.4), callX:340, callY:0.18, callEnd:true, callTxt:'Lifted baseline at 340 nm', callTxt2:'= light scattering!', msg:'Suspended aggregates scatter light across all wavelengths, lifting A₃₄₀ well above 0.05 AU (>2% of A₂₈₀). The slider below now subtracts A₃₄₀ from A₂₈₀, but that is only a first-order fix (scattering grows toward shorter wavelengths), so spin at 17,000 × g or filter before measuring.'}
   };
   host.innerHTML = `<div class="tut-lab-head"><h4 class="tut-lab-title">Synthetic NanoDrop UV Spectrum, Beer-Lambert Slider &amp; Purification Table</h4><p class="tut-lab-prompt">1) Toggle spectrum states to spot DNA or turbidity. 2) Slide A₂₈₀ to compute concentration for Standin (A₂₈₀⁰·¹% = 1.741).</p></div>
@@ -482,7 +482,7 @@ function tutLab7(host){
     <div class="tut-svg-wrap" id="tut7Svg"></div>
     <div class="tut-lab-out" id="tut7Out"></div>
     <div class="tut-slider-row"><label for="tut7Slider"><strong>Measured A₂₈₀ (1 cm eq.):</strong> <span id="tut7AVal">6.80</span> AU</label><input type="range" id="tut7Slider" min="0.5" max="12" step="0.1" value="6.8"><span id="tut7Corr"></span><span id="tut7Calc"></span></div>
-    <div class="tut-table-wrap"><table class="tut-table" id="tut7Table"><thead><tr><th>Step</th><th>Volume</th><th>A₂₈₀</th><th>A₂₈₀⁰·¹%</th><th>Conc (mg/mL)</th><th>Total protein (A₂₈₀)</th><th>Purity</th><th>Target (mg)</th><th>Specific activity (U/mg)</th><th>Fold purification</th></tr></thead>
+    <div class="tut-table-wrap"><table class="tut-table" id="tut7Table"><thead><tr><th>Step</th><th>Volume</th><th>A₂₈₀</th><th>A₂₈₀⁰·¹%</th><th>Conc (mg/mL)</th><th>Total protein (A₂₈₀, or Bradford†)</th><th>Purity</th><th>Target (mg)</th><th>Specific activity (U/mg)</th><th>Fold purification</th></tr></thead>
     <tbody>
       <tr><td>Clarified lysate (tagged 64.0 kDa)</td><td>40.0 mL</td><td>—</td><td>—</td><td>2.350 mg/mL†</td><td>94.00 mg†</td><td>~12%</td><td>11.28 mg</td><td>12.3</td><td>1.0</td></tr>
       <tr><td>IMAC pool (A8–A10, tagged 64.0 kDa)</td><td>6.0 mL</td><td>2.68</td><td>1.395</td><td>1.921 mg/mL</td><td>11.53 mg</td><td>~85%</td><td>9.80 mg</td><td>87.0</td><td>7.1</td></tr>
@@ -682,7 +682,7 @@ const TUT_MODS = [
     tldr:'Measure how much pure protein you recovered using UV light (A₂₈₀), check for hidden DNA or turbidity, verify activity, and freeze single-use aliquots safely.',
     body:`<p>A NanoDrop measures UV absorbance (normalized to a <strong>1.0 cm pathlength</strong>) using just 1–2 µL of protein—always <strong>blank with the exact sample buffer</strong> first! Under the hood it uses the <strong>Beer-Lambert law</strong>: <code>c (mg/mL) = A₂₈₀ / A₂₈₀⁰·¹%</code>, where ${tutTerm('eps','A₂₈₀⁰·¹%')} comes from your sequence’s Trp and Tyr residues (for cleaved Standin: 10 Trp, 22 Tyr → <strong>ε₂₈₀ = 87,780 M⁻¹cm⁻¹</strong>, <strong>A₂₈₀⁰·¹% = 1.741</strong>).</p>
       <ul>
-        <li><strong>A₂₆₀/A₂₈₀ ratio:</strong> Pure protein ≈ <strong>0.56–0.60</strong>. For Standin it takes ~8 to 10% DNA/RNA by mass to push it &gt;1.0 (nucleic acids absorb ~20–25× more strongly per mg at 260 nm). A raised ratio tells you nucleic acid is present, not how much.</li>
+        <li><strong>A₂₆₀/A₂₈₀ ratio:</strong> Pure protein ≈ <strong>0.56–0.60</strong>. For Standin it takes ~8 to 10% DNA/RNA by mass to push it &gt;1.0 (nucleic acids absorb ~20–25× more strongly per mg at 260 nm than Standin, a Trp/Tyr-rich protein; ~35 to 45× more than a typical protein with A₂₈₀⁰·¹% ≈ 1). A raised ratio tells you nucleic acid is present, not how much.</li>
         <li><strong>A₃₄₀ baseline:</strong> Should be near zero (<strong>&lt; 0.02–0.05 AU and &lt; 2% of A₂₈₀</strong>). Elevated A₃₄₀ means light scattering from aggregates.</li>
         <li><strong>Pure ≠ Active!</strong> Good QC checks three pillars: <strong>Purity</strong> (SDS-PAGE), <strong>Homogeneity</strong> (SEC), and <strong>Function</strong> (e.g., specific activity U/mg or ligand binding—included in the app’s Example Project).</li>
         <li><strong>Purification table:</strong> <em>Specific activity</em> (U/mg) is the enzyme activity units divided by the total protein mass, and <em>fold purification</em> is the specific activity of a step divided by that of the lysate.</li>
