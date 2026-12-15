@@ -2918,7 +2918,7 @@ function zipList(u8){ const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteL
     if (xe > u8.length) throw new Error('truncated zip extra');
     let isZip64 = false;
     while (k + 4 <= xe) { const id = dv.getUint16(k, true), sz = dv.getUint16(k + 2, true); if (id === 1) { isZip64 = true; let q = k + 4; if (us === 0xffffffff && q + 8 <= xe) { us = Number(dv.getBigUint64(q, true)); q += 8; } if (cs === 0xffffffff && q + 8 <= xe) { cs = Number(dv.getBigUint64(q, true)); q += 8; } } k += 4 + sz; }
-    if ((flag & 8) && !cs) {
+    if ((flag & 8) && (!cs || cs === 0xffffffff)) {
       if (!cd) cd = readZipCD(u8, dv);
       const ce = cd ? cd.get(i) : null;
       if (!ce || ce.name !== name) throw new Error('zip with data descriptors');
@@ -2934,8 +2934,8 @@ function zipList(u8){ const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteL
     } }
   return out; }
 async function zipGet(map, name){ const e = map.get(name); if (!e) return null; return e.meth === 8 ? inflateRaw(e.data) : e.meth === 0 ? e.data : null; }
-function netFloats(u8, dt){ if (!u8) return []; if (u8.length >= 27 && u8[0] === 0x00 && u8[1] === 0x01 && u8[2] === 0x00 && u8[3] === 0x00 && u8[4] === 0x00 && u8[17] === 0x0f) { const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), n = dv.getInt32(22, true), t = u8[26], out = new Array(n);
-    if (t === 0x0b) { for (let k = 0; k < n; k++) out[k] = dv.getFloat32(27 + 4*k, true); } else if (t === 0x06) { for (let k = 0; k < n; k++) out[k] = dv.getFloat64(27 + 8*k, true); } else return []; return out; }
+function netFloats(u8, dt){ if (!u8) return []; if (u8.length >= 27 && u8[0] === 0x00 && u8[1] === 0x01 && u8[2] === 0x00 && u8[3] === 0x00 && u8[4] === 0x00 && u8[17] === 0x0f) { const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), n = dv.getInt32(22, true), t = u8[26], w = t === 0x0b ? 4 : t === 0x06 ? 8 : 0; if (!w || n < 0 || 27 + n*w > u8.length) return []; const out = new Array(n);
+    for (let k = 0; k < n; k++) out[k] = w === 4 ? dv.getFloat32(27 + 4*k, true) : dv.getFloat64(27 + 8*k, true); return out; }
   const width = /^System\.Single\[\]$/i.test(String(dt || '').trim()) ? 4 : /^System\.Double\[\]$/i.test(String(dt || '').trim()) ? 8 : 0;
   if (!width || u8.length % width) return []; const dv = new DataView(u8.buffer, u8.byteOffset, u8.byteLength), out = new Array(u8.length / width);
   for (let k = 0; k < out.length; k++) out[k] = width === 4 ? dv.getFloat32(4*k, true) : dv.getFloat64(8*k, true); return out; }
@@ -2949,10 +2949,10 @@ async function parseUnicornZip(buf, fname){
   for (const c of doc.querySelectorAll('Curves > Curve')) { const nm = kid(c, 'Name'), yu = kid(c, 'AmplitudeUnit'), kind = curveKind(nm, yu); if (!['uv', 'uvpath', 'cond', 'grad', 'flow', 'temp'].includes(kind)) continue;
     const pts = [...c.querySelectorAll('CurvePoints > CurvePoint')], cp = pts.find(p => kid(p, 'IsFullResolution') === 'true') || pts[0], fn = cp ? kid(cp, 'BinaryCurvePointsFileName') : '';
     /* a curve the archive lists but whose points are absent or unreadable is reported, not dropped silently */
-    const inner = fn ? await zipGet(m, cx.slice(0, cx.lastIndexOf('/') + 1) + fn) || await zipGet(m, fn) : null; if (!inner) { if (kind !== 'uvpath') lost.push({nm, kind}); continue; } const im = zipList(inner), type = async n => new TextDecoder().decode(await zipGet(im, n) || new Uint8Array()), xs = netFloats(await zipGet(im, 'CoordinateData.Volumes'), await type('CoordinateData.VolumesDataType')), ys = netFloats(await zipGet(im, 'CoordinateData.Amplitudes'), await type('CoordinateData.AmplitudesDataType'));
-    const n = Math.min(xs.length, ys.length); if (n < (kind === 'uvpath' ? 1 : 2)) { if (kind !== 'uvpath') lost.push({nm, kind}); continue; }
+    let xs = [], ys = []; try { const inner = fn ? await zipGet(m, cx.slice(0, cx.lastIndexOf('/') + 1) + fn) || await zipGet(m, fn) : null; if (inner) { const im = zipList(inner), type = async n => new TextDecoder().decode(await zipGet(im, n) || new Uint8Array()); xs = netFloats(await zipGet(im, 'CoordinateData.Volumes'), await type('CoordinateData.VolumesDataType')); ys = netFloats(await zipGet(im, 'CoordinateData.Amplitudes'), await type('CoordinateData.AmplitudesDataType')); } } catch (e) { xs = []; ys = []; }
+    const rawN = Math.min(xs.length, ys.length), cl = cleanXY(xs.slice(0, rawN).map(v => Math.round(v*1e5)/1e5), ys.slice(0, rawN)); if (cl.xs.length < (kind === 'uvpath' ? 1 : 2)) { if (kind !== 'uvpath') lost.push({nm, kind}); continue; }
     if (kind === 'uv' && !uvInfo) { const ui = c.querySelector('CurveUVInfo'); if (ui && (parseFloat(kid(ui, 'UVPathLength')) > 0 || parseFloat(kid(ui, 'NominalUVPathLength')) > 0)) uvInfo = ui; }
-    curves.push({name: nm, num: kid(c, 'CurveNumber').trim(), xu: kid(c, 'VolumeUnit') || 'ml', yu, kind, xs: xs.slice(0, n).map(v => Math.round(v*1e5)/1e5), ys: ys.slice(0, n), ev: []}); }
+    curves.push({name: nm, num: kid(c, 'CurveNumber').trim(), xu: kid(c, 'VolumeUnit') || 'ml', yu, kind, xs: cl.xs, ys: cl.ys, ev: []}); }
   const pathCurveMm = uvPathMm(curves);
   if (uvInfo) { const norm = /^true$/i.test(kid(uvInfo, 'IsUVValuesNormalizedToNominalUVPathLength').trim()), nom = parseFloat(kid(uvInfo, 'NominalUVPathLength')), rawP = parseFloat(kid(uvInfo, 'UVPathLength')), pUnit = kid(uvInfo, 'UVPathLengthUnit').trim();
     let effP = norm && nom > 0 ? nom : rawP, physP = rawP > 0 ? rawP : NaN;
