@@ -10,7 +10,7 @@ function clPanelHtml(){ const c = CL(), onC = curStep === 'transform', id = curS
         + (ts.skip ? '<p class="hint">Skipped. Its records are kept.</p>' : ts.at.map((a, j) => clAttemptHtml(ts, a, j, CL_TRSYNC)).join(''));
       if (!ta) return `<h2>Cloning record</h2>${rec}${clTypeSel()}`;
       const pl = (ta.f.plasmid || '').trim(), clId = (ta.f.clone || '').trim();
-      const verified = c.stages.some(s => s.kind === 'select' && !s.skip && s.at.some(a => CL_OK(a.st) && a.f.ver === 'Sequence verified'));
+      const verified = c.stages.some(s => s.kind === 'select' && !s.skip && !clFlags(s).length && s.at.some(a => CL_OK(a.st) && a.f.ver === 'Sequence verified'));
       const verStr = ta.f.bypass ? 'verification was not recorded (bypassed)' : (verified ? 'sequence-verified clone recorded' : 'verification was not recorded');
       const parts = [];
       if (pl) parts.push(`plasmid ${pl}`);
@@ -55,7 +55,7 @@ function clPanelHtml(){ const c = CL(), onC = curStep === 'transform', id = curS
 /* redrawn only when its content changed, and never under the cursor: typing in a field must not lose the focus */
 function renderClone(force){ const el = $('#clonePanel'); if (!el || !PROJ || !(curStep === 'transform' || curStep.startsWith('clone:'))) return; const h = clPanelHtml(), ae = document.activeElement, inside = el.contains(ae);
   if (h === clHtml && !force) return; if (!force && inside && /^(INPUT|TEXTAREA)$/.test(ae.tagName)) return;
-  const key = inside ? ['cf', 'at', 'cst', 'cfrom', 'cext', 'cck', 'cadd', 'cname', 'cl', 'v', 'ag', 'agAdj', 'agTool', 'laneK', 'laneIdx', 'bandK', 'bandIdx'].filter(k => ae.dataset[k] != null).map(k => `[data-${k.replace(/[A-Z]/g, m => '-' + m.toLowerCase())}="${ae.dataset[k]}"]`).join('') : '';
+  const key = inside ? ['cf', 'at', 'cst', 'cfrom', 'cext', 'cck', 'cadd', 'cname', 'cl', 'v', 'ag', 'agAdj', 'agTool', 'agCal', 'calIdx', 'laneK', 'laneIdx', 'bandK', 'bandIdx'].filter(k => ae.dataset[k] != null).map(k => `[data-${k.replace(/[A-Z]/g, m => '-' + m.toLowerCase())}="${ae.dataset[k]}"]`).join('') : '';
   clHtml = h; el.innerHTML = h; if (key) { const n = el.querySelector(key); if (n) n.focus(); } agPaint(); }
 function clChanged(redraw){ syncCloneType(); if (clAutoFill()) renderPrep(); renderSteps(); if (redraw) renderClone(true); if (PROJ && curStep.startsWith('clone:')) { const f = curFig(); if (f) { cur = f.id; const r = buildFig(f, true); G = r.geo; if (r.svg) paper.innerHTML = r.svg; } } queueSave(); }
 const clAt = id => { for (const s of CL().stages) { const a = s.at.find(x => x.id === id); if (a) return {s, a}; } return null; };
@@ -113,6 +113,11 @@ function onCloneField(e){ const t = e.target, c = CL();
         }
       }
       if (k === 'ladderProduct' && s.at && s.at[0]) s.at[0].f.ladder = t.value;
+      if (k === 'ladderPreset' || k === 'ladderSizes' || k === 'ladderProduct') {
+        const valid = agSizes(s.gel.ladderSizes);
+        if (Array.isArray(s.gel.calPoints)) s.gel.calPoints = s.gel.calPoints.filter(q => q && valid.some(bp => Math.abs(bp - +q.bp) < 1e-6));
+        agSyncBandSizes(s.gel);
+      }
       if (k === 'notes') {
         s.gel.deviations = t.value;
         if (s.at && s.at[0] && !s.at[0].f._n) s.at[0].f._n = t.value;
@@ -328,6 +333,7 @@ function onCloneClick(e){ const sw = e.target.closest('[data-ctype]'); if (sw) {
       s.gel.image = s.gel.origImage; s.gel.imageId = s.gel.origImageId || ''; s.gel.name = s.gel.origName;
       if (s.gel.origRawId) s.gel.rawId = s.gel.origRawId;
       s.gel.replaced = false;
+      s.gel.adj = null; s.gel.adjImage = null; agCropMode = false; agDrag = null;
       if (s.at && s.at.length) s.at.forEach(a => { if (a.f && a.f.gel) a.f.gel = s.gel.name; });
       if (PROJ) PROJ.editSeq = (PROJ.editSeq || 0) + 1;
       clChanged(true); toast('Restored original gel image');
@@ -339,7 +345,7 @@ function onCloneClick(e){ const sw = e.target.closest('[data-ctype]'); if (sw) {
       agDrag = null;
       if (w === 'ag-crop') agCropMode = !agCropMode;
       else if (w === 'ag-uncrop') { agCropMode = false; agSetAdj(s, 'crop', null); }
-      else if (w === 'ag-reset') { agCropMode = false; s.gel.adj = null; if (PROJ) PROJ.editSeq = (PROJ.editSeq || 0) + 1; }
+      else if (w === 'ag-reset') { agCropMode = false; s.gel.adj = null; s.gel.adjImage = null; if (PROJ) PROJ.editSeq = (PROJ.editSeq || 0) + 1; }
       else agSetAdj(s, 'rot', Math.round((agAdj(s.gel).rot + (w === 'ag-rot-up' ? 1 : -1)) * 10) / 10);
       clChanged(true);
     }
