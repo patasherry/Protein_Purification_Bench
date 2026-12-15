@@ -19259,7 +19259,7 @@ function removeStep(k){ const kind = k.split(':')[0], id = k.slice(kind.length +
   if (kind === 'man') { const prev = relinkAfter(id); prep.manual = (prep.manual || []).filter(m => m.id !== id); if (prep.offs) delete prep.offs[id]; delete prepObj[id]; gels.forEach(g => { if (g.assign) g.assign = g.assign.map(a => a === id ? '' : a); if (g.runId === id) g.runId = ''; g._prepA = null; });
     if (prep.stepMeta) delete prep.stepMeta[k]; selectStep(prev ? (runs.some(r => r.id === prev) ? 'run:' + prev : isManId(prev) ? 'man:' + prev : prev === 'cleave' ? 'cleave' : 'lysis') : 'lysis'); return; }
   if (kind === 'cleave') { relinkAfter('cleave'); prep.cleave = false; gels.forEach(g => { g._prepA = null; }); const r = runs.find(x => x.id === cleaveRunId()); selectStep(r ? 'run:' + r.id : 'lysis'); return; }
-  if (kind === 'btw') { if (prep.btw) delete prep.btw[id]; renderList(); selectStep('run:' + id); } }
+  if (kind === 'btw') { if (prep.btw) delete prep.btw[id]; delete prepObj['nc:' + id]; if (prep.stepMeta) delete prep.stepMeta[k]; ndSamples = ndSamples.filter(x => !(x.stage === 'conc' && x.runId === id)); if ($('#ndList')) $('#ndList')._n = -1; renderND(); renderList(); selectStep('run:' + id); } }
 function moveStep(k, d){ const kind = k.split(':')[0], id = k.slice(4);
   /* a Concentrated step moves to after the column before or after its own; one already there swaps places with it */
   if (kind === 'btw') { const wf = runs.filter(r => r.inWf), i = wf.findIndex(r => r.id === id), t = wf[i + d]; if (i < 0 || !t) return; prep.btw = prep.btw || {};
