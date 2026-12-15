@@ -17560,11 +17560,11 @@ const CL_KIND = {
     from: ['miniprep'], fromMsg: 'A sequencing record must name the plasmid prep it used', f: 'provider:Sequencing provider;method:Sequencing method:s:Whole-plasmid sequencing (nanopore)|Sanger (insert / junctions)|Other;primers:Sequencing primers;order:Order number;file:Sequencing file names:a;aln:Alignment result:a;coverage:Coverage;expMut:Expected mutation:s:Present/Absent/Not applicable;unexpected:Unexpected mutations:a;reviewer:Reviewer;reviewed:Verification date:d'},
   select: {t: 'Selection of a sequence-verified clone', what: 'Verified clone ID, plasmid name, stock location and verification status.',
     from: ['seq'], fromMsg: 'A verified clone must name its sequencing record', f: 'clone:Clone ID;plasmid:Plasmid name;stock:Plasmid or glycerol-stock location;ver:Verification status:s:Sequence verified/Failed verification',
-    rule: (a, c) => CL_OK(a.st) && !c.stages.some(x => x.kind === 'seq' && x.at.some(y => CL_OK(y.st))) ? 'A verified clone needs a completed Sequencing record. Colony PCR, growth or a digest is not sequence verification.' : ''},
+    rule: (a, c) => CL_OK(a.st) && !c.stages.some(x => x.kind === 'seq' && !x.skip && x.at.some(y => CL_OK(y.st))) ? 'A verified clone needs a completed Sequencing record. Colony PCR, growth or a digest is not sequence verification.' : ''},
   transfer: {t: 'Transfer to expression', what: 'Plasmid, verified clone ID, expression host and selection antibiotic.',
     q: [{n: 'BL21(DE3), Kanamycin', src: 'Standard expression host', set: {host: 'BL21(DE3)', marker: 'Kanamycin (50 µg/mL)'}}],
     from: ['select', 'miniprep'], f: 'plasmid:Plasmid used;clone:Clone ID;host:Expression host;marker:Selection marker and antibiotic;bypass:Proceeding without sequence verification:c',
-    rule: (a, c) => CL_OK(a.st) && !a.f.bypass && !c.stages.some(x => x.kind === 'select' && x.at.some(y => CL_OK(y.st) && y.f.ver === 'Sequence verified')) ? 'No sequence-verified clone is recorded. Tick "Proceeding without sequence verification" to record that it was bypassed.' : ''},
+    rule: (a, c) => CL_OK(a.st) && !a.f.bypass && !c.stages.some(x => x.kind === 'select' && !x.skip && !clFlags(x).length && x.at.some(y => CL_OK(y.st) && y.f.ver === 'Sequence verified')) ? 'No sequence-verified clone is recorded. Tick "Proceeding without sequence verification" to record that it was bypassed.' : ''},
   cc_starter: {t: 'Competent cells: starter culture', what: 'Parent DH5α stock, starter-culture ID and medium.', f: 'parent:Parent DH5α stock;id:Starter-culture ID;medium:Medium and volume', ref: ['Source procedure: DH5α cells in 5 mL sterile LB without antibiotics.']},
   cc_sob: {t: 'Competent cells: SOB medium', what: 'SOB batch ID, recipe masses/volumes, pH and sterilization.', f: 'batch:SOB batch ID;tryptone:Bacto tryptone:n:g;yeast:Yeast extract:n:g;naclHow:NaCl added as:s:Mass/Stock volume;nacl:NaCl amount, with unit;kclHow:KCl added as:s:Mass/Stock volume;kcl:KCl amount, with unit;mgcl:1 M MgCl₂:n:mL;mgso:1 M MgSO₄:n:mL;vol:Final volume:n:mL;ph:Final pH:n;sterile:Filter-sterilization record;storage:Storage',
     ref: ['Source recipe for 200 mL: 4 g Bacto tryptone; 1 g yeast extract; 0.116 g NaCl or the same amount from a recorded stock; 0.038 g KCl or the same amount from a recorded stock; 2 mL of 1 M MgCl₂; 2 mL of 1 M MgSO₄; water to 200 mL; final pH between 6.0 and 7.0; filter sterilize.']},
@@ -17622,7 +17622,7 @@ function canonAgBand(b){
     selected: !!(b.selected || b.selectedForExtraction || b.extract),
     notes: b.notes != null ? String(b.notes) : '',
     confidence: (b.confidence != null && b.confidence !== '') ? String(b.confidence) : (b.status != null ? String(b.status) : 'Confirmed'),
-    _userSetObs: !!(b._userSetObs || obs)
+    _userSetObs: typeof b._userSetObs === 'boolean' ? b._userSetObs : !!obs
   };
 }
 function canonCloning(pr){ const c = pr.cloning && typeof pr.cloning === 'object' && !Array.isArray(pr.cloning) ? pr.cloning : {}, str = v => v == null ? '' : String(v), obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, ids = new Set(), uq = v => { const s = str(v); return s && !ids.has(s) && ids.add(s) ? s : ''; };
@@ -17722,7 +17722,7 @@ function clFlags(s){ const d = CL_KIND[s.kind], c = CL(), out = [], all = c.stag
     if (CL_OK(a.st) && d.fromMsg && !src) out.push(lab + d.fromMsg);
     if (CL_OK(a.st) && src && src.st === 'fail') out.push(lab + 'It comes from a failed attempt');
     if (CL_OK(a.st)) (d.need || []).forEach(([k, msg]) => { if (!hasTxt(a.f[k])) out.push(lab + msg); });
-    if (d.rule) { const m = d.rule(a, c); if (m) out.push(lab + m); } });
+    if (d.rule && a.st !== 'fail' && a.st !== 'skip') { const m = d.rule(a, c); if (m) out.push(lab + m); } });
   return out; }
 function clSummary(s){ const n = s.at.length, ok = s.at.filter(a => CL_OK(a.st)).length, bad = s.at.filter(a => a.st === 'fail').length;
   return s.skip ? 'Skipped' : n > 1 ? `${n} attempts: ${ok} completed, ${bad} failed` : n ? CL_ST[s.at[0].st] : 'No attempt yet'; }
