@@ -12,3 +12,6 @@ The manager keeps a second list on the PC by itself (`.ppb-lessons.txt` or `.hfb
 - A new CSS class can collide with one already in the stylesheet (`.sw` was the colour swatch). Search the file for the class name before adding it (#1435).
 - A check can fail on main only because of spelling (`#ffffff` vs `#fff`). Ask whether main actually looks or behaves wrong, and end the notes with a Blocking line (#1531).
 - Moving text from an inherited colour to a named constant changes how it looks when the constant is not the inherited colour (#1531: ÄKTA fraction labels, black to `RUN_COLORS.frac` #444444).
+- Detector-saturated chromatograms form flat plateaus (`ys[i..j] === max`); peak detection and suitability metrics (`Apex`, `As`, `Tf`) must center across the plateau rather than pinning to its leftmost sample (#2433, #2438, #2440).
+- Canvas rotation before gel cropping or densitometry must fill uncovered corners with `#000000` when `g.invert` is true, or `#ffffff` corners become maximum `dk = 255` stain (#2421, #2422).
+- When a step has multiple NanoDrop readings or a far-UV `A205` spectrum outside `240–340 nm`, figures (`buildQcPassportSVG`, `ncSVG`) must use the active replicate mean and finite wavelength bounds rather than `samples[0]` or hardcoded `240..340` (#2449, #2451).
