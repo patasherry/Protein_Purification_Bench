@@ -14604,9 +14604,11 @@ Object.entries(ADV).forEach(([key, ids]) => {
   if (sm) sm.addEventListener('click', e => { if (!e.defaultPrevented && !document.body.classList.contains('searching')) gcSub._usr = 1; });
   if (gcSub && ps) queueMicrotask(() => ps.addEventListener('input', () => { gcSub._usr = 0; if (!ps.value.trim()) { let sv = null; try { sv = localStorage.getItem('hfb-sub-gcrop'); } catch (e) {} const g = curGel(); if (MODE === 'proj' && g) { gcSub._projAuto = 1; gcSub.open = (!g.invert && gelRawMedian(g) < 64) ? true : (opt.gelAutoCrop && g.autoCropped && !g.trimTouched) ? sv === '1' : sv !== '0'; } else if (MODE !== 'proj' && gcSub._projAuto) { gcSub._projAuto = 0; gcSub.open = sv !== '0'; } } })); }
 /* a setting changed from its default is never hidden: its More options opens (once, so closing it by hand sticks) */
+let searchSync = null;
 function moreSync(){
   moreBoxes.forEach(d => { const nd = [...d.querySelectorAll('[data-opt]')].some(e => { const k = e.dataset.opt; return k in DEF && JSON.stringify(opt[k]) !== JSON.stringify(DEF[k]); });
-    if (nd && !d._nd) d.open = true; d._nd = nd; }); }
+    if (nd && !d._nd) { d.open = true; if (searchSync) searchSync(d); } d._nd = nd; });
+  if (searchSync) searchSync(); }
 { const inp = $('#panelSearch'), emp = $('#searchEmpty'); let saved = null, unhid = [];
   const matchEl = (el, q, card) => { let t = card ? (el.title || '') : el.textContent + ' ' + (el.title || '');
     if (card) { const w = document.createTreeWalker(el, 4); for (let n; (n = w.nextNode()); ) if (!n.parentElement || n.parentElement.tagName !== 'OPTION') t += ' ' + n.nodeValue; }
@@ -14614,7 +14616,7 @@ function moreSync(){
       if (x.tagName === 'SELECT') { if (x.selectedOptions) [...x.selectedOptions].forEach(o => { t += ' ' + o.textContent + ' ' + o.value; }); }
       else if (x.value && x.type !== 'checkbox' && x.type !== 'radio' && x.type !== 'color') t += ' ' + x.value; });
     return t.toLowerCase().includes(q); };
-  const run = () => { const q = inp.value.trim().toLowerCase(), pn = $('#panel');
+  const run = () => { if (!inp) return; const q = inp.value.trim().toLowerCase(), pn = $('#panel');
     unhid.forEach(g => { g.hidden = true; }); unhid = [];
     if (!q) { if (saved) { saved.forEach(([el, st]) => { if (el.matches('.grp')) { el.classList.toggle('collapsed', st); const h = el.querySelector(':scope > h2'); if (h) h.setAttribute('aria-expanded', String(!st)); } else el.open = st; }); saved = null; }
       document.body.classList.remove('searching'); pn.querySelectorAll('.srchmiss').forEach(x => x.classList.remove('srchmiss')); if (emp) emp.hidden = true; return; }
@@ -14629,10 +14631,11 @@ function moreSync(){
     pn.querySelectorAll('#ndList .ndg').forEach(g => { if (!g.querySelector('.ndr:not(.srchmiss)')) g.classList.add('srchmiss'); });
     const hits = [...labs.filter(l => !l.classList.contains('srchmiss') && !l.closest('[hidden]')), ...cards.filter(c => !c.classList.contains('srchmiss') && !c.closest('[hidden]'))];
     hits.forEach(l => { for (let a = l.parentElement; a && a !== pn; a = a.parentElement) { if (a.matches('details')) a.open = true; if (a.matches('.grp')) { a.classList.remove('collapsed'); const h = a.querySelector(':scope > h2'); if (h) h.setAttribute('aria-expanded', 'true'); } } });
-    pn.querySelectorAll('details.more, details.sub').forEach(d => { if (!d.closest('#list .trace, #ndList .ndr') && !hits.some(x => d.contains(x))) d.classList.add('srchmiss'); });
+    pn.querySelectorAll('details.more, details.sub, #wfLayoutMore').forEach(d => { if (!d.closest('#list .trace, #ndList .ndr') && !hits.some(x => d.contains(x))) d.classList.add('srchmiss'); });
     pn.querySelectorAll(':scope > .grp').forEach(g => { if (!g.closest('#stepsPanel, #stepSheet, #projTitleCard') && !hits.some(x => g.contains(x))) g.classList.add('srchmiss'); });
     if (emp) emp.hidden = hits.length > 0; };
-  inp.addEventListener('input', run); }
+  searchSync = d => { if (d) { const s = saved && saved.find(x => x[0] === d); if (s) s[1] = true; return; } unhid = []; if (inp && inp.value.trim()) run(); };
+  if (inp) inp.addEventListener('input', run); }
 function grpStatus(){
   const set = (name, t) => { document.querySelectorAll('#panel > .grp > h2').forEach(h => { if (h.firstChild.textContent.trim() === name) { const st = h.querySelector('.st'); if (st) st.textContent = t; } }); };
   set('Processing', [opt.baseline === 'none' ? 'as recorded' : opt.baseline === 'min' ? 'zeroed' : 'drift removed', +opt.smooth ? `smoothed ${opt.smooth} pt` : 'no smoothing'].join(', '));
