@@ -14522,7 +14522,7 @@ function activeCal(){
   const f = curFig(), L = secCals();
   if (f && f.kind === 'run' && isSec(f.run)) return secCalFor(f.run);
   if (f && f.kind === 'cal') return f.cal;
-  if (f && f.kind === 'overlay') { let c = L.find(x => x.id === opt.ovSecCal); if (!c || c.unit !== 'min') { c = L.find(x => x.unit === 'min') || null; if (!c) { c = newSecCal('custom', 'min'); c.name = 'Analytical SEC'; L.push(c); } opt.ovSecCal = c.id; saveOpt(); } return c; }
+  if (f && f.kind === 'overlay') { let c = L.find(x => x.id === opt.ovSecCal); if (!c || (c.unit !== 'min' && c.unit !== 'mL')) { const tr = traces.filter(t => !t.ex), u = tr.length && tr.every(t => secTraceUnit(t) === 'mL') ? 'mL' : 'min'; c = L.find(x => x.unit === u) || null; if (!c) { c = newSecCal('custom', u); c.name = 'Analytical SEC'; L.push(c); } opt.ovSecCal = c.id; saveOpt(); } return c; }
   return null;
 }
 let lastSecRunId = '';
@@ -14564,7 +14564,7 @@ function renderSec(){
   /* standards runs first, then traces, then other runs; the run being sized comes last, so it is never the default */
   const rank = id => { const r = runs.find(x => x.id === id); return !r ? 1 : r.isStd ? 0 : r.id === lastSecRunId ? 3 : 2; }; src.sort((p, q) => rank(p[0]) - rank(q[0]));
   const fromEl = $('#sec-from'), prevFrom = fromEl.value, fromHtml = src.length ? src.map(([id, nm]) => `<option value="${esc(id)}">${esc(nm)}${rank(id) === 0 ? ' (standards)' : rank(id) === 3 ? ' (this sample run)' : ''}</option>`).join('') : '<option value="">No runs in these units</option>';
-  if (fromEl._h !== fromHtml) { fromEl._h = fromHtml; fromEl.innerHTML = fromHtml; if (src.some(x => x[0] === prevFrom)) fromEl.value = prevFrom; }
+  if (fromEl._h !== fromHtml) { fromEl._h = fromHtml; fromEl.innerHTML = fromHtml; if (rank(prevFrom) < 3 && src.some(x => x[0] === prevFrom)) fromEl.value = prevFrom; }
   const fit = secFit(c);
   const vc = $('#sec-viewCal'); if (vc) { vc.hidden = !(fit && fit.mw); vc.textContent = kind === 'cal' ? 'Back to SEC run' : 'View calibration plot'; }
   $('#sec-fit').textContent = !fit || !fit.mw ? `Enter elution volumes for at least two standards (${fit ? fit.n : 0} so far), or read them from a standards run.${secGeomWarn(fit)}`
@@ -14616,8 +14616,8 @@ function onSec(el){
 }
 $('#secStdList').addEventListener('click', e => { const b = e.target.closest('[data-sdel]'); if (!b) return; const c = activeCal(); if (!c) return; c.stds.splice(+b.dataset.sdel, 1); saveOpt(); renderSec(); render(); });
 $('#sec-addStd').addEventListener('click', () => { const c = activeCal(); if (!c) return; (c.stds = c.stds || []).push({name: 'Standard', kda: '', ve: ''}); c.set = 'custom'; saveOpt(); renderSec(); const n = c.stds.length - 1, f = $('#ss-n' + n); if (f) { f.focus(); f.select(); } });
-$('#sec-new').addEventListener('click', () => { const r = curRun(), c = newSecCal(r ? secColumnGuess(r) : 'custom', r ? xUnit(r) : 'mL'); c.name = c.name + ' ' + (secCals().filter(x => x.col === c.col).length + 1); secCals().push(c);
-  const f = curFig(); if (f && f.kind === 'run') f.run.secCal = c.id; else if (f && f.kind === 'overlay') opt.ovSecCal = c.id; saveOpt(); renderList(); renderSec(); render(); });
+$('#sec-new').addEventListener('click', () => { const f = curFig(), r = curRun(), ac = f && f.kind === 'overlay' ? activeCal() : null, c = newSecCal(r ? secColumnGuess(r) : 'custom', r ? xUnit(r) : (ac && ac.unit) || 'mL'); c.name = c.name + ' ' + (secCals().filter(x => x.col === c.col).length + 1); secCals().push(c);
+  if (f && f.kind === 'run') f.run.secCal = c.id; else if (f && f.kind === 'overlay') opt.ovSecCal = c.id; saveOpt(); renderList(); renderSec(); render(); });
 $('#sec-delCal').addEventListener('click', () => { const c = activeCal(); if (!c) return; const L = secCals(); if (L.length <= 1 && runs.some(isSec)) { toast('Keep at least one calibration while SEC runs are loaded. Clear its standards instead.'); return; }
   /* deleting is undoable (#1822): the calibration, the runs that used it and the overlay choice come back as they were */
   const at = L.indexOf(c), using = runs.filter(r => r.secCal === c.id), ov = opt.ovSecCal === c.id;
