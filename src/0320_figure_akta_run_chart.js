@@ -99,9 +99,9 @@ function buildRunPlainSVG(run, ov){
 
   const ylo = has260 ? Math.min(arrMin(uv.ys), arrMin(uv260.ys)) : arrMin(uv.ys), yhi = has260 ? Math.max(arrMax(uv.ys), arrMax(uv260.ys)) : arrMax(uv.ys), yr = (yhi - ylo) || 1;
   const rTitle = (o.runTitle && !ov.nest) ? fitPanelTitle(run.name, Math.max(fs*4, W - fs*0.9), fs, 2, true) : null;
-  const titleH = rTitle ? (rTitle.lines.length > 1 ? fs*2.65 : fs*1.5) : 0, stdH = showStd ? fs*1.9 : 0;
+  const titleH = rTitle ? (rTitle.lines.length > 1 ? fs*2.65 : fs*1.5) : 0;
   /* NanoDrop result for this step, printed just above the pooled fractions */
-  const ndR = o.ndFig && o.ndFig !== 'none' && shadeSet(run).size && !(prep.on && prep.btw && prep.btw[run.id]) ? ndForRun(run) : null, ndTxt = ndR && ndR.mgml != null ? [`${fmt(ndR.mgml, ndR.mgml < 10 ? 2 : 1)} mg/mL`, (o.ndFig === 'mg' || o.ndFig === 'full') && ndR.mg != null ? `${fmt(ndR.mg, ndR.mg < 10 ? 1 : 0)} mg` : '', o.ndFig === 'full' && ndR.r280 != null ? `A₂₆₀/A₂₈₀ ${fmt(ndR.r280, 2)}` : ''].filter(Boolean).join(', ') : '', ndH = ndTxt ? fs*1.15 : 0;
+  const ndR = o.ndFig && o.ndFig !== 'none' && shadeSet(run).size && !(prep.on && prep.btw && prep.btw[run.id]) ? ndForRun(run) : null, ndTxt = ndR && ndR.mgml != null ? [`${fmt(ndR.mgml, ndR.mgml < 10 ? 2 : 1)} mg/mL`, (o.ndFig === 'mg' || o.ndFig === 'full') && ndR.mg != null ? `${fmt(ndR.mg, ndR.mg < 10 ? 1 : 0)} mg` : '', o.ndFig === 'full' && ndR.r280 != null ? `A₂₆₀/A₂₈₀ ${fmt(ndR.r280, 2)}` : ''].filter(Boolean).join(', ') : '', ndH = ndTxt ? fs*1.15 : 0, stdH = showStd ? fs*(ndTxt ? 2.2 : 1.9) : 0;
   const calNote = opt.secStds && secRun && !(sfit && sfit.mw) && ov && ov.nest && !isInset;
   /* run conditions under the axis title, wrapped to the panel */
   /* full conditions sit left, from about the axis, with continued lines indented; short ones are centered; neither runs past the panel */
@@ -147,7 +147,7 @@ function buildRunPlainSVG(run, ov){
   const yBase = Math.min(plotB - band, py(Math.min(y1, Math.max(y0, Math.min(0, bLow)))));
   const links = [...laneLinks().values()].filter(l => l.run === run), laneFills = o.laneMark !== 'strip' && laneLinks().size > 0;
   if (ndTxt && pBlocks.length) { const a = Math.min(...pBlocks.map(k => k.a)), b = Math.max(...pBlocks.map(k => k.b)), nf = fs*0.8, w = textW(ndTxt, nf);
-    const X = Math.max(L + w/2, Math.min(R - w/2, px((a + b)/2))), Y = T - fs*0.4;
+    const X = Math.max(L + w/2, Math.min(R - w/2, px((a + b)/2))), Y = T - stdH - fs*0.4;
     extraAvoid.push({x0: X - w/2, x1: X + w/2, y0: Y - nf, y1: Y + nf*0.3});
     s.push(`<text x="${r2(X)}" y="${r2(Y)}" text-anchor="middle" font-size="${r2(nf)}" fill="${poolDark()}">${esc(ndTxt)}</text>`); }
   const poolFill = o.palette === 'gray' ? '#d4d4d4' : o.poolColor;
@@ -297,7 +297,8 @@ function buildRunPlainSVG(run, ov){
   s.push(`<g fill="#000000">`);
   const xly = B + tOut + 3 + fs*0.78;
   const halo = ov && ov.nest ? ` stroke="#ffffff" stroke-width="${r2(fs*0.32)}" paint-order="stroke" stroke-linejoin="round"` : '';
-  { let xLast = -Infinity; xt.v.forEach(v => { const t = tkf(v, xt.dec), hw = textW(t, fs)/2, x = compactIn ? Math.max(hw + 1.5, Math.min(W - hw - 1.5, px(v))) : px(v); if (compactIn && x - hw < xLast + 2.5) return; xLast = x + hw; s.push(`<text x="${r2(x)}" y="${r2(xly)}" text-anchor="middle"${halo}>${t}</text>`); }); }
+  const xTickPts = [];
+  { const xPad = compactIn ? 1.5 : 1, xGap = compactIn ? 2.5 : 2; let xLast = -Infinity; xt.v.forEach(v => { const t = tkf(v, xt.dec), hw = textW(t.replace(/1/g, '0'), fs)/2, x = Math.max(hw + xPad, Math.min(W - hw - xPad, px(v))); if (x - hw < xLast + xGap) return; xLast = x + hw; xTickPts.push({x, hw}); s.push(`<text x="${r2(x)}" y="${r2(xly)}" text-anchor="middle"${halo}>${t}</text>`); }); }
   if (xlab) s.push(`<text x="${r2((L+R)/2)}" y="${r2(xly + 4 + fs*1.15)}" text-anchor="middle"${halo}>${esc(xlab)}</text>`);
   yt.v.forEach((v,i) => s.push(`<text x="${r2(L - tOut - 3)}" y="${r2(py(v) + fs*0.35)}" text-anchor="end">${ytl[i]}</text>`));
   /* a compact inset names its unit across the top of its axis, so the rotated title does not take the width the magnified data needs */
@@ -316,7 +317,8 @@ function buildRunPlainSVG(run, ov){
     if (FIG_SCREEN && rTitle.truncated) { const ll = rTitle.lines[rTitle.lines.length - 1], uy = fs*1.05 + (rTitle.lines.length - 1)*rTitle.tfs*1.15 + 1.8; s.push(`<line class="wf-trunc-mark" x1="${r2(tx)}" y1="${r2(uy)}" x2="${r2(tx + textW(ll, rTitle.tfs)*1.06)}" y2="${r2(uy)}" stroke="#d97706" stroke-width="0.9" stroke-dasharray="2 1.5"/>`); } }
   s.push('</g>');
   const tickBoxes = [], hitBox = (a, b) => a.x1 < b.x2 && a.x2 > b.x1 && a.y1 < b.y2 && a.y2 > b.y1;
-  xt.v.forEach(v => { const t = tkf(v, xt.dec), x = px(v), hw = textW(t, fs)/2; tickBoxes.push({x1: x - hw, x2: x + hw, y1: xly - fs*0.8, y2: xly + fs*0.2}); if (!o.ticksOut) tickBoxes.push({x1: x - aw, x2: x + aw, y1: B - tl, y2: B}); });
+  xTickPts.forEach(({x, hw}) => tickBoxes.push({x1: x - hw, x2: x + hw, y1: xly - fs*0.8, y2: xly + fs*0.2}));
+  if (!o.ticksOut) xt.v.forEach(v => { const x = px(v); tickBoxes.push({x1: x - aw, x2: x + aw, y1: B - tl, y2: B}); });
   yt.v.forEach((v, i) => { const y = py(v), ty = y + fs*0.35, x = L - tOut - 3, w = textW(ytl[i], fs); tickBoxes.push({x1: x - w, x2: x, y1: ty - fs*0.8, y2: ty + fs*0.2}); if (!o.ticksOut) tickBoxes.push({x1: L, x2: L + tl, y1: y - aw, y2: y + aw}); });
   if (hasRight) st.v.forEach((v, i) => { const y = py2(v), ty = y + fs*0.35, x = R + tOut + 3, w = textW(stl[i], fs); tickBoxes.push({x1: x, x2: x + w, y1: ty - fs*0.8, y2: ty + fs*0.2}); if (!o.ticksOut) tickBoxes.push({x1: R - tl, x2: R, y1: y - aw, y2: y + aw}); });
   if (showVoid) [[sfit.v0, 'V₀'], [sfit.vt, 'Vₜ']].forEach(([x, t]) => { if (x > xlo && x < xhi) { const xr = px(x) - 2, vf = pf*0.95, vw = t.length*vf*0.68 + 2; tickBoxes.push({x1: xr - vw, x2: xr + 3, y1: T, y2: T + vf*1.25}); } });
@@ -484,7 +486,14 @@ function buildCalSVG(cal){
     for (let i = 0; i < lbls.length; i++) {
       if (lbls[i].ty < lbls[i].yMin) lbls[i].ty = lbls[i].yMin;
       if (i > 0 && lbls[i].ty < lbls[i - 1].ty + minGap) lbls[i].ty = lbls[i - 1].ty + minGap;
+      if (lbls[i].ty > yMax) lbls[i].ty = yMax;
     }
+  }
+  if (lbls.length > 1 && lbls[lbls.length - 1].ty - lbls[lbls.length - 2].ty < minGap - 1e-6) {
+    const g = Math.max(0, Math.min(minGap, ...lbls.map((it, k) => k < lbls.length - 1 ? (yMax - it.yMin)/(lbls.length - 1 - k) : minGap)));
+    lbls[lbls.length - 1].ty = Math.min(yMax, lbls[lbls.length - 1].ty);
+    for (let i = lbls.length - 2; i >= 0; i--) if (lbls[i].ty > lbls[i + 1].ty - g) lbls[i].ty = lbls[i + 1].ty - g;
+    for (let i = 0; i < lbls.length; i++) { if (lbls[i].ty < lbls[i].yMin) lbls[i].ty = lbls[i].yMin; if (i > 0 && lbls[i].ty < lbls[i - 1].ty + g) lbls[i].ty = lbls[i - 1].ty + g; if (lbls[i].ty > yMax) lbls[i].ty = yMax; }
   }
   lbls.forEach(it => {
     const yc = it.ty - lf*0.3;
