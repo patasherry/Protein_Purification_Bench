@@ -171,7 +171,7 @@ function laneIntensityPurity(g, laneI){
   if (!g || !g.pix) return null;
   const ln = gelBands(g)[laneI]; if (!ln || ln.marker || !(ln.total > 0)) return null;
   let tgt = 0;
-  ln.bands.forEach(b => { const t = tagRaw(g, laneI, b); if (!t || t.kind === 'none') return;
+  ln.bands.forEach(b => { const t = tagOf(g, laneI, b); if (!t || t.kind === 'none') return;
     if (t.kind === 'target' || (t.kind === 'tagged' && opt.tagCounts !== false)) tgt += b.area; });
   return tgt > 0 ? 100*tgt/ln.total : null;
 }
@@ -204,7 +204,7 @@ function renderRecoveryMatrix(g){
 }
 /* Cross-reference a run fraction with its assigned SDS-PAGE gel lane to compute target protein mass (mg) and specific recovery yield (%):
    targetMass = (purityPct / 100) * totalFractionMass; yieldPct = (targetMass / refMass) * 100 (#1678). Returns null when required data are missing. */
-function calcFractionYield(run, fracIndex){
+function calcFractionYield(run, fracIndex, laneTarget){
   if (!run || !Array.isArray(run.fracs) || !run.fracs.length) return null;
   const fi = typeof fracIndex === 'number' ? Math.trunc(fracIndex) : fracIdx(run, fracIndex);
   if (!(fi >= 0 && fi < run.fracs.length)) return null;
@@ -212,7 +212,9 @@ function calcFractionYield(run, fracIndex){
   const seg = fracSegments(run, uv.xs[uv.xs.length - 1]).find(s => s.i === fi);
   if (!seg || seg.waste || !(seg.b > seg.a)) return null;
   const sset = shadeSet(run); let hit = null;
-  gels.forEach(g => {
+  if (laneTarget && laneTarget.g && typeof laneTarget.lane === 'number') {
+    if (laneTarget.g.pix) hit = {g: laneTarget.g, lane: laneTarget.lane, exact: true, label: String(gelLabels(laneTarget.g)[laneTarget.lane] || '').trim()};
+  } else gels.forEach(g => {
     if (!g || !g.pix) return;
     gelLabels(g).forEach((lab, i) => {
       const rawA = g.assign && g.assign[i];
@@ -283,19 +285,19 @@ function calcFractionYield(run, fracIndex){
 const fractionYield = calcFractionYield;
 function laneFracYield(g, laneI){
   if (!g || !g.pix) return null;
-  const rawA = g.assign && g.assign[laneI];
+  const rawA = g.assign && g.assign[laneI], target = {g, lane: laneI};
   let r = runs.find(x => x.id === laneAssign(g, laneI));
   if (!r && typeof rawA === 'string' && rawA.includes(':')) {
     const [rid, sub] = rawA.split(':'); r = runs.find(x => x.id === rid);
-    if (r) { const fi = /^\d+$/.test(sub.trim()) ? +sub.trim() : fracIdx(r, sub.trim(), null, shadeSet(r)); return calcFractionYield(r, fi); }
+    if (r) { const fi = /^\d+$/.test(sub.trim()) ? +sub.trim() : fracIdx(r, sub.trim(), null, shadeSet(r)); return calcFractionYield(r, fi, target); }
   }
   if (!r) return null;
   const lab = String(gelLabels(g)[laneI] || '').trim(); if (!lab || MARKER_RE.test(lab)) return null;
   const sset = shadeSet(r), parts = lab.split(RANGE_SPLIT_RE);
   let ia = fracIdx(r, parts[0], null, sset), ib = parts.length > 1 ? fracIdx(r, parts[1], ia) : ia;
   if (ia < 0 || ib < 0) return null; if (ia > ib) [ia, ib] = [ib, ia];
-  if (ia === ib) return calcFractionYield(r, ia);
-  const items = []; for (let k = ia; k <= ib; k++) { const y = calcFractionYield(r, k); if (y) items.push(y); }
+  if (ia === ib) return calcFractionYield(r, ia, target);
+  const items = []; for (let k = ia; k <= ib; k++) { const y = calcFractionYield(r, k, target); if (y) items.push(y); }
   if (!items.length) return null;
   const sumOrNull = fn => items.every(x => fn(x) != null) ? items.reduce((s, x) => s + fn(x), 0) : null;
   const mg = sumOrNull(x => x.mg), totalMg = sumOrNull(x => x.totalMg), yld = items.reduce((s, x) => s + x.yield, 0);
@@ -445,16 +447,16 @@ function gelPart(g, ix, y, iw, maxH, laneIdx, extraW, view){
   /* full labels if they fit, else short ones ("uncleaved?", "49.3 kDa"), else arrowheads only */
   tas.forEach(a => { const nm = (a.names && a.names[0] || a.text).replace(/\?$/, ''), q = a.kind === 'known-label' ? '' : a.kind.startsWith('known') ? '?' : '';
     const m = /\((cleaved|uncleaved)\)$/.exec(nm); a.short = a.kind === 'exp' ? a.text.replace(/ kDa$/, '') : a.kind.startsWith('known') ? (m ? m[1] : /^free /.test(nm) ? 'free tag' : nm.replace(/\s*\(.*\)$/, '')) + q : (a.text.match(/[\d.<>]+ kDa$/) || [a.text])[0]; });
-  const wOf = key => tas.length ? Math.max(...tas.map(a => textW(a[key], fs))) + fs*1.2 : 0;
+  const wOf = key => tas.length ? Math.max(...tas.map(a => textW(a[key], fs)*(a.kind === 'exp' ? 1 : 1.12))) + 6 + fs*0.72 : 0;
   const spill0 = (view && view.spill) || 0, minLaneRoom = (5/0.75)*1.25;
   let taW = wOf('text'), taText = 'text';
   if (extraW) { iw += taW; }
   else {
     if (taW > iw*0.45 || (idx.length > 6 && (iw - Math.max(0, taW - spill0))/idx.length < minLaneRoom)) { taW = wOf('short'); taText = 'short'; }
-    if (taText === 'short' && (taW > iw*0.62 || (idx.length > 6 && (iw - Math.max(0, taW - spill0))/idx.length < minLaneRoom))) { taText = ''; taW = tas.length ? fs*1.1 : 0; }
+    if (taText === 'short' && (taW > iw*0.62 || (idx.length > 6 && (iw - Math.max(0, taW - spill0))/idx.length < minLaneRoom))) { taText = ''; taW = tas.length ? Math.max(fs*1.1, 2 + fs*0.72) : 0; }
   }
   /* one arrow-label style for every gel in the figure */
-  if (view && view.taMode != null && tas.length) { const m0 = taText === 'text' ? 0 : taText === 'short' ? 1 : 2; if (view.taMode !== m0) { if (view.taMode === 1) { taText = 'short'; taW = wOf('short'); } else if (view.taMode === 0) { taText = 'text'; taW = wOf('text'); } else { taText = ''; taW = fs*1.1; } } }
+  if (view && view.taMode != null && tas.length) { const m0 = taText === 'text' ? 0 : taText === 'short' ? 1 : 2; if (view.taMode !== m0) { if (view.taMode === 1) { taText = 'short'; taW = wOf('short'); } else if (view.taMode === 0) { taText = 'text'; taW = wOf('text'); } else { taText = ''; taW = Math.max(fs*1.1, 2 + fs*0.72); } } }
   /* arrow labels may hang into the gap beside the panel instead of shrinking the gel */
   iw = Math.max(fs*2, iw - Math.max(0, taW - (view && view.spill || 0)));
   const room = (iw - gap*(groups.length-1))/idx.length; let laneW = room, ih;
@@ -531,6 +533,7 @@ function gelPart(g, ix, y, iw, maxH, laneIdx, extraW, view){
   const xa = x0 + totW + 2, xT = xa + fs*0.72 + 4, dMin = fs*1.2;
   /* crowded labels spread up and down around their arrowheads, not only downward */
   const tys = vis.map(v => v.yy); for (let it = 0; it < 40; it++) { let moved = false; for (let k = 1; k < tys.length; k++) { const o = dMin - (tys[k] - tys[k - 1]); if (o > 0.01) { tys[k - 1] -= o/2; tys[k] += o/2; moved = true; } } if (!moved) break; }
+  if (taText && tys.length && tys[0] < y + fs*0.55) { const sh = y + fs*0.55 - tys[0]; for (let k = 0; k < tys.length; k++) tys[k] += sh; }
   vis.forEach((v, k) => { const ta = v.ta, yy = v.yy, near = Math.min(k ? yy - vis[k - 1].yy : Infinity, k < vis.length - 1 ? vis[k + 1].yy - yy : Infinity);
     const ah = Math.max(fs*0.2, Math.min(fs*0.45, near*0.42)), ty = tys[k], col = opt.palette === 'gray' ? '#333333' : (ta.col || TAG_COL[ta.kind] || KNOWN_COL[ta.kind.replace('known-', '')]);
     s.push(`<path d="M${r2(xa)} ${r2(yy)}l${r2(ah*1.6)} ${r2(-ah)}v${r2(ah*2)}Z" ${ta.kind === 'exp' ? `fill="#ffffff" stroke="${col}" stroke-width="0.75" stroke-linejoin="round"` : `fill="${col}"`}/>`);
@@ -599,13 +602,15 @@ function gelPart(g, ix, y, iw, maxH, laneIdx, extraW, view){
       s.push('</g>');
     }
   }
-  return {s: s.join(''), defs, id: g.id, labH, diagOver, taMode: !tas.length ? 0 : taText === 'text' ? 0 : taText === 'short' ? 1 : 2, labMode: fits ? 0 : vert ? 2 : 1, vf, labTop: i => iy - lb - 1 - (fits ? lf*1.05 : vert ? textW(laneShow(labs[i] || ''), vf) : Infinity), h: labH + ih + extraH, fillH: room*g.out.h*span/srcW, arrowW: tas.length ? taW : 0, laneX: i => pos[i], labels: labs, idx, top: y, imgTop: iy, ix: x0, iw: totW, ih, laneW};
+  const taOver = tys.length ? Math.max(0, (taText ? Math.max(...tys) + fs*0.6 : Math.max(...vis.map(v => v.yy)) + fs*0.45) - (iy + ih)) : 0;
+  return {s: s.join(''), defs, id: g.id, labH, diagOver, taMode: !tas.length ? 0 : taText === 'text' ? 0 : taText === 'short' ? 1 : 2, labMode: fits ? 0 : vert ? 2 : 1, vf, labTop: i => iy - lb - 1 - (fits ? lf*1.05 : vert ? textW(laneShow(labs[i] || ''), vf) : Infinity), h: labH + ih + Math.max(extraH, taOver), fillH: room*g.out.h*span/srcW, arrowW: tas.length ? taW : 0, laneX: i => pos[i], labels: labs, idx, top: y, imgTop: iy, ix: x0, iw: totW, ih, laneW};
 }
 function buildGelSVG(g){
   if (!g.out) return {svg: null, geo: null};
   const fs = fontSize(), pad = fs*0.6, pf = Math.max(5/0.75, fs*0.75); let W = numOr(opt.w, 3.5)*72;
-  let mwW = (g.marks.length || (FIG_SCREEN && marking && marking.gelId === g.id)) ? textW('250', fs) + 8 : 0;
-  if (opt.purRow) mwW = Math.max(mwW, opt.purBase === 'tagged' ? pf*8.2 + 6 : pf*2.4 + 5);
+  const marks = (g.marks || []).filter(m => m && m.kda != null && (!g.crop || !(m.y < g.crop.t || m.y > g.crop.b)));
+  let mwW = (marks.length || (g.marks && g.marks.length) || (FIG_SCREEN && marking && marking.gelId === g.id)) ? Math.max(textW('250', fs), textW('kDa', fs*0.9), ...marks.map(m => textW(String(m.kda), fs))) + 8 : 0;
+  if (opt.purRow) mwW = Math.max(mwW, opt.purBase === 'tagged' ? pf*8.2 + 6 : Math.max(pf*2.4 + 5, textW('Purity', pf) + 5));
   const ix = pad + mwW, iw = Math.max(fs*2, W - ix - pad); W = Math.max(W, ix + iw + pad);
   const pre = gelPart(g, ix, pad, iw, Infinity, null, true), rOver = Math.max(opt.purRow ? Math.max(0, pf*1.4 - pre.laneW/2) : 0, pre.diagOver || 0), grow = Math.max(0, pre.ix + pre.iw + Math.max(pre.arrowW, rOver) - (ix + iw)); W += grow;
   const p = grow ? gelPart(g, ix, pad, iw, Infinity, null, true) : pre, H = p.h + pad*2;
