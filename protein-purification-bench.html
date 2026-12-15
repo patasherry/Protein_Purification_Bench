@@ -20300,6 +20300,37 @@ function tutOpenGlossary(focusKey){
   if (focusKey) { const el = list.querySelector(`[data-gk="${focusKey}"]`); if (el) el.scrollIntoView({block:'center'}); }
 }
 
+/* each module's bridge into the real app (#2469): the step of the synthetic example project that does this job for real data */
+const TUT_APP = [
+  {step: 'figure', t: 'The step timeline on the left records each stage of a prep, and <strong>Figure and methods</strong> draws the whole purification as one figure with a written summary and Methods text.'},
+  {step: 'construct', t: 'The <strong>Construct</strong> step reads GenBank and plasmid files (.gb, .gbk, .ape, .dna) or a protein FASTA and works out the tagged protein’s mass and ε₂₈₀. The <strong>Expression</strong> step logs OD₆₀₀ growth readings typed in or imported as CSV or TSV.'},
+  {step: 'lysis', t: 'The <strong>Lysis</strong> step records the lysis method, buffer, additives and clarification spin, and writes them into the Methods text.'},
+  {run: /^IMAC$/i, t: 'The <strong>ÄKTA run chart</strong> and <strong>peak integration</strong> read CSV, TSV and UNICORN 7 .zip exports, shade the fractions you pooled and report the pool’s mass.'},
+  {step: 'cleave', t: 'The <strong>protease cleavage</strong> step records the protease, ratio and dialysis, and its gel lanes estimate how much tag was removed. The reverse IMAC run follows it in the timeline.'},
+  {run: /size exclusion/i, t: 'The <strong>SEC run chart</strong> and <strong>SEC calibration</strong> fit your column’s standards (Kav against log MW) to give the apparent mass of each peak, from CSV, TSV or UNICORN 7 .zip exports.'},
+  {run: /^IMAC$/i, gel: true, t: 'The <strong>gel tools</strong> read PNG, JPEG and TIFF gel photos, crop to the lanes, calibrate band sizes from the ladder and measure band purity by densitometry.'},
+  {step: 'final', t: 'The <strong>NanoDrop</strong> tools read NanoDrop CSV, TSV and TXT exports, and the <strong>Final sample</strong> step turns concentration and volume into the yield.'}
+];
+function tutOpenInApp(i){
+  const a = TUT_APP[i]; if (!a) return;
+  openExampleProject().then(() => {
+    const r = a.run ? runs.find(x => x && a.run.test(x.stepName || '')) : null, k = r ? 'run:' + r.id : a.step;
+    if (k && stepList().some(s => s.k === k)) selectStep(k);
+    const g = a.gel && gels[gels.length - 1]; if (g) selectFig(g.id);
+  }).catch(e => toast('Could not open the example project: ' + (e && e.message || e)));
+}
+/* screen readers hear only the feedback sentence, not the whole re-drawn module (#2469) */
+function tutLive(){
+  let el = $('#tutLive'); const st = $('#tutStage');
+  if (!el && st && st.parentNode) { el = document.createElement('div'); el.id = 'tutLive'; el.setAttribute('role', 'status'); el.setAttribute('aria-live', 'polite');
+    el.style.cssText = 'position:absolute;width:1px;height:1px;margin:-1px;padding:0;border:0;overflow:hidden;clip-path:inset(50%);white-space:nowrap'; st.parentNode.insertBefore(el, st.nextSibling); }
+  return el;
+}
+function tutDoneSync(idx){
+  const allOk = TUT_MODS[idx].quiz.every((q, k) => { const p = tutState.ans[`${idx}:${k}`]; return p != null && q.opts[p] && q.opts[p].ok; });
+  tutState.done = (tutState.done || []).filter(d => d !== idx); if (allOk) tutState.done.push(idx);
+}
+
 function renderTutorial(modIdx){
   if (typeof modIdx === 'number' && modIdx >= 0 && modIdx < TUT_MODS.length) { tutState.idx = modIdx; tutSaveState(); }
   const idx = Math.max(0, Math.min(TUT_MODS.length - 1, tutState.idx || 0));
@@ -20310,10 +20341,12 @@ function renderTutorial(modIdx){
   if ($('#tutProgFill')) $('#tutProgFill').style.width = `${pct}%`;
   const nav = $('#tutList');
   if (nav) {
-    nav.innerHTML = TUT_MODS.map((m, i) => `<li><button type="button" class="tut-nav-btn" data-mod="${i}" aria-current="${i === idx ? 'step' : 'false'}"><span class="tut-nav-num">${i}</span><span>${m.short}</span><span class="tut-nav-chk" aria-label="${doneSet.has(i) ? 'Completed' : ''}">${doneSet.has(i) ? '✓' : ''}</span></button></li>`).join('');
+    nav.innerHTML = TUT_MODS.map((m, i) => `<li><button type="button" class="tut-nav-btn" data-mod="${i}" aria-current="${i === idx ? 'step' : 'false'}"><span class="tut-nav-num">${i + 1}</span><span>${m.short}</span><span class="tut-nav-chk" aria-label="${doneSet.has(i) ? 'Completed' : ''}">${doneSet.has(i) ? '✓' : ''}</span></button></li>`).join('');
   }
   const m = TUT_MODS[idx], stage = $('#tutStage');
   if (!stage) return;
+  stage.removeAttribute('aria-live');
+  const live = tutLive(); if (live && live.dataset.mod !== String(idx)) { live.textContent = ''; live.dataset.mod = String(idx); }
   const quizHtml = m.quiz.map((q, qi) => {
     const key = `${idx}:${qi}`, picked = tutState.ans[key];
     const opts = q.opts.map((o, oi) => {
@@ -20321,15 +20354,16 @@ function renderTutorial(modIdx){
       return `<button type="button" class="tut-opt${cls}" data-qi="${qi}" data-oi="${oi}">${o.t}</button>`;
     }).join('');
     const fb = picked != null && q.opts[picked]
-      ? `<div class="tut-fb ${q.opts[picked].ok ? 'ok' : 'bad'}">${q.opts[picked].fb}</div>` : '';
+      ? `<div class="tut-fb ${q.opts[picked].ok ? 'ok' : 'bad'}">${q.opts[picked].fb}</div><div><button type="button" class="btn quiet" data-retry="${qi}">Try again</button></div>` : '';
     return `<div class="tut-q"><p class="tut-q-text">${qi + 1}. ${q.q}</p><div class="tut-opts">${opts}</div>${fb}</div>`;
   }).join('');
   stage.innerHTML = `
-    <div><p class="tut-mod-kicker">Module ${idx} of ${TUT_MODS.length - 1}</p><h3 class="tut-mod-title">${m.title}</h3></div>
+    <div><p class="tut-mod-kicker">Module ${idx + 1} of ${TUT_MODS.length}</p><h3 class="tut-mod-title">${m.title}</h3></div>
     <div class="tut-tldr"><strong>Main Point</strong>${m.tldr}</div>
     <div class="tut-body">${m.body}</div>
     ${m.deeper ? `<details class="tut-deeper"><summary>Go deeper (optional biochemistry details)</summary>${m.deeper}</details>` : ''}
     <section class="tut-lab" id="tutLabHost" aria-label="Interactive synthetic mini-lab"></section>
+    ${TUT_APP[idx] ? `<div class="tut-cta tut-bridge"><p>${TUT_APP[idx].t}</p><button type="button" class="btn" data-tut-app="${idx}">Open this in the app →</button></div>` : ''}
     ${m.gold ? `<div class="tut-callout gold">${m.gold}</div>` : ''}
     <div class="tut-callout">${m.warn}</div>
     <section class="tut-quiz" aria-label="Quick Check"><h3>Quick Check</h3>${quizHtml}</section>
@@ -20338,7 +20372,7 @@ function renderTutorial(modIdx){
   if (labHost && typeof m.lab === 'function') m.lab(labHost);
   if ($('#tutPrev')) $('#tutPrev').disabled = idx === 0;
   if ($('#tutNext')) { $('#tutNext').disabled = idx === TUT_MODS.length - 1; $('#tutNext').textContent = idx === TUT_MODS.length - 1 ? 'Finished ✓' : 'Next →'; }
-  if ($('#tutStepCount')) $('#tutStepCount').textContent = `Module ${idx} / ${TUT_MODS.length - 1}`;
+  if ($('#tutStepCount')) $('#tutStepCount').textContent = `Module ${idx + 1} / ${TUT_MODS.length}`;
   const exBtn = stage.querySelector('#tutOpenEx');
   if (exBtn) exBtn.addEventListener('click', () => openExampleProject().catch(e => toast('Could not open the example project: ' + (e && e.message || e))));
 }
@@ -20350,18 +20384,26 @@ function renderTutorial(modIdx){
   if (next) next.addEventListener('click', () => { if (tutState.idx < TUT_MODS.length - 1) { renderTutorial(tutState.idx + 1); window.scrollTo(0, 0); } });
   if (gBtn) gBtn.addEventListener('click', () => tutOpenGlossary());
   if (gClose) gClose.addEventListener('click', () => { const m = $('#tutGlossaryModal'); if (m && m.open) m.close(); });
-  if (rBtn) rBtn.addEventListener('click', () => { tutState = {idx: 0, done: [], ans: {}}; tutSaveState(); renderTutorial(0); toast('Tutorial progress reset.'); });
+  if (rBtn) rBtn.addEventListener('click', () => { if (!confirm('Clear all tutorial progress and answers?')) return; tutState = {idx: 0, done: [], ans: {}}; tutSaveState(); renderTutorial(0); toast('Tutorial progress reset.'); });
   if (stage) stage.addEventListener('click', e => {
     const t = e.target.closest('button.tut-term[data-term]');
     if (t) { tutOpenGlossary(t.dataset.term); return; }
+    const ap = e.target.closest('button[data-tut-app]');
+    if (ap) { tutOpenInApp(+ap.dataset.tutApp); return; }
+    const idx = tutState.idx, rt = e.target.closest('button[data-retry]');
+    if (rt) { const qi = +rt.dataset.retry; delete tutState.ans[`${idx}:${qi}`]; tutDoneSync(idx); tutSaveState(); renderTutorial(idx);
+      const lv = tutLive(); if (lv) lv.textContent = `Question ${qi + 1} cleared. Choose an answer.`;
+      const f = stage.querySelector(`button.tut-opt[data-qi="${qi}"]`); if (f) f.focus({preventScroll: true}); return; }
     const o = e.target.closest('button.tut-opt[data-qi]');
     if (!o) return;
-    const idx = tutState.idx, qi = +o.dataset.qi, oi = +o.dataset.oi;
+    const qi = +o.dataset.qi, oi = +o.dataset.oi, op = TUT_MODS[idx].quiz[qi].opts[oi];
     tutState.ans[`${idx}:${qi}`] = oi;
-    const allOk = TUT_MODS[idx].quiz.every((q, k) => { const p = tutState.ans[`${idx}:${k}`]; return p != null && q.opts[p] && q.opts[p].ok; });
-    if (allOk && !tutState.done.includes(idx)) tutState.done.push(idx);
+    tutDoneSync(idx);
     tutSaveState();
     renderTutorial(idx);
+    const f = stage.querySelector(`button.tut-opt[data-qi="${qi}"][data-oi="${oi}"]`), fb = f && f.closest('.tut-q').querySelector('.tut-fb'), lv = tutLive();
+    if (lv) lv.textContent = `${op.ok ? 'Correct.' : 'Not quite.'} ${fb ? fb.textContent.trim() : ''}`;
+    if (f) f.focus({preventScroll: true});
   });
 }
 /* ---------- example data ---------- */
