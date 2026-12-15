@@ -2413,7 +2413,8 @@ function nextUid(prefix){
 const csvQuote = v => `"${String(v).replace(/"/g, '""')}"`;
 const RANGE_SPLIT_RE = /\s*[-–]\s*/;
 const FRAC_NAME_RE = /^[A-Z]{0,3}\d{1,3}$|^\d+\.[A-Z]\.\d+$/;
-const esc = s => String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
+const XML_BAD_RE = /[\x00-\x08\x0B\x0C\x0E-\x1F\uFFFE\uFFFF]/g;
+const esc = s => String(s).replace(XML_BAD_RE,'').replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;').replace(/"/g,'&quot;');
 const r2 = v => Math.round(v*100)/100;
 function arrMin(a){ let m=Infinity; for (let i=0;i<a.length;i++) if (a[i]<m) m=a[i]; return m; }
 function arrMax(a){ let m=-Infinity; for (let i=0;i<a.length;i++) if (a[i]>m) m=a[i]; return m; }
@@ -4490,7 +4491,7 @@ function insetAvoid(svg, g){
   return out.filter(b => b.x1 >= g.L && b.x0 <= g.R && b.y1 >= g.T - 6 && b.y0 <= g.B);
 }
 function mainObstacles(m, win, rTop){
-  const g = m.geo, {L, R, T, B} = g, band = g.band || 0, plotB = B - band, avoid = insetAvoid(m.svg, g);
+  const g = m.geo, {L, R, T, B} = g, cB = g.plotB || B, band = g.band || 0, plotB = cB - band, avoid = insetAvoid(m.svg, g);
   const NB = 64, cwCol = Math.max(1, (R - L)/NB), colTop = new Float64Array(NB).fill(Infinity), colBot = new Float64Array(NB).fill(-Infinity), colData = new Float64Array(NB).fill(-Infinity), secTop = new Float64Array(NB).fill(Infinity), secBot = new Float64Array(NB).fill(-Infinity);
   const binOf = x => Math.min(NB - 1, Math.max(0, Math.floor((x - L)/cwCol)));
   const markSeg = (topA, botA, x0, y0, x1, y1, padY) => {
@@ -4527,13 +4528,13 @@ function mainObstacles(m, win, rTop){
     }
   }
   const xa = win ? g.px(win.a) : L, xb = win ? g.px(win.b) : L;
-  const sBox = win ? {x0: Math.min(xa, xb), x1: Math.max(xa, xb), y0: Math.min(rTop, B), y1: Math.max(rTop, B)} : null;
-  return {avoid, NB, cwCol, colTop, colBot, colData, secTop, secBot, pyBase, plotB, band, sBox};
+  const sBox = win ? {x0: Math.min(xa, xb), x1: Math.max(xa, xb), y0: Math.min(rTop, cB), y1: Math.max(rTop, cB)} : null;
+  return {avoid, NB, cwCol, colTop, colBot, colData, secTop, secBot, pyBase, plotB, cB, band, sBox};
 }
 function insetDefault(S, m, iw, ih, beside, win, rTop){
   const g = m.geo, pad = 3;
   if (beside) return {x: S.W - iw, y: 0, hard: 0, score: 0};
-  const obs = mainObstacles(m, win, rTop == null ? g.T : rTop), {avoid, NB, cwCol, colTop, colBot, secTop, secBot, pyBase, plotB, band, sBox} = obs;
+  const obs = mainObstacles(m, win, rTop == null ? g.T : rTop), {avoid, NB, cwCol, colTop, colBot, secTop, secBot, pyBase, plotB, cB, band, sBox} = obs;
   const prefer = zoomPos(), trX = g.R - iw - pad, tlX = g.L + pad, botY = Math.max(g.T + pad, Math.min(plotB - pad, pyBase - 3.5) - ih), brY = Math.max(g.T + pad, plotB - ih - pad);
   const c = [{x: trX, y: g.T + pad, k: 'tr'}, {x: tlX, y: g.T + pad, k: 'tl'}, {x: trX, y: botY, k: 'br'}, {x: tlX, y: botY, k: 'bl'}];
   if (Math.abs(brY - botY) > 2) { c.push({x: trX, y: brY, k: 'br-low'}, {x: tlX, y: brY, k: 'bl-low'}); }
@@ -4556,7 +4557,7 @@ function insetDefault(S, m, iw, ih, beside, win, rTop){
   c.forEach(q => {
     q.x = Math.max(0, Math.min(S.W - iw, q.x)); q.y = Math.max(0, Math.min(S.H - ih, q.y));
     let hard = 0, soft = 0;
-    if (band > 0 && q.y + ih > plotB - 0.5) hard += (q.y + ih - (plotB - 0.5))*iw*60;
+    if ((band > 0 || cB < g.B) && q.y + ih > plotB - 0.5) hard += (q.y + ih - (plotB - 0.5))*iw*60;
     avoid.forEach(b => {
       const w = Math.max(0, Math.min(q.x + iw, b.x1) - Math.max(q.x, b.x0)), h = Math.max(0, Math.min(q.y + ih, b.y1) - Math.max(q.y, b.y0));
       if (w > 0 && h > 0) hard += w*h*(b.pool ? 18 : 35) + (b.leg ? iw*ih : 0);
@@ -4640,9 +4641,9 @@ function zoomDefaultWin(run, lo, hi, zA, zB, wa, wb){
 /* the inset shares its parent's ordinate, so its Y title is the unit alone, and none when even that is longer than the inset's side */
 function zoomYTitle(t, fsz, side){ t = String(t || '').trim(); const u = t.match(/\(([^()]+)\)\s*$/), s = u ? u[1].trim() : t; return s && textW(s, fsz) <= side ? s : ''; }
 function insetHeadroom(m, iw, ih, win){
-  const g = m.geo, {L, R, T, B} = g, plotB = B - (g.band || 0), pad = 3, obs = mainObstacles(m, win, T);
+  const g = m.geo, {L, R, T, B} = g, cB = g.plotB || B, plotB = cB - (g.band || 0), pad = 3, obs = mainObstacles(m, win, T);
   const tlX = L + pad, trX = R - iw - pad, span = Math.max(0, trX - tlX);
-  if (span < 0 || B - T < ih + 20) return null;
+  if (span < 0 || cB - T < ih + 20) return null;
   const search = skipSBox => {
     let best = Infinity;
     for (let s = 0; s <= 8; s++) {
@@ -4653,15 +4654,15 @@ function insetHeadroom(m, iw, ih, win){
       const b0 = Math.max(0, Math.floor((qx - 2 - L)/obs.cwCol)), b1 = Math.min(obs.NB - 1, Math.floor((qx + iw + 2 - L)/obs.cwCol));
       let yMax = -Infinity;
       for (let b = b0; b <= b1; b++) if (obs.colData[b] > yMax) yMax = obs.colData[b];
-      const availCurve = B - (qy + ih + 5);
+      const availCurve = cB - (qy + ih + 5);
       if (availCurve <= Math.max(16, (plotB - T)*0.24)) continue;
-      let y1Slot = isFinite(yMax) && yMax > g.y0 ? g.y0 + (yMax - g.y0)*(B - T)/availCurve : -Infinity;
+      let y1Slot = isFinite(yMax) && yMax > g.y0 ? g.y0 + (yMax - g.y0)*(cB - T)/availCurve : -Infinity;
       obs.avoid.forEach(b => {
         if (b.leg || b.pool || b.y0 < T + fontSize()*2.4 || b.x1 <= qx - 2 || b.x0 >= qx + iw + 2) return;
-        const hLbl = Math.max(6, b.y1 - b.y0 + 3), availLbl = B - hLbl - (qy + ih + 3);
+        const hLbl = Math.max(6, b.y1 - b.y0 + 3), availLbl = cB - hLbl - (qy + ih + 3);
         if (availLbl <= Math.max(14, (plotB - T)*0.22)) { y1Slot = Infinity; return; }
-        const yAnc = g.y0 + (B - Math.min(B, b.y1 + 2))/Math.max(1, B - T)*(g.y1 - g.y0);
-        if (yAnc > g.y0) y1Slot = Math.max(y1Slot, g.y0 + (yAnc - g.y0)*(B - T)/availLbl);
+        const yAnc = g.y0 + (cB - Math.min(cB, b.y1 + 2))/Math.max(1, cB - T)*(g.y1 - g.y0);
+        if (yAnc > g.y0) y1Slot = Math.max(y1Slot, g.y0 + (yAnc - g.y0)*(cB - T)/availLbl);
       });
       if (isFinite(y1Slot) && y1Slot > g.y1 && y1Slot < best) best = y1Slot;
     }
@@ -4677,18 +4678,18 @@ function zoomCompose(S, m, win, buildIn, zObj, cfg){
   zObj = zObj || opt;
   const lay = insetLayout(zObj, false), val = v => v !== null && v !== undefined && isFinite(+v) ? +v : null, old = k => !beside && !above && lay && val(lay[k]) !== null ? val(lay[k]) : (!beside && !above && zObj ? val(zObj['zoomInset' + k.toUpperCase()]) : null);
   const pad = 3, oyMain = above ? (cfg.aboveH || Math.round(S.H*0.38)) + (cfg.aboveGap || 10) : 0;
-  let g = m.geo, {L, R, T, B} = g, plotB = B - (g.band || 0), ar = Math.max(.2, (R - L)/Math.max(1, B - T));
+  let g = m.geo, {L, R, T, B} = g, cB = g.plotB || B, plotB = cB - (g.band || 0), ar = Math.max(.2, (R - L)/Math.max(1, cB - T));
   let iw = old('w') > 0 ? old('w') : beside ? S.W*share : above ? S.W : (R - L)*zf;
   let ih = old('h') > 0 ? old('h') : beside ? S.H : above ? (cfg.aboveH || Math.round(S.H*0.38)) : iw/ar;
   const minAutoW = cfg.nest ? 46 : 54, minAutoH = cfg.nest ? 34 : 38;
   if (!beside && !above && !(old('w') > 0) && iw < minAutoW && R - L > minAutoW + 8) { iw = Math.min(R - L - pad*2, minAutoW + 2); ih = Math.max(minAutoH, iw/ar); }
   iw = Math.max(30, Math.min(S.W, iw)); ih = Math.max(20, Math.min(S.H, ih));
   if (!beside && !above && !(old('h') > 0) && ih > plotB - T - pad*2 && plotB - T - pad*2 >= 34) { ih = plotB - T - pad*2; iw = Math.min(R - L - pad*2, Math.max(cfg.nest ? 44 : 52, ih*ar)); }
-  else if (!beside && !above && ih > B - T - pad*2) { ih = Math.max(20, B - T - pad*2); iw = Math.max(30, ih*ar); }
+  else if (!beside && !above && ih > cB - T - pad*2) { ih = Math.max(20, cB - T - pad*2); iw = Math.max(30, ih*ar); }
   const calcRTop = geo => {
     const s = geo.uv ? [{xs: geo.uv.xs, yp: geo.uv.ys}] : geo.P; let mx = -Infinity;
     s.forEach(p => { for (let i = Math.max(0, lowerBound(p.xs, win.a)); i < p.xs.length && p.xs[i] <= win.b; i++) if (p.yp[i] > mx) mx = p.yp[i]; });
-    return isFinite(mx) ? Math.max(geo.T, Math.min(geo.B - 4, geo.py(mx) - 3)) : geo.T;
+    return isFinite(mx) ? Math.max(geo.T, Math.min((geo.plotB || geo.B) - 4, geo.py(mx) - 3)) : geo.T;
   };
   let rTop = calcRTop(g);
   let def = above ? {x: 0, y: 0, hard: 0} : insetDefault(S, m, iw, ih, beside, win, rTop);
@@ -4703,7 +4704,7 @@ function zoomCompose(S, m, win, buildIn, zObj, cfg){
     const rT2 = calcRTop(m2.geo), d2 = insetDefault(S, m2, w, h, false, win, rT2);
     return {m: m2, d: d2, rTop: rT2, raised: true};
   };
-  const take = q => { m = q.m; g = m.geo; ({L, R, T, B} = g); rTop = q.rTop; def = q.d; };
+  const take = q => { m = q.m; g = m.geo; ({L, R, T, B} = g); cB = g.plotB || B; plotB = cB - (g.band || 0); rTop = q.rTop; def = q.d; };
   let fitted = false;
   /* a workflow panel is small, so a fixed fraction leaves the magnified view too small to read: take the largest size that can sit in open space */
   if (auto && cfg.nest && !(old('w') > 0) && !(old('h') > 0)) {
@@ -4717,11 +4718,12 @@ function zoomCompose(S, m, win, buildIn, zObj, cfg){
     }
   }
   if (!fitted && auto && def.hard > 0) { const q = fit(iw, ih); if (q && q.raised) take(q); }
+  const effH = (!beside && !above && g.H > S.H) ? g.H : S.H;
   let ix = old('x') !== null ? old('x') : def.x;
   let iy = old('y') !== null ? old('y') : def.y;
-  ix = Math.max(0, Math.min(S.W - iw, ix)); iy = Math.max(0, Math.min(S.H - ih, iy));
+  ix = Math.max(0, Math.min(S.W - iw, ix)); iy = Math.max(0, Math.min(effH - ih, iy));
   if (ix + iw > S.W) iw = Math.max(30, S.W - ix);
-  if (iy + ih > S.H) ih = Math.max(20, S.H - iy);
+  if (iy + ih > effH) ih = Math.max(20, effH - iy);
   const ins = buildIn(iw, ih, g); if (!ins || !ins.svg) return null;
   const xa = g.px(win.a), xb = g.px(win.b);
   const tg = beside ? {x0: ix + ins.geo.L, x1: ix + ins.geo.R, y0: ins.geo.T, y1: ins.geo.B} : above ? {x0: ix + ins.geo.L, x1: ix + ins.geo.R, y0: ins.geo.T, y1: ih + 1.5} : {x0: ix, x1: ix + iw, y0: iy, y1: iy + ih};
@@ -4730,7 +4732,7 @@ function zoomCompose(S, m, win, buildIn, zObj, cfg){
   const lblAll = ((def && def.obs) || mainObstacles(m, win, rTop)).avoid || [], lbl = lblAll.filter(b => !b.leg);
   let rDraw = rTop;
   for (let k = 0; k < 6; k++) { const q = lbl.find(b => b.x1 > Math.min(xa, xb) && b.x0 < Math.max(xa, xb) && b.y0 < rDraw - 0.5 && b.y1 > rDraw + 0.5); if (!q || q.y0 - 1.5 < g.T) break; rDraw = q.y0 - 1.5; }
-  const sBox = {x0: Math.min(xa, xb), x1: Math.max(xa, xb), y0: oyMain + Math.min(rDraw, B), y1: oyMain + Math.max(rDraw, B)};
+  const sBox = {x0: Math.min(xa, xb), x1: Math.max(xa, xb), y0: oyMain + Math.min(rDraw, cB), y1: oyMain + Math.max(rDraw, cB)};
   const iBox = {x0: Math.min(tg.x0, tg.x1), x1: Math.max(tg.x0, tg.x1), y0: Math.min(tg.y0, tg.y1), y1: Math.max(tg.y0, tg.y1)};
   let con = '';
   const abut = cfg.noCon ? true : sBox.x0 <= iBox.x1 + 1 && sBox.x1 >= iBox.x0 - 1 && sBox.y0 <= iBox.y1 + 1 && sBox.y1 >= iBox.y0 - 1;
@@ -4741,22 +4743,22 @@ function zoomCompose(S, m, win, buildIn, zObj, cfg){
     const gR = iBox.x0 - sBox.x1, gL = sBox.x0 - iBox.x1, gA = sBox.y0 - iBox.y1, gB = iBox.y0 - sBox.y1, side = [['r', gR], ['l', gL], ['a', gA], ['b', gB]].sort((p, q) => q[1] - p[1])[0][0];
     const S0 = {tl: [sBox.x0, sBox.y0], tr: [sBox.x1, sBox.y0], bl: [sBox.x0, sBox.y1], br: [sBox.x1, sBox.y1]}, I0 = {tl: [iBox.x0, iBox.y0], tr: [iBox.x1, iBox.y0], bl: [iBox.x0, iBox.y1], br: [iBox.x1, iBox.y1]};
     const pairs = {r: [['tr', 'tl'], ['br', 'bl']], l: [['tl', 'tr'], ['bl', 'br']], a: [['tl', 'bl'], ['tr', 'br']], b: [['bl', 'tl'], ['br', 'tr']]}[side];
-    const yAx = oyMain + B, xAx = L, onAxis = (a, b) => (Math.abs(a[1] - yAx) < 1 && Math.abs(b[1] - yAx) < 1) || (Math.abs(a[0] - xAx) < 1 && Math.abs(b[0] - xAx) < 1);
+    const yAx = oyMain + cB, xAx = L, onAxis = (a, b) => (Math.abs(a[1] - yAx) < 1 && Math.abs(b[1] - yAx) < 1) || (Math.abs(a[0] - xAx) < 1 && Math.abs(b[0] - xAx) < 1);
     const crossesLabel = (a, b) => lblAll.some(q => { for (let t = 0.04; t < 0.97; t += 0.04) { const x = a[0] + (b[0] - a[0])*t, y = a[1] - oyMain + (b[1] - a[1])*t; if (x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1) return true; } return false; });
     /* both lines or neither: one lone diagonal reads as a stray line, not a funnel */
     const fun = pairs.map(([sk, ik]) => [S0[sk], I0[ik]]), okL = ([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1]) >= 2 && !onAxis(a, b) && !crossesLabel(a, b);
     if (fun.every(okL)) fun.forEach(([a, b]) => { con += ln(a[0], a[1], b[0], b[1]); });
   }
-  const inner = (beside || above) ? m.svg : m.svg.slice(S.head.length, m.svg.length - 6);
+  const inner = (beside || above) ? m.svg : m.svg.slice(m.svg.indexOf('>') + 1, m.svg.lastIndexOf('</svg>'));
   const regId = !idp || idp === 'p0-' ? 'zoom-region' : idp + 'zoom-region';
   const conId = !idp || idp === 'p0-' ? 'zoomInsetContainer' : idp + 'zoomInsetContainer';
   const insId = !idp || idp === 'p0-' ? 'zoom-inset' : idp + 'zoom-inset';
-  const out = [S.head];
-  if ((beside || above) && o.bg && !cfg.nest) out.push(`<rect width="${r2(S.W)}" height="${r2(S.H)}" fill="#ffffff"/>`);
+  const out = [effH > S.H ? style({wPt: S.W, hPt: effH, nest: !!cfg.nest}).head : S.head];
+  if ((beside || above) && o.bg && !cfg.nest) out.push(`<rect width="${r2(S.W)}" height="${r2(effH)}" fill="#ffffff"/>`);
   out.push(`<g data-plot="main"${oyMain ? ` transform="translate(0 ${r2(oyMain)})"` : ''}>${inner}</g>`);
   /* #1930: the window and the inset share one outline and one pale tint (the Okabe-Ito blue at 7%, which over white is #EDF5FA), so they read as a pair */
   const zC = '#555555', zW = r2(Math.max(0.5, S.aw*0.75));
-  out.push(`<g id="${regId}" class="zoom-inset-region" stroke="${zC}" stroke-width="${zW}" fill="none"><rect x="${r2(xa)}" y="${r2(oyMain + rDraw)}" width="${r2(xb - xa)}" height="${r2(B - rDraw)}" fill="#0072B2" fill-opacity="0.07"/>${con}</g>`);
+  out.push(`<g id="${regId}" class="zoom-inset-region" stroke="${zC}" stroke-width="${zW}" fill="none"><rect x="${r2(xa)}" y="${r2(oyMain + rDraw)}" width="${r2(xb - xa)}" height="${r2(cB - rDraw)}" fill="#0072B2" fill-opacity="0.07"/>${con}</g>`);
   let handles = '';
   if (FIG_SCREEN && !beside && !above) {
     const hw = 5.5, mw = 6, mh2 = 4, hit = 13;
@@ -4773,7 +4775,7 @@ function zoomCompose(S, m, win, buildIn, zObj, cfg){
       + `</g>`;
   }
   out.push(`<g id="${conId}" class="zoom-inset" data-plot="inset" transform="translate(${r2(ix)} ${r2(iy)})"><g id="${insId}" class="zoom-inset-inner">${(beside || above) ? `<rect class="zoom-inset-tint" x="${r2(ins.geo.L)}" y="${r2(ins.geo.T)}" width="${r2(ins.geo.R - ins.geo.L)}" height="${r2(ins.geo.B - ins.geo.T)}" fill="#EDF5FA" stroke="${zC}" stroke-width="${zW}"/>` : `<rect class="zoom-inset-bg" width="${r2(iw)}" height="${r2(ih)}" fill="#EDF5FA" stroke="${zC}" stroke-width="${zW}"/>`}${ins.svg}</g>${handles}</g></svg>`);
-  return {svg: out.join(''), geo: Object.assign({}, g, {W: S.W, H: S.H, oyMain, zoomInset: (beside || above) ? null : {x: ix, y: iy, w: iw, h: ih, figW: S.W, figH: S.H, zObj}})};
+  return {svg: out.join(''), geo: Object.assign({}, g, {W: S.W, H: effH, oyMain, zoomInset: (beside || above) ? null : {x: ix, y: iy, w: iw, h: ih, figW: S.W, figH: effH, zObj}})};
 }
 
 /* ---------- figure: HPLC overlay ---------- */
@@ -5677,7 +5679,7 @@ function autoCrop(g){
   const RW = sideways ? s.height : s.width, RH = sideways ? s.width : s.height, sc = Math.min(1, 700/Math.max(RW, RH));
   const W = Math.max(40, Math.round(RW*sc)), H = Math.max(40, Math.round(RH*sc));
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
-  x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, H); x.translate(W/2, H/2); x.rotate((rot + (+g.fine || 0))*Math.PI/180); x.scale(sc, sc); x.drawImage(s, -s.width/2, -s.height/2);
+  x.fillStyle = g.invert ? '#000000' : '#ffffff'; x.fillRect(0, 0, W, H); x.translate(W/2, H/2); x.rotate((rot + (+g.fine || 0))*Math.PI/180); x.scale(sc, sc); x.drawImage(s, -s.width/2, -s.height/2);
   const px = x.getImageData(0, 0, W, H).data, D = new Float32Array(W*H);
   for (let i=0, j=0; j<W*H; i+=4, j++){ const gy = 0.299*px[i] + 0.587*px[i+1] + 0.114*px[i+2]; D[j] = g.invert ? gy : 255 - gy; }
   /* sliding minimum or maximum over +-r (monotonic queue) */
@@ -5747,10 +5749,11 @@ function autoCrop(g){
   for (let it = 0; it < 3; it++){ const h = wide.find(q => Math.abs(q.c - (x0 - period)) < 0.3*period); if (!h) break; x0 = h.c; kLast++; }
   for (let it = 0; it < 3; it++){ const h = wide.find(q => Math.abs(q.c - (x0 + (kLast + 1)*period)) < 0.3*period && !grp.includes(q)); if (!h) break; kLast++; }
   const nFound = Math.max(1, kLast + 1);
-  const labs = String(g.labels || '').split(',').map(t => t.trim()).filter(Boolean), nUser = +g.nLanes || 0;
-  const dflt = labs[0] === 'M' && labs.slice(1).every((t, i) => t === String(i + 1));
+  const raw = String(g.labels || '').split(',').map(t => t.trim()), hasAny = raw.some(Boolean), nUser = Math.round(+g.nLanes) || 0;
+  const dflt = !hasAny || (raw[0] === 'M' && raw.slice(1).every((t, i) => t === String(i + 1)));
   /* lane labels the user typed (not the default M, 1, 2 ...) set the lane count: empty or very faint lanes cannot be seen */
-  const keep = !dflt && labs.length >= 2 && labs.length !== nFound, nUse = keep ? labs.length : nFound;
+  const nSlots = raw.length >= 2 ? (!g.autoCropped && nUser >= 2 && nUser !== 10 ? Math.max(raw.length, nUser) : raw.length) : nUser;
+  const keep = !dflt && nSlots >= 2 && nSlots !== nFound, nUse = !dflt && nSlots >= 2 ? nSlots : nFound;
   let left = x0 - period/2; const xa = grp[0].c, xz = grp[grp.length-1].c;
   let L = Math.max(0, left), R = Math.min(W, left + nUse*period);
   /* with a typed lane count the window spans the stained lanes found: anchored on the strongest group it could run off one edge and clip there, losing the
@@ -5780,7 +5783,7 @@ function applyAutoCrop(g, quiet){
   if (100 - r.cl - r.cr < 20 || r.nUse < 2) { const e = {err: 'Could not find the lane edges, so the image was left uncropped. Trim it by hand if needed.'}; if (!quiet) toast(e.err); return e; }
   g.cropPrev = {cl: g.cl, cr: g.cr, ct: g.ct, cb: g.cb, nLanes: g.nLanes};
   g.cropPrev.labels = g.labels; Object.assign(g, {cl: r.cl, cr: r.cr, ct: r.ct, cb: r.cb});
-  if (r.kept) g.nLanes = r.nUse; else if (r.nUse !== g.nLanes) { const labs = String(g.labels || '').split(',').map(t => t.trim()).filter(Boolean); if (labs[0] === 'M' && labs.slice(1).every((t, i) => t === String(i + 1))) g.labels = ['M', ...Array.from({length: r.nUse - 1}, (_, i) => String(i + 1))].join(', '); g.nLanes = r.nUse; }
+  if (r.kept) g.nLanes = r.nUse; else if (r.nUse !== g.nLanes) { const raw = String(g.labels || '').split(',').map(t => t.trim()); if (!raw.some(Boolean) || (raw[0] === 'M' && raw.slice(1).every((t, i) => t === String(i + 1)))) g.labels = ['M', ...Array.from({length: r.nUse - 1}, (_, i) => String(i + 1))].join(', '); g.nLanes = r.nUse; }
   processGel(g); if (g.autoLv) { autoContrast(g); processGel(g); }
   if (!quiet) toast(r.kept ? `Cropped to ${r.nUse} lanes (your lane count). Found stain in ${r.nFound}.` : `Cropped to ${r.nUse} lanes.`);
   return r;
@@ -8860,8 +8863,14 @@ function syncGelLoadStatus(g){
 /* ---------- UI: gel lanes, panel layout and gel controls ---------- */
 function onLane(el){
   const g = curGel(); if (!g) return; const i = +el.dataset.lane;
-  if (el.dataset.lk === 'label') { const labs = gelLabels(g); labs[i] = el.value.replace(/,/g, ' '); g.labels = labs.join(', '); $('#g-labels').value = g.labels; render(); return; }
-  g.assign = g.assign || []; g.assign[i] = el.value; { const r = runs.find(x => x.id === el.value); if (r) el.title = r.name; else { const m = (typeof el.value === 'string' && /^m\d+$/.test(el.value) && manSteps().some(mx => mx.id === el.value)) ? manSteps().find(x => x.id === el.value) : null; el.title = PREP_NAME[el.value] || (m ? m.name || MAN_NAME[m.kind] || 'Other step' : (el.value === 'marker' ? 'Ladder' : 'Not shown with a run')); } } renderList(); render();
+  const laTitle = v => { const r = runs.find(x => x.id === v); if (r) return r.name; const m = isManId(v) ? manSteps().find(x => x.id === v) : null; return PREP_NAME[v] || (m ? m.name || MAN_NAME[m.kind] || 'Other step' : (v === 'marker' ? 'Ladder' : 'Not shown with a run')); };
+  if (el.dataset.lk === 'label') { const labs = gelLabels(g); labs[i] = el.value.replace(/,/g, ' '); g.labels = labs.join(', '); $('#g-labels').value = g.labels; }
+  else { g.assign = g.assign || []; g.assign[i] = el.value; }
+  autoAssign(g);
+  gelLabels(g).forEach((l, j) => { const a = laneAssign(g, j), sel = document.getElementById('la' + j), row = sel && sel.closest('.lrow'), am = !(g.assign || [])[j] && a === '' && g._auto && g._auto.amb && g._auto.amb[j];
+    if (sel) { if (sel.value !== a) sel.value = a; sel.title = laTitle(a); }
+    if (row) { row.classList.toggle('amb', !!am); if (am) row.title = `${l} is a fraction in ${am.length} runs. Pick the run it came from, or set the runs' pooled fractions.`; else row.removeAttribute('title'); } });
+  renderLanePrepTable(); renderList(); render();
 }
 const runFolds = new WeakMap(), traceFolds = new WeakMap(), MORE_COND_KEYS = ['mCV', 'mFrac', 'mPh', 'mTemp', 'mLoad', 'mWash', 'mInst', 'mOther'], hasMoreCond = r => MORE_COND_KEYS.some(k => (k !== 'mWash' || !isSec(r)) && hasTxt(r[k])) || (r.mPh == null && hasTxt(r.mPH)); function renderList(){
   if (!document.body.classList.contains('searching')) {
@@ -11876,23 +11885,86 @@ function buildStructSVG(st){
   const pr = projectStruct(st); if (!pr) return {svg: null, geo: null};
   const S = style({}), {W, fs} = S, {x0, x1, y0, y1, z0, z1, segs} = pr;
   const cols = opt.palette === 'gray' ? PAL.gray : STRUCT_COLS;
-  const ents = st.ents.filter(e => st.chains.some(c => c.ent === e.id)), pad = fs*0.8, titleH = fs*1.9, lf = fs*0.9, lh = lf*1.3, sw = fs*0.8;
+  const estW = (str, f, bold) => {
+    const t = String(str == null ? '' : str); let u = 0;
+    for (let i = 0; i < t.length; i++) {
+      const c = t[i];
+      if (c === 'W' || c === 'M' || c === '%' || c === '@') u += 0.96;
+      else if ('GOQmw—≈±'.includes(c)) u += 0.82;
+      else if (c >= 'A' && c <= 'Z' && c !== 'I' && c !== 'J') u += 0.74;
+      else if ('il1.,:;|!\'` \u00a0'.includes(c)) u += 0.32;
+      else if ('IJftj()[]/-–'.includes(c)) u += 0.42;
+      else u += 0.60;
+    }
+    return u * f * (bold ? 1.10 : 1.04);
+  };
+  const splitToks = (raw, maxW, f, bold) => {
+    const pcs = [];
+    String(raw == null ? '' : raw).trim().split(/\s+/).filter(Boolean).forEach((w, wi) => {
+      if (estW(w, f, bold) <= maxW) { pcs.push({s: w, sp: wi ? ' ' : ''}); return; }
+      (w.match(/[^_\-/.:;,]+[_\-/.:;,]*/g) || [w]).forEach((seg, si) => {
+        let rest = seg, first = true;
+        while (rest) {
+          const sp = wi && !si && first ? ' ' : '';
+          if (estW(rest, f, bold) <= maxW) { pcs.push({s: rest, sp}); break; }
+          let k = 1; while (k < rest.length && estW(rest.slice(0, k + 1), f, bold) <= maxW) k++;
+          pcs.push({s: rest.slice(0, k), sp}); rest = rest.slice(k); first = false;
+        }
+      });
+    });
+    return pcs;
+  };
+  const wrapFit = (raw, maxW, f, maxL, bold) => {
+    const pcs = splitToks(raw, maxW, f, bold), out = []; let cur = '';
+    pcs.forEach(p => {
+      const cand = cur ? cur + p.sp + p.s : p.s;
+      if (!cur || estW(cand, f, bold) <= maxW) cur = cand;
+      else { out.push(cur); cur = p.s; }
+    });
+    if (cur || !out.length) out.push(cur);
+    if (maxL && out.length > maxL) {
+      let last = out[maxL - 1];
+      while (last.length > 1 && estW(last + '…', f, bold) > maxW) last = last.slice(0, -1).trimEnd();
+      return out.slice(0, maxL - 1).concat(last + '…');
+    }
+    return out;
+  };
+  const ents = st.ents.filter(e => st.chains.some(c => c.ent === e.id)), pad = fs*0.8, innerW = Math.max(fs*2, W - 2*pad), lf = fs*0.9, lh = lf*1.3, sw = fs*0.8, th = fs*1.25;
+  const m = auMass(st), codeTxt = String(st.code || ''), metaTxt = ` asymmetric unit, ${st.chains.length} chain${st.chains.length === 1 ? '' : 's'}, ${fmt(m.all/1000, 1)} kDa`;
+  let tLines;
+  if (estW(codeTxt, fs, true) + estW(metaTxt, fs, false) <= innerW) tLines = [{b: codeTxt, r: metaTxt}];
+  else {
+    tLines = wrapFit(codeTxt, innerW, fs, 0, true).map(b => ({b, r: ''}));
+    splitToks(metaTxt.trim(), innerW, fs, false).forEach(p => {
+      const cur = tLines[tLines.length - 1], sep = cur.r ? p.sp : (cur.b ? ' ' : ''), candR = cur.r + sep + p.s;
+      if ((cur.b || cur.r) && estW(cur.b, fs, true) + estW(candR, fs, false) > innerW) tLines.push({b: '', r: p.s});
+      else cur.r = candR;
+    });
+    if (tLines.length > 3) {
+      tLines = tLines.slice(0, 3); const last = tLines[2];
+      while ((last.r.length + last.b.length) > 1 && estW(last.b, fs, true) + estW(last.r, fs, false) + estW('…', fs, !last.r) > innerW) {
+        if (last.r) last.r = last.r.slice(0, -1).trimEnd(); else last.b = last.b.slice(0, -1).trimEnd();
+      }
+      if (last.r) last.r += '…'; else last.b += '…';
+    }
+  }
+  const titleH = fs*1.9 + (tLines.length - 1)*th;
   /* legend: one entry per entity, swatches for its chains, then its name and mass wrapped to the figure width */
-  const maxCh = Math.max(8, Math.floor((W - 2*pad)/(lf*0.52))), leg = ents.map(e => { const cs = st.chains.filter(c => c.ent === e.id);
-    const words = `${cs.length > 1 ? 'Chains' : 'Chain'} ${cs.map(c => c.id).join(', ')}: ${e.desc || 'entity ' + e.id}${e.fw ? `, ${e.n > 1 ? e.n + ' × ' : ''}${fmt(e.fw/1000, 1)} kDa` : ''}`.split(' '), room = maxCh - Math.ceil(Math.min(cs.length, 8)*(fs*1.0)/(lf*0.52)) - 1, lines = [''];
-    words.forEach(w => { const l = lines[lines.length - 1]; if (l && (l + ' ' + w).length > room) lines.push(w); else lines[lines.length - 1] = l ? l + ' ' + w : w; });
-    return {e, cs, lines: lines.slice(0, 3)}; });
+  const leg = ents.map(e => { const cs = st.chains.filter(c => c.ent === e.id), nSw = Math.min(cs.length, 8);
+    const txt = `${cs.length > 1 ? 'Chains' : 'Chain'} ${cs.map(c => c.id).join(', ')}: ${e.desc || 'entity ' + e.id}${e.fw ? `, ${e.n > 1 ? e.n + ' × ' : ''}${fmt(e.fw/1000, 1)} kDa` : ''}`;
+    const legW = Math.max(lf*2, W - pad - (pad + nSw*fs*1.0 + fs*0.2));
+    return {e, cs, lines: wrapFit(txt, legW, lf, 3, false)}; });
   const barH = fs*1.9, legH = leg.reduce((t, g) => t + g.lines.length*lh + lf*0.35, 0);
-  const k = (W - 2*pad)/((x1 - x0) || 1), plotH = Math.min((y1 - y0)*k, W*1.1), kk = Math.min(k, plotH/((y1 - y0) || 1)), H = titleH + plotH + barH + legH + pad;
+  const k = innerW/((x1 - x0) || 1), plotH = Math.min((y1 - y0)*k, W*1.1), kk = Math.min(k, plotH/((y1 - y0) || 1)), H = titleH + plotH + barH + legH + pad;
   const ox = (W - (x1 - x0)*kk)/2, X = q => ox + (q[0] - x0)*kk, Y = q => titleH + (y1 - q[1])*kk;
   const lw = Math.max(0.6, Math.min(1.6, kk*1.1)), col = c => cols[st.chains.indexOf(c) % cols.length];
   const s = [svgHead(W, H)]; if (opt.bg) s.push(`<rect width="${r2(W)}" height="${r2(H)}" fill="#ffffff"/>`);
-  const m = auMass(st);
-  s.push(`<text x="${r2(pad)}" y="${r2(fs*1.2)}"><tspan font-weight="bold">${esc(st.code)}</tspan> asymmetric unit, ${st.chains.length} chain${st.chains.length === 1 ? '' : 's'}, ${fmt(m.all/1000, 1)} kDa</text>`);
+  tLines.forEach((ln, i) => s.push(`<text x="${r2(pad)}" y="${r2(fs*1.2 + i*th)}">${ln.b ? `<tspan font-weight="bold">${esc(ln.b)}</tspan>` : ''}${esc(ln.r)}</text>`));
   s.push(`<g stroke-linecap="round" fill="none">`);
   segs.forEach(g => { const t = (z1 - g.z)/((z1 - z0) || 1); s.push(`<line x1="${r2(X(g.a))}" y1="${r2(Y(g.a))}" x2="${r2(X(g.b))}" y2="${r2(Y(g.b))}" stroke="${lerpHex(col(g.c), '#ffffff', 0.55*t)}" stroke-width="${r2(lw*(1.15 - 0.45*t))}"/>`); });
   s.push('</g>');
-  const by = titleH + plotH + fs*0.7, bl = 10*kk; s.push(`<line x1="${r2(W - pad - bl)}" y1="${r2(by)}" x2="${r2(W - pad)}" y2="${r2(by)}" stroke="#000000" stroke-width="${r2(S.aw*1.4)}"/><text x="${r2(W - pad - bl/2)}" y="${r2(by + fs*1.0)}" text-anchor="middle" font-size="${r2(fs*0.85)}">10 Å</text>`);
+  const by = titleH + plotH + fs*0.7, barA = [10, 5, 2, 1].find(a => a*kk <= innerW*0.6) || 1, bl = Math.min(innerW, barA*kk), bf = fs*0.85, bTxt = `${barA} Å`, bHalf = estW(bTxt, bf, false)/2 + 1, bx = Math.min(W - bHalf, Math.max(bHalf, W - pad - bl/2));
+  s.push(`<line x1="${r2(W - pad - bl)}" y1="${r2(by)}" x2="${r2(W - pad)}" y2="${r2(by)}" stroke="#000000" stroke-width="${r2(S.aw*1.4)}"/><text x="${r2(bx)}" y="${r2(by + fs*1.0)}" text-anchor="middle" font-size="${r2(bf)}">${bTxt}</text>`);
   let yy = titleH + plotH + barH + lf;
   leg.forEach(g => { let xx = pad; g.cs.slice(0, 8).forEach(c => { s.push(`<rect x="${r2(xx)}" y="${r2(yy - sw*0.9)}" width="${r2(sw)}" height="${r2(sw)}" rx="${r2(sw*0.2)}" fill="${col(c)}"/>`); xx += fs*1.0; });
     g.lines.forEach((l, j) => s.push(`<text x="${r2(xx + fs*0.2)}" y="${r2(yy + j*lh)}" font-size="${r2(lf)}">${esc(l)}</text>`)); yy += g.lines.length*lh + lf*0.35; });
@@ -19557,7 +19629,7 @@ const safe = n => (String(n).replace(/[^\w.-]+/g, '_').replace(/^_+|_+$/g, '') |
 /* #1850: the saved or copied SVG carries a <title> naming the figure (Illustrator, Inkscape and screen readers show it), and the
    layout-only class the zoom inset uses to find labels is left out of the file */
 function figLabel(f){ return ((PROJ && PROJ.name) ? PROJ.name + ': ' : '') + ((f && f.name) || 'Figure'); }
-function svgForFile(svg, f){ if (!svg) return svg; svg = svg.replace(/ class="zoom-inset-avoid"/g, '');
+function svgForFile(svg, f){ if (!svg) return svg; svg = svg.replace(XML_BAD_RE, '').replace(/ class="zoom-inset-avoid"/g, '');
   return /^<svg\b[^>]*>\s*<title>/.test(svg) ? svg : svg.replace(/<svg\b[^>]*>/, m => m + `<title>${esc(figLabel(f))}</title>`); }
 function baseName(f){
   if (f && f.kind === 'run') return safe(f.run.name);
@@ -19586,7 +19658,7 @@ async function withDpi(blob, dpi){
 function toPng(svg, geo, dpi){
   return new Promise((res, rej) => {
     const k = dpi/72, w = Math.round(geo.W*k), h = Math.round(geo.H*k);
-    const sized = svg.replace(/width="[^"]*in" height="[^"]*in"/, `width="${w}" height="${h}"`);
+    const sized = svg.replace(XML_BAD_RE, '').replace(/width="[^"]*in" height="[^"]*in"/, `width="${w}" height="${h}"`);
     const img = new Image(), url = URL.createObjectURL(new Blob([sized], {type: 'image/svg+xml'}));
     img.onload = () => { const c = document.createElement('canvas'); c.width = w; c.height = h; const ctx = c.getContext('2d');
       ctx.drawImage(img, 0, 0, w, h); URL.revokeObjectURL(url); c.toBlob(b => b ? res(b) : rej(new Error('PNG failed')), 'image/png'); };
@@ -19750,7 +19822,7 @@ const TUT_GLOSSARY = [
   {k:'plasmid', t:'Plasmid', d:'A small circular DNA "recipe card" we slip into bacteria. It carries the gene for our target protein plus an antibiotic-resistance pass so only cells with our recipe survive.'},
   {k:'inclusion', t:'Inclusion bodies', d:'Dense, misfolded protein "trash clumps" inside bacteria that will not dissolve in water. Usually caused by forcing cells to make protein too fast or too hot (e.g., 37 °C).'},
   {k:'od600', t:'OD600 (Optical Density at 600 nm)', d:'A cloudiness measurement of liquid bacterial culture. Clear broth is ~0.0; mid-log growth (ready to induce) is ~0.6; dense harvest culture is ~2–5.'},
-  {k:'buffer', t:'Buffer', d:'Salt water tuned to a steady pH so the protein stays folded and soluble. Keeping buffer pH at least 1 unit away from the protein’s pI prevents clumping.'},
+  {k:'buffer', t:'Buffer', d:'A solution that resists changes in pH because it holds a weak acid together with its conjugate base (e.g., Tris, HEPES or sodium phosphate). It works best within about 1 pH unit of its pKa. The salt (usually 150–300 mM NaCl) is a separate additive that damps unwanted charge interactions. Keeping the pH at least 1 unit away from the protein’s pI helps prevent clumping.'},
   {k:'pi', t:'Isoelectric point (pI)', d:'The pH at which a protein has zero net electrical charge. Proteins are least soluble right at their pI and tend to precipitate.'},
   {k:'sup', t:'Supernatant vs. Pellet', d:'After spinning broken cells in a centrifuge, the clear liquid on top is the supernatant (contains soluble proteins) and the solid gunk packed at the bottom is the pellet (cell debris + insoluble clumps).'},
   {k:'resin', t:'Resin / Column', d:'A vertical tube packed with microscopic porous beads (resin). Liquid buffer flows through the beads while proteins interact with them.'},
@@ -19767,7 +19839,22 @@ const TUT_GLOSSARY = [
   {k:'monodisperse', t:'Monodisperse vs. Aggregate', d:'Monodisperse means every protein molecule in the sample is the same healthy size (one sharp, symmetric SEC peak). Aggregates are misfolded proteins stuck together in huge clumps that elute at V₀.'},
   {k:'sdspage', t:'SDS-PAGE', d:'A gel technique that unfolds ("denatures") proteins with SDS detergent, coats them with uniform negative charge, and pulls them through a mesh with electricity so small proteins race to the bottom and large ones stay near the top.'},
   {k:'eps', t:'Extinction coefficient (ε₂₈₀ / A₂₈₀⁰·¹%)', d:'How strongly a protein absorbs 280 nm UV light, determined by its Trp, Tyr, and disulfide cystine count. NanoDrop divides A₂₈₀ by A₂₈₀⁰·¹% to calculate mg/mL (Beer-Lambert law).'},
-  {k:'mwco', t:'MWCO spin concentrator', d:'A centrifuge cup with a fine filter floor rated by Molecular Weight Cut-Off (kDa). Water and buffer pass through while your protein stays concentrated on top. Pick an MWCO 2–3× smaller than your protein.'}
+  {k:'mwco', t:'MWCO spin concentrator', d:'A centrifuge cup with a fine filter floor rated by Molecular Weight Cut-Off (kDa). Water and buffer pass through while your protein stays concentrated on top. Pick an MWCO 2–3× smaller than your protein.'},
+  {k:'iptg', t:'IPTG (isopropyl β-D-1-thiogalactopyranoside)', d:'A lactose look-alike that switches on genes under lac control. In BL21(DE3) it releases the lac repressor, so the cell makes T7 RNA polymerase, which then reads your gene from the T7 promoter. Typical doses are 0.1–1 mM. Cells cannot break IPTG down, so the switch stays on.'},
+  {k:'tcep', t:'TCEP (tris(2-carboxyethyl)phosphine)', d:'A reducing agent that stops cysteines from forming unwanted disulfide bonds. Unlike DTT it is odourless, works over a wide pH range and reduces the Ni²⁺ on IMAC beads far less, so 0.5–1 mM is common in IMAC buffers.'},
+  {k:'coomassie', t:'Coomassie Brilliant Blue', d:'A blue dye that sticks to proteins (mostly to arginine, lysine and aromatic side chains). It stains SDS-PAGE gels so bands show up, and it is the dye in the Bradford assay. Darker band = more protein, within the stain’s linear range.'},
+  {k:'densitometry', t:'Densitometry', d:'Measuring how dark each band on a gel image is. The intensity of a band is summed after the background is subtracted, and a band’s share of its whole lane estimates purity. It is only reliable while the stain and the imager are not saturated.'},
+  {k:'kav', t:'K_av (SEC partition coefficient)', d:'Where a protein elutes on SEC relative to the void and total volumes: K_av = (Vₑ − V₀) ÷ (Vₜ − V₀). 0 means it elutes at V₀ (too big for any pore), 1 means it elutes at Vₜ. Plotting K_av against log(MW) for standard proteins gives a calibration line for estimating size.'},
+  {k:'stokes', t:'Stokes radius', d:'The radius of a smooth sphere that would move through liquid the way your protein does. SEC sorts by this hydrodynamic size, not by mass, so long, floppy or unfolded proteins elute earlier and look heavier than they are.'},
+  {k:'mau', t:'mAU (milli-absorbance units)', d:'One thousandth of an absorbance unit (1 AU = 1,000 mAU). Chromatography UV detectors report in mAU. Peak height depends on how much protein passes, its extinction coefficient and the detector’s path length (often 2 mm on an ÄKTA, not 1 cm).'},
+  {k:'akta', t:'ÄKTA / FPLC', d:'FPLC (fast protein liquid chromatography) runs columns with pumps at a controlled flow rate and moderate pressure. ÄKTA (Cytiva) is the most common FPLC system. It records UV, conductivity, %B, pressure and fractions: the files this app reads.'},
+  {k:'bradford', t:'Bradford and BCA assays', d:'Colour tests for total protein. Bradford: Coomassie dye turns from brown-red to blue (read at 595 nm) when it binds protein. BCA: protein reduces Cu²⁺ to Cu⁺, which bicinchoninic acid turns purple (read at 562 nm). Both are read against a standard curve, often BSA, and are used when A₂₈₀ is unreliable, such as in crude lysate full of nucleic acid.'},
+  {k:'dnak', t:'DnaK (chaperone)', d:'The main Hsp70 chaperone of E. coli, about 70 kDa. It holds on to exposed hydrophobic stretches of unfolded proteins, so it often co-purifies with the target on IMAC as a band near 70 kDa. A wash with ATP and Mg²⁺ can help release it.'},
+  {k:'fraction', t:'Fraction / Fraction collector', d:'Liquid leaving a column is collected in a row of tubes or wells, each one a fraction (named by position, e.g., A8). The fraction collector moves to the next tube after a set volume, so each fraction matches a window on the chromatogram.'},
+  {k:'sonication', t:'Sonication', d:'Breaking cells open with high-frequency sound. Pulses of ultrasound make tiny bubbles that collapse and tear membranes. It is done on ice in short pulses so the sample does not heat up and unfold the protein, and it also shears DNA, which makes the lysate less viscous.'},
+  {k:'bl21', t:'BL21(DE3)', d:'A common E. coli strain for making proteins. It lacks the Lon and OmpT proteases, and “DE3” means it carries the gene for T7 RNA polymerase under lac control, so IPTG switches on genes behind a T7 promoter.'},
+  {k:'t7', t:'T7 promoter', d:'A short DNA sequence read only by T7 RNA polymerase (from the bacteriophage T7), not by the bacterium’s own polymerase. A gene placed after it stays off until T7 polymerase is made (after IPTG in BL21(DE3)), then is read very strongly.'},
+  {k:'cv', t:'Flow rate & Column volume (CV)', d:'Flow rate is how fast buffer is pumped through the column, in mL/min. The column volume is the volume of the packed bed (5 mL for a HisTrap 5 mL). Washes and gradients are often written in CVs, e.g., “wash with 10 CV” or “gradient over 20 CV”, so a method scales between column sizes.'}
 ];
 const tutTerm = (k, label) => `<button type="button" class="tut-term" data-term="${k}">${label}</button>`;
 
