@@ -3393,9 +3393,10 @@ function applyInjShift(r){
   r.phases = (r.phases || []).map(e => ({x: e.x - d, label: e.label}));
   if (Array.isArray(r.ucPeaks)) r.ucPeaks = r.ucPeaks.map(q => Object.assign({}, q, {a: q.a - d, b: q.b - d}));
   r.integ = (r.integ || []).map(g => Object.assign({}, g, {a: g.a - d, b: g.b - d}));
-  ['xmin', 'xmax'].forEach(k => { if (r[k] !== '' && r[k] != null && isFinite(+r[k])) r[k] = +(+r[k] - d).toFixed(4); });
+  ['xmin', 'xmax', 'zoomWinA', 'zoomWinB'].forEach(k => { if (r[k] !== '' && r[k] != null && isFinite(+r[k])) r[k] = +(+r[k] - d).toFixed(4); });
   r.injShift = want || null;
-  if (want === 0 && hasInjShift && r.injShift === null) r.injShift = 0; }
+  if (want === 0 && hasInjShift && r.injShift === null) r.injShift = 0;
+  if (typeof curRun === 'function' && curRun() === r && typeof syncControls === 'function') syncControls(); }
 /* column presets: the bed volume is the column's geometric volume; V0 is a typical starting value (about 36% of the bed for
    Superdex and Superose), so measure it with blue dextran or use a large standard for real work */
 const SEC_COLUMNS = {
@@ -3822,13 +3823,15 @@ function autoIntegrate(run){
   const mn = arrMin(ys), range = arrMax(ys) - mn; if (!(range > 0)) return 0;
   const dn = []; for (let i=1;i<n;i++) dn.push(Math.abs(ys[i] - ys[i-1])); dn.sort((p, q) => p - q); const nsd = (dn[dn.length >> 1] || 0)*1.4826/Math.SQRT2;
   const sec = isSec(run), thr = Math.max(10*nsd, range*(sec ? Math.min(numOr(opt.intProm, 5), 2) : numOr(opt.intProm, 5))/100), w = Math.max(2, Math.round(n*0.004)), span = Math.max(10, Math.round(n*0.15));
-  const pk = [];
+  const pk = [], plat = new Map();
   for (let i=w;i<n-w;i++){
-    const v = ys[i]; if (!(v > ys[i-1] && v >= ys[i+1])) continue;
-    let ok = true; for (let k=i-w;k<=i+w;k++) if (ys[k] > v) { ok = false; break; } if (!ok) continue;
-    let mL = v; for (let k=i-1;k>=Math.max(0,i-span);k--){ if (ys[k] > v) break; if (ys[k] < mL) mL = ys[k]; }
-    let mR = v; for (let k=i+1;k<=Math.min(n-1,i+span);k++){ if (ys[k] > v) break; if (ys[k] < mR) mR = ys[k]; }
-    if (v - Math.max(mL, mR) >= thr) pk.push(i);
+    const v = ys[i]; if (!(v > ys[i-1])) continue;
+    let j = i; while (j + 1 < n && ys[j + 1] === v) j++;
+    const i0 = i; i = j; if (j >= n - 1 || !(v > ys[j + 1])) continue;
+    let ok = true; for (let k=i0-w;k<=Math.min(n-1,j+w);k++) if (ys[k] > v) { ok = false; break; } if (!ok) continue;
+    let mL = v; for (let k=i0-1;k>=Math.max(0,i0-span);k--){ if (ys[k] > v) break; if (ys[k] < mL) mL = ys[k]; }
+    let mR = v; for (let k=j+1;k<=Math.min(n-1,j+span);k++){ if (ys[k] > v) break; if (ys[k] < mR) mR = ys[k]; }
+    if (v - Math.max(mL, mR) >= thr) { const mid = Math.floor((i0 + j) / 2); plat.set(mid, [i0, j]); pk.push(mid); }
   }
   let d2 = null; const shSet = new Set();
   /* SEC: a shoulder (a dimer on a tetramer, say) has no peak of its own, only a dip in curvature on the flank of a bigger peak */
@@ -3838,7 +3841,7 @@ function autoIntegrate(run){
     const extra = [];
     for (let i=sw+1;i<n-sw-1;i++){ if (!(d2[i] < d2[i-1] && d2[i] <= d2[i+1]) || -d2[i] < 6*d2n || ys[i] - mn < thr) continue;
       let lm = true; for (let k=Math.max(sw,i-sw);k<=Math.min(n-sw-1,i+sw);k++) if (d2[k] < d2[i]) { lm = false; break; } if (!lm) continue;
-      if (pk.some(j => Math.abs(j - i) < 3*sw) || extra.some(j => Math.abs(j - i) < 3*sw)) continue;
+      if (pk.some(j => { const e = plat.get(j); return e ? i > e[0] - 3*sw && i < e[1] + 3*sw : Math.abs(j - i) < 3*sw; }) || extra.some(j => Math.abs(j - i) < 3*sw)) continue;
       const near = pk.filter(j => Math.abs(j - i) < span).sort((p, q) => Math.abs(p - i) - Math.abs(q - i))[0]; if (near === undefined || ys[near] < 1.3*ys[i]) continue;
       let sep = false; for (let k=Math.max(sw,Math.min(i,near));k<=Math.min(n-sw-1,Math.max(i,near));k++) if (d2[k] > 0.25*d2[i]) { sep = true; break; } if (!sep) continue;
       extra.push(i); }
@@ -3850,7 +3853,7 @@ function autoIntegrate(run){
       if (by[j] < by[m]) m = j; const hgt = by[i] - by[m];
       if (by[j] - by[m] > Math.max(noise, 0.03*hgt, 0.001*range)) break; /* the 0.1% floor stops a noise-free trace ending its region on the smoothed apex's last-digit wobble */ if (by[m] - mn <= 0.01*range) break; }
     return m; };
-  const regs = pk.map((i, k) => { const l = bound(i, -1, k > 0 ? pk[k-1] : undefined), r = bound(i, 1, k < pk.length-1 ? pk[k+1] : undefined); return {i, l, r, l0: l, r0: r, sh: shSet.has(i)}; });
+  const regs = pk.map((i, k) => { const [pL, pR] = plat.get(i) || [i, i], prevR = k > 0 ? (plat.get(pk[k-1]) || [0, pk[k-1]])[1] : undefined, nextL = k < pk.length-1 ? (plat.get(pk[k+1]) || [pk[k+1]])[0] : undefined, l = bound(pL, -1, prevR), r = bound(pR, 1, nextL); return {i, l, r, l0: l, r0: r, sh: shSet.has(i)}; });
   for (let k=1;k<regs.length;k++) {
     let m = regs[k-1].i; for (let j=regs[k-1].i;j<=regs[k].i;j++) if (ys[j] < ys[m]) m = j;
     if ((regs[k].sh || regs[k-1].sh) && (m === regs[k-1].i || m === regs[k].i) && d2) {
