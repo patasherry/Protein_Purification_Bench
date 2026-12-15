@@ -197,21 +197,22 @@ function methodsText(){
     const par = wfParents(wf), children = wf.filter((x, idx) => (!x.prep || x.prep === 'manual') && par[idx] === i).concat(runs.filter(x => !x.inWf && wfFromOf(x) === r.id));
     if (children.length > 1) {
       const parts = children.map((c, ci) => {
-        const ck = steps.indexOf(c) + 1, cCond = runCond(c), col = cCond.mCol ? `${art(cCond.mCol)} ${cCond.mCol}${/column$/i.test(cCond.mCol) ? '' : ' column'}` : 'the column';
-        const cLt = letterOf(c), sRef = cLt ? `step ${ck}, panel ${cLt}` : `step ${ck}`;
-        const isDisc = !c.inWf && c.prep !== 'manual', fn = wfFromNoteOf(c), baseDesc = fn ? lc(fn) : (ci === 0 ? 'one portion' : ci === children.length - 1 ? 'the remainder' : 'another portion'), desc = isDisc ? `${baseDesc} ${/fractions\b/i.test(baseDesc) ? 'were' : 'was'} set aside` : baseDesc;
+        const isMan = c.prep === 'manual', mRes = isMan ? v(c.man && c.man.resin).replace(/\.$/, '') : '';
+        const ck = steps.indexOf(c) + 1, cCond = isMan ? {} : runCond(c), col = isMan ? (mRes || lc(v(stepTitle(c))) || 'the manual step') : (cCond.mCol ? `${art(cCond.mCol)} ${cCond.mCol}${/column$/i.test(cCond.mCol) ? '' : ' column'}` : 'the column');
+        const cLt = letterOf(c), sRef = isMan ? (cLt ? `panel ${cLt}` : '') : (cLt ? `step ${ck}, panel ${cLt}` : `step ${ck}`);
+        const isDisc = !c.inWf && !isMan, fn = wfFromNoteOf(c), baseDesc = fn ? lc(fn) : (ci === 0 ? 'one portion' : ci === children.length - 1 ? 'the remainder' : 'another portion'), desc = isDisc ? `${baseDesc} ${/fractions\b/i.test(baseDesc) ? 'were' : 'was'} set aside` : baseDesc;
         const vb = /fractions\b/i.test(desc) ? 'were applied to' : 'was applied to';
         return {desc, vb, col, sRef, isDisc};
-      });
+      }), tgt = p => `${p.col}${p.sRef ? ` (${p.sRef})` : ''}`;
       let splitTxt = ` The ${stepTitle(r)} pool was split: `;
       if (parts.length === 2) {
-        if (parts[1].isDisc) splitTxt += `${parts[0].desc} ${parts[0].vb} ${parts[0].col} (${parts[0].sRef}) and ${parts[1].desc.replace(' and the', ' the')}.`;
-        else splitTxt += `${parts[0].desc} ${parts[0].vb} ${parts[0].col} (${parts[0].sRef}) and ${parts[1].desc} to ${parts[1].col} (${parts[1].sRef}).`;
+        if (parts[1].isDisc) splitTxt += `${parts[0].desc} ${parts[0].vb} ${tgt(parts[0])} and ${parts[1].desc.replace(' and the', ' the')}.`;
+        else splitTxt += `${parts[0].desc} ${parts[0].vb} ${tgt(parts[0])} and ${parts[1].desc} to ${tgt(parts[1])}.`;
       } else {
         splitTxt += parts.map((p, idx) => {
-          if (idx === 0) return `${p.desc} ${p.vb} ${p.col} (${p.sRef})`;
-          if (idx === parts.length - 1) return p.isDisc ? `and ${p.desc.replace(' and the', ' the')}.` : `and ${p.desc} to ${p.col} (${p.sRef}).`;
-          return p.isDisc ? p.desc : `${p.desc} to ${p.col} (${p.sRef})`;
+          if (idx === 0) return `${p.desc} ${p.vb} ${tgt(p)}`;
+          if (idx === parts.length - 1) return p.isDisc ? `and ${p.desc.replace(' and the', ' the')}.` : `and ${p.desc} to ${tgt(p)}.`;
+          return p.isDisc ? p.desc : `${p.desc} to ${tgt(p)}`;
         }).join(', ');
       }
       t += splitTxt;
