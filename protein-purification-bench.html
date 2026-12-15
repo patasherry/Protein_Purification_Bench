@@ -9214,7 +9214,7 @@ function onGel(el){
 }
 /* ---------- UI: settings, undo and sliders ---------- */
 /* numbers typed into a field are held to its min and max, and to a sensible ceiling, so a stray 1e6 cannot freeze the page */
-const SANE_MAX = {w: 40, h: 40, wfW: 40, wfH: 20, wfPad: 72, wfGelH: 20, fs: 72, lw: 10, stack: 1000, runPad: 500, gelGap: 400, peakMax: 200, peakDec: 4, prom: 100, intProm: 100, path: 100, tagTol: 10, knownTol: 25, knownMin: 50, bandSens: 60, gelSide: 90, tagKda: 500, protKda: 2000, sbValue: 1e6, nLanes: 30, vSamp: 1e5, vBuf: 1e5, cBuf: 100, vLoad: 1e4, preDil: 1e6, vFracMl: 1e6};
+const SANE_MAX = {w: 40, h: 40, wfW: 40, wfH: 20, wfPad: 72, wfGelH: 20, fs: 72, lw: 10, stack: 1000, runPad: 500, gelGap: 400, gelScale: 200, laneAlpha: 1, poolAlpha: 1, zoomInsetSize: 1, panelW: 520, peakMax: 200, peakDec: 4, prom: 100, intProm: 100, path: 100, tagTol: 10, knownTol: 25, knownMin: 50, bandSens: 60, gelSide: 90, tagKda: 500, protKda: 2000, sbValue: 1e6, nLanes: 30, vSamp: 1e5, vBuf: 1e5, cBuf: 100, vLoad: 1e4, preDil: 1e6, vFracMl: 1e6};
 function saneNum(el, v, key){
   if (v === '' || !isFinite(v)) return v === '' ? '' : null;
   const lo = el.min !== '' ? +el.min : -Infinity, hi = Math.min(el.max !== '' ? +el.max : Infinity, SANE_MAX[key] != null ? SANE_MAX[key] : Infinity);
@@ -9229,7 +9229,7 @@ function checkOpt(o){
     const pick = els.flatMap(e => e.tagName === 'SELECT' ? [...e.options].map(q => q.value) : e.type === 'radio' ? [e.value] : []); let ok = true;
     if (pick.length) ok = pick.includes(String(v));
     else if (typeof d === 'boolean') ok = typeof v === 'boolean' || v === 0 || v === 1;
-    else if (typeof d === 'number' || (el && el.type === 'number')) { ok = blank ? v === '' : num(v); if (ok && !blank && el && !RANGE.includes(k)) ok = !(el.min !== '' && +el.min >= 0 && (+v < 0 || (+el.min > 0 && +v === 0))) && !(SANE_MAX[k] != null && +v > SANE_MAX[k]); }
+    else if (typeof d === 'number' || (el && el.type === 'number')) { ok = typeof d === 'number' ? !blank && num(v) : (blank ? v === '' : num(v)); if (ok && !blank && !RANGE.includes(k)) ok = !(el && el.min !== '' ? +el.min >= 0 && (+v < 0 || (+el.min > 0 && +v === 0)) : typeof d === 'number' && d >= 0 && +v < 0) && !(SANE_MAX[k] != null && +v > SANE_MAX[k]); }
     else if (el && el.type === 'color') ok = /^#[0-9a-f]{6}$/i.test(v);
     else if (typeof d === 'string') ok = typeof v === 'string' || typeof v === 'number';
     if (ok) return;
