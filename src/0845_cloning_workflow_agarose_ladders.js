@@ -55,11 +55,9 @@ function agSyncBandSizes(g){
     laneBands.forEach(b => {
       const isPlasmid = AG_PLASMID_CATEGORIES.includes(b.category);
       const mig = hasTxt(b.migration) ? b.migration : (lane && hasTxt(lane.migration) ? lane.migration : '');
-      if (multiplePlasmid && isPlasmid) {
-        if (!b._userSetObs) b.observed = '';
-      } else if (fit && hasTxt(mig) && !b._userSetObs) {
-        const est = agEstimate(fit, +mig);
-        if (est != null) b.observed = agBpText(est);
+      if (!b._userSetObs) {
+        const est = !(multiplePlasmid && isPlasmid) && fit && hasTxt(mig) ? agEstimate(fit, +mig) : null;
+        b.observed = est != null ? agBpText(est) : '';
       }
       b.diff = agDiffBp(b.observed, b.expected);
     });
@@ -138,7 +136,7 @@ function buildAgaroseGelSVG(stg){
   const a0 = stg.at && stg.at[0] ? stg.at[0] : null;
   const f0 = a0 ? a0.f : {};
   const fs = fontSize(), okabe = PAL.okabe;
-  const pad = 16;
+  const pad = Math.max(16, fs * 1.5);
 
   const lanes = (g.lanes && g.lanes.length) ? g.lanes : [
     {label: 'M', type: 'DNA ladder', expected: ''},
@@ -174,16 +172,49 @@ function buildAgaroseGelSVG(stg){
   if (a && a.rot && !disclosures.length) disclosures.push('Image rotated');
   const discDesc = disclosures.join('; ');
 
-  const ladderW = 48;
+  const tw = (str, f, bold) => {
+    const t = String(str == null ? '' : str).replace(/\d/g, '0');
+    return Math.max(textW(t, f), t.length * f * 0.52) * (bold ? 1.14 : 1.08);
+  };
+  let ladderLaneIdx = lanes.findIndex(l => /ladder|marker|^m$/i.test(l.type) || /^m$/i.test(l.label));
+  if (ladderLaneIdx < 0) ladderLaneIdx = 0;
+  const agFit = agLadderKnown(g) ? agCalibration(g) : null;
+  const rawCallouts = [];
+  lanes.forEach((l, i) => {
+    if (i === ladderLaneIdx) return;
+    const expStr = l.expected ? String(l.expected).trim() : '';
+    let bpVal = agFit && hasTxt(l.migration) ? agEstimate(agFit, +l.migration) : 0;
+    const m = expStr.match(/(\d+(?:\.\d+)?)/);
+    if (!bpVal && m) {
+      const v = parseFloat(m[1]);
+      bpVal = /kb/i.test(expStr) ? Math.round(v * 1000) : Math.round(v);
+    }
+    if (!(bpVal > 0)) return;
+    let szLabel = `${Math.round(bpVal)} bp`;
+    if (!agFit && bpVal >= 1000) {
+      const kb = (bpVal / 1000).toFixed(1);
+      szLabel = `${kb} kb`;
+    }
+    const fullArrowLabel = agFit && hasTxt(l.migration) ? `Estimated size: ${szLabel}` : `Expected product: ${szLabel}`;
+    rawCallouts.push({i, bpVal, fullArrowLabel});
+  });
+
+  const ladTick = Math.max(8, fs), ladElbow = Math.max(4, fs * 0.5), ladGap = Math.max(10, fs * 1.25);
+  const maxLadW = Math.max(tw('bp', fs * 0.75, true), ...ladderSizes.map(sz => tw(sz, fs * 0.82, false)));
+  const ladderW = Math.max(48, Math.ceil(maxLadW + ladGap + 2));
   const gelX = pad + ladderW;
-  const gelW = Math.max(160, nLanes * 52);
+  const gelW = Math.max(160, nLanes * Math.max(52, fs * 3));
   const laneW = gelW / nLanes;
-  const rightSpace = 150 + ((g.bottomToTop || g.showMigration) ? 36 : 0);
+  const hasMig = !!(g.bottomToTop || g.showMigration);
+  const cK = Math.max(1, 0.5 + fs / 16), c1 = 3 * cK, cElbow = 10 * cK, cText = 16 * cK;
+  const migIn = Math.max(14, fs * 1.75), migGap = Math.max(10, fs * 0.75);
+  const maxCalloutW = rawCallouts.reduce((m, it) => Math.max(m, tw(it.fullArrowLabel, fs * 0.86, true)), 0);
+  const rightSpace = Math.max(150, Math.ceil(cText + maxCalloutW + 6)) + (hasMig ? Math.max(36, Math.ceil(migIn + migGap + 5)) : 0);
   const W = Math.max(numOr(opt.w, 3.5) * 72, gelX + gelW + rightSpace + pad);
 
   const laneLabelH = fs * 2;
   const gelTop = pad + laneLabelH + 6;
-  const gelH = Math.max(180, ladderSizes.length * fs * 1.45 + 32);
+  const gelH = Math.max(180, ladderSizes.length * fs * 1.45 + 32, hasMig ? fs * 5.5 : 0);
   const wellH = 8;
 
   const minSize = Math.min(100, ...ladderSizes);
@@ -196,9 +227,6 @@ function buildAgaroseGelSVG(stg){
     const frac = (logMax - l) / (logMax - logMin);
     return gelTop + wellH + 14 + frac * (gelH - wellH - 26);
   };
-
-  let ladderLaneIdx = lanes.findIndex(l => /ladder|marker|^m$/i.test(l.type) || /^m$/i.test(l.label));
-  if (ladderLaneIdx < 0) ladderLaneIdx = 0;
 
   const s = [];
   s.push(svgHead(W, 300).replace('<svg ', '<svg data-dpi="600" '));
@@ -233,7 +261,7 @@ function buildAgaroseGelSVG(stg){
   const lLaneX = gelX + ladderLaneIdx * laneW;
   const minDy = fs * 1.18;
   let prevLy = -Infinity;
-  s.push(`<text x="${r2(gelX - 10)}" y="${r2(gelTop + 4)}" text-anchor="end" font-size="${r2(fs * 0.75)}" font-weight="bold" fill="#555555">bp</text>`);
+  s.push(`<text x="${r2(gelX - ladGap)}" y="${r2(gelTop + 4)}" text-anchor="end" font-size="${r2(fs * 0.75)}" font-weight="bold" fill="#555555">bp</text>`);
   prevLy = gelTop + 4;
   ladderSizes.forEach(sz => {
     const y = bandY(sz);
@@ -245,23 +273,12 @@ function buildAgaroseGelSVG(stg){
       const intens = (sz === 1000 || sz === 500) ? 0.95 : 0.65;
       s.push(`<rect x="${r2(bx)}" y="${r2(y - 1.2)}" width="${r2(bw)}" height="2.4" fill="#e4ebf5" opacity="${intens}" rx="1"/>`);
     }
-    s.push(`<polyline points="${r2(gelX - 8)},${r2(ly)} ${r2(gelX - 4)},${r2(y)} ${r2(gelX - 1)},${r2(y)}" fill="none" stroke="#666666" stroke-width="0.75"/>`);
-    s.push(`<text x="${r2(gelX - 10)}" y="${r2(ly + 2.5)}" text-anchor="end" font-size="${r2(fs * 0.82)}" fill="#333333">${sz}</text>`);
+    s.push(`<polyline points="${r2(gelX - ladTick)},${r2(ly)} ${r2(gelX - ladElbow)},${r2(y)} ${r2(gelX - 1)},${r2(y)}" fill="none" stroke="#666666" stroke-width="0.75"/>`);
+    s.push(`<text x="${r2(gelX - ladGap)}" y="${r2(ly + fs * 0.3125)}" text-anchor="end" font-size="${r2(fs * 0.82)}" fill="#333333">${sz}</text>`);
   });
 
-  const agFit = agLadderKnown(g) ? agCalibration(g) : null;
   const calloutMap = new Map(), callouts = [];
-  lanes.forEach((l, i) => {
-    if (i === ladderLaneIdx) return;
-    const expStr = l.expected ? String(l.expected).trim() : '';
-    let bpVal = agFit && hasTxt(l.migration) ? agEstimate(agFit, +l.migration) : 0;
-    const m = expStr.match(/(\d+(?:\.\d+)?)/);
-    if (!bpVal && m) {
-      const v = parseFloat(m[1]);
-      bpVal = /kb/i.test(expStr) ? Math.round(v * 1000) : Math.round(v);
-    }
-    if (!(bpVal > 0)) return;
-
+  rawCallouts.forEach(({i, bpVal, fullArrowLabel}) => {
     const y = bandY(bpVal);
     const lx = gelX + i * laneW;
 
@@ -271,12 +288,6 @@ function buildAgaroseGelSVG(stg){
       s.push(`<rect x="${r2(bx)}" y="${r2(y - 1.5)}" width="${r2(bw)}" height="3" fill="#ffffff" rx="1"/>`);
     }
 
-    let szLabel = `${Math.round(bpVal)} bp`;
-    if (!agFit && bpVal >= 1000) {
-      const kb = (bpVal / 1000).toFixed(1);
-      szLabel = `${kb} kb`;
-    }
-    const fullArrowLabel = agFit && hasTxt(l.migration) ? `Estimated size: ${szLabel}` : `Expected product: ${szLabel}`;
     const arrowTipX = lx + laneW * 0.85;
     const key = `${fullArrowLabel}\0${Math.round(y)}`;
     const prev = calloutMap.get(key);
@@ -303,35 +314,37 @@ function buildAgaroseGelSVG(stg){
     if (callouts.length && callouts[0].ly < cyLo) callouts[0].ly = cyLo;
   }
   let maxCalloutLy = -Infinity;
-  const x1 = gelX + gelW + 3, xElbow = gelX + gelW + 10, xText = gelX + gelW + 16;
+  const x1 = gelX + gelW + c1, xElbow = gelX + gelW + cElbow, xText = gelX + gelW + cText;
   callouts.forEach(it => {
     if (it.ly > maxCalloutLy) maxCalloutLy = it.ly;
     if (Math.abs(it.ly - it.y) <= 0.5) {
-      s.push(`<line x1="${r2(xText - 3)}" y1="${r2(it.y)}" x2="${r2(it.tipX)}" y2="${r2(it.y)}" stroke="${okabe[0]}" stroke-width="1.1" marker-end="url(#ag-arr)"/>`);
+      s.push(`<line x1="${r2(xText - c1)}" y1="${r2(it.y)}" x2="${r2(it.tipX)}" y2="${r2(it.y)}" stroke="${okabe[0]}" stroke-width="1.1" marker-end="url(#ag-arr)"/>`);
     } else {
-      s.push(`<polyline points="${r2(xText - 3)},${r2(it.ly)} ${r2(xElbow)},${r2(it.ly)} ${r2(x1)},${r2(it.y)} ${r2(it.tipX)},${r2(it.y)}" fill="none" stroke="${okabe[0]}" stroke-width="0.95" stroke-linejoin="round" marker-end="url(#ag-arr)"/>`);
+      s.push(`<polyline points="${r2(xText - c1)},${r2(it.ly)} ${r2(xElbow)},${r2(it.ly)} ${r2(x1)},${r2(it.y)} ${r2(it.tipX)},${r2(it.y)}" fill="none" stroke="${okabe[0]}" stroke-width="0.95" stroke-linejoin="round" marker-end="url(#ag-arr)"/>`);
     }
     s.push(`<text x="${r2(xText)}" y="${r2(it.ly + fs * 0.3)}" font-size="${r2(fs * 0.86)}" font-weight="bold" fill="${okabe[0]}">${esc(it.fullArrowLabel)}</text>`);
   });
 
-  if (g.bottomToTop || g.showMigration) {
-    const ax = W - pad - 14;
+  if (hasMig) {
+    const ax = W - pad - migIn;
+    const migTx = ax + (g.bottomToTop ? Math.max(9, fs * 1.125) : Math.max(9, fs * 0.65));
     const topY = gelTop + 14;
     const botY = gelTop + gelH - 14;
+    const midY = (topY + botY) / 2 + 3;
     if (g.bottomToTop) {
       s.push(`<line x1="${r2(ax)}" y1="${r2(botY)}" x2="${r2(ax)}" y2="${r2(topY)}" stroke="${okabe[3]}" stroke-width="1.5" marker-end="url(#ag-arr-mig)"/>`);
-      s.push(`<text x="${r2(ax + 9)}" y="${r2((topY + botY) / 2 + 3)}" font-size="${r2(fs * 0.75)}" font-weight="bold" fill="${okabe[3]}" transform="rotate(-90 ${r2(ax + 9)} ${r2((topY + botY) / 2 + 3)})" text-anchor="middle">Migration</text>`);
+      s.push(`<text x="${r2(migTx)}" y="${r2(midY)}" font-size="${r2(fs * 0.75)}" font-weight="bold" fill="${okabe[3]}" transform="rotate(-90 ${r2(migTx)} ${r2(midY)})" text-anchor="middle">Migration</text>`);
     } else {
       s.push(`<line x1="${r2(ax)}" y1="${r2(topY)}" x2="${r2(ax)}" y2="${r2(botY)}" stroke="${okabe[3]}" stroke-width="1.5" marker-end="url(#ag-arr-mig)"/>`);
-      s.push(`<text x="${r2(ax + 9)}" y="${r2((topY + botY) / 2 + 3)}" font-size="${r2(fs * 0.75)}" font-weight="bold" fill="${okabe[3]}" transform="rotate(90 ${r2(ax + 9)} ${r2((topY + botY) / 2 + 3)})" text-anchor="middle">Migration</text>`);
+      s.push(`<text x="${r2(migTx)}" y="${r2(midY)}" font-size="${r2(fs * 0.75)}" font-weight="bold" fill="${okabe[3]}" transform="rotate(90 ${r2(migTx)} ${r2(midY)})" text-anchor="middle">Migration</text>`);
     }
   }
 
-  const legY0 = Math.max(gelTop + gelH, prevLy + 6, maxCalloutLy + 6) + 16;
+  const legY0 = Math.max(gelTop + gelH, prevLy + Math.max(6, fs * 0.75), maxCalloutLy + Math.max(6, fs * 0.75)) + Math.max(16, fs * 0.8);
   const legX = pad;
   const legW = W - pad * 2;
   const legFs = fs * 0.86;
-  const maxChars = Math.max(28, Math.floor(legW / (legFs * 0.58)));
+  const maxChars = fs <= 8 ? Math.max(28, Math.floor(legW / (legFs * 0.58))) : Math.max(18, Math.floor(legW / (legFs * 0.62)));
   s.push(`<line x1="${r2(legX)}" y1="${r2(legY0)}" x2="${r2(legX + legW)}" y2="${r2(legY0)}" stroke="#d8dce6" stroke-width="0.8"/>`);
 
   const legTitleY = legY0 + fs * 1.5;
