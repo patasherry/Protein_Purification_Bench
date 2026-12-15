@@ -4013,10 +4013,13 @@ function assayAxisLabel(yUnit){
 }
 function runHasSecAxis(run){
   if (!run || run.prep) return false;
-  const secC = opt.sec === 'grad' ? run.grad : opt.sec === 'cond' ? run.cond : null;
+  const secMode = (run && run.secAxis) || opt.sec;
+  if (secMode === 'none') return false;
+  const secC = secMode === 'grad' ? run.grad : secMode === 'cond' ? run.cond : null;
   if (!secC || !secC.xs || secC.xs.length < 2) return false;
+  if (run.secAxis) return true;
   const ys = secC.ys.slice().sort((p, q) => p - q), lo = ys[Math.floor(ys.length*0.02)], hi = ys[Math.floor(ys.length*0.98)];
-  return !(opt.sec === 'grad' ? hi - lo < 0.5 : hi - lo < 0.03*Math.max(1e-9, Math.abs(ys[ys.length >> 1])));
+  return !(secMode === 'grad' ? hi - lo < 0.5 : hi - lo < 0.03*Math.max(1e-9, Math.abs(ys[ys.length >> 1])));
 }
 function assayEntryMgMl(e, a, run, x){
   const mode = (a && a.mode) || 'steps', noAuto = !!(e && e.protSource === 'none');
@@ -4075,7 +4078,7 @@ function assaySeriesData(a, run){
   const wantUnit = ['U/mL', 'U/mg', 'nkat/mL', 'rel%'].includes(disp.yUnit) ? disp.yUnit : 'U/mL';
   const showErr = ['sd', 'sem', 'points'].includes(disp.showErr) ? disp.showErr : 'sd';
   const placement = ['track', 'overlay', 'panel'].includes(disp.placement) ? disp.placement : (a.mode === 'fractions' ? 'track' : 'panel');
-  const color = safeAssayColor(disp.color, Math.max(0, assays.indexOf(a)));
+  const color = opt.palette === 'gray' ? '#333333' : safeAssayColor(disp.color, Math.max(0, assays.indexOf(a)));
   const mode = a.mode || 'steps';
   const rawEntries = Array.isArray(a.entries) && a.entries.length ? a.entries
     : (Array.isArray(a.replicates) && a.replicates.length ? [assayLegacyUpgrade(a)] : []);
@@ -4210,7 +4213,8 @@ function buildAssaySVG(assay, ov){
   if (!ser) return {svg: null, geo: null};
   const S = style(ov), {W, H, fs, lw, aw, cw, tl, tOut} = S, o = opt;
   const mode = ser.mode, pts = ser.items.filter(q => mode === 'kinetics' ? q.x != null && isFinite(q.x) : (mode === 'fractions' && linkedRun ? q.x != null : true));
-  const titleH = !ov.nest && o.runTitle && assay.name ? fs*1.45 : 0;
+  const aTitle = !ov.nest && o.runTitle && String(assay.name || '').trim() ? fitPanelTitle(assay.name, Math.max(fs*4, W - fs*0.9), fs, 2, true) : null;
+  const titleH = aTitle ? (aTitle.lines.length > 1 ? fs*2.65 : fs*1.5) : 0;
   const numX = mode === 'kinetics' || (mode === 'fractions' && linkedRun && pts.some(q => q.x != null)) || (mode === 'profile' && pts.length > 1 && pts.every(q => q.x != null && isFinite(q.x)));
   const prot = assay.protocol || {};
   const cUnit = concUnitTxt(assayConcUnit(assay)), vUnitTxt = ser.yUnit === 'rel%' ? '%' : ser.yUnit;
@@ -4220,24 +4224,38 @@ function buildAssaySVG(assay, ov){
     : 'Purification step';
   const series = [];
   pts.forEach(q => { const key = String(q.series || '').trim(); if (!series.some(s => s.key === key)) series.push({key, name: key || '(unlabelled)'}); });
-  const isMulti = series.length >= 2, shapes = ['circle', 'rect', 'tri'];
+  const isMulti = series.length >= 2, shapes = ['circle', 'rect', 'tri'], gPal = o.palette === 'gray' ? PAL.gray : PAL.okabe;
   const groups = isMulti ? series.map((s, si) => {
     const gPts = pts.filter(q => String(q.series || '').trim() === s.key);
     const gScale = ser.fitScale;
     const gFit = mode === 'kinetics' ? fitAssayKinetics(assay, ser.yUnit === 'rel%' ? {series: s.key} : {series: s.key, yUnit: ser.yUnit}) : null;
-    return {name: s.name, color: PAL.okabe[si % PAL.okabe.length], shape: shapes[si % shapes.length], pts: gPts, scale: gScale, fit: gFit};
+    return {name: s.name, color: gPal[si % gPal.length], shape: shapes[si % shapes.length], pts: gPts, scale: gScale, fit: gFit};
   }) : null;
   const errNote = assayErrNote(pts, ser.showErr), flipNote = [ser.flipped ? '|rate| plotted (falling signal)' : '', ser.protNote || ''].filter(Boolean).join(' · ');
   const allLow = pts.length ? pts.flatMap(q => ser.showErr === 'points' && q.pts.length ? q.pts : [q.y - (q.err || 0)]) : [0];
   const allHigh = pts.length ? pts.flatMap(q => ser.showErr === 'points' && q.pts.length ? q.pts : [q.y + (q.err || 0)]) : [1];
   const fit = !isMulti && mode === 'kinetics' ? fitAssayKinetics(assay, ser.yUnit === 'rel%' ? undefined : {yUnit: ser.yUnit}) : null;
-  if (isMulti && pts.length) {
-    const xm = Math.max(...pts.map(q => q.x));
-    groups.forEach(g => { if (g.fit) allHigh.push(g.fit.predict(xm)*g.scale); });
-  } else if (fit && pts.length) {
-    const xm = Math.max(...pts.map(q => q.x));
-    allHigh.push(fit.predict(xm)*ser.fitScale);
+  let xlo = 0, xhi = 1, lLo = 0, lHi = 1;
+  const posXs = mode === 'kinetics' ? pts.map(q => q.x).filter(x => x > 0) : [];
+  const useLogX = !!(numX && mode === 'kinetics' && ser.disp && ser.disp.logX && posXs.length >= 2);
+  if (pts.length && useLogX) {
+    const rawLMin = Math.log10(Math.min(...posXs)), rawLMax = Math.log10(Math.max(...posXs));
+    const eMin = Math.floor(rawLMin + 1e-9), eMax = Math.ceil(rawLMax - 1e-9);
+    const pad = Math.max(0.08, (Math.max(eMax, rawLMax) - Math.min(eMin, rawLMin))*0.05);
+    lLo = Math.min(eMin, rawLMin) - pad; lHi = Math.max(eMax, rawLMax) + pad;
+    if (!(lHi > lLo)) { lLo -= 0.5; lHi += 0.5; }
+    xlo = Math.pow(10, lLo); xhi = Math.pow(10, lHi);
+  } else if (pts.length && numX) {
+    const xs = pts.map(q => q.x);
+    xlo = mode === 'kinetics' ? 0 : Math.min(...xs);
+    xhi = Math.max(...xs);
+    const pad = (xhi - xlo)*0.06 || 1;
+    if (mode !== 'kinetics') xlo -= pad;
+    xhi += pad;
   }
+  const sampleFit = (fObj, sc) => { for (let j = 0; j <= 120; j++) { const xx = useLogX ? Math.pow(10, lLo + (lHi - lLo)*j/120) : xlo + (xhi - xlo)*j/120, yy = fObj.predict(xx)*sc; if (isFinite(yy)) allHigh.push(yy); } };
+  if (isMulti && mode === 'kinetics' && pts.length) groups.forEach(g => { if (g.fit) sampleFit(g.fit, g.scale); });
+  else if (fit && pts.length) sampleFit(fit, ser.fitScale);
   const maxCatLen = !numX && pts.length ? Math.max(...pts.map(q => q.xLabel.length)) : 0;
   const rotCat = !numX && pts.length > 3 && maxCatLen > 5;
   /* a rotated label hangs (width + descent)·sin 45° below the axis; the title sits fs·1.18 + 4 lower than an unrotated label, so the
@@ -4265,27 +4283,13 @@ function buildAssaySVG(assay, ov){
     s.push(`<text x="${r2((L + R)/2)}" y="${r2((T + B)/2)}" text-anchor="middle" font-size="${r2(fs*0.85)}" fill="#777777">No activity data points</text></svg>`);
     return {svg: s.join(''), geo: {L, R, T, B, W, H, prep: ov.nest ? 'assay' : undefined, assay: true, used: H, fracC: [], nFr: 0}};
   }
-  let xlo = 0, xhi = 1, lLo = 0, lHi = 1, xt = null, logTicks = null, px = x => L + (x - xlo)/(xhi - xlo)*(R - L), catLabels = null;
-  const posXs = mode === 'kinetics' ? pts.map(q => q.x).filter(x => x > 0) : [];
-  const useLogX = !!(numX && mode === 'kinetics' && ser.disp && ser.disp.logX && posXs.length >= 2);
+  let xt = null, logTicks = null, px = x => L + (x - xlo)/(xhi - xlo)*(R - L), catLabels = null;
   if (useLogX) {
-    const rawLMin = Math.log10(Math.min(...posXs)), rawLMax = Math.log10(Math.max(...posXs));
-    const eMin = Math.floor(rawLMin + 1e-9), eMax = Math.ceil(rawLMax - 1e-9);
-    const pad = Math.max(0.08, (Math.max(eMax, rawLMax) - Math.min(eMin, rawLMin))*0.05);
-    lLo = Math.min(eMin, rawLMin) - pad; lHi = Math.max(eMax, rawLMax) + pad;
-    if (!(lHi > lLo)) { lLo -= 0.5; lHi += 0.5; }
-    xlo = Math.pow(10, lLo); xhi = Math.pow(10, lHi);
     px = x => L + (Math.log10(Math.max(xlo, x)) - lLo)/(lHi - lLo)*(R - L);
     const exps = []; for (let e = Math.ceil(lLo - 1e-9); e <= Math.floor(lHi + 1e-9); e++) exps.push(e);
     const stepE = Math.max(1, Math.ceil(exps.length / Math.max(2, Math.floor((R - L)/(cw*5 + fs)))));
     logTicks = exps.filter((_, i) => i % stepE === 0).map(e => ({v: Math.pow(10, e), lbl: e >= -4 && e <= 4 ? String(+Math.pow(10, e).toPrecision(1)) : `10^${e}`}));
   } else if (numX) {
-    const xs = pts.map(q => q.x);
-    xlo = mode === 'kinetics' ? 0 : Math.min(...xs);
-    xhi = Math.max(...xs);
-    const pad = (xhi - xlo)*0.06 || 1;
-    if (mode !== 'kinetics') xlo -= pad;
-    xhi += pad;
     xt = fitTicks(ticks(xlo, xhi, Math.max(3, Math.round((R - L)/72*2))), xlo, xhi, Math.max(3, Math.round((R - L)/72*2)), R - L, cw, fs);
     px = x => L + (x - xlo)/(xhi - xlo)*(R - L);
   } else if (isMulti) {
@@ -4416,8 +4420,10 @@ function buildAssaySVG(assay, ov){
   }
   s.push(`<text x="${r2((L + R)/2)}" y="${r2(xly + catExtra + 4 + fs*1.15)}" text-anchor="middle">${esc(xlab)}</text>`);
   yt.v.forEach((v, i) => s.push(`<text x="${r2(L - tOut - 3)}" y="${r2(py(v) + fs*0.35)}" text-anchor="end">${ytl[i]}</text>`));
-  s.push(`<text transform="translate(${r2(fs*0.88)} ${r2((T + B)/2)}) rotate(-90)" text-anchor="middle" font-size="${r2(ytf)}" fill="${isMulti ? '#000000' : ser.color}">${esc(ser.yLabel)}</text>`);
-  if (titleH) s.push(`<text x="${r2(L)}" y="${r2(fs*1.05)}" font-weight="bold">${esc(assay.name)}</text>`);
+  s.push(`<text transform="translate(${r2(fs*0.88)} ${r2((T + B)/2)}) rotate(-90)" text-anchor="middle" font-size="${r2(ytf)}" fill="${isMulti ? '#000000' : (o.palette === 'gray' ? '#333333' : ser.color)}">${esc(ser.yLabel)}</text>`);
+  if (aTitle) { const mw = Math.max(...aTitle.lines.map(l => textW(l, aTitle.tfs)*1.1)), tx = Math.max(fs*0.4, Math.min(L, W - fs*0.45 - mw)), tfa = aTitle.tfs < fs ? ` font-size="${r2(aTitle.tfs)}"` : '';
+    aTitle.lines.forEach((l, li) => s.push(`<text x="${r2(tx)}" y="${r2(fs*1.05 + li*aTitle.tfs*1.15)}" font-weight="bold"${tfa}>${esc(l)}</text>`));
+    if (FIG_SCREEN && aTitle.truncated) { const ll = aTitle.lines[aTitle.lines.length - 1], uy = fs*1.05 + (aTitle.lines.length - 1)*aTitle.tfs*1.15 + 1.8; s.push(`<line class="wf-trunc-mark" x1="${r2(tx)}" y1="${r2(uy)}" x2="${r2(tx + textW(ll, aTitle.tfs)*1.06)}" y2="${r2(uy)}" stroke="#d97706" stroke-width="0.9" stroke-dasharray="2 1.5"/>`); } }
   s.push(`</g></svg>`);
   return {svg: s.join(''), geo: {L, R, T, B, W, H, prep: ov.nest ? 'assay' : undefined, assay: true, used: H, fracC: [], nFr: 0}};
 }
