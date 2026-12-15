@@ -2775,28 +2775,39 @@ function parseRunTime(s){
   return {t, str};
 }
 function parseAkta(text, fname){
-  const lines = text.split(/\r\n|\n|\r/); let u = -1, d = ',';
+  const lines = text.split(/\r\n|\n|\r/), isAltUv = (nm, yu) => /(^|[:_])UV[^a-z]/i.test(nm) && /^m?au$/i.test(String(yu || '').trim());
+  const noUvMsg = (uvs, hasXY) => {
+    const missing = []; if (!uvs.length) missing.push('UV curve');
+    for (const cv of uvs) { const {hasX, hasY} = hasXY(cv), axis = /^min$/i.test(cv.xu) ? 'time' : 'volume', xu = /^ml$/i.test(cv.xu) ? 'mL' : /^(µl|ul)$/i.test(cv.xu) ? 'µL' : cv.xu;
+      if (!hasX) missing.push(`${cv.name} ${axis} (${xu})`);
+      if (!hasY) missing.push(`${cv.name} absorbance (${cv.yu})`);
+      if (hasX && hasY) missing.push(`${cv.name} paired ${axis}/absorbance data points (at least 2)`); }
+    return {missing, bad: `an ÄKTA/UNICORN file, but has no usable UV traces. Missing or unreadable required fields: ${missing.join('; ')}. Export the UV curve from UNICORN`}; };
+  let u = -1, d = ',';
   for (let i=0;i<Math.min(50, lines.length);i++) for (const dd of [',', '\t', ';']) {
-    const h = csvSplit(lines[i], dd).map(clean), x = h.findIndex(s => /^(ml|min|µl|ul)$/i.test(s)), ch = h.findIndex(s => /^channel$/i.test(s)), val = h.findIndex(s => /^value$/i.test(s));
+    const h = csvSplit(lines[i], dd).map(clean), x = h.findIndex(s => /^(ml|min|µl|ul)$/i.test(s)), ch = h.findIndex(s => /^channel$/i.test(s)), val = h.findIndex(s => /^value$/i.test(s)), un = h.findIndex(s => /^units?$/i.test(s));
     if (x < 0 || ch < 0 || val < 0) continue;
-    const byName = new Map();
-    for (let j=i+1;j<lines.length;j++) { const f = csvSplit(lines[j], dd), name = clean(f[ch] || ''), xi = toNumInfo(f[x] || '', dd !== ',');
-      if (!name || !xi || !isFinite(xi.v)) continue;
-      if (!byName.has(name)) { const kind = curveKind(name, 'mAU'); byName.set(name, {name, xu: h[x], yu: kind === 'uv' ? 'mAU' : kind === 'cond' ? 'mS/cm' : kind === 'grad' ? '% B' : '', kind, xs: [], ys: [], ev: [], sat: 0, satMax: -Infinity}); }
-      const cv = byName.get(name);
-      if (cv.kind === 'frac' || cv.kind === 'log' || cv.kind === 'inj') { const label = clean(f[val] || ''); if (label) cv.ev.push({x: xi.v, label}); continue; }
-      const yi = toNumInfo(f[val] || '', dd !== ',');
-      if (!yi || !isFinite(yi.v)) continue;
+    const byName = new Map(), meta = new Map();
+    for (let j=i+1;j<lines.length;j++) { if (!lines[j]) continue; const f = csvSplit(lines[j], dd), name = clean(f[ch] || ''); if (!name) continue;
+      const rawU = un >= 0 ? clean(f[un] || '') : '', xi = toNumInfo(f[x] || '', dd !== ','), hx = !!(xi && isFinite(xi.v));
+      if (!byName.has(name)) { const kind = curveKind(name, rawU || 'mAU'); byName.set(name, {name, xu: h[x], yu: rawU || (kind === 'uv' || isAltUv(name, 'mAU') ? 'mAU' : kind === 'cond' ? 'mS/cm' : kind === 'grad' ? '% B' : ''), kind, xs: [], ys: [], ev: [], sat: 0, satMax: -Infinity}); meta.set(name, {rawU, hasX: false, hasY: false}); }
+      else if (rawU && !meta.get(name).rawU) { const cv0 = byName.get(name); meta.get(name).rawU = rawU; cv0.yu = rawU; cv0.kind = curveKind(name, rawU); }
+      const cv = byName.get(name), mt = meta.get(name); if (hx) mt.hasX = true;
+      if (cv.kind === 'frac' || cv.kind === 'log' || cv.kind === 'inj') { const label = clean(f[val] || ''); if (hx && (label || cv.kind === 'inj')) cv.ev.push({x: xi.v, label}); continue; }
+      const yi = toNumInfo(f[val] || '', dd !== ','), hy = !!(yi && isFinite(yi.v)); if (hy) mt.hasY = true;
+      if (!hx || !hy) continue;
       cv.xs.push(xi.v); cv.ys.push(yi.v); if (yi.sat) { cv.sat++; cv.satMax = Math.max(cv.satMax, Math.abs(yi.v)); }
     }
     const curves = [...byName.values()]; curves.forEach(cv => { const cl = cleanXY(cv.xs, cv.ys); cv.xs = cl.xs; cv.ys = cl.ys; cv.dupX = cl.dupX; cv.dupDiff = cl.dupDiff; });
     const tidy = aktaFromCurves(curves, fname, {delimiter: dd}); if (tidy) return tidy;
+    let uvs = curves.filter(c => c.kind === 'uv'); if (!uvs.length) uvs = curves.filter(c => c.kind === 'other' && isAltUv(c.name, c.yu));
+    return noUvMsg(uvs, cv => meta.get(cv.name) || {hasX: false, hasY: false});
   }
   for (let i=0;i<Math.min(50, lines.length) && u < 0;i++) for (const dd of [',', '	', ';']) {
     const c = csvSplit(lines[i], dd).map(s => s.trim());
     if (c.length >= 4 && /^(ml|min|µl|ul)$/i.test(c[0]) && c.filter((s,k) => k%2 === 0 && /^(ml|min|µl|ul)$/i.test(s)).length >= 2) { u = i; d = dd; break; }
     /* an export of the UV curve alone: its name row (UV 1_280) over a single ml,mAU pair */
-    if (i > 0 && c.filter(Boolean).length === 2 && /^(ml|min|µl|ul)$/i.test(c[0]) && /^m?AU$/i.test(c[1]) && curveKind((csvSplit(lines[i-1], dd)[0] || '').trim(), c[1]) === 'uv') { u = i; d = dd; break; }
+    if (i > 0 && c.filter(Boolean).length === 2 && /^(ml|min|µl|ul)$/i.test(c[0]) && /^m?AU$/i.test(c[1])) { const nm0 = (csvSplit(lines[i-1], dd)[0] || '').trim(), k0 = curveKind(nm0, c[1]); if (k0 === 'uv' || (k0 === 'other' && isAltUv(nm0, c[1]))) { u = i; d = dd; break; } }
   }
   if (u < 1) return null;
   const sp = L => csvSplit(L, d);
@@ -2814,17 +2825,10 @@ function parseAkta(text, fname){
   const ak = aktaFromCurves(curves, fname, {delimiter: d});
   if (!ak) {
     /* Diagnose only rejected exports: one usable UV curve is enough, and other channels remain optional. */
-    const missing = [], uvs = curves.filter(c => c.kind === 'uv');
-    if (!uvs.length) missing.push('UV curve');
-    for (const cv of uvs) {
-      let hasX = false, hasY = false;
+    let uvs = curves.filter(c => c.kind === 'uv'); if (!uvs.length) uvs = curves.filter(c => c.kind === 'other' && isAltUv(c.name, c.yu));
+    return noUvMsg(uvs, cv => { let hasX = false, hasY = false;
       for (let i=u+1;i<lines.length;i++) { const f = sp(lines[i]); hasX = hasX || isFinite(toNum(f[cv.col] || '', d !== ',')); hasY = hasY || isFinite(toNum(f[cv.col+1] || '', d !== ',')); }
-      const axis = /^min$/i.test(cv.xu) ? 'time' : 'volume', xu = /^ml$/i.test(cv.xu) ? 'mL' : /^(µl|ul)$/i.test(cv.xu) ? 'µL' : cv.xu;
-      if (!hasX) missing.push(`${cv.name} ${axis} (${xu})`);
-      if (!hasY) missing.push(`${cv.name} absorbance (${cv.yu})`);
-      if (hasX && hasY) missing.push(`${cv.name} paired ${axis}/absorbance data points (at least 2)`);
-    }
-    return {missing, bad: `an ÄKTA/UNICORN file, but has no usable UV traces. Missing or unreadable required fields: ${missing.join('; ')}. Export the UV curve from UNICORN`};
+      return {hasX, hasY}; });
   }
   return ak;
 }
