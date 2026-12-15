@@ -80,7 +80,7 @@ function parsePeaks(val){
   }
   if (typeof val !== 'string' || !val.trim()) return [];
   const s = val.trim();
-  const parts = s.includes(',') ? s.split(/\s*,\s*/) : (/[xX]/.test(s) ? s.split(/\s*[xX]\s*/) : s.split(/\s+/));
+  const parts = s.includes(',') ? s.split(/\s*,\s*/) : /[:=]/.test(s) ? s.split(/\r?\n/) : (/[xX]/.test(s) ? s.split(/\s*[xX]\s*/) : s.split(/\s+/));
   return parts.map(tok => {
     tok = tok.trim();
     if (!tok) return null;
@@ -102,12 +102,15 @@ function detectPeaks(t){
   const thr = range * numOr(opt.prom, 5)/100, w = Math.max(2, Math.round(n*0.004)), span = Math.max(10, Math.round(n*0.08));
   const found = [];
   for (let i=w;i<n-w;i++){
-    const v = ys[i]; if (!(v > ys[i-1] && v >= ys[i+1])) continue;
-    let isMax = true; for (let k=i-w;k<=i+w;k++) if (ys[k] > v) { isMax = false; break; }
-    if (!isMax) continue;
+    const v = ys[i]; let j = i; while (j + 1 < n && ys[j + 1] === v) j++;
+    if (!(v > ys[i-1]) || j >= n - w || !(v > ys[j+1])) { i = j; continue; }
+    let isMax = true; for (let k=i-w;k<=j+w;k++) if (ys[k] > v) { isMax = false; break; }
+    if (!isMax) { i = j; continue; }
     let mL = v; for (let k=i-1;k>=Math.max(0,i-span);k--){ if (ys[k] > v) break; if (ys[k] < mL) mL = ys[k]; }
-    let mR = v; for (let k=i+1;k<=Math.min(n-1,i+span);k++){ if (ys[k] > v) break; if (ys[k] < mR) mR = ys[k]; }
-    const prom = v - Math.max(mL, mR); if (prom >= thr && (!win || (xs[i] >= win[0] && xs[i] <= win[1]))) found.push({x: xs[i] - (+t.xshift||0), prom});
+    let mR = v; for (let k=j+1;k<=Math.min(n-1,j+span);k++){ if (ys[k] > v) break; if (ys[k] < mR) mR = ys[k]; }
+    const prom = v - Math.max(mL, mR), xm = i === j ? xs[i] : (xs[i] + xs[j]) / 2;
+    if (prom >= thr && (!win || (xm >= win[0] && xm <= win[1]))) found.push({x: xm - (+t.xshift||0), prom});
+    i = j;
   }
   found.sort((a,b)=>b.prom-a.prom);
   const keep = found.slice(0, Math.max(1, numOr(opt.peakMax, 8)));
