@@ -129,6 +129,16 @@ async function packCloud(S, P){
     for (const ip of (st.directory.preparations || [])) {
       if (!ip || ip.id === st.directory.activePrepId || !ip.data) continue;
       const lp = (S.inactivePreps || []).find(x => x.id === ip.id);
+      const keepRef = id => { if (typeof id === 'string' ? id.trim() : id) refs.push(id); };
+      for (const d of [ip.data, lp && lp.data]) {
+        if (!d || typeof d !== 'object') continue;
+        if (Array.isArray(d.runs)) d.runs.forEach(r => { if (r) keepRef(r.blobId); });
+        if (Array.isArray(d.traces)) d.traces.forEach(t => { if (t) keepRef(t.blobId); });
+        if (Array.isArray(d.gels)) d.gels.forEach(g => { if (g) keepRef(g.imageId); });
+        if (d.struct) keepRef(d.struct.blobId);
+        if (Array.isArray(d.ndSamples)) d.ndSamples.forEach(n => { if (n) keepRef(n.specId); });
+        if (Array.isArray(d.nanodrop)) d.nanodrop.forEach(n => { if (n) keepRef(n.specId); });
+      }
       if (Array.isArray(ip.data.rawFiles)) {
         const outR = [];
         for (const ir of ip.data.rawFiles) {
@@ -160,7 +170,7 @@ async function packCloud(S, P){
   const L = P.lost; L.runs.forEach(o => { st.runs.push(o); refs.push(o.blobId); }); L.traces.forEach(o => { st.traces.push(o); refs.push(o.blobId); });
   L.gels.forEach(o => { st.gels.push(o); if (o.imageId) refs.push(o.imageId); }); L.nd.forEach(o => { st.nanodrop.push(o); refs.push(o.specId); });
   if (L.struct && !st.struct) { st.struct = L.struct; refs.push(L.struct.blobId); }
-  return {st, refs: refs.filter(Boolean)};
+  return {st, refs: [...new Set(refs.filter(Boolean))]};
 }
 async function unpackLocal(st){
   const names = [], lost = {runs: [], traces: [], gels: [], struct: null, nd: []};
@@ -440,8 +450,9 @@ $('#rawList').addEventListener('click', async e => {
     for (const r of rawFiles) {
       try {
         const b = await readRawBlob(r);
-        let nm = String(r.name || 'file'), k = 2;
-        while (used.has(nm)) { const dot = nm.lastIndexOf('.'); nm = dot > 0 ? `${r.name.slice(0, dot)}_${k++}${r.name.slice(dot)}` : `${r.name}_${k++}`; }
+        const base = String(r.name || 'file'), dot = base.lastIndexOf('.');
+        let nm = base, k = 2;
+        while (used.has(nm)) nm = dot > 0 ? `${base.slice(0, dot)}_${k++}${base.slice(dot)}` : `${base}_${k++}`;
         used.add(nm);
         entries.push({name: nm, data: new Uint8Array(await b.arrayBuffer())});
       } catch (err) { missed.push(r.name); }
