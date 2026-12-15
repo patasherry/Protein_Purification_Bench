@@ -473,8 +473,8 @@ const TUT_MODS = [
   {
     short:'The Big Picture',
     title:'The Big Picture: What Is Protein Purification?',
-    tldr:'Protein purification separates ONE protein you want to study out of ~4,000 other bacterial proteins—while keeping it folded and active—by balancing Purity against Yield.',
-    body:`<p>Why purify a protein at all? Inside an <em>E. coli</em> cell, thousands of different proteins are mixed together. If you want to test what one enzyme does, measure drug binding, or solve its 3D structure, those other 4,000 proteins get in the way.</p>
+    tldr:'Protein purification separates ONE protein you want to study out of a few thousand other bacterial proteins—while keeping it folded and active—by balancing Purity against Yield.',
+    body:`<p>Why purify a protein at all? Inside an <em>E. coli</em> cell, thousands of different proteins are mixed together. If you want to test what one enzyme does, measure drug binding, or solve its 3D structure, those few thousand other proteins get in the way.</p>
       <p>Protein weight is measured in ${tutTerm('kDa','kilodaltons (kDa)')}—bigger number = heavier protein (an average protein is ~30–60 kDa). Throughout this tutorial we will follow one completely synthetic teaching protein: <strong>His6-SUMO-Standin</strong> (64.0 kDa with its tag; 50.4 kDa after the tag is removed).</p>
       <div class="tut-cards">
         <div class="tut-card"><strong>1. Affinity (Tag)</strong><span>Grab your protein by a built-in molecular "handle" (${tutTerm('imac','IMAC')}).</span></div>
@@ -483,7 +483,7 @@ const TUT_MODS = [
       </div>`,
     deeper:`<p><strong>Orthogonal purification:</strong> Running the same separation method twice rarely helps because contaminants that behave like your protein on column #1 will behave the same way again. Combining independent properties—<strong>Affinity → (optional Ion Exchange) → Size</strong>—gets you to &gt;95–98% purity in 2–3 steps while limiting yield loss.</p>`,
     lab:tutLab0,
-    warn:`<strong>The Core Trade-off:</strong> Every extra column makes your sample cleaner (higher <em>purity</em>), but you inevitably lose some protein to tubes, resin, and cut-off shoulders (lower <em>yield</em>). Aim for the fewest orthogonal steps needed for your downstream experiment.`,
+    warn:`<strong>The Core Trade-off</strong><span>Every extra column makes your sample cleaner (higher <em>purity</em>), but you inevitably lose some protein to tubes, resin, and cut-off shoulders (lower <em>yield</em>). Aim for the fewest orthogonal steps needed for your downstream experiment.</span>`,
     quiz:[{
       q:'Why do biochemists usually combine two DIFFERENT column types (like Affinity IMAC followed by Size-Exclusion SEC) instead of running the same IMAC column twice?',
       opts:[
@@ -527,7 +527,7 @@ const TUT_MODS = [
       </div>`,
     deeper:`<p><strong>Why EDTA-free inhibitors &amp; TCEP?</strong> Standard inhibitor tablets contain ${tutTerm('edta','EDTA')}, which chelates the Mg²⁺ that DNase I needs <em>and</em> strips Ni²⁺ right off your IMAC column in Step 3. Similarly, high DTT (&gt;5 mM) reduces Ni²⁺ to brown metallic Ni⁰, so 0.5–1 mM <strong>TCEP</strong> is safer for IMAC. Also distinguish <em>cell harvest</em> (~4,500 × g) from <em>clarification</em> (30,000 × g + 0.45 µm filtration to protect ÄKTA column frits).</p>`,
     lab:tutLab2,
-    gold:`<strong>The #1 Golden Rule of Protein Purification:</strong> Save a tiny 20 µL aliquot of <em>every</em> fraction—total lysate, insoluble pellet, and clarified supernatant—and never throw anything away until you see your protein on an SDS-PAGE gel!`,
+    gold:`<strong>The #1 Golden Rule of Protein Purification</strong><span>Save a tiny 20 µL aliquot of <em>every</em> fraction—total lysate, insoluble pellet, and clarified supernatant—and never throw anything away until you see your protein on an SDS-PAGE gel!</span>`,
     warn:`<strong>What Can Go Wrong?</strong><ul><li><strong>Viscous, "snotty" lysate:</strong> Intact genomic DNA—add DNase I + 2 mM MgCl₂ or sonicate more thoroughly on ice.</li><li><strong>Foaming or warm tube during sonication:</strong> Causes instant protein denaturation; use short pulses (5 s on / 10 s off) with the tube buried in ice.</li></ul>`,
     quiz:[{
       q:'You accidentally used a protease inhibitor tablet containing 5 mM EDTA and forgot to add DNase I / MgCl₂. What two problems will hit you next?',
@@ -541,10 +541,10 @@ const TUT_MODS = [
   {
     short:'Affinity Capture (IMAC)',
     title:'Fish Out by Tag (IMAC Affinity Chromatography)',
-    tldr:'Pour the clear cell lysate through metal-coated (Ni²⁺) beads that grab only your protein’s 6×His handle, wash away the other ~4,000 proteins, then knock your protein off into clean tubes using imidazole.',
+    tldr:'Pour the clear cell lysate through metal-coated (Ni²⁺) beads that grab only your protein’s 6×His handle, wash away the other few thousand proteins, then knock your protein off into clean tubes using imidazole.',
     body:`<p>In ${tutTerm('imac','IMAC')} (e.g., a 5 mL HisTrap column), immobilized <strong>Ni²⁺ ions</strong> coordinate the six histidines on your 6×His tag. As liquid leaves the column on an ÄKTA FPLC, a UV beam measures protein absorbance at 280 nm (the blue chromatogram curve) while tubes collect fractions.</p>
       <ul>
-        <li><strong>Load &amp; Low-Imidazole Wash (20 mM ${tutTerm('imidazole','imidazole')}):</strong> Nearly all ~4,000 host proteins fail to bind and pour out in the ${tutTerm('elute','flow-through')}—creating a huge UV peak (1,850 mAU). <em>That giant flow-through peak is good news!</em></li>
+        <li><strong>Load &amp; Low-Imidazole Wash (20 mM ${tutTerm('imidazole','imidazole')}):</strong> Nearly all of the few thousand host proteins fail to bind and pour out in the ${tutTerm('elute','flow-through')}—creating a huge UV peak (1,850 mAU). <em>That giant flow-through peak is good news!</em></li>
         <li><strong>Elution Gradient (20 → 500 mM imidazole):</strong> Rising imidazole outcompetes the 6×His tag for Ni²⁺, releasing your fusion protein cleanly into tubes <strong>A8–A10</strong>.</li>
       </ul>`,
     deeper:`<p><strong>Reading chromatograms honestly:</strong> UV peak height does <em>not</em> tell you purity or identity—a giant flow-through peak is just thousands of host proteins leaving, and imidazole itself causes a gentle upward UV baseline drift as %B rises. Always verify which tubes actually contain your 64 kDa target by SDS-PAGE! Also keep ${tutTerm('edta','EDTA')} out of IMAC buffers—EDTA is a molecular claw that strips Ni²⁺ right off the beads.</p>`,
@@ -581,7 +581,7 @@ const TUT_MODS = [
     short:'Size Exclusion (SEC)',
     title:'Sort by Size (Size-Exclusion Chromatography, SEC)',
     tldr:'Sort native proteins by hydrodynamic size using porous beads—BIG molecules skip the pores and elute FIRST, while SMALL molecules explore every pore and elute LAST—removing clumps and exchanging into final storage buffer.',
-    body:`<p>${tutTerm('sec','Size-Exclusion Chromatography (SEC)')} is the classic polishing step. Unlike IMAC, nothing sticks to the resin. Instead, the column is packed with sponge-like porous beads:</p>
+    body:`<p>${tutTerm('sec','Size-Exclusion Chromatography (SEC)')} is the classic polishing step. Unlike IMAC, almost nothing sticks to the resin (SEC buffers carry 150–300 mM NaCl to stop weak ionic sticking). Instead, the column is packed with sponge-like porous beads:</p>
       <ul>
         <li><strong>Huge soluble aggregates</strong> are too big to enter any pore, so they take the express lane around the beads and elute first at the ${tutTerm('v0','void volume (V₀ = 8.2 mL)')}.</li>
         <li><strong>Your healthy folded target</strong> enters some pores and elutes in the middle as one sharp, symmetric (${tutTerm('monodisperse','monodisperse')}) peak at <strong>13.3 mL</strong> (pool <strong>C11–D1</strong>).</li>
@@ -623,13 +623,14 @@ const TUT_MODS = [
     tldr:'Measure how much pure protein you recovered using UV light (A₂₈₀), check for hidden DNA or turbidity, verify activity, and freeze single-use aliquots safely.',
     body:`<p>A NanoDrop measures UV absorbance (normalized to a <strong>1.0 cm pathlength</strong>) using just 1–2 µL of protein—always <strong>blank with the exact sample buffer</strong> first! Under the hood it uses the <strong>Beer-Lambert law</strong>: <code>c (mg/mL) = A₂₈₀ / A₂₈₀⁰·¹%</code>, where ${tutTerm('eps','A₂₈₀⁰·¹%')} comes from your sequence’s Trp and Tyr residues (for cleaved Standin: 10 Trp, 22 Tyr → <strong>ε₂₈₀ = 87,780 M⁻¹cm⁻¹</strong>, <strong>A₂₈₀⁰·¹% = 1.741</strong>).</p>
       <ul>
-        <li><strong>A₂₆₀/A₂₈₀ ratio:</strong> Pure protein ≈ <strong>0.56–0.60</strong>. Even ~5% DNA/RNA contamination pushes it &gt;1.0 (because nucleic acids absorb ~25× more strongly per mg).</li>
+        <li><strong>A₂₆₀/A₂₈₀ ratio:</strong> Pure protein ≈ <strong>0.56–0.60</strong>. For Standin it takes ~8 to 10% DNA/RNA by mass to push it &gt;1.0 (nucleic acids absorb ~20–25× more strongly per mg at 260 nm). A raised ratio tells you nucleic acid is present, not how much.</li>
         <li><strong>A₃₄₀ baseline:</strong> Should be near zero (<strong>&lt; 0.02–0.05 AU and &lt; 2% of A₂₈₀</strong>). Elevated A₃₄₀ means light scattering from aggregates.</li>
         <li><strong>Pure ≠ Active!</strong> Good QC checks three pillars: <strong>Purity</strong> (SDS-PAGE), <strong>Homogeneity</strong> (SEC), and <strong>Function</strong> (e.g., specific activity U/mg or ligand binding—included in the app’s Example Project).</li>
+        <li><strong>Purification table:</strong> <em>Specific activity</em> (U/mg) is the enzyme activity units divided by the total protein mass, and <em>fold purification</em> is the specific activity of a step divided by that of the lysate.</li>
       </ul>`,
     deeper:`<p><strong>5-Second Final Storage Checklist:</strong> (1) Concentrate using an ${tutTerm('mwco','MWCO spin filter')} rated <strong>2–3× smaller</strong> than your protein (10–30 kDa MWCO for 50.4 kDa Standin—never 50 kDa!). (2) Spin briefly (17,000 × g, 5 min) to clear micro-aggregates. (3) Measure final A₂₈₀ in duplicate. (4) Divide into small single-use aliquots (avoid freeze-thaw cycles!). (5) Flash-freeze in liquid nitrogen (LN₂) and store at −80 °C.</p>`,
     lab:tutLab7,
-    warn:`<strong>Watch Out for Proteins Without Trp/Tyr:</strong> If a protein has zero Trp and few Tyr residues, A₂₈₀ is unreliable—use a colorimetric assay like <strong>Bradford</strong> or <strong>BCA</strong> instead.`,
+    warn:`<strong>Watch Out for Proteins Without Trp/Tyr</strong><span>If a protein has zero Trp and few Tyr residues, A₂₈₀ is unreliable—use a colorimetric assay like <strong>Bradford</strong> or <strong>BCA</strong> instead.</span>`,
     quiz:[
       {
         q:'Your purified Standin SEC pool (1.5 mL, A₂₈₀⁰·¹% = 1.741) reads A₂₈₀ = 6.80, A₂₆₀/A₂₈₀ = 0.56, A₃₄₀ = 0.002. What are its concentration and total mass?',
@@ -645,6 +646,14 @@ const TUT_MODS = [
           {t:'Accurate—only proteins absorb at 280 nm.', ok:false, fb:'Nucleic acids peak at 260 nm, but they still absorb strongly at 280 nm too!'},
           {t:'Overestimated—contaminating DNA/RNA adds extra absorbance at 280 nm.', ok:true, fb:'Exactly right! Nucleic acid contamination inflates A₂₈₀, making you think you have far more protein than is really there.'},
           {t:'Underestimated—DNA blocks UV light from reaching the protein.', ok:false, fb:'Absorbances are additive in Beer-Lambert law, so extra UV-absorbing contaminants push A₂₈₀ upward.'}
+        ]
+      },
+      {
+        q:'Your enzyme assay gives 2,400 U in the lysate (200 mg total protein, 12 U/mg) and 768 U in the final SEC pool (6.0 mg, 128 U/mg). What is the fold purification of the SEC pool?',
+        opts:[
+          {t:'~0.32-fold: 768 U ÷ 2,400 U, so the purification made the sample worse.', ok:false, fb:'That ratio of total units is the yield (32% of the activity recovered), not the fold purification. Fold purification compares specific activity (U/mg), which rose from 12 to 128 U/mg.'},
+          {t:'~33-fold: 200 mg ÷ 6.0 mg, because that much protein was removed.', ok:false, fb:'Losing protein mass alone does not prove enrichment, because you can throw away your target too. Only the activity per mg shows how much the target was enriched: 128 ÷ 12 ≈ 10.7-fold.'},
+          {t:'~10.7-fold: 128 U/mg ÷ 12 U/mg.', ok:true, fb:'Correct! Fold purification = specific activity of the step ÷ specific activity of the lysate = 128 ÷ 12 ≈ 10.7-fold. Keeping only 32% of the units while U/mg rises 10.7-fold is the usual purity vs. yield trade-off.'}
         ]
       }
     ],
