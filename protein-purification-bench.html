@@ -1010,6 +1010,7 @@ button,input,select,textarea{font-family:inherit}
     </details>
     <span class="savestate" id="saveState" role="status" aria-live="polite"></span>
     <details class="rawfiles" id="rawPanel" hidden><summary id="rawSum">Raw files</summary><div class="rawlist" id="rawList"></div></details>
+    <button type="button" class="btn quiet" id="projTutorial" title="Open the tutorial. The project is saved and closed first, as All projects does">Tutorial</button>
   </div>
   <div class="btns top-act">
     <button class="btn ghost" id="homeBtn" type="button" hidden>All projects</button>
@@ -1131,7 +1132,7 @@ button,input,select,textarea{font-family:inherit}
   <p class="home-where" id="homeWhere"></p>
   <div class="home-alt">
     <button class="btn" id="homeImport" type="button">Open project (.json)</button>
-    <button class="btn" id="homeQuick" type="button">Make a quick figure with example data</button><button class="btn" id="homeExample" type="button" title="A full project with invented data: PCR/Gibson cloning with agarose gel verification, construct and 3D model, OD600 growth curve, three runs, SDS-PAGE, NanoDrop spectra, SEC calibration and enzyme kinetics">Open an example project</button><button class="btn" id="homeTutorial" type="button" title="Interactive 8-module guide to recombinant protein purification using 100% synthetic data">Learn protein purification (Tutorial)</button>
+    <button class="btn" id="homeQuick" type="button">Make a quick figure with example data</button><button class="btn" id="homeExample" type="button" title="A full project with invented data: PCR/Gibson cloning with agarose gel verification, construct and 3D model, OD600 growth curve, three runs, SDS-PAGE, NanoDrop spectra, SEC calibration and enzyme kinetics">Open an example project</button><span class="home-tut" style="display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px"><button class="btn" id="homeTutorial" type="button" title="Interactive 8-module guide to recombinant protein purification using 100% synthetic data">Learn protein purification (Tutorial)</button><button class="btn quiet" id="homeTutResume" type="button" hidden></button></span>
   </div>
 </section>
 
@@ -16187,13 +16188,19 @@ $('#homeOrg').addEventListener('drop', e => {
 /* quick-mode work is kept aside while projects are open, and comes back with Quick figure */
 const QKEYS = ['pdbCode', 'protSeq', 'protSrc', 'tagSeq', 'targetName', 'taggedName', 'protKda', 'tagKda', 'eps', 'epsMode', 'secMono', 'secAutoMono'];
 let QUICK = null;
-function leaveWorkspace(){
+/* the tutorial keeps #tutorial in the address while it is open (#2465), so a reload or a bookmark reopens it at the saved module.
+   Leaving it for Home, a project or a quick figure takes the hash away again. replaceState adds no Back step */
+function tutHash(on){ if ((location.hash === '#tutorial') === on) return; try { history.replaceState(history.state, '', location.href.split('#')[0] + (on ? '#tutorial' : '')); } catch (e) { try { location.hash = on ? 'tutorial' : ''; } catch (_) {} } }
+function leaveWorkspace(){ tutHash(false);
   ['#cloneArchiveModal', '#projExplorerModal', '#dirPromptModal', '#dirMoveModal', '#homePromptModal', '#homeMoveModal', '#homeSettingsModal', '#tutGlossaryModal'].forEach(sel => { const m = $(sel); if (m && m.open) m.close(); });
   if (MODE === 'quick' && (runs.length || gels.length || struct || assays.length || (prep.growth && prep.growth.length) || traces.some(t => !t.ex))) { QUICK = {runs, traces, gels, struct, ndSamples, assays, prep, cur, customTagSeq, o: {}}; QKEYS.forEach(k => { QUICK.o[k] = opt[k]; }); }
   const p = PROJ ? flushSave() : saveChain; PROJ = null; MODE = 'home'; return p;
 }
-function showHome(){ document.title = 'Protein Purification Bench'; leaveWorkspace().then(() => { if (MODE === 'home') renderHome(); }); setSaveState(''); document.body.classList.remove('proj'); $('#home').hidden = false; $('#tutorial').hidden = true; document.querySelector('.app').hidden = true; window.scrollTo(0, 0); applyProjUI(); renderHome(); }
-function showTutorial(modIdx){ document.title = 'Tutorial — Protein Purification Bench'; leaveWorkspace().then(() => { if (MODE === 'home') renderHome(); }); MODE = 'tutorial'; setSaveState(''); document.body.classList.remove('proj'); $('#home').hidden = true; document.querySelector('.app').hidden = true; $('#tutorial').hidden = false; window.scrollTo(0, 0); applyProjUI(); if (typeof renderTutorial === 'function') renderTutorial(modIdx); }
+function showHome(){ document.title = 'Protein Purification Bench'; leaveWorkspace().then(() => { if (MODE === 'home') renderHome(); }); setSaveState(''); document.body.classList.remove('proj'); $('#home').hidden = false; $('#tutorial').hidden = true; document.querySelector('.app').hidden = true; window.scrollTo(0, 0); applyProjUI(); renderHome(); paintHomeTut(); }
+/* the Resume line under Home's Tutorial button (#2465): shown once a module is done, and opens the saved module */
+function paintHomeTut(){ const b = $('#homeTutResume'); if (!b) return; const N = TUT_MODS.length, n = new Set((tutState.done || []).filter(i => Number.isInteger(i) && i >= 0 && i < N)).size, i = Math.max(0, Math.min(N - 1, tutState.idx || 0));
+  b.hidden = !n; b.textContent = `${n} / ${N} modules done · Resume`; b.title = `Resume the tutorial at Module ${i}: ${TUT_MODS[i].short}`; }
+function showTutorial(modIdx){ document.title = 'Tutorial — Protein Purification Bench'; leaveWorkspace().then(() => { if (MODE === 'home') renderHome(); }); MODE = 'tutorial'; tutHash(true); setSaveState(''); document.body.classList.remove('proj'); $('#home').hidden = true; document.querySelector('.app').hidden = true; $('#tutorial').hidden = false; window.scrollTo(0, 0); applyProjUI(); if (typeof renderTutorial === 'function') renderTutorial(modIdx); }
 function enterApp(){ $('#home').hidden = true; $('#tutorial').hidden = true; document.querySelector('.app').hidden = false; window.scrollTo(0, 0); }
 function resetWorkspace(){ rawFiles = []; runs = []; traces = []; gels = []; struct = null; ndSamples = []; assays = []; srcDiag = {}; uid = 1; ndUid = 1; prep = JSON.parse(JSON.stringify(PREP_DEF)); prep.on = true;
   if (Array.isArray(opt.secCals) && opt.secCals.some(c => c && (c.ex || c.id === 'sc-example'))) { opt.secCals = opt.secCals.filter(c => c && !c.ex && c.id !== 'sc-example'); if (!opt.secCals.length) opt.secStds = DEF.secStds; saveOpt(); }
@@ -16253,6 +16260,8 @@ function enterQuickFromHome(){
 $('#homeQuick').addEventListener('click', async () => { await leaveWorkspace(); enterQuickFromHome(); });
 $('#homeExample').addEventListener('click', () => openExampleProject().catch(e => toast('Could not open the example project: ' + (e && e.message || e))));
 $('#homeTutorial').addEventListener('click', () => showTutorial());
+$('#homeTutResume').addEventListener('click', () => showTutorial());
+$('#projTutorial').addEventListener('click', () => showTutorial());
 $('#homeImport').addEventListener('click', () => $('#projFile').click());
 $('#homeBtn').addEventListener('click', showHome);
 $('#quickSave').addEventListener('click', async () => { stripBlobIds(); traces = traces.filter(t => !t.ex); QUICK = null;
