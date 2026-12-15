@@ -1,7 +1,7 @@
 /* ---------- loading ---------- */
 /* a PDF is usually the UNICORN or Empower run report, not a gel picture (#2055) */
 const PDF_MSG = 'a PDF report: this tool reads the curves themselves, so export them from UNICORN, Empower or LabSolutions as CSV or text, or save a gel as PNG, JPEG or TIFF';
-const isImage = f => !/\.(arw|asc|csv|tsv|txt|dat|xy|f(?:asta|aa|a))$/i.test(f.name) && (/^image\//.test(f.type) || /\.(tif|tiff|png|jpe?g|bmp|gif|webp)$/i.test(f.name));
+const isImage = f => !/\.(arw|asc|csv|tsv|txt|dat|xy|f(?:asta|aa|a)|heic|heif|svg|dng|raw|cr2|nef)$/i.test(f.name) && !/^image\/svg\b/i.test(f.type) && (/^image\//.test(f.type) || /\.(tif|tiff|png|jpe?g|bmp|gif|webp)$/i.test(f.name));
 /* #1818: the TIFF libraries are pinned by Subresource Integrity, so a CDN or proxy that changes a byte gets the script refused (the LZW toast
    then explains) instead of running with access to the page. Hashes are sha384 of the npm package files, which jsDelivr's /npm/ path serves unchanged. */
 function loadScript(src, integrity){ return new Promise((res, rej) => { const s = document.createElement('script'); if (integrity) { s.integrity = integrity; s.crossOrigin = 'anonymous'; } s.src = src; s.onload = res; s.onerror = rej; document.head.appendChild(s); }); }
@@ -240,8 +240,9 @@ async function imageToCanvas(file){
 }
 async function addGelFiles(files){
   keepRaw(files);
-  let last = null; const bad = [], badLzw = [];
+  let last = null; const bad = [], badLzw = [], badFmt = [];
   for (const f of files) {
+    if (/\.(heic|heif|svg|dng|raw|cr2|nef)$/i.test(f.name) || /^image\/svg\b/i.test(f.type)) { badFmt.push(f.name); continue; }
     try { const c = await imageToCanvas(f); const g = makeGel(f.name.replace(/\.[^.]+$/, ''), c);
       const r = curRun(); if (gelTarget) g.runId = gelTarget; else if (r && !gels.some(x => x.runId === r.id)) g.runId = r.id;
       g.autoLv = true; processGel(g); autoContrast(g); processGel(g); if (opt.gelAutoCrop) g.autoCropped = !applyAutoCrop(g, true).err; gels.push(g); last = g; }
@@ -261,7 +262,8 @@ async function addGelFiles(files){
     } else toast(msg);
   }
   if (badLzw.length) toast(`Could not open LZW-compressed TIFF ${badLzw.join(', ')} while offline. Connect to the internet once or re-save as uncompressed TIFF or PNG.`);
-  if (bad.length) { const pdfs = bad.filter(n => /\.pdf$/i.test(n)), rest = bad.filter(n => !/\.pdf$/i.test(n)); if (pdfs.length) toast(`Could not open ${pdfs.join(', ')} (${PDF_MSG}).`); if (rest.length) toast(`Could not open ${rest.join(', ')}. Try exporting the gel as PNG or JPEG.`); }
+  if (badFmt.length) toast(`Could not open ${badFmt.join(', ')} (a picture format this tool cannot open: export the gel as PNG, JPEG or TIFF).`);
+  if (bad.length) { const pdfs = bad.filter(n => /\.pdf$/i.test(n)), rest = bad.filter(n => !/\.pdf$/i.test(n)); if (pdfs.length) toast(`Could not open ${pdfs.join(', ')} (${PDF_MSG}).`); if (rest.length) toast(`Could not open ${rest.join(', ')}. Try exporting the gel as PNG, JPEG or TIFF.`); }
 }
 /* processTrace sorts a trace whose X axis goes down; say so, and tell a wholly reversed export from one that resets, without changing the source rows */
 function axisOrderDiag(parsed){
@@ -339,7 +341,7 @@ async function loadFastaFile(f){
     if (/^\s*>/.test(L)) { recs++; if (recs === 1) hdr = L.replace(/^\s*>\s*/, '').trim(); continue; }
     if (recs <= 1) body.push(L);
   }
-  const seq = cleanSeq(body.join(''));
+  const seq = cleanSeq(body.join('\n'));
   if (!seq) { toast(`Could not read a protein sequence from ${f.name}.`); return; }
   if (seq.length >= 24 && (seq.match(/[ACGTU]/g) || []).length / seq.length >= 0.9) {
     toast(`${f.name} looks like a nucleotide FASTA sequence (${seq.length} nt, >= 90% A/C/G/T/U). Load a protein FASTA (.faa/.fasta) or a GenBank plasmid (.gb) instead.`);
@@ -347,7 +349,7 @@ async function loadFastaFile(f){
   }
   opt.protSeq = seq; opt.protSrc = '';
   const el = $('#protSeq'); if (el) el.value = seq;
-  saveOpt(); syncControls(); renderProt(); render();
+  saveOpt(); renderList(); syncAllChargeWarnings(); syncControls(); renderProt(); render();
   const label = hdr ? hdr.split(/\s+/)[0] : '';
   toast(`Loaded protein sequence from ${f.name} (${seq.length} aa${label ? `, ${label}` : ''})${recs > 1 ? `. Read first of ${recs} FASTA records` : ''}.`);
 }
@@ -408,7 +410,7 @@ async function loadFiles(files){
   for (const f of data) {
     try {
       if (/\.pdf$/i.test(f.name)) { bad.push(`${f.name} (${PDF_MSG})`); continue; }
-      if (/\.(heic|heif|svg|dng|raw|cr2|nef)$/i.test(f.name)) { bad.push(`${f.name} (a picture format this tool cannot open: export the gel as PNG, JPEG or TIFF)`); continue; }
+      if (/\.(heic|heif|svg|dng|raw|cr2|nef)$/i.test(f.name) || /^image\/svg\b/i.test(f.type)) { bad.push(`${f.name} (a picture format this tool cannot open: export the gel as PNG, JPEG or TIFF)`); continue; }
       if (/\.(xlsx?|xlsm|ods|docx?)$/i.test(f.name)) { bad.push(`${f.name} (a spreadsheet or document: save the data as CSV or tab-separated text first)`); continue; }
       if (/\.res$/i.test(f.name)) { const head = new Uint8Array(await f.slice(0, 32).arrayBuffer()); if (head.length >= 4 && head[0] === 0x11 && head[1] === 0x47 && head[2] === 0x11 && head[3] === 0x47) { bad.push(`${f.name} (a legacy UNICORN 3-5 binary result: export its curves as .asc or .csv from UNICORN Evaluation)`); continue; } }
       if (/\.zip$/i.test(f.name)) { if (typeof DecompressionStream === 'undefined') { bad.push(`${f.name} (this browser cannot unpack it, export the run as .csv from UNICORN)`); continue; }
