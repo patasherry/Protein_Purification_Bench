@@ -58,17 +58,33 @@ function buildQcPassportSVG(){
     }
     body.push(`</g>`);
     /* Section 2: Linked NanoDrop mini-plot and A280/A260 ratio */
-    const nd = row.nanodrop, s0 = nd && Array.isArray(nd.samples) && nd.samples.length ? nd.samples[0] : null;
+    const nd = row.nanodrop, allS = nd && Array.isArray(nd.samples) ? nd.samples : [], runObj = runs.find(q => q && q.id === row.runId);
+    const rawAct = runObj ? (u => u.length ? u : ndSamples.filter(s => s && s.runId === runObj.id && s.stage !== 'conc' && s.kind !== 'nucleic' && !ndCrude(s, runObj) && !s.unitWarn))(typeof ndUsedOf === 'function' ? ndUsedOf(runObj) : []) : [];
+    const actIds = new Set(rawAct.map(q => q.id)), actS = actIds.size ? allS.filter(q => actIds.has(q.id)) : [], useS = actS.length ? actS : allS, s0 = useS.length ? useS[0] : null;
+    const meanOf = arr => arr.length ? arr.reduce((a, b) => a + b, 0) / arr.length : null;
+    const meanA280 = meanOf(useS.map(q => q.a280).filter(v => v != null && isFinite(v)));
+    const meanR260 = meanOf(useS.map(q => q.r260_280).filter(v => v != null && isFinite(v)));
+    const meanR280 = meanOf(useS.map(q => q.r280_260).filter(v => v != null && isFinite(v)));
+    const meanConcRaw = meanOf(useS.map(q => q.conc).filter(v => v != null && isFinite(v)));
+    const hasSum = !!(actS.length && nd && nd.summary);
+    const r260_280 = s0 ? ((hasSum && nd.summary.r260_280 != null) ? nd.summary.r260_280 : (meanR260 != null ? meanR260 : (nd && nd.summary && nd.summary.r260_280))) : null;
+    const r280_260 = s0 ? ((hasSum && nd.summary.r280_260 != null) ? nd.summary.r280_260 : (r260_280 > 0 ? +(1 / r260_280).toFixed(4) : (meanR280 != null ? meanR280 : (nd && nd.summary && nd.summary.r280_260)))) : null;
+    const meanConc = s0 ? ((hasSum && nd.summary.mgml != null) ? nd.summary.mgml : meanConcRaw) : null;
+    const ndUnit = (hasSum && nd.summary.mgml != null) ? 'mg/mL' : (s0 && s0.unit ? s0.unit : 'mg/mL');
     body.push(`<g class="passport-nd"><rect x="${r2(x2)}" y="${r2(secTop)}" width="${r2(w2)}" height="${r2(secH)}" rx="3" fill="#ffffff" stroke="${s0 ? '#cbd5e1' : '#94a3b8'}"${s0 ? '' : ' stroke-dasharray="3 2"'} stroke-width="0.6"/>`);
     body.push(`<text x="${r2(x2 + 5)}" y="${r2(secTop + fs*0.95)}" font-size="${r2(fs*0.74)}" font-weight="bold" fill="#0f172a">${esc(s0 ? fitTxt('NanoDrop: ' + (s0.name || 'Pool'), w2 - 10, fs*0.74) : 'NanoDrop')}</text>`);
-    const r280_260 = s0 ? (s0.r280_260 != null ? s0.r280_260 : (nd.summary && nd.summary.r280_260)) : null;
-    const r260_280 = s0 ? (s0.r260_280 != null ? s0.r260_280 : (nd.summary && nd.summary.r260_280)) : null;
     if (s0) {
       const nx0 = x2 + 6, ny0 = secTop + fs*1.38, nw0 = Math.max(28, Math.round(w2*0.42)), nh0 = secH - fs*2.38;
-      const rawS = ndSamples.find(q => q && q.id === s0.id);
-      if (rawS && rawS.spec && Array.isArray(rawS.spec.wl) && rawS.spec.wl.length >= 2) {
-        const pts = rawS.spec.wl.map((w, i) => [w, rawS.spec.ab[i]]).filter(p => p[0] >= 240 && p[0] <= 340 && isFinite(p[1]));
-        const usePts = pts.length >= 2 ? pts : rawS.spec.wl.map((w, i) => [w, rawS.spec.ab[i]]).filter(p => isFinite(p[1]));
+      let usePts = null;
+      for (const q of useS) {
+        const rawS = ndSamples.find(x => x && x.id === q.id);
+        if (rawS && rawS.spec && Array.isArray(rawS.spec.wl) && rawS.spec.wl.length >= 2 && Array.isArray(rawS.spec.ab)) {
+          const pts = rawS.spec.wl.map((w, i) => [w, rawS.spec.ab[i]]).filter(p => isFinite(p[0]) && p[0] >= 240 && p[0] <= 340 && isFinite(p[1]));
+          const cand = pts.length >= 2 ? pts : rawS.spec.wl.map((w, i) => [w, rawS.spec.ab[i]]).filter(p => isFinite(p[0]) && isFinite(p[1]));
+          if (cand.length >= 2) { usePts = cand; break; }
+        }
+      }
+      if (usePts && usePts.length >= 2) {
         const wl0 = Math.min(...usePts.map(p => p[0])), wl1 = Math.max(wl0 + 1, Math.max(...usePts.map(p => p[0])));
         const ab0 = Math.min(0, ...usePts.map(p => p[1])), ab1 = Math.max(ab0 + 0.05, Math.max(...usePts.map(p => p[1]))*1.08);
         const npx = w => nx0 + (w - wl0)/(wl1 - wl0)*nw0, npy = a => ny0 + nh0 - (a - ab0)/(ab1 - ab0)*nh0;
@@ -76,17 +92,17 @@ function buildQcPassportSVG(){
         body.push(`<line x1="${r2(nx0)}" y1="${r2(ny0 + nh0)}" x2="${r2(nx0 + nw0)}" y2="${r2(ny0 + nh0)}" stroke="#64748b" stroke-width="0.5"/>`);
         body.push(`<path class="passport-nd-plot" d="${usePts.map((p, k) => (k ? 'L' : 'M') + r2(npx(p[0])) + ' ' + r2(npy(p[1]))).join('')}" fill="none" stroke="${isGray ? '#222222' : '#009E73'}" stroke-width="${r2(Math.max(0.75, lw))}" stroke-linejoin="round"/>`);
       } else {
-        const v280 = Math.max(0, +(s0.a280 ?? s0.conc ?? 0)), v260 = s0.a280 != null && r260_280 != null ? Math.max(0, s0.a280*r260_280) : 0, vMax = Math.max(0.1, v280, v260)*1.15;
+        const v280 = Math.max(0, +(meanA280 ?? meanConc ?? 0)), v260 = meanA280 != null && r260_280 != null ? Math.max(0, meanA280*r260_280) : 0, vMax = Math.max(0.1, v280, v260)*1.15;
         const bw = Math.max(6, Math.min(14, Math.floor(nw0*0.28))), bx1 = nx0 + Math.round(nw0*0.26) - Math.floor(bw/2), bx2 = nx0 + Math.round(nw0*0.72) - Math.floor(bw/2);
         const h260 = Math.max(1.5, (v260/vMax)*nh0), h280 = Math.max(1.5, (v280/vMax)*nh0);
         body.push(`<g class="passport-nd-plot"><line x1="${r2(nx0)}" y1="${r2(ny0 + nh0)}" x2="${r2(nx0 + nw0)}" y2="${r2(ny0 + nh0)}" stroke="#64748b" stroke-width="0.5"/><rect x="${r2(bx1)}" y="${r2(ny0 + nh0 - h260)}" width="${r2(bw)}" height="${r2(h260)}" fill="${isGray ? '#737373' : '#56B4E9'}"/><rect x="${r2(bx2)}" y="${r2(ny0 + nh0 - h280)}" width="${r2(bw)}" height="${r2(h280)}" fill="${isGray ? '#222222' : '#0072B2'}"/></g>`);
       }
       body.push(`<text x="${r2(nx0 + nw0/2)}" y="${r2(secTop + secH - fs*0.3)}" font-size="${r2(fs*0.62)}" fill="#475569" text-anchor="middle">260 / 280 nm</text>`);
       const mx = nx0 + nw0 + 6, mwMax = Math.max(24, x2 + w2 - mx - 4), mf = fs*0.72;
-      const m1 = s0.a280 != null ? `A280: ${fmt(s0.a280, 2)}` : (s0.conc != null ? `${fmt(s0.conc, 2)} ${s0.unit || 'mg/mL'}` : 'A280: n/a');
+      const m1 = meanA280 != null ? `A280: ${fmt(meanA280, 2)}` : (meanConc != null ? `${fmt(meanConc, 2)} ${ndUnit}` : 'A280: n/a');
       /* one ratio convention, A260/A280 as NanoDrop reports it (#2066) */
       const m2 = r260_280 != null ? `A260/A280: ${fmt(r260_280, 2)}` : 'A260/A280: n/a';
-      const m3 = s0.conc != null && s0.a280 != null ? `${fmt(s0.conc, 2)} ${s0.unit || 'mg/mL'}` : '';
+      const m3 = meanConc != null && meanA280 != null ? `${fmt(meanConc, 2)} ${ndUnit}` : '';
       body.push(`<text x="${r2(mx)}" y="${r2(ny0 + fs*0.85)}" font-size="${r2(mf)}" fill="#0f172a">${esc(fitTxt(m1, mwMax, mf))}</text>`);
       body.push(`<text x="${r2(mx)}" y="${r2(ny0 + fs*2.05)}" font-size="${r2(mf)}" fill="#0f172a">${esc(fitTxt(m2, mwMax, mf))}</text>`);
       if (m3 && ny0 + fs*3.25 <= secTop + secH - fs*0.4) body.push(`<text x="${r2(mx)}" y="${r2(ny0 + fs*3.25)}" font-size="${r2(mf)}" fill="#475569">${esc(fitTxt(m3, mwMax, mf))}</text>`);
@@ -104,11 +120,12 @@ function buildQcPassportSVG(){
       shown.forEach((gl, li) => {
         const sxBox = gx0 + li*(stripW + 3), gObj = gels.find(q => q && q.id === gl.gelId);
         if (gObj && gObj.out && gObj.out.url) {
-          if (!defsMap.has(gObj.id)) defsMap.set(gObj.id, `<image id="pp-gi-${gObj.id}" width="${gObj.out.w}" height="${gObj.out.h}" preserveAspectRatio="none" href="${gObj.out.url}" xlink:href="${gObj.out.url}"/>`);
+          if (!defsMap.has(gObj)) { const gid0 = 'pp-gi-' + defsMap.size, u = esc(gObj.out.url); defsMap.set(gObj, `<image id="${gid0}" width="${r2(gObj.out.w)}" height="${r2(gObj.out.h)}" preserveAspectRatio="none" href="${u}" xlink:href="${u}"/>`); }
+          const gid = 'pp-gi-' + [...defsMap.keys()].indexOf(gObj);
           const nL = Math.max(1, gelLabels(gObj).length), gt = gObj.pix && gObj.pix.w === gObj.out.w && opt.laneSnap !== false ? gridTrack(gObj) : null;
           const k0 = gt ? gt.k(gObj.out.h*0.5) : 1, d0 = gt ? gt.d(gObj.out.h*0.5) : 0, srcW = gObj.out.w/nL*k0;
           const lx = gObj.out.w/2 + ((gl.laneIndex + 0.5)*gObj.out.w/nL - gObj.out.w/2)*k0 + d0, sx = Math.max(0, Math.min(gObj.out.w - srcW, lx - srcW/2));
-          body.push(`<svg class="passport-gel-crop" x="${r2(sxBox)}" y="${r2(gy0)}" width="${r2(stripW)}" height="${r2(gh0)}" viewBox="${r2(sx)} 0 ${r2(srcW)} ${r2(gObj.out.h)}" preserveAspectRatio="none"><use href="#pp-gi-${gObj.id}" xlink:href="#pp-gi-${gObj.id}"/></svg>`);
+          body.push(`<svg class="passport-gel-crop" x="${r2(sxBox)}" y="${r2(gy0)}" width="${r2(stripW)}" height="${r2(gh0)}" viewBox="${r2(sx)} 0 ${r2(srcW)} ${r2(gObj.out.h)}" preserveAspectRatio="none"><use href="#${gid}" xlink:href="#${gid}"/></svg>`);
         }
         body.push(`<rect x="${r2(sxBox)}" y="${r2(gy0)}" width="${r2(stripW)}" height="${r2(gh0)}" fill="${gObj && gObj.out ? 'none' : '#f1f5f9'}" stroke="#475569" stroke-width="0.5"/>`);
       });
@@ -125,7 +142,7 @@ function buildQcPassportSVG(){
     body.push(`</g></g>`);
     /* Row summary for measured-vs-absent caption */
     const cCh = hasCh ? (ch.source === 'shade' ? 'chromatogram pool measured' : ch.source === 'integ' ? 'chromatogram peak integration measured' : 'chromatogram trace present') + ` (path ${fmtAuto(det.effPathMm || 2)} mm ${det.pathAssumed ? 'assumed' : det.pathFromFile ? 'from file' : 'entered'})` : 'chromatogram absent (No data)';
-    const cNd = s0 ? (r280_260 != null ? `NanoDrop A280 and A260 measured; A280/A260 ${fmt(r280_260, 2)} computed from them` : (s0.a280 != null || s0.conc != null ? 'NanoDrop concentration measured (A280/A260 absent)' : 'NanoDrop linked (values absent)')) : 'NanoDrop A280/A260 absent (No data)';
+    const cNd = s0 ? (r280_260 != null ? `NanoDrop A280 and A260 measured; A280/A260 ${fmt(r280_260, 2)} computed from them` : (meanA280 != null || meanConc != null ? 'NanoDrop concentration measured (A280/A260 absent)' : 'NanoDrop linked (values absent)')) : 'NanoDrop A280/A260 absent (No data)';
     const pLane = hasGel ? row.gelLanes.find(l => l.purity != null) : null;
     const cGel = hasGel ? (pLane ? `SDS-PAGE lane ${row.gelLanes.map(l => l.label || ('#' + (l.laneIndex + 1))).join('/')} purity measured (${fmt(pLane.purity, 1)}%, ${row.gelLanes[0].purityBasis === 'tagged' ? 'tagged' : 'lane stain'} basis)` : `SDS-PAGE lane ${row.gelLanes.map(l => l.label || ('#' + (l.laneIndex + 1))).join('/')} present (purity unmeasured)`) : 'SDS-PAGE gel lane absent (No data)';
     capParts.push(`Step ${idx + 1} (${row.stepTitle || row.runName || row.runId}): ${cCh}; ${cNd}; ${cGel}.`);
