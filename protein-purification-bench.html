@@ -19680,12 +19680,24 @@ let tutState = tutLoadState();
 function tutSaveState(){ try { localStorage.setItem(TUT_KEY, JSON.stringify(tutState)); } catch (e) {} }
 
 /* synthetic visuals for each module */
+// Numeric axis ticks for a lab plot. o = {x:[px0,px1], y:[py0,py1], xr:[v0,v1], yr:[v0,v1], xt:[values], yt:[values], fx, fy, c}:
+// xr maps onto the x pixels and yr onto the y pixels. x ticks sit on the line y = py0 and y ticks on x = px0, pointing away
+// from the plot, so x:[600,195] draws the y ticks of a right-hand axis. fx/fy format the labels, c overrides the grey.
+function tutAxis(o){
+  const [x0, x1] = o.x, [y0, y1] = o.y, xr = o.xr || [0, 1], yr = o.yr || [0, 1], c = o.c || '#4d5468';
+  const fx = o.fx || (v => String(v)), fy = o.fy || (v => String(v));
+  const mx = v => x0 + (v - xr[0]) / (xr[1] - xr[0]) * (x1 - x0), my = v => y0 + (v - yr[0]) / (yr[1] - yr[0]) * (y1 - y0);
+  const dy = y1 < y0 ? 1 : -1, dx = x1 > x0 ? -1 : 1;
+  const xs = (o.xt || []).map(v => { const X = mx(v).toFixed(1); return `<line x1="${X}" y1="${y0}" x2="${X}" y2="${y0 + dy * 4}" stroke="${c}"/><text x="${X}" y="${y0 + (dy > 0 ? 14 : -7)}" text-anchor="middle">${fx(v)}</text>`; }).join('');
+  const ys = (o.yt || []).map(v => { const Y = my(v); return `<line x1="${x0}" y1="${Y.toFixed(1)}" x2="${x0 + dx * 4}" y2="${Y.toFixed(1)}" stroke="${c}"/><text x="${x0 + dx * 7}" y="${(Y + 3.5).toFixed(1)}" text-anchor="${dx < 0 ? 'end' : 'start'}">${fy(v)}</text>`; }).join('');
+  return `<g font-size="10" fill="${c}">${xs}${ys}</g>`;
+}
 function tutLab0(host){
   const stages = [
-    {n:'1. Design DNA', sub:'Construct', dots:60, tgt:1, pur:'~0.1%', yld:'—', note:'Insert the target gene into a plasmid with a 6×His-SUMO "handle" (64.0 kDa total fusion; target alone is 50.4 kDa).'},
+    {n:'1. Design DNA', sub:'Construct', dots:0, tgt:0, dna:true, pur:'n/a (DNA only)', yld:'—', note:'No protein exists yet: the tube holds plasmid DNA only. Insert the target gene into a plasmid with a 6×His-SUMO "handle" (64.0 kDa total fusion; target alone is 50.4 kDa).'},
     {n:'2. Grow Bacteria', sub:'Expression', dots:60, tgt:8, pur:'~5–10%', yld:'100% (start)', note:'Induce E. coli BL21(DE3) with IPTG at 18 °C so bacteria mass-produce soluble His6-SUMO-Standin.'},
     {n:'3. Pop Cells Open', sub:'Lysis', dots:52, tgt:8, pur:'~12%', yld:'~92%', note:'Sonicate on ice and spin at 30,000 × g to remove insoluble debris and keep the clear soluble supernatant.'},
-    {n:'4. Fish Out by Tag', sub:'IMAC', dots:8, tgt:7, pur:'~85%', yld:'~80%', note:'Ni²⁺ beads grab the 6×His tag while ~4,000 host proteins wash away in the flow-through. Elute with imidazole.'},
+    {n:'4. Fish Out by Tag', sub:'IMAC', dots:8, tgt:7, pur:'~85%', yld:'~80%', note:'Ni²⁺ beads grab the 6×His tag while a few thousand host proteins wash away in the flow-through. Elute with imidazole.'},
     {n:'5. Snip Tag Off', sub:'Reverse IMAC', dots:3, tgt:6, pur:'~94%', yld:'~75% (molar)', note:'Ulp1 protease cuts off the 13.5 kDa His6-SUMO tag. Running a 2nd Ni column traps the cut tag, protease, and sticky host proteins while untagged Standin (50.4 kDa) flows through.'},
     {n:'6. Sort by Size', sub:'SEC', dots:0, tgt:5, pur:'>98%', yld:'~58% (molar)', note:'Size-exclusion chromatography removes trace aggregates and free tag while exchanging into final storage buffer.'},
     {n:'7. Check Purity & Amount', sub:'Gel + NanoDrop', dots:0, tgt:5, pur:'>98%', yld:'5.9 mg pure', note:'SDS-PAGE confirms a single 50.4 kDa band; NanoDrop A₂₈₀ measures concentration and verifies zero DNA or turbidity.'}
@@ -19699,14 +19711,15 @@ function tutLab0(host){
     const s = stages[sel];
     let seed = 42 + sel * 17; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
     const gray = Array.from({length: s.dots}, () => `<circle cx="${(34 + rnd() * 252).toFixed(1)}" cy="${(30 + rnd() * 100).toFixed(1)}" r="4.5" fill="#9aa2b6" opacity="0.78"/>`).join('');
-    const org = Array.from({length: s.tgt}, (_, k) => `<circle cx="${(52 + (k * 31 + rnd() * 18) % 215).toFixed(1)}" cy="${(36 + ((k * 37 + rnd() * 25) % 88)).toFixed(1)}" r="7" fill="#D55E00" stroke="#7c3200" stroke-width="1.2"/>`).join('');
+    const org = Array.from({length: s.tgt}, (_, k) => `<circle cx="${(52 + (k * 31 + rnd() * 18) % 215).toFixed(1)}" cy="${(36 + ((k * 37 + rnd() * 25) % 88)).toFixed(1)}" r="7" fill="#D55E00" stroke="#7c3200" stroke-width="1.2"/>`).join('')
+      + (s.dna ? [[70, 52], [128, 44], [196, 58], [246, 46], [98, 98], [222, 104]].map(([x, y]) => `<circle cx="${x}" cy="${y}" r="10" fill="none" stroke="#CC79A7" stroke-width="2.2"/>`).join('') + `<text x="160" y="80" text-anchor="middle" font-size="11.5" font-weight="700" fill="#4d5468">Plasmid DNA only: no protein made yet</text>` : '');
     svgW.innerHTML = `<svg viewBox="0 0 640 160" width="640" height="160" role="img" aria-label="Sample mixture at ${s.n}">
       <rect x="20" y="16" width="280" height="128" rx="12" fill="#f7f8fb" stroke="#848a98" stroke-width="1.5"/>
       <text x="160" y="12" text-anchor="middle" font-size="11" font-weight="700" fill="#4d5468">Inside your tube: ${s.sub}</text>
       ${gray}${org}
       <rect x="330" y="24" width="290" height="112" rx="10" fill="#f4f6fa" stroke="#d8dce6"/>
       <circle cx="352" cy="48" r="6" fill="#D55E00" stroke="#7c3200"/><text x="366" y="52" font-size="12" fill="#151a28">Target protein (Standin)</text>
-      <circle cx="352" cy="70" r="4.5" fill="#9aa2b6"/><text x="366" y="74" font-size="12" fill="#4d5468">~4,000 E. coli host proteins</text>
+      <circle cx="352" cy="70" r="4.5" fill="#9aa2b6"/><text x="366" y="74" font-size="12" fill="#4d5468">A few thousand E. coli host proteins</text>
       <text x="346" y="102" font-size="12.5" font-weight="700" fill="#137257">Estimated purity: ${s.pur}</text>
       <text x="346" y="122" font-size="12.5" font-weight="700" fill="#0072B2">Cumulative recovery: ${s.yld}</text>
     </svg>`;
@@ -19725,8 +19738,8 @@ function tutLab1(host){
   ];
   const pts = [
     {t:0, od:0.05, lbl:'0 h — Inoculation', hazy:0.06, txt:'Fresh broth looks almost crystal clear (OD₆₀₀ = 0.05). Bacteria are waking up (lag phase).'},
-    {t:1.5, od:0.18, lbl:'1.5 h — Early log', hazy:0.16, txt:'Cells are doubling every ~25 min at 37 °C (OD₆₀₀ = 0.18). Still too few cells to induce.'},
-    {t:3.2, od:0.60, lbl:'3.2 h — Add IPTG! (0.60)', hazy:0.35, txt:'Sweet spot (OD₆₀₀ = 0.60)! Save an uninduced gel sample (T₀), add 0.5 mM IPTG, and cool to 18 °C overnight so folding keeps up with synthesis.'},
+    {t:0.75, od:0.19, lbl:'0.75 h — Early log', hazy:0.16, txt:'Cells are doubling every ~25 min at 37 °C (OD₆₀₀ = 0.19). Still too few cells to induce.'},
+    {t:1.5, od:0.60, lbl:'1.5 h — Add IPTG! (0.60)', hazy:0.35, txt:'Sweet spot (OD₆₀₀ = 0.60)! Save an uninduced gel sample (T₀), add 0.5 mM IPTG, and cool to 18 °C overnight so folding keeps up with synthesis.'},
     {t:12, od:3.14, lbl:'12 h — Expressing at 18 °C', hazy:0.68, txt:'Culture is visibly cloudy (OD₆₀₀ = 3.14). Cool temperature slows synthesis so His6-SUMO-Standin folds into soluble protein instead of clumps.'},
     {t:19.2, od:4.18, lbl:'19.2 h — Harvest (4.18)', hazy:0.86, txt:'Opaque culture (OD₆₀₀ = 4.18). Save an induced sample (T₁), spin at 4,500 × g for 20 min to collect 9.4 g of wet cell pellet from 2 L.'}
   ];
@@ -19736,7 +19749,7 @@ function tutLab1(host){
     <div class="tut-lab-bar" id="tut1TimeBar"></div><div class="tut-svg-wrap" id="tut1Growth"></div><div class="tut-lab-out" id="tut1TimeOut"></div>`;
   const cWrap = host.querySelector('#tut1Construct'), pOut = host.querySelector('#tut1PartOut'), tBar = host.querySelector('#tut1TimeBar'), gWrap = host.querySelector('#tut1Growth'), tOut = host.querySelector('#tut1TimeOut');
   const drawC = () => {
-    const rects = parts.map((p, i) => `<g data-p="${i}" style="cursor:pointer"><rect x="${p.x}" y="22" width="${p.w}" height="40" rx="6" fill="${p.c}" opacity="${i === selP ? 1 : 0.72}" stroke="${i === selP ? '#151a28' : 'none'}" stroke-width="2.5"/><text x="${p.x + p.w / 2}" y="46" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${p.label}</text></g>`).join('');
+    const rects = parts.map((p, i) => `<g data-p="${i}" tabindex="0" role="button" aria-pressed="${i === selP}" aria-label="${p.label}: ${p.tech}" style="cursor:pointer"><rect x="${p.x}" y="22" width="${p.w}" height="40" rx="6" fill="${p.c}" opacity="${i === selP ? 1 : 0.72}" stroke="${i === selP ? '#151a28' : 'none'}" stroke-width="2.5"/><text x="${p.x + p.w / 2}" y="46" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${p.label}</text></g>`).join('');
     cWrap.innerHTML = `<svg viewBox="0 0 640 82" width="640" height="82" role="img" aria-label="Plasmid construct diagram"><line x1="12" y1="42" x2="628" y2="42" stroke="#848a98" stroke-width="3"/>${rects}<text x="320" y="76" text-anchor="middle" font-size="11" fill="#4d5468">Click a block above — 4 parts of plasmid pET28-SUMO-Standin (4,331 bp)</text></svg>`;
     const p = parts[selP]; pOut.innerHTML = `<strong>${p.label}</strong> <em>(${p.tech})</em>: ${p.desc}`;
   };
@@ -19744,15 +19757,16 @@ function tutLab1(host){
     tBar.innerHTML = pts.map((pt, i) => `<button type="button" class="tut-pill" data-t="${i}" aria-pressed="${i === selT}">${pt.lbl}</button>`).join('');
     const px = t => 54 + (t / 20) * 350, py = od => 148 - (od / 4.6) * 116;
     const path = pts.map((pt, i) => `${i ? 'L' : 'M'}${px(pt.t).toFixed(1)},${py(pt.od).toFixed(1)}`).join(' ');
-    const dots = pts.map((pt, i) => `<circle data-t="${i}" cx="${px(pt.t).toFixed(1)}" cy="${py(pt.od).toFixed(1)}" r="${i === selT ? 7 : 4.5}" fill="${i === 2 ? '#D55E00' : '#0072B2'}" stroke="#fff" stroke-width="1.5" style="cursor:pointer"/>`).join('');
+    const dots = pts.map((pt, i) => `<circle data-t="${i}" tabindex="0" role="button" aria-pressed="${i === selT}" aria-label="${pt.lbl}, OD₆₀₀ ${pt.od.toFixed(2)}" cx="${px(pt.t).toFixed(1)}" cy="${py(pt.od).toFixed(1)}" r="${i === selT ? 7 : 4.5}" fill="${i === 2 ? '#D55E00' : '#0072B2'}" stroke="#fff" stroke-width="1.5" style="cursor:pointer"/>`).join('');
     const cur = pts[selT];
-    gWrap.innerHTML = `<svg viewBox="0 0 640 176" width="640" height="176" role="img" aria-label="Synthetic OD600 growth curve and culture flask">
+    gWrap.innerHTML = `<svg viewBox="0 0 640 186" width="640" height="186" role="img" aria-label="Synthetic OD600 growth curve and culture flask">
       <line x1="54" y1="148" x2="416" y2="148" stroke="#151a28" stroke-width="1.2"/><line x1="54" y1="24" x2="54" y2="148" stroke="#151a28" stroke-width="1.2"/>
+      ${tutAxis({x:[54, 404], y:[148, 32], xr:[0, 20], yr:[0, 4.6], xt:[0, 4, 8, 12, 16, 20], yt:[0, 1, 2, 3, 4]})}
       <path d="${path}" fill="none" stroke="#0072B2" stroke-width="2.4"/>
-      <line x1="${px(3.2).toFixed(1)}" y1="26" x2="${px(3.2).toFixed(1)}" y2="148" stroke="#D55E00" stroke-dasharray="4 3" stroke-width="1.3"/>
-      <text x="${(px(3.2) + 5).toFixed(1)}" y="38" font-size="11" font-weight="700" fill="#D55E00">IPTG + cool to 18 °C</text>
+      <line x1="${px(1.5).toFixed(1)}" y1="26" x2="${px(1.5).toFixed(1)}" y2="148" stroke="#D55E00" stroke-dasharray="4 3" stroke-width="1.3"/>
+      <text x="${(px(1.5) + 5).toFixed(1)}" y="38" font-size="11" font-weight="700" fill="#D55E00">IPTG + cool to 18 °C at 1.5 h</text>
       ${dots}
-      <text x="235" y="168" text-anchor="middle" font-size="11.5" fill="#4d5468">Time after inoculation (hours)</text>
+      <text x="235" y="178" text-anchor="middle" font-size="11.5" fill="#4d5468">Time after inoculation (hours)</text>
       <text x="16" y="88" text-anchor="middle" font-size="11.5" fill="#4d5468" transform="rotate(-90 16 88)">OD₆₀₀</text>
       <g transform="translate(465,18)">
         <path d="M46,10 L74,10 L74,38 L108,118 Q112,130 98,130 L22,130 Q8,130 12,118 L46,38 Z" fill="#f7f8fb" stroke="#4d5468" stroke-width="2"/>
@@ -19765,6 +19779,9 @@ function tutLab1(host){
   cWrap.addEventListener('click', e => { const g = e.target.closest('g[data-p]'); if (!g) return; selP = +g.dataset.p; drawC(); });
   tBar.addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (!b) return; selT = +b.dataset.t; drawG(); });
   gWrap.addEventListener('click', e => { const c = e.target.closest('circle[data-t]'); if (!c) return; selT = +c.dataset.t; drawG(); });
+  const keyAct = e => e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar';
+  cWrap.addEventListener('keydown', e => { const g = e.target.closest('g[data-p]'); if (!g || !keyAct(e)) return; e.preventDefault(); selP = +g.dataset.p; drawC(); const f = cWrap.querySelector(`g[data-p="${selP}"]`); if (f) f.focus(); });
+  gWrap.addEventListener('keydown', e => { const c = e.target.closest('circle[data-t]'); if (!c || !keyAct(e)) return; e.preventDefault(); selT = +c.dataset.t; drawG(); const f = gWrap.querySelector(`circle[data-t="${selT}"]`); if (f) f.focus(); });
   drawC(); drawG();
 }
 
@@ -19798,7 +19815,8 @@ function tutLab2(host){
       <text x="232" y="81" font-size="11.5" fill="#4d5468">Contains soluble proteins → filter (0.45 µm) &amp; load onto IMAC column.</text>
       <line x1="176" y1="128" x2="225" y2="128" stroke="#7c562c" stroke-width="1.8"/>
       <text x="232" y="124" font-size="13" font-weight="700" fill="#7c562c">Pellet (insoluble debris + inclusion bodies)</text>
-      <text x="232" y="141" font-size="11.5" fill="#4d5468">Do NOT load on column! Save a tiny sample for SDS-PAGE before discarding.</text>
+      <text x="232" y="141" font-size="11.5" fill="#4d5468">Do NOT load on column! Save a tiny sample</text>
+      <text x="232" y="155" font-size="11.5" fill="#4d5468">for SDS-PAGE before discarding.</text>
     </svg>`;
     out.className = 'tut-lab-out ' + m.cls;
     out.innerHTML = `<strong>${m.title}:</strong> ${m.txt}`;
@@ -19812,7 +19830,7 @@ function tutLab3(host){
   const imacB = v => v < 25 ? 4 : v < 30 ? 10 : v < 70 ? 10 + 90 * (v - 30) / 40 : 100;
   const imacUv = v => 12 + imacB(v) * 0.12 + 1850 * sig(v, 2, 0.35) * (1 - sig(v, 14, 0.9)) + 120 * g(v, 27.2, 0.6) + 675 * g(v, 46.5, 2.1) + 140 * g(v, 58, 1.6);
   const phases = {
-    ft: {x1:2, x2:20, lbl:'Flow-through (4% B = 20 mM imidazole)', col:'#4d5468', desc:'The huge 1,850 mAU peak is ~4,000 E. coli host proteins washing straight through! Your 6×His target stays stuck to the Ni²⁺ beads.'},
+    ft: {x1:2, x2:20, lbl:'Flow-through (4% B = 20 mM imidazole)', col:'#4d5468', desc:'The huge 1,850 mAU peak is a few thousand E. coli host proteins washing straight through! Your 6×His target stays stuck to the Ni²⁺ beads.'},
     wash: {x1:25, x2:30, lbl:'10% B Wash (50 mM imidazole)', col:'#009E73', desc:'A small step to 50 mM imidazole knocks off weakly-bound host proteins (120 mAU bump) while your tightly-bound 6×His fusion stays attached.'},
     elute: {x1:41, x2:53, lbl:'Elution Peak A8–A10 (~35–48% B)', col:'#D55E00', desc:'Rising imidazole (10 → 100% B) outcompetes the 6×His tag! Your 64 kDa fusion elutes cleanly in A8–A10 (44–50 mL). A later shoulder at 58 mL holds minor contaminants.'}
   };
@@ -19848,7 +19866,8 @@ function tutLab3(host){
       : phase === 'wash'
       ? `<circle cx="52" cy="46" r="5" fill="#D55E00"/><circle cx="80" cy="72" r="5" fill="#D55E00"/><circle cx="102" cy="96" r="5" fill="#D55E00"/><polygon points="72,142 80,142 76,152" fill="#009E73"/><text x="76" y="176" text-anchor="middle" font-size="10.5" font-weight="700" fill="#009E73">Low imidazole rinses</text>`
       : `<polygon points="48,40 54,50 42,50" fill="#009E73"/><polygon points="78,66 84,76 72,76" fill="#009E73"/><circle cx="64" cy="144" r="5.5" fill="#D55E00"/><circle cx="80" cy="154" r="5.5" fill="#D55E00"/><circle cx="94" cy="146" r="5.5" fill="#D55E00"/><text x="76" y="176" text-anchor="middle" font-size="10.5" font-weight="700" fill="#D55E00">Imidazole elutes target!</text>`;
-    svgW.innerHTML = `<svg viewBox="0 0 640 192" width="640" height="192" role="img" aria-label="IMAC column cartoon and chromatogram">
+    const fmarks = fracs.map((f, i) => { const on = picked.has(f.id), x0 = px(f.v - 1), x1 = px(f.v + 1); return `<rect x="${x0.toFixed(1)}" y="181" width="${(x1 - x0).toFixed(1)}" height="7" fill="${on ? '#D55E00' : '#d8dce6'}" stroke="#4d5468" stroke-width="0.6"/><text x="${px(f.v).toFixed(1)}" y="${i % 2 ? 209 : 199}" text-anchor="middle" font-size="9.5" font-weight="${on ? 700 : 400}" fill="${on ? '#D55E00' : '#4d5468'}">${f.id}</text>`; }).join('');
+    svgW.innerHTML = `<svg viewBox="0 0 640 228" width="640" height="228" role="img" aria-label="IMAC column cartoon and chromatogram with fractions A7 to A12">
       <rect x="26" y="22" width="100" height="118" rx="10" fill="#f7f8fb" stroke="#4d5468" stroke-width="1.8"/>
       <text x="76" y="15" text-anchor="middle" font-size="11" font-weight="700" fill="#151a28">Ni²⁺ Column</text>
       ${beads}${colState}
@@ -19858,11 +19877,14 @@ function tutLab3(host){
       <line x1="600" y1="30" x2="600" y2="162" stroke="#009E73" stroke-width="1.2"/>
       <path d="${bPath}" fill="none" stroke="#009E73" stroke-width="1.6" stroke-dasharray="5 3"/>
       <path d="${uvPath}" fill="none" stroke="#0072B2" stroke-width="2.2"/>
+      ${tutAxis({x:[195, 600], y:[162, 32], xr:[0, 80], yr:[0, 2000], xt:[0, 10, 20, 30, 40, 50, 60, 70, 80], yt:[0, 500, 1000, 1500, 2000]})}
+      ${tutAxis({x:[600, 195], y:[162, 32], yr:[0, 100], yt:[0, 50, 100], c:'#009E73'})}
+      <text x="190" y="188" text-anchor="end" font-size="10" fill="#4d5468">Tubes</text>${fmarks}
       <text x="${px(8).toFixed(1)}" y="44" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4d5468">FT (host)</text>
       <text x="${px(46.5).toFixed(1)}" y="106" text-anchor="middle" font-size="10.5" font-weight="700" fill="#D55E00">Target (A8–A10)</text>
-      <text x="398" y="184" text-anchor="middle" font-size="11" fill="#4d5468">Elution Volume (mL)</text>
-      <text x="166" y="96" text-anchor="middle" font-size="10.5" fill="#0072B2" transform="rotate(-90 166 96)">UV A₂₈₀ (mAU)</text>
-      <text x="626" y="96" text-anchor="middle" font-size="10.5" fill="#009E73" transform="rotate(90 626 96)">%B (Imidazole)</text>
+      <text x="398" y="223" text-anchor="middle" font-size="11" fill="#4d5468">Elution Volume (mL)</text>
+      <text x="152" y="96" text-anchor="middle" font-size="10.5" fill="#0072B2" transform="rotate(-90 152 96)">UV A₂₈₀ (mAU)</text>
+      <text x="628" y="96" text-anchor="middle" font-size="10.5" fill="#009E73" transform="rotate(90 628 96)">%B (Imidazole)</text>
     </svg>`;
     phOut.innerHTML = `<strong>${ph.lbl}:</strong> ${ph.desc}`;
   };
@@ -19875,16 +19897,18 @@ function tutLab3(host){
     if (!sel.length) { pOut.className = 'tut-lab-out bad'; pOut.textContent = 'You didn’t select any tubes! Pick the main elution peak fractions.'; return; }
     const sumT = sel.reduce((a, f) => a + f.tgt, 0), sumC = sel.reduce((a, f) => a + f.con, 0);
     const yld = Math.round((sumT / 1.12) * 100), pur = Math.round((sumT / (sumT + sumC)) * 100);
-    const exact = picked.size === 3 && picked.has('A8') && picked.has('A9') && picked.has('A10');
-    pOut.className = 'tut-lab-out ' + (exact ? 'ok' : pur < 80 ? 'bad' : 'warn');
+    const only = ids => picked.size === ids.length && ids.every(id => picked.has(id));
+    const exact = only(['A8', 'A9', 'A10']), wide = only(['A7', 'A8', 'A9', 'A10']), a7 = fracs[0], a7p = Math.round(a7.tgt / (a7.tgt + a7.con) * 100);
+    pOut.className = 'tut-lab-out ' + (exact || wide ? 'ok' : pur < 80 ? 'bad' : 'warn');
     pOut.innerHTML = exact
-      ? `<strong>Optimal pool (A8–A10)!</strong> Recovery ≈ ${yld}% of eluted target at ~${pur}% purity—capturing the center of the main peak while leaving behind the A7/A11–A12 contaminant shoulders.`
-      : `<strong>Pool (${sel.map(f => f.id).join(', ')}):</strong> Recovery ≈ ${yld}%, Purity ≈ ${pur}%. ${picked.has('A12') || picked.has('A11') ? 'Including the trailing shoulder (A11–A12) pulls in a contaminant peak!' : picked.has('A7') ? 'A7 is mostly leading edge background.' : 'You left a big chunk of target behind—try combining A8, A9, and A10.'}`;
+      ? `<strong>Optimal pool for purity (A8–A10)!</strong> Recovery ≈ ${yld}% of eluted target at ~${pur}% purity: the centre of the main peak, leaving the A7 leading edge and the A11–A12 contaminant shoulder behind. Take this pool when no polishing step follows.`
+      : wide ? `<strong>Good higher-yield pool (A7–A10)!</strong> Recovery ≈ ${yld}% of eluted target at ~${pur}% purity. A7 is the leading edge of the peak but still ~${a7p}% target, so taking it is fine if a polishing step such as SEC follows. For the purest pool, leave A7 out (A8–A10).`
+      : `<strong>Pool (${sel.map(f => f.id).join(', ')}):</strong> Recovery ≈ ${yld}%, Purity ≈ ${pur}%. ${picked.has('A12') || picked.has('A11') ? 'Including the trailing shoulder (A11–A12) pulls in a contaminant peak!' : 'You left a big chunk of target behind. Try A8–A10 (purest) or A7–A10 (higher yield, if a polishing step follows).'}`;
   };
   phBar.addEventListener('click', e => { const b = e.target.closest('button[data-ph]'); if (!b) return; phase = b.dataset.ph; drawSvg(); });
   fBar.addEventListener('click', e => {
     const b = e.target.closest('button[data-fr]');
-    if (b) { const id = b.dataset.fr; if (picked.has(id)) picked.delete(id); else picked.add(id); drawPool(false); return; }
+    if (b) { const id = b.dataset.fr; if (picked.has(id)) picked.delete(id); else picked.add(id); drawPool(false); drawSvg(); return; }
     if (e.target.closest('#tut3Check')) drawPool(true);
   });
   drawSvg(); drawPool(false);
