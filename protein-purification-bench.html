@@ -3284,12 +3284,14 @@ function peakShapeMetrics(xs, ys, base){
   const n = xs.length; if (n < 3) return {fwhm: null, as: null, tf: null, empApex: xs[0] ?? 0};
   const d = new Float64Array(n); let im = 0, h = -Infinity;
   for (let i = 0; i < n; i++) { const v = ys[i] - base(xs[i]); d[i] = v; if (v > h) { h = v; im = i; } }
-  const x0 = xs[im];
-  if (!(h > 0) || im <= 0 || im >= n - 1) return {fwhm: null, as: null, tf: null, empApex: x0};
+  let imL = im, imR = im;
+  if (isFinite(h)) { const tol = 1e-12 * Math.max(1, h); while (imL > 0 && h - d[imL - 1] <= tol) imL--; while (imR < n - 1 && h - d[imR + 1] <= tol) imR++; }
+  const x0 = imL === imR ? xs[im] : (xs[imL] + xs[imR]) / 2;
+  if (!(h > 0) || imL <= 0 || imR >= n - 1) return {fwhm: null, as: null, tf: null, empApex: x0};
   const valleyRise = Math.max(0.02 * h, 1e-6);
   const cross = (dir, frac) => {
     const thr = frac * h; let minV = h;
-    for (let i = im; dir < 0 ? i > 0 : i < n - 1; i += dir) {
+    for (let i = dir < 0 ? imL : imR; dir < 0 ? i > 0 : i < n - 1; i += dir) {
       const cur = d[i], nxt = d[i + dir];
       if (cur <= thr) return xs[i];
       if (nxt <= thr) { const den = cur - nxt; return den > 0 ? xs[i] + (cur - thr) / den * (xs[i + dir] - xs[i]) : xs[i + dir]; }
@@ -3309,9 +3311,11 @@ function integrateRegion(xs, ys, a, b, mode, shapeBase){
   if (b < a) [a, b] = [b, a];
   ({xs, ys} = clipXY(xs, ys, a, b)); const i0 = 0, i1 = xs.length - 1;
   if (i1 < 1) return null;
-  const xa = xs[i0], xb = xs[i1], base = intBaseOf(xs, ys, mode);
+  const xa = xs[i0], xb = xs[i1], base = intBaseOf(xs, ys, mode), ds = new Float64Array(i1 + 1);
   let area = trapArea(xs, ys, base), apex = i0, h = -Infinity;
-  for (let i=i0;i<=i1;i++){ const d = ys[i] - base(xs[i]); if (d > h) { h = d; apex = i; } }
+  for (let i=i0;i<=i1;i++){ const d = ys[i] - base(xs[i]); ds[i] = d; if (d > h) { h = d; apex = i; } }
+  let imL = apex, imR = apex;
+  if (isFinite(h)) { const tol = 1e-12 * Math.max(1, h); while (imL > i0 && h - ds[imL - 1] <= tol) imL--; while (imR < i1 && h - ds[imR + 1] <= tol) imR++; }
   const ySpan = Math.max(1e-12, arrMax(ys) - arrMin(ys)); if (Math.abs(h) < 1e-9*ySpan) h = 0;
   const sBase = shapeBase || (mode === 'zero' ? () => 0 : (() => {
     const ya = ys[i0], yb = ys[i1], spanY = Math.max(1e-9, arrMax(ys) - Math.min(ya, yb)), chSlope = Math.abs(yb - ya) / ((xb - xa) || 1);
@@ -3321,8 +3325,8 @@ function integrateRegion(xs, ys, a, b, mode, shapeBase){
     }
     return base;
   })());
-  const sh = peakShapeMetrics(xs, ys, sBase), tR = xs[apex], plates = sh.fwhm != null && sh.fwhm > 0 && tR > 0 ? Math.round(5.545 * (tR / sh.fwhm) ** 2) : null;
-  return {a: xa, b: xb, i0, i1, xs, ys, base, area, apex: tR, apexY: ys[apex], height: h, fwhm: sh.fwhm, as: sh.as, tf: sh.tf, plates};
+  const sh = peakShapeMetrics(xs, ys, sBase), tR = imL === imR ? xs[apex] : (xs[imL] + xs[imR]) / 2, plates = sh.fwhm != null && sh.fwhm > 0 && tR > 0 ? Math.round(5.545 * (tR / sh.fwhm) ** 2) : null;
+  return {a: xa, b: xb, i0, i1, xs, ys, base, area, apex: tR, apexY: imL === imR ? ys[apex] : (ys[imL] + ys[imR]) / 2, height: h, fwhm: sh.fwhm, as: sh.as, tf: sh.tf, plates};
 }
 /* mass (mg) = (area in AU·mL) / (A280 of 1 mg/mL per cm × path in cm) */
 /* Beer-Lambert mass estimation from peak integration:
