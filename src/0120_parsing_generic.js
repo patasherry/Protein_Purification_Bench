@@ -122,11 +122,11 @@ function parseEmpowerArw(text, fname){
   }
   if (!meta) return null;
   let best = null;
-  const tail = lines.slice(dataFrom), sample = tail.length > 6000 ? tail.slice(0, 3000).concat(tail.slice(-3000)) : tail;
-  for (const d of ['\t', ',', ';', 'ws']) for (const dc of (d === ',' ? [false] : [false, true])) {
+  const tail = lines.slice(dataFrom), sample = tail.length > 6000 ? tail.slice(0, 3000).concat(tail.slice(-3000)) : tail, qdc = sample.some(L => /"\s*(?:[<>]=?\s*)?[-+]?\d+,\d+/.test(L));
+  for (const d of ['\t', ',', ';', 'ws']) for (const dc of (d === ',' && !qdc ? [false] : [false, true])) {
     let cnt = 0, sc = 0;
-    for (const L of sample) { if (!L.trim()) continue; let k = 0, bad = 0; for (const f of splitLine(L, d)) { if (!isNaN(toNum(f, dc))) k++; else if (f.trim()) bad++; } if (k >= 2) { cnt++; sc += k - bad; } }
-    if (!best || sc > best.sc) best = {d, dc, cnt, sc};
+    for (const L of sample) { if (!L.trim()) continue; let k = 0, bad = 0; for (const f of splitFields(L, d)) { if (!isNaN(toNum(f, dc))) k++; else if (f.trim()) bad++; } if (k >= 2) { cnt++; sc += k - bad; } }
+    if (!best || (cnt >= 2) > (best.cnt >= 2) || ((cnt >= 2) === (best.cnt >= 2) && sc > best.sc)) best = {d, dc, cnt, sc};
   }
   if (!best || best.cnt < 2) throw new Error('has no data points');
   const {d, dc} = best, runsN = []; let cr = null;
@@ -169,20 +169,20 @@ function parseEmpowerArw(text, fname){
   let satMax = -Infinity;
   rows.forEach((r, idx) => { const sr = run.sats[idx]; if (sr[1] && isFinite(r[1])) satMax = Math.max(satMax, Math.abs(r[1])); });
   const cl = cleanXY(rows.map(r => r[0]), rows.map(r => r[1]));
-  return Object.assign({rows, cols, xc: 0, yc: 1, uvCols: wl ? [{col: 1, wl, name: chLabel || `${wl} nm`}] : [], skipped: 0, retained: {start: run.start + 1, end: run.end + 1, count: rows.length}, discarded: [], saturated: satByCol[1] + satByCol[0], satByCol, satMax: isFinite(satMax) ? satMax : NaN, dupX: cl.dupX, dupDiff: cl.dupDiff},
+  return Object.assign({rows, cols, xc: 0, yc: 1, uvCols: wl && !isFlr ? [{col: 1, wl, name: chLabel || `${wl} nm`}] : [], skipped: 0, retained: {start: run.start + 1, end: run.end + 1, count: rows.length}, discarded: [], saturated: satByCol[1] + satByCol[0], satByCol, satMax: isFinite(satMax) ? satMax : NaN, dupX: cl.dupX, dupDiff: cl.dupDiff},
     traceName ? {name: traceName} : null, wl && !isFlr ? {uvWl: String(wl)} : null);
 }
 function parseText(text, fname){
   const lines = text.split(/\r\n|\n|\r/);
   const ez = parseEZStart(text); if (ez) return ez;
   const arw = parseEmpowerArw(text, fname); if (arw) return arw;
-  const sample = lines.length > 6000 ? lines.slice(0,3000).concat(lines.slice(-3000)) : lines;
+  const sample = lines.length > 6000 ? lines.slice(0,3000).concat(lines.slice(-3000)) : lines, qdc = sample.some(L => /"\s*(?:[<>]=?\s*)?[-+]?\d+,\d+/.test(L));
   let best = null;
-  for (const d of ['\t', ',', ';', 'ws']) for (const dc of (d === ',' ? [false] : [false, true])) {
+  for (const d of ['\t', ',', ';', 'ws']) for (const dc of (d === ',' && !qdc ? [false] : [false, true])) {
     /* score each delimiter by numeric fields minus leftover text fields on data lines, so 0,5;1,2 (decimal commas) splits on ; not , */
     let cnt = 0, sc = 0;
-    for (const L of sample) { if (!L.trim()) continue; let k = 0, bad = 0; for (const f of splitLine(L,d)) { if (!isNaN(toNum(f,dc))) k++; else if (f.trim()) bad++; } if (k >= 2) { cnt++; sc += k - bad; } }
-    if (!best || sc > best.sc) best = {d, dc, cnt, sc};
+    for (const L of sample) { if (!L.trim()) continue; let k = 0, bad = 0; for (const f of splitFields(L,d)) { if (!isNaN(toNum(f,dc))) k++; else if (f.trim()) bad++; } if (k >= 2) { cnt++; sc += k - bad; } }
+    if (!best || (cnt >= 3) > (best.cnt >= 3) || ((cnt >= 3) === (best.cnt >= 3) && sc > best.sc)) best = {d, dc, cnt, sc};
   }
   if (!best || best.cnt < 3) {
     /* a single column of signal values (some detectors export only that): plot against point number */
@@ -190,7 +190,7 @@ function parseText(text, fname){
     if (vals.length >= 20) return {rows: vals.map((v, i) => [i + 1, v]), cols: ['Point number', head || 'Signal'], xc: 0, yc: 1, saturated: sat, satMax: isFinite(satMax) ? satMax : NaN};
     /* the column header of an export with no points can sit under a long metadata block (LabSolutions ASCII: [Header], [Sample Information], ...) */
     const isChrom = lines.slice(0, 200).some(L => { const s = L.trim(); if (!s) return false;
-      for (const d of ['\t', ',', ';']) { const fs = splitLine(s, d).map(clean);
+      for (const d of ['\t', ',', ';']) { const fs = splitFields(s, d).map(clean);
         if (fs.length >= 2 && fs.some(f => /\b(time|min|sec|vol(?:ume)?|ml|retention)\b/i.test(f)) && fs.some(f => /\b(uv|absorb(?:ance)?|sig(?:nal)?|mau|au|od|fluor(?:escence)?|intensity|resp(?:onse)?|\d{3}\s*nm)\b/i.test(f))) return true; }
       return false; });
     if (isChrom) throw new Error('has no data points');
