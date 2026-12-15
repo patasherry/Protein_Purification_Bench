@@ -130,17 +130,19 @@ function shadeSet(run){
   return set;
 }
 /* "500 mM imidazole", "1 M NaCl", "0.5 M (NH4)2SO4" -> {c: 500, u: 'mM', name: 'Imidazole'}; molar becomes mM up to 5 M */
-function parseBufB(t){ const m = String(t || '').trim().match(/^([\d.]+)\s*(mM|M|µM|uM)\b\s*(.*)$/i); if (!m || !(+m[1] > 0)) return null;
-  let c = +m[1], u = m[2].replace('uM', 'µM'); if (u === 'M' && c <= 5) { c *= 1000; u = 'mM'; }
-  const nm = m[3].trim(); return {c, u, name: nm ? nm.charAt(0).toUpperCase() + nm.slice(1) : 'Buffer B'}; }
+const normMolU = u => { const l = String(u || '').toLowerCase(); return l === 'm' ? 'M' : l === 'mm' ? 'mM' : 'µM'; };
+const fmtBufComp = s => /^nacl$/i.test(s) ? 'NaCl' : /^kcl$/i.test(s) ? 'KCl' : /^\([a-z0-9()]+\)$/.test(s) ? s.toUpperCase() : s.charAt(0).toUpperCase() + s.slice(1);
+function parseBufB(t){ const m = String(t || '').trim().match(/^([\d.]+)\s*(mM|M|[µμu]M)\b\s*(.*)$/i); if (!m || !(+m[1] > 0)) return null;
+  let c = +m[1], u = normMolU(m[2]); if (u === 'M' && c <= 5) { c *= 1000; u = 'mM'; }
+  const nm = m[3].trim(); return {c, u, name: nm ? fmtBufComp(nm) : 'Buffer B'}; }
 /* the salt or imidazole axis: from "Buffer B (axis)" on the card, else from the two buffers' compositions. Buffer A's own level is the floor */
-const compsOf = t => { const out = []; String(t || '').replace(/([\d.]+)\s*(mM|M|µM|uM)\s+([A-Za-z][\w-]*)/g, (m, c, u, n) => { let v = +c; if (u === 'M') v *= 1000; else if (/µM|uM/.test(u)) v /= 1000; out.push({c: v, name: n.toLowerCase()}); return m; }); return out; };
+const compsOf = t => { const out = []; String(t || '').replace(/([\d.]+)\s*(mM|M|[µμu]M)\b\s+((?:[A-Za-z]|\([A-Za-z0-9]+\))(?:[\w-]|\([A-Za-z0-9]+\))*)/gi, (m, c, u, n) => { const u0 = normMolU(u); let v = +c; if (u0 === 'M') v *= 1000; else if (u0 === 'µM') v /= 1000; out.push({c: v, name: n.toLowerCase(), raw: n}); return m; }); return out; };
 function axisConc(run){
   const A = compsOf(run.mBufA); let bb = parseBufB(run.bufB);
   if (!bb && String(run.mBufB || '').trim()) { const t = String(run.mBufB).trim(), rest = t.replace(/^(buffer\s*)?a\s*(with|\+|plus|containing)\s*/i, '');
     if (rest !== t) bb = parseBufB(rest.split(/,/)[0]);
-    else { const B = compsOf(t), d = B.find(b => A.some(a => a.name === b.name && b.c > a.c)) || B.find(b => !A.some(a => a.name === b.name) && /nacl|kcl|imidazole|salt|nh4|ammonium|glycine|arginine/i.test(b.name)); if (d) bb = {c: d.c, u: 'mM', name: d.name === 'nacl' ? 'NaCl' : d.name === 'kcl' ? 'KCl' : d.name.charAt(0).toUpperCase() + d.name.slice(1)}; } }
-  if (!bb) return null; const base = A.find(a => a.name === bb.name.toLowerCase() || a.name === bb.name.toLowerCase().split(/\s+/)[0]), f = bb.u === 'M' ? 1e-3 : bb.u === 'µM' ? 1e3 : 1, a = base && base.c*f < bb.c ? base.c*f : 0;
+    else { const B = compsOf(t), d = B.find(b => A.some(a => a.name === b.name && b.c > a.c)) || B.find(b => !A.some(a => a.name === b.name) && /nacl|kcl|imidazole|salt|nh4|so4|ammonium|glycine|arginine/i.test(b.name)); if (d) bb = {c: d.c, u: 'mM', name: fmtBufComp(d.raw || d.name)}; } }
+  if (!bb) return null; const bl = bb.name.toLowerCase(), base = A.find(a => a.name === bl || a.name === bl.split(/\s+/)[0]), f = bb.u === 'M' ? 1e-3 : bb.u === 'µM' ? 1e3 : 1, a = base && base.c*f < bb.c ? base.c*f : 0;
   return {a, c: bb.c, u: bb.u, name: bb.name}; }
 /* a one-word reading of what the pool is: collected before %B rises (flow-through) or while it is on (elution); typed text wins, "-" hides it */
 function poolCaption(run){
