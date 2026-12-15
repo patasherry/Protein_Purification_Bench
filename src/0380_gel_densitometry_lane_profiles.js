@@ -15,7 +15,7 @@ function bandEnergy(g){
    at lane centres, little at the gaps between them). All lanes move together, so a heavy lane cannot pull its neighbour's strip
    onto itself, and straight lines through the fifths follow a crop that is a little off, lanes that lean, or lanes that fan out. */
 function gridTrack(g){
-  const P = g.pix, n = gelLabels(g).length, key = n + '|' + DET.track + '|' + DET.trackR;
+  gelMarks(g); const P = g.pix, n = gelLabels(g).length, key = n + '|' + DET.track + '|' + DET.trackR;
   if (g._grid && g._grid.pix === P && g._grid.key === key) return g._grid;
   const res = {pix: P, key, d: y => 0, k: y => 1}; g._grid = res;
   if (!DET.track || n < 2) return res;
@@ -161,50 +161,61 @@ function bandAt(g, sig, yRot){
   let hl = y, hr = y; while (hl > l && sig[hl-1] > v/2) hl--; while (hr < r && sig[hr+1] > v/2) hr++;
   return {row: y, h: v, area, l, r, hl, hr, yRot: c.t + (y + 0.5)/h*(c.b - c.t), manual: true};
 }
+const isMarkNum = v => (typeof v === 'number' || (typeof v === 'string' && v.trim() !== '')) && isFinite(+v);
+const isPosKda = k => !!(k && isMarkNum(k.kda) && +k.kda > 0);
+const isValidMark = k => isPosKda(k) && isMarkNum(k.y);
+function gelMarks(g){
+  if (!g || !Array.isArray(g.marks)) return [];
+  if (g.marks.some(m => !m || typeof m !== 'object' || Array.isArray(m))) g.marks = g.marks.filter(m => m && typeof m === 'object' && !Array.isArray(m));
+  return g.marks;
+}
 function mwText(g, mw){
-  if (mw == null) return '?'; const ks = g.marks.filter(k => k.kda > 0).map(m => m.kda); if (!ks.length) return '?';
-  const hi = Math.max(...ks), lo = Math.min(...ks);
-  if (mw > hi*1.08) return '>' + hi; if (mw < lo*0.92) return '<' + lo;
-  return mw >= 100 ? String(Math.round(mw)) : fmt(mw, 1);
+  if (!isMarkNum(mw)) return '?'; const ks = gelMarks(g).filter(isPosKda).map(m => +m.kda); if (!ks.length) return '?';
+  const hi = Math.max(...ks), lo = Math.min(...ks), v = +mw;
+  if (v > hi*1.08) return '>' + hi; if (v < lo*0.92) return '<' + lo;
+  return v >= 100 ? String(Math.round(v)) : fmt(v, 1);
 }
 /* worst % mass error of a smooth (cubic) fit of log(kDa) against position through the ladder marks: a wrong ladder or a misplaced mark shows up here */
 /* each marker's distance (%) from a smooth cubic through the whole ladder: how well the markers agree with each other */
 function ladderResid(g){
-  const m = g.marks.filter(k => k.kda > 0), key = m.map(k => k.kda + ':' + k.y.toFixed(4)).join(','); if (g._lr && g._lr.key === key) return g._lr.v;
+  const m = gelMarks(g).filter(isValidMark), key = m.map(k => +k.kda + ':' + (+k.y).toFixed(4)).join(','); if (g._lr && g._lr.key === key) return g._lr.v;
   let v = null; if (m.length >= 6) { const D = 4, S = Array.from({length: D}, () => new Array(D + 1).fill(0)); let ok = true;
-    m.forEach(k => { const a = Array.from({length: D}, (_, j) => k.y**j), z = Math.log10(k.kda); for (let p = 0; p < D; p++) { for (let q = 0; q < D; q++) S[p][q] += a[p]*a[q]; S[p][D] += a[p]*z; } });
+    m.forEach(k => { const y = +k.y, a = Array.from({length: D}, (_, j) => y**j), z = Math.log10(+k.kda); for (let p = 0; p < D; p++) { for (let q = 0; q < D; q++) S[p][q] += a[p]*a[q]; S[p][D] += a[p]*z; } });
     for (let c = 0; c < D && ok; c++) { let p = c; for (let r = c + 1; r < D; r++) if (Math.abs(S[r][c]) > Math.abs(S[p][c])) p = r; [S[c], S[p]] = [S[p], S[c]]; if (Math.abs(S[c][c]) < 1e-14) { ok = false; break; }
       for (let r = 0; r < D; r++) if (r !== c) { const f = S[r][c]/S[c][c]; for (let q = c; q <= D; q++) S[r][q] -= f*S[c][q]; } }
-    if (ok) { const co = S.map((r, i) => r[D]/r[i]); v = m.map(k => ({kda: k.kda, e: Math.abs(100*(Math.pow(10, co.reduce((t, c, j) => t + c*k.y**j, 0))/k.kda - 1))})).sort((a, b) => b.kda - a.kda); } }
+    if (ok) { const co = S.map((r, i) => r[D]/r[i]); v = m.map(k => ({kda: +k.kda, e: Math.abs(100*(Math.pow(10, co.reduce((t, c, j) => t + c*(+k.y)**j, 0))/(+k.kda) - 1))})).sort((a, b) => b.kda - a.kda); } }
   g._lr = {key, v}; return v; }
 function ladderFitErr(g, deg = 3){
-  const m = g.marks.filter(k => k.kda > 0), D = deg + 1; if (m.length < D + 2) return null;
+  const m = gelMarks(g).filter(isValidMark), D = deg + 1; if (m.length < D + 2) return null;
   const S = Array.from({length: D}, () => new Array(D + 1).fill(0));
-  m.forEach(k => { const v = Array.from({length: D}, (_, j) => k.y**j), z = Math.log10(k.kda); for (let a = 0; a < D; a++) { for (let b = 0; b < D; b++) S[a][b] += v[a]*v[b]; S[a][D] += v[a]*z; } });
+  m.forEach(k => { const y = +k.y, v = Array.from({length: D}, (_, j) => y**j), z = Math.log10(+k.kda); for (let a = 0; a < D; a++) { for (let b = 0; b < D; b++) S[a][b] += v[a]*v[b]; S[a][D] += v[a]*z; } });
   for (let c = 0; c < D; c++) { let p = c; for (let r = c + 1; r < D; r++) if (Math.abs(S[r][c]) > Math.abs(S[p][c])) p = r; [S[c], S[p]] = [S[p], S[c]]; if (Math.abs(S[c][c]) < 1e-14) return null;
     for (let r = 0; r < D; r++) if (r !== c) { const f = S[r][c]/S[c][c]; for (let k = c; k <= D; k++) S[r][k] -= f*S[c][k]; } }
   const co = S.map((r, i) => r[D]/r[i]);
-  return Math.max(...m.map(k => Math.abs(100*(Math.pow(10, co.reduce((t, c, j) => t + c*k.y**j, 0))/k.kda - 1)))); }
+  return Math.max(...m.map(k => Math.abs(100*(Math.pow(10, co.reduce((t, c, j) => t + c*(+k.y)**j, 0))/(+k.kda) - 1)))); }
 function calib(g){
-  const m = g.marks.filter(k => k.kda > 0).slice().sort((a, b) => a.y - b.y); if (m.length < 2 || m.some((q, i) => !isFinite(q.y) || !isFinite(q.kda) || (i > 0 && (+q.y <= +m[i-1].y || +q.kda >= +m[i-1].kda)))) return null;
-  return y => { let i = 0; while (i < m.length - 2 && y > m[i+1].y) i++; const a = m[i], b = m[i+1], t = (y - a.y)/((b.y - a.y) || 1e-9);
-    return Math.pow(10, Math.log10(a.kda) + t*(Math.log10(b.kda) - Math.log10(a.kda))); };
+  const m = gelMarks(g).filter(isPosKda).slice(); if (m.length < 2 || m.some(q => !isMarkNum(q.y))) return null;
+  m.sort((a, b) => +a.y - +b.y); if (m.some((q, i) => i > 0 && (+q.y <= +m[i-1].y || +q.kda >= +m[i-1].kda))) return null;
+  return y => { let i = 0; while (i < m.length - 2 && y > +m[i+1].y) i++; const a = m[i], b = m[i+1], ay = +a.y, by = +b.y, ak = +a.kda, bk = +b.kda, t = (y - ay)/((by - ay) || 1e-9);
+    return Math.pow(10, Math.log10(ak) + t*(Math.log10(bk) - Math.log10(ak))); };
 }
 /* goodness of the linear log(MW)-versus-migration ladder calibration fit */
 function ladderRSquared(g){
-  const m = g.marks.filter(k => k.kda > 0); if (!calib(g) || m.length < 3) return null;
-  const xm = m.reduce((s, k) => s + k.y, 0)/m.length, ym = m.reduce((s, k) => s + Math.log10(k.kda), 0)/m.length;
-  let xx = 0, xy = 0, ss = 0; m.forEach(k => { const x = k.y - xm, y = Math.log10(k.kda) - ym; xx += x*x; xy += x*y; ss += y*y; }); if (!(xx > 0) || !(ss > 0)) return null;
-  const slope = xy/xx, err = m.reduce((s, k) => { const e = Math.log10(k.kda) - (ym + slope*(k.y - xm)); return s + e*e; }, 0);
+  const m = gelMarks(g).filter(isValidMark); if (!calib(g) || m.length < 3) return null;
+  const xm = m.reduce((s, k) => s + +k.y, 0)/m.length, ym = m.reduce((s, k) => s + Math.log10(+k.kda), 0)/m.length;
+  let xx = 0, xy = 0, ss = 0; m.forEach(k => { const x = +k.y - xm, y = Math.log10(+k.kda) - ym; xx += x*x; xy += x*y; ss += y*y; }); if (!(xx > 0) || !(ss > 0)) return null;
+  const slope = xy/xx, err = m.reduce((s, k) => { const e = Math.log10(+k.kda) - (ym + slope*(+k.y - xm)); return s + e*e; }, 0);
   return Math.max(0, Math.min(1, 1 - err/ss));
 }
 /* ladder marks that stop calib: same position, or sizes not decreasing down the gel */
-function calibBad(g){ const m = g.marks.filter(k => k.kda > 0).slice().sort((a, b) => a.y - b.y), bad = [];
-  m.forEach((q, i) => { if (!isFinite(q.y)) bad.push(q.kda + ' (no position)'); else if (i && (+q.y <= +m[i-1].y || +q.kda >= +m[i-1].kda)) bad.push(m[i-1].kda + ' and ' + q.kda); }); return bad; }
+function calibBad(g){ const all = gelMarks(g).filter(isPosKda), bad = [];
+  all.forEach(q => { if (!isMarkNum(q.y)) bad.push(+q.kda + ' (no position)'); });
+  const m = all.filter(q => isMarkNum(q.y)).sort((a, b) => +a.y - +b.y);
+  m.forEach((q, i) => { if (i && (+q.y <= +m[i-1].y || +q.kda >= +m[i-1].kda)) bad.push(+m[i-1].kda + ' and ' + +q.kda); }); return bad; }
 function gelBands(g){
-  if (!g.pix) return [];
+  if (!g || !g.pix) return [];
   const ed = g.edits || (g.edits = {added: [], removed: []});
-  const key = gelLabels(g).join(',') + '|' + numOr(opt.bandSens, 8) + '|' + g.marks.map(m => m.kda + ':' + m.y.toFixed(4)).join(',') + '|' + JSON.stringify(g.assign || []) + '|' + lanesFor(g, 'marker').join(',') + '|' + JSON.stringify(ed) + '|' + effGelSigMode(g) + '|' + !!g.srgbLin + '|' + (g.stain || 'other') + '|' + JSON.stringify(g.prepDef || {}) + '|' + JSON.stringify(g.lanePrep || {}) + '|' + gelAutoKey(g);
+  const key = gelLabels(g).join(',') + '|' + numOr(opt.bandSens, 8) + '|' + gelMarks(g).map(m => (isMarkNum(m.kda) ? +m.kda : '') + ':' + (isMarkNum(m.y) ? (+m.y).toFixed(4) : '')).join(',') + '|' + JSON.stringify(g.assign || []) + '|' + lanesFor(g, 'marker').join(',') + '|' + JSON.stringify(ed) + '|' + effGelSigMode(g) + '|' + !!g.srgbLin + '|' + (g.stain || 'other') + '|' + JSON.stringify(g.prepDef || {}) + '|' + JSON.stringify(g.lanePrep || {}) + '|' + gelAutoKey(g);
   if (g._bands && ((g._bands.key === key && g._bands.pix === g.pix) || g._live)) return g._bands.lanes;
   const cal = calib(g), labs = gelLabels(g);
   let gelMax = 0; if (DET.gelRel > 0) labs.forEach((l, i) => { if (laneAssign(g, i) !== 'marker') gelMax = Math.max(gelMax, arrMax(laneProfile(g, i))); });
