@@ -208,15 +208,17 @@ function parseCif(text, keep){
   return cats;
 }
 const cifVal = v => v == null || v === '?' || v === '.' ? '' : v;
+const isTraceAtom = (rn, an, isAtom) => AA3[rn] ? an === 'CA' : (DNA_RES[rn] || RNA_RES[rn]) ? an === 'P' : (isAtom && (an === 'CA' || an === 'P'));
 function structFromCif(text){
-  const c = parseCif(text, {atom_site: r => (r.label_atom_id === 'CA' || r.label_atom_id === 'P') && (!r.pdbx_PDB_model_num || r.pdbx_PDB_model_num === '1') && /^[.?A1]?$/.test(r.label_alt_id || '.')});
+  const c = parseCif(text, {atom_site: r => isTraceAtom(r.label_comp_id, r.label_atom_id, !r.group_PDB || r.group_PDB === 'ATOM') && (!r.pdbx_PDB_model_num || r.pdbx_PDB_model_num === '1') && /^[.?A1]?$/.test(r.label_alt_id || '.')});
   const one = k => (c[k] || [{}])[0] || {};
   const ents = (c.entity || []).map(e => ({id: e.id, type: e.type, desc: cifVal(e.pdbx_description), fw: +e.formula_weight || 0, n: +e.pdbx_number_of_molecules || 1, seq: '', ptype: '', chains: []}));
   (c.entity_poly || []).forEach(p => { const e = ents.find(x => x.id === p.entity_id); if (!e) return; e.ptype = p.type || ''; e.seq = cleanSeq(cifVal(p.pdbx_seq_one_letter_code_can)); e.chains = cifVal(p.pdbx_strand_id).split(',').map(x => x.trim()).filter(Boolean); });
-  const ch = new Map(); (c.atom_site || []).forEach(a => { const id = a.label_asym_id; if (!ch.has(id)) ch.set(id, {id: cifVal(a.auth_asym_id) || id, ent: a.label_entity_id, ca: [], res: ''}); const q = ch.get(id); q.ca.push([+a.Cartn_x, +a.Cartn_y, +a.Cartn_z]); q.res += AA3[a.label_comp_id] || 'X'; });
+  const ch = new Map(); (c.atom_site || []).forEach(a => { const id = a.label_asym_id, rn = a.label_comp_id; if (!ch.has(id)) ch.set(id, {id: cifVal(a.auth_asym_id) || id, ent: a.label_entity_id, ca: [], res: '', kind: ''}); const q = ch.get(id); q.ca.push([+a.Cartn_x, +a.Cartn_y, +a.Cartn_z]); q.res += AA3[rn] || DNA_RES[rn] || RNA_RES[rn] || 'X'; const k = AA3[rn] ? 'prot' : DNA_RES[rn] ? 'dna' : RNA_RES[rn] ? 'rna' : ''; if (k && !q.kind) q.kind = k; });
   /* a coordinates-only file has no entity table: group chains by their modeled sequence */
-  if (!ents.length) [...ch.values()].forEach(q => { let e = ents.find(x => x.seq === q.res); if (!e) { e = {id: String(ents.length + 1), type: 'polymer', desc: '', seq: q.res, ptype: /^X*$/.test(q.res) ? '' : 'polypeptide(L)', chains: [], n: 0, partial: true}; e.fw = e.ptype ? seqMass(q.res) : 0; ents.push(e); } e.chains.push(q.id); e.n++; q.ent = e.id; });
-  ch.forEach(q => { delete q.res; });
+  if (!ents.length) [...ch.values()].forEach(q => { const unk = /^X*$/.test(q.res), kind = q.kind || 'prot', prot = kind === 'prot', isDna = kind === 'dna', ptype = unk ? '' : prot ? 'polypeptide(L)' : isDna ? 'polydeoxyribonucleotide' : 'polyribonucleotide';
+    let e = ents.find(x => x.seq === q.res && x.ptype === ptype); if (!e) { e = {id: String(ents.length + 1), type: 'polymer', desc: !unk && !prot ? (isDna ? 'DNA' : 'RNA') : '', seq: q.res, ptype, chains: [], n: 0, partial: true}; e.fw = !ptype ? 0 : prot ? seqMass(q.res) : ntMass(q.res, isDna, false); ents.push(e); } e.chains.push(q.id); e.n++; q.ent = e.id; });
+  ch.forEach(q => { delete q.res; delete q.kind; });
   const res = cifVal(one('refine').ls_d_res_high) || cifVal(one('em_3d_reconstruction').resolution) || cifVal(one('reflns').d_resolution_high);
   return {code: cifVal(one('entry').id).toUpperCase(), title: cifVal(one('struct').title), method: cifVal(one('exptl').method), res, ents, chains: [...ch.values()].filter(x => x.ca.length > 1), fmt: 'cif'};
 }
@@ -232,7 +234,7 @@ function structFromPdb(text){
     else if (rec === 'MODEL') model++;
     else if (rec === 'ENDMDL' && model) done = true;
     else if (!done && (rec === 'ATOM' || rec === 'HETATM')) { const an = l.slice(12, 16).trim(), rn = l.slice(17, 20).trim();
-      if ((rec === 'ATOM' || AA3[rn] || DNA_RES[rn] || RNA_RES[rn]) && (an === 'CA' || an === 'P') && /[ A1]/.test(l[16])) { const id = l[21]; if (!ca.has(id)) ca.set(id, {id, ca: [], res: '', kind: ''}); const q = ca.get(id); q.ca.push([+l.slice(30, 38), +l.slice(38, 46), +l.slice(46, 54)]); q.res += AA3[rn] || DNA_RES[rn] || RNA_RES[rn] || 'X'; const k = AA3[rn] ? 'prot' : DNA_RES[rn] ? 'dna' : RNA_RES[rn] ? 'rna' : ''; if (k && !q.kind) q.kind = k; } } });
+      if (isTraceAtom(rn, an, rec === 'ATOM') && /[ A1]/.test(l[16])) { const id = l[21]; if (!ca.has(id)) ca.set(id, {id, ca: [], res: '', kind: ''}); const q = ca.get(id); q.ca.push([+l.slice(30, 38), +l.slice(38, 46), +l.slice(46, 54)]); q.res += AA3[rn] || DNA_RES[rn] || RNA_RES[rn] || 'X'; const k = AA3[rn] ? 'prot' : DNA_RES[rn] ? 'dna' : RNA_RES[rn] ? 'rna' : ''; if (k && !q.kind) q.kind = k; } } });
   /* entities: chains with the same sequence */
   /* a chain with no SEQRES (AlphaFold2 and ColabFold models) takes its sequence from its modeled Cα residues, as structFromCif does (#2028) */
   const ents = []; [...new Set([...seqres.keys(), ...ca.keys()])].forEach(id => { const sr = (seqres.get(id) || []).join(''), cq = ca.get(id), mr = !sr && cq && !/^X*$/.test(cq.res) ? cq.res : '', seq = sr || mr;
