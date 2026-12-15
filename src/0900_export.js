@@ -61,7 +61,7 @@ function toPng(svg, geo, dpi){
 }
 const XMLH = '<?xml version="1.0" encoding="UTF-8"?>\n';
 $('#saveSvg').addEventListener('click', () => { const f = curFig(), {svg} = buildFig(f); if (!svg) return toast('Nothing to save yet'); saveFile(baseName(f) + '.svg', XMLH + svgForFile(svg, f)); });
-$('#savePassportSvg').addEventListener('click', () => { const f = {kind: 'passport', id: 'passport', name: 'QC Passport'}, {svg} = buildFig(f); if (!svg) return toast('Nothing to save yet'); saveFile(baseName(f) + '.svg', XMLH + svg); });
+$('#savePassportSvg').addEventListener('click', () => { const f = {kind: 'passport', id: 'passport', name: 'QC Passport'}, {svg} = buildFig(f); if (!svg) return toast('Nothing to save yet'); saveFile(baseName(f) + '.svg', XMLH + svgForFile(svg, f)); });
 $('#savePng').addEventListener('click', async () => {
   const f = curFig(), {svg, geo} = buildFig(f); if (!svg) return toast('Nothing to save yet');
   const dpi = +opt.dpi || 600;
@@ -143,7 +143,7 @@ $('#saveAll').addEventListener('click', async () => {
   for (const f of figures()) {
     const {svg, geo} = buildFig(f); if (!svg) continue;
     let b = baseName(f), n = 2; while (used.has(b)) b = baseName(f) + '_' + (n++); used.add(b);
-    files.push({name: b + '.svg', data: enc.encode(XMLH + svg)});
+    files.push({name: b + '.svg', data: enc.encode(XMLH + svgForFile(svg, f))});
     try { const png = await withDpi(await toPng(svg, geo, dpi), dpi); files.push({name: `${b}_${dpi}dpi.png`, data: new Uint8Array(await png.arrayBuffer())}); } catch (e) {}
   }
   const sumCsv = buildSumCsvString(); if (sumCsv) files.push({name: 'purification_summary.csv', data: enc.encode(sumCsv)});
@@ -154,6 +154,11 @@ $('#saveAll').addEventListener('click', async () => {
     let bn = 'bands_' + safe(g.name), n = 2; while (usedBand.has(bn)) bn = 'bands_' + safe(g.name) + '_' + (n++); usedBand.add(bn);
     files.push({name: bn + '.csv', data: enc.encode(bCsv)});
   }
+  const asCsv = buildAssayCsvString(assays); if (asCsv) files.push({name: 'assays.csv', data: enc.encode(asCsv)});
+  const grList = Array.isArray(prep.growth) ? prep.growth.filter(Boolean) : [];
+  if (grList.length) { const grRows = [['Timestamp', 'Elapsed time (h)', 'Culture ID', 'Raw OD600', 'Dilution factor', 'Corrected OD600', 'Blank', 'Instrument', 'Operator', 'Marker', 'Notes']];
+    grList.forEach(r => grRows.push([r.timestamp || '', r.elapsed ?? '', r.cultureId || '', r.rawOd ?? '', r.dilution ?? 1, r.correctedOd ?? '', r.blank ?? '', r.instrument || '', r.operator || '', r.marker || '', r.notes || '']));
+    files.push({name: 'od600_growth.csv', data: enc.encode(grRows.map(r => r.map(v => csvQuote(v ?? '')).join(',')).join('\r\n'))}); }
   const mTxt = methodsText(); if (mTxt && mTxt.trim()) files.push({name: 'methods_and_results.txt', data: enc.encode(mTxt)});
   if (!files.length) return toast('Nothing to save yet');
   saveFile(PROJ && PROJ.name ? `${safe(PROJ.name)}_figures.zip` : 'chromatogram_figures.zip', zip(files));

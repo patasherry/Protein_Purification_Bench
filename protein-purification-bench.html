@@ -2605,11 +2605,11 @@ function parseEmpowerArw(text, fname){
   }
   if (!meta) return null;
   let best = null;
-  const tail = lines.slice(dataFrom), sample = tail.length > 6000 ? tail.slice(0, 3000).concat(tail.slice(-3000)) : tail;
-  for (const d of ['\t', ',', ';', 'ws']) for (const dc of (d === ',' ? [false] : [false, true])) {
+  const tail = lines.slice(dataFrom), sample = tail.length > 6000 ? tail.slice(0, 3000).concat(tail.slice(-3000)) : tail, qdc = sample.some(L => /"\s*(?:[<>]=?\s*)?[-+]?\d+,\d+/.test(L));
+  for (const d of ['\t', ',', ';', 'ws']) for (const dc of (d === ',' && !qdc ? [false] : [false, true])) {
     let cnt = 0, sc = 0;
-    for (const L of sample) { if (!L.trim()) continue; let k = 0, bad = 0; for (const f of splitLine(L, d)) { if (!isNaN(toNum(f, dc))) k++; else if (f.trim()) bad++; } if (k >= 2) { cnt++; sc += k - bad; } }
-    if (!best || sc > best.sc) best = {d, dc, cnt, sc};
+    for (const L of sample) { if (!L.trim()) continue; let k = 0, bad = 0; for (const f of splitFields(L, d)) { if (!isNaN(toNum(f, dc))) k++; else if (f.trim()) bad++; } if (k >= 2) { cnt++; sc += k - bad; } }
+    if (!best || (cnt >= 2) > (best.cnt >= 2) || ((cnt >= 2) === (best.cnt >= 2) && sc > best.sc)) best = {d, dc, cnt, sc};
   }
   if (!best || best.cnt < 2) throw new Error('has no data points');
   const {d, dc} = best, runsN = []; let cr = null;
@@ -2652,20 +2652,20 @@ function parseEmpowerArw(text, fname){
   let satMax = -Infinity;
   rows.forEach((r, idx) => { const sr = run.sats[idx]; if (sr[1] && isFinite(r[1])) satMax = Math.max(satMax, Math.abs(r[1])); });
   const cl = cleanXY(rows.map(r => r[0]), rows.map(r => r[1]));
-  return Object.assign({rows, cols, xc: 0, yc: 1, uvCols: wl ? [{col: 1, wl, name: chLabel || `${wl} nm`}] : [], skipped: 0, retained: {start: run.start + 1, end: run.end + 1, count: rows.length}, discarded: [], saturated: satByCol[1] + satByCol[0], satByCol, satMax: isFinite(satMax) ? satMax : NaN, dupX: cl.dupX, dupDiff: cl.dupDiff},
+  return Object.assign({rows, cols, xc: 0, yc: 1, uvCols: wl && !isFlr ? [{col: 1, wl, name: chLabel || `${wl} nm`}] : [], skipped: 0, retained: {start: run.start + 1, end: run.end + 1, count: rows.length}, discarded: [], saturated: satByCol[1] + satByCol[0], satByCol, satMax: isFinite(satMax) ? satMax : NaN, dupX: cl.dupX, dupDiff: cl.dupDiff},
     traceName ? {name: traceName} : null, wl && !isFlr ? {uvWl: String(wl)} : null);
 }
 function parseText(text, fname){
   const lines = text.split(/\r\n|\n|\r/);
   const ez = parseEZStart(text); if (ez) return ez;
   const arw = parseEmpowerArw(text, fname); if (arw) return arw;
-  const sample = lines.length > 6000 ? lines.slice(0,3000).concat(lines.slice(-3000)) : lines;
+  const sample = lines.length > 6000 ? lines.slice(0,3000).concat(lines.slice(-3000)) : lines, qdc = sample.some(L => /"\s*(?:[<>]=?\s*)?[-+]?\d+,\d+/.test(L));
   let best = null;
-  for (const d of ['\t', ',', ';', 'ws']) for (const dc of (d === ',' ? [false] : [false, true])) {
+  for (const d of ['\t', ',', ';', 'ws']) for (const dc of (d === ',' && !qdc ? [false] : [false, true])) {
     /* score each delimiter by numeric fields minus leftover text fields on data lines, so 0,5;1,2 (decimal commas) splits on ; not , */
     let cnt = 0, sc = 0;
-    for (const L of sample) { if (!L.trim()) continue; let k = 0, bad = 0; for (const f of splitLine(L,d)) { if (!isNaN(toNum(f,dc))) k++; else if (f.trim()) bad++; } if (k >= 2) { cnt++; sc += k - bad; } }
-    if (!best || sc > best.sc) best = {d, dc, cnt, sc};
+    for (const L of sample) { if (!L.trim()) continue; let k = 0, bad = 0; for (const f of splitFields(L,d)) { if (!isNaN(toNum(f,dc))) k++; else if (f.trim()) bad++; } if (k >= 2) { cnt++; sc += k - bad; } }
+    if (!best || (cnt >= 3) > (best.cnt >= 3) || ((cnt >= 3) === (best.cnt >= 3) && sc > best.sc)) best = {d, dc, cnt, sc};
   }
   if (!best || best.cnt < 3) {
     /* a single column of signal values (some detectors export only that): plot against point number */
@@ -2673,7 +2673,7 @@ function parseText(text, fname){
     if (vals.length >= 20) return {rows: vals.map((v, i) => [i + 1, v]), cols: ['Point number', head || 'Signal'], xc: 0, yc: 1, saturated: sat, satMax: isFinite(satMax) ? satMax : NaN};
     /* the column header of an export with no points can sit under a long metadata block (LabSolutions ASCII: [Header], [Sample Information], ...) */
     const isChrom = lines.slice(0, 200).some(L => { const s = L.trim(); if (!s) return false;
-      for (const d of ['\t', ',', ';']) { const fs = splitLine(s, d).map(clean);
+      for (const d of ['\t', ',', ';']) { const fs = splitFields(s, d).map(clean);
         if (fs.length >= 2 && fs.some(f => /\b(time|min|sec|vol(?:ume)?|ml|retention)\b/i.test(f)) && fs.some(f => /\b(uv|absorb(?:ance)?|sig(?:nal)?|mau|au|od|fluor(?:escence)?|intensity|resp(?:onse)?|\d{3}\s*nm)\b/i.test(f))) return true; }
       return false; });
     if (isChrom) throw new Error('has no data points');
@@ -17560,11 +17560,11 @@ const CL_KIND = {
     from: ['miniprep'], fromMsg: 'A sequencing record must name the plasmid prep it used', f: 'provider:Sequencing provider;method:Sequencing method:s:Whole-plasmid sequencing (nanopore)|Sanger (insert / junctions)|Other;primers:Sequencing primers;order:Order number;file:Sequencing file names:a;aln:Alignment result:a;coverage:Coverage;expMut:Expected mutation:s:Present/Absent/Not applicable;unexpected:Unexpected mutations:a;reviewer:Reviewer;reviewed:Verification date:d'},
   select: {t: 'Selection of a sequence-verified clone', what: 'Verified clone ID, plasmid name, stock location and verification status.',
     from: ['seq'], fromMsg: 'A verified clone must name its sequencing record', f: 'clone:Clone ID;plasmid:Plasmid name;stock:Plasmid or glycerol-stock location;ver:Verification status:s:Sequence verified/Failed verification',
-    rule: (a, c) => CL_OK(a.st) && !c.stages.some(x => x.kind === 'seq' && x.at.some(y => CL_OK(y.st))) ? 'A verified clone needs a completed Sequencing record. Colony PCR, growth or a digest is not sequence verification.' : ''},
+    rule: (a, c) => CL_OK(a.st) && !c.stages.some(x => x.kind === 'seq' && !x.skip && x.at.some(y => CL_OK(y.st))) ? 'A verified clone needs a completed Sequencing record. Colony PCR, growth or a digest is not sequence verification.' : ''},
   transfer: {t: 'Transfer to expression', what: 'Plasmid, verified clone ID, expression host and selection antibiotic.',
     q: [{n: 'BL21(DE3), Kanamycin', src: 'Standard expression host', set: {host: 'BL21(DE3)', marker: 'Kanamycin (50 µg/mL)'}}],
     from: ['select', 'miniprep'], f: 'plasmid:Plasmid used;clone:Clone ID;host:Expression host;marker:Selection marker and antibiotic;bypass:Proceeding without sequence verification:c',
-    rule: (a, c) => CL_OK(a.st) && !a.f.bypass && !c.stages.some(x => x.kind === 'select' && x.at.some(y => CL_OK(y.st) && y.f.ver === 'Sequence verified')) ? 'No sequence-verified clone is recorded. Tick "Proceeding without sequence verification" to record that it was bypassed.' : ''},
+    rule: (a, c) => CL_OK(a.st) && !a.f.bypass && !c.stages.some(x => x.kind === 'select' && !x.skip && !clFlags(x).length && x.at.some(y => CL_OK(y.st) && y.f.ver === 'Sequence verified')) ? 'No sequence-verified clone is recorded. Tick "Proceeding without sequence verification" to record that it was bypassed.' : ''},
   cc_starter: {t: 'Competent cells: starter culture', what: 'Parent DH5α stock, starter-culture ID and medium.', f: 'parent:Parent DH5α stock;id:Starter-culture ID;medium:Medium and volume', ref: ['Source procedure: DH5α cells in 5 mL sterile LB without antibiotics.']},
   cc_sob: {t: 'Competent cells: SOB medium', what: 'SOB batch ID, recipe masses/volumes, pH and sterilization.', f: 'batch:SOB batch ID;tryptone:Bacto tryptone:n:g;yeast:Yeast extract:n:g;naclHow:NaCl added as:s:Mass/Stock volume;nacl:NaCl amount, with unit;kclHow:KCl added as:s:Mass/Stock volume;kcl:KCl amount, with unit;mgcl:1 M MgCl₂:n:mL;mgso:1 M MgSO₄:n:mL;vol:Final volume:n:mL;ph:Final pH:n;sterile:Filter-sterilization record;storage:Storage',
     ref: ['Source recipe for 200 mL: 4 g Bacto tryptone; 1 g yeast extract; 0.116 g NaCl or the same amount from a recorded stock; 0.038 g KCl or the same amount from a recorded stock; 2 mL of 1 M MgCl₂; 2 mL of 1 M MgSO₄; water to 200 mL; final pH between 6.0 and 7.0; filter sterilize.']},
@@ -17622,7 +17622,7 @@ function canonAgBand(b){
     selected: !!(b.selected || b.selectedForExtraction || b.extract),
     notes: b.notes != null ? String(b.notes) : '',
     confidence: (b.confidence != null && b.confidence !== '') ? String(b.confidence) : (b.status != null ? String(b.status) : 'Confirmed'),
-    _userSetObs: !!(b._userSetObs || obs)
+    _userSetObs: typeof b._userSetObs === 'boolean' ? b._userSetObs : !!obs
   };
 }
 function canonCloning(pr){ const c = pr.cloning && typeof pr.cloning === 'object' && !Array.isArray(pr.cloning) ? pr.cloning : {}, str = v => v == null ? '' : String(v), obj = v => v && typeof v === 'object' && !Array.isArray(v) ? v : {}, ids = new Set(), uq = v => { const s = str(v); return s && !ids.has(s) && ids.add(s) ? s : ''; };
@@ -17722,7 +17722,7 @@ function clFlags(s){ const d = CL_KIND[s.kind], c = CL(), out = [], all = c.stag
     if (CL_OK(a.st) && d.fromMsg && !src) out.push(lab + d.fromMsg);
     if (CL_OK(a.st) && src && src.st === 'fail') out.push(lab + 'It comes from a failed attempt');
     if (CL_OK(a.st)) (d.need || []).forEach(([k, msg]) => { if (!hasTxt(a.f[k])) out.push(lab + msg); });
-    if (d.rule) { const m = d.rule(a, c); if (m) out.push(lab + m); } });
+    if (d.rule && a.st !== 'fail' && a.st !== 'skip') { const m = d.rule(a, c); if (m) out.push(lab + m); } });
   return out; }
 function clSummary(s){ const n = s.at.length, ok = s.at.filter(a => CL_OK(a.st)).length, bad = s.at.filter(a => a.st === 'fail').length;
   return s.skip ? 'Skipped' : n > 1 ? `${n} attempts: ${ok} completed, ${bad} failed` : n ? CL_ST[s.at[0].st] : 'No attempt yet'; }
@@ -19596,7 +19596,7 @@ function toPng(svg, geo, dpi){
 }
 const XMLH = '<?xml version="1.0" encoding="UTF-8"?>\n';
 $('#saveSvg').addEventListener('click', () => { const f = curFig(), {svg} = buildFig(f); if (!svg) return toast('Nothing to save yet'); saveFile(baseName(f) + '.svg', XMLH + svgForFile(svg, f)); });
-$('#savePassportSvg').addEventListener('click', () => { const f = {kind: 'passport', id: 'passport', name: 'QC Passport'}, {svg} = buildFig(f); if (!svg) return toast('Nothing to save yet'); saveFile(baseName(f) + '.svg', XMLH + svg); });
+$('#savePassportSvg').addEventListener('click', () => { const f = {kind: 'passport', id: 'passport', name: 'QC Passport'}, {svg} = buildFig(f); if (!svg) return toast('Nothing to save yet'); saveFile(baseName(f) + '.svg', XMLH + svgForFile(svg, f)); });
 $('#savePng').addEventListener('click', async () => {
   const f = curFig(), {svg, geo} = buildFig(f); if (!svg) return toast('Nothing to save yet');
   const dpi = +opt.dpi || 600;
@@ -19678,7 +19678,7 @@ $('#saveAll').addEventListener('click', async () => {
   for (const f of figures()) {
     const {svg, geo} = buildFig(f); if (!svg) continue;
     let b = baseName(f), n = 2; while (used.has(b)) b = baseName(f) + '_' + (n++); used.add(b);
-    files.push({name: b + '.svg', data: enc.encode(XMLH + svg)});
+    files.push({name: b + '.svg', data: enc.encode(XMLH + svgForFile(svg, f))});
     try { const png = await withDpi(await toPng(svg, geo, dpi), dpi); files.push({name: `${b}_${dpi}dpi.png`, data: new Uint8Array(await png.arrayBuffer())}); } catch (e) {}
   }
   const sumCsv = buildSumCsvString(); if (sumCsv) files.push({name: 'purification_summary.csv', data: enc.encode(sumCsv)});
@@ -19689,6 +19689,11 @@ $('#saveAll').addEventListener('click', async () => {
     let bn = 'bands_' + safe(g.name), n = 2; while (usedBand.has(bn)) bn = 'bands_' + safe(g.name) + '_' + (n++); usedBand.add(bn);
     files.push({name: bn + '.csv', data: enc.encode(bCsv)});
   }
+  const asCsv = buildAssayCsvString(assays); if (asCsv) files.push({name: 'assays.csv', data: enc.encode(asCsv)});
+  const grList = Array.isArray(prep.growth) ? prep.growth.filter(Boolean) : [];
+  if (grList.length) { const grRows = [['Timestamp', 'Elapsed time (h)', 'Culture ID', 'Raw OD600', 'Dilution factor', 'Corrected OD600', 'Blank', 'Instrument', 'Operator', 'Marker', 'Notes']];
+    grList.forEach(r => grRows.push([r.timestamp || '', r.elapsed ?? '', r.cultureId || '', r.rawOd ?? '', r.dilution ?? 1, r.correctedOd ?? '', r.blank ?? '', r.instrument || '', r.operator || '', r.marker || '', r.notes || '']));
+    files.push({name: 'od600_growth.csv', data: enc.encode(grRows.map(r => r.map(v => csvQuote(v ?? '')).join(',')).join('\r\n'))}); }
   const mTxt = methodsText(); if (mTxt && mTxt.trim()) files.push({name: 'methods_and_results.txt', data: enc.encode(mTxt)});
   if (!files.length) return toast('Nothing to save yet');
   saveFile(PROJ && PROJ.name ? `${safe(PROJ.name)}_figures.zip` : 'chromatogram_figures.zip', zip(files));
