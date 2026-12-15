@@ -157,8 +157,14 @@ $('#ssFrom').addEventListener('change', e => { const k = curStep, o = wfStepObj(
   if (v) o.wfFrom = v; else delete o.wfFrom; gels.forEach(g => { g._prepA = null; }); render(); });
 $('#ssFromNote').addEventListener('input', e => { const o = wfStepObj(curStep); if (!o) return; const v = e.target.value; if (v.trim()) o.wfFromNote = v; else delete o.wfFromNote; render(); });
 /* a removed step hands its branches on to the step it came from */
-function wfUnlink(id){ const up = wfFromOf(wfFigListRaw().find(x => x.id === id)); const fix = o => { if (o && o.wfFrom === id) { if (up) o.wfFrom = up; else delete o.wfFrom; } };
-  runs.forEach(fix); (prep.manual || []).forEach(fix); Object.keys(prep.btw || {}).forEach(q => fix(prep.btw[q])); }
+let wfUnlinked = null;
+function wfUnlink(id){ const s = String(id || ''), L = wfFigListRaw(), par = wfParents(L), i = L.findIndex(x => String(x.id) === s);
+  let p = i >= 0 ? par[i] : -1, up = p >= 0 ? String(L[p].id || '') : (i < 0 ? wfFromOf(runs.find(x => String(x.id) === s)) : '');
+  if (wfUnlinked && s === 'nc:' + wfUnlinked.id && up === wfUnlinked.id) up = wfUnlinked.up;
+  if (up) { p = L.findIndex(x => String(x.id) === up); if (p < 0) up = ''; } else p = -1;
+  wfUnlinked = {id: s, up}; queueMicrotask(() => { wfUnlinked = null; });
+  const fix = (o, self) => { if (o && String(o.wfFrom || '') === s) { const si = L.findIndex(x => String(x.id) === self); if (up && up !== self && (si < 0 || p < si)) o.wfFrom = up; else delete o.wfFrom; } };
+  runs.forEach(r => fix(r, String(r.id))); (prep.manual || []).forEach(m => fix(m, String(m.id))); Object.keys(prep.btw || {}).forEach(q => fix(prep.btw[q], 'nc:' + q)); }
 /* notes and the move and remove buttons close the step: they sit after the step's own fields */
 function placeFoot(){ const foot = $('#stepFoot'); if (!PROJ) { foot.hidden = true; return; }
   foot.hidden = $('#ssNotes').parentNode.hidden && $('#ssActs').hidden; if (foot.hidden) return;
