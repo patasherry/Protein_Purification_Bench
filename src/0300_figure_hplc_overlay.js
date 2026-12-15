@@ -29,6 +29,7 @@ function buildOverlaySVG(ov){
   const plotH0 = H - mB0 - minTop;
   let padPts = 4 + (anyPeaks ? (o.peakRot ? maxRotW + 4 : pf0*2.2) : 0);
   if ((o.legend === 'inside' || o.legend === 'insideL') && P.length) padPts += P.length*fs*1.3 + fs*0.3;
+  else if (o.legend === 'direct' && P.length) padPts += Math.min(P.length, 3)*fs*1.15;
   padPts = Math.min(padPts, plotH0*(compactIn ? 0.28 : 0.6));
   let y0 = ylo - yr*0.03; let y1 = yhi + (yhi - y0)*padPts/Math.max(1, plotH0 - padPts);
   y0 = numOr(o.ymin, y0); y1 = numOr(o.ymax, y1); if (!(y1 > y0)) y1 = y0 + 1;
@@ -62,8 +63,8 @@ function buildOverlaySVG(ov){
   if (o.showY) yt.v.forEach(v => { const y = r2(py(v)); s.push(`<line x1="${r2(L)}" y1="${y}" x2="${r2(L - dir*tl)}" y2="${y}"/>`); });
   s.push('</g>');
   s.push(`<g fill="#000000">`);
-  const xly = B + tOut + 3 + fs*0.78;
-  { let xLast = -Infinity; xt.v.forEach(v => { const t = tkf(v, xt.dec), hw = textW(t, fs)/2, x = compactIn ? Math.max(hw + 1.5, Math.min(W - hw - 1.5, px(v))) : px(v); if (compactIn && x - hw < xLast + 2.5) return; xLast = x + hw; s.push(`<text x="${r2(x)}" y="${r2(xly)}" text-anchor="middle">${t}</text>`); }); }
+  const xly = B + tOut + 3 + fs*0.78, xTickPts = [];
+  { const xGap = compactIn ? 2.5 : 2; let xLast = -Infinity; xt.v.forEach(v => { const t = tkf(v, xt.dec), hw = textW(t.replace(/1/g, '0'), fs)/2, x = Math.max(hw + 1.5, Math.min(W - hw - 1.5, px(v))); if (x - hw < xLast + xGap) return; xLast = x + hw; xTickPts.push({x, hw}); s.push(`<text x="${r2(x)}" y="${r2(xly)}" text-anchor="middle">${t}</text>`); }); }
   if (xLabel) s.push(`<text x="${r2((L+R)/2)}" y="${r2(xly + 4 + fs*1.15)}" text-anchor="middle">${esc(xLabel)}</text>`);
   if (o.showY) {
     yt.v.forEach((v,i) => s.push(`<text x="${r2(L - tOut - 3)}" y="${r2(py(v) + fs*0.35)}" text-anchor="end">${ytl[i]}</text>`));
@@ -74,7 +75,8 @@ function buildOverlaySVG(ov){
   if (anyPeaks) {
     const pf = fs*0.85, boxes = [], items = [], axisBoxes = [];
     /* peak labels can reach into the margin at the plot edge; include tick text and inward tick marks */
-    xt.v.forEach(v => { const t = tkf(v, xt.dec), x = px(v), y = xly, hw = textW(t, fs)/2; axisBoxes.push({x1:x - hw, x2:x + hw, y1:y - fs*0.8, y2:y + fs*0.2}); if (!o.ticksOut) axisBoxes.push({x1:x - aw, x2:x + aw, y1:B - tl, y2:B}); });
+    xTickPts.forEach(({x, hw}) => { axisBoxes.push({x1:x - hw, x2:x + hw, y1:xly - fs*0.8, y2:xly + fs*0.2}); });
+    if (!o.ticksOut) xt.v.forEach(v => { const x = px(v); axisBoxes.push({x1:x - aw, x2:x + aw, y1:B - tl, y2:B}); });
     if (o.showY) yt.v.forEach((v, i) => { const y0t = py(v), y = y0t + fs*0.35, x = L - tOut - 3, w = textW(ytl[i], fs); axisBoxes.push({x1:x - w, x2:x, y1:y - fs*0.8, y2:y + fs*0.2}); if (!o.ticksOut) axisBoxes.push({x1:L, x2:L + tl, y1:y0t - aw, y2:y0t + aw}); });
     P.forEach(p => {
       const col = o.peakColor === 'trace' ? p.t.color : '#000000', sh = +p.t.xshift || 0;
@@ -128,16 +130,20 @@ function buildOverlaySVG(ov){
       s.push(`<text x="${r2(x0+ll+4)}" y="${r2(y)}" fill="#000000">${esc(nm)}</text>`); });
     s.push('</g>');
   }
-  if (o.legend === 'direct') {
-    const maxDirW = Math.max(fs*3, R - L - 4);
+  if (o.legend === 'direct' && P.length) {
+    const maxDirW = Math.max(fs*3, R - L - 4), yMin = T + fs*0.85, yMax = Math.max(yMin, B - 2);
     const labs = P.map(p => {
       let nm = p.t.name; if (textW(nm, fs) > maxDirW) { while (nm.length > 3 && textW(nm + '…', fs) > maxDirW) nm = nm.slice(0, -1).trim(); nm += '…'; }
       const w = textW(nm, fs), xa = invX(R - w - 2);
       let top = -Infinity; for (let i = lowerBound(p.xs, xa); i < p.xs.length && p.xs[i] <= xhi; i++) if (p.yp[i] > top) top = p.yp[i];
       if (!isFinite(top)) top = p.yp[p.yp.length-1];
-      return {p, nm, y: Math.max(T + fs, py(top) - fs*0.45), w};
-    }).sort((a,b)=>b.y-a.y);
-    for (let k=1;k<labs.length;k++) if (labs[k-1].y - labs[k].y < fs*1.1) labs[k].y = labs[k-1].y - fs*1.1;
+      const yRaw = py(top) - fs*0.45;
+      return {p, nm, yRaw, y: Math.max(yMin, Math.min(yMax, yRaw)), w};
+    }).sort((a,b)=>(b.y-a.y) || (b.yRaw-a.yRaw));
+    const step = labs.length > 1 ? Math.min(fs*1.15, (yMax - yMin)/(labs.length - 1)) : fs*1.15;
+    for (let k=1;k<labs.length;k++) if (labs[k-1].y - labs[k].y < step) labs[k].y = labs[k-1].y - step;
+    labs[labs.length-1].y = Math.max(yMin, labs[labs.length-1].y);
+    for (let k=labs.length-2;k>=0;k--) if (labs[k].y - labs[k+1].y < step) labs[k].y = Math.min(yMax, labs[k+1].y + step);
     labs.forEach(l => { extraAvoid.push({x0: R - l.w, x1: R, y0: l.y - fs*0.9, y1: l.y + fs*0.25}); s.push(`<text x="${r2(R)}" y="${r2(l.y)}" text-anchor="end" fill="${l.p.t.color}">${esc(l.nm)}</text>`); });
   }
   if (o.scalebar && sbV > 0) {
