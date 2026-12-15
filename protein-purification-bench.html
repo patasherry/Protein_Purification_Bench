@@ -5679,7 +5679,7 @@ function autoCrop(g){
   const RW = sideways ? s.height : s.width, RH = sideways ? s.width : s.height, sc = Math.min(1, 700/Math.max(RW, RH));
   const W = Math.max(40, Math.round(RW*sc)), H = Math.max(40, Math.round(RH*sc));
   const c = document.createElement('canvas'); c.width = W; c.height = H; const x = c.getContext('2d');
-  x.fillStyle = '#ffffff'; x.fillRect(0, 0, W, H); x.translate(W/2, H/2); x.rotate((rot + (+g.fine || 0))*Math.PI/180); x.scale(sc, sc); x.drawImage(s, -s.width/2, -s.height/2);
+  x.fillStyle = g.invert ? '#000000' : '#ffffff'; x.fillRect(0, 0, W, H); x.translate(W/2, H/2); x.rotate((rot + (+g.fine || 0))*Math.PI/180); x.scale(sc, sc); x.drawImage(s, -s.width/2, -s.height/2);
   const px = x.getImageData(0, 0, W, H).data, D = new Float32Array(W*H);
   for (let i=0, j=0; j<W*H; i+=4, j++){ const gy = 0.299*px[i] + 0.587*px[i+1] + 0.114*px[i+2]; D[j] = g.invert ? gy : 255 - gy; }
   /* sliding minimum or maximum over +-r (monotonic queue) */
@@ -5749,10 +5749,11 @@ function autoCrop(g){
   for (let it = 0; it < 3; it++){ const h = wide.find(q => Math.abs(q.c - (x0 - period)) < 0.3*period); if (!h) break; x0 = h.c; kLast++; }
   for (let it = 0; it < 3; it++){ const h = wide.find(q => Math.abs(q.c - (x0 + (kLast + 1)*period)) < 0.3*period && !grp.includes(q)); if (!h) break; kLast++; }
   const nFound = Math.max(1, kLast + 1);
-  const labs = String(g.labels || '').split(',').map(t => t.trim()).filter(Boolean), nUser = +g.nLanes || 0;
-  const dflt = labs[0] === 'M' && labs.slice(1).every((t, i) => t === String(i + 1));
+  const raw = String(g.labels || '').split(',').map(t => t.trim()), hasAny = raw.some(Boolean), nUser = Math.round(+g.nLanes) || 0;
+  const dflt = !hasAny || (raw[0] === 'M' && raw.slice(1).every((t, i) => t === String(i + 1)));
   /* lane labels the user typed (not the default M, 1, 2 ...) set the lane count: empty or very faint lanes cannot be seen */
-  const keep = !dflt && labs.length >= 2 && labs.length !== nFound, nUse = keep ? labs.length : nFound;
+  const nSlots = raw.length >= 2 ? (!g.autoCropped && nUser >= 2 && nUser !== 10 ? Math.max(raw.length, nUser) : raw.length) : nUser;
+  const keep = !dflt && nSlots >= 2 && nSlots !== nFound, nUse = !dflt && nSlots >= 2 ? nSlots : nFound;
   let left = x0 - period/2; const xa = grp[0].c, xz = grp[grp.length-1].c;
   let L = Math.max(0, left), R = Math.min(W, left + nUse*period);
   /* with a typed lane count the window spans the stained lanes found: anchored on the strongest group it could run off one edge and clip there, losing the
@@ -5782,7 +5783,7 @@ function applyAutoCrop(g, quiet){
   if (100 - r.cl - r.cr < 20 || r.nUse < 2) { const e = {err: 'Could not find the lane edges, so the image was left uncropped. Trim it by hand if needed.'}; if (!quiet) toast(e.err); return e; }
   g.cropPrev = {cl: g.cl, cr: g.cr, ct: g.ct, cb: g.cb, nLanes: g.nLanes};
   g.cropPrev.labels = g.labels; Object.assign(g, {cl: r.cl, cr: r.cr, ct: r.ct, cb: r.cb});
-  if (r.kept) g.nLanes = r.nUse; else if (r.nUse !== g.nLanes) { const labs = String(g.labels || '').split(',').map(t => t.trim()).filter(Boolean); if (labs[0] === 'M' && labs.slice(1).every((t, i) => t === String(i + 1))) g.labels = ['M', ...Array.from({length: r.nUse - 1}, (_, i) => String(i + 1))].join(', '); g.nLanes = r.nUse; }
+  if (r.kept) g.nLanes = r.nUse; else if (r.nUse !== g.nLanes) { const raw = String(g.labels || '').split(',').map(t => t.trim()); if (!raw.some(Boolean) || (raw[0] === 'M' && raw.slice(1).every((t, i) => t === String(i + 1)))) g.labels = ['M', ...Array.from({length: r.nUse - 1}, (_, i) => String(i + 1))].join(', '); g.nLanes = r.nUse; }
   processGel(g); if (g.autoLv) { autoContrast(g); processGel(g); }
   if (!quiet) toast(r.kept ? `Cropped to ${r.nUse} lanes (your lane count). Found stain in ${r.nFound}.` : `Cropped to ${r.nUse} lanes.`);
   return r;
