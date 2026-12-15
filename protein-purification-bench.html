@@ -13735,12 +13735,12 @@ function parseAssayText(text, modeHint){
     }
     if (mode === 'fractions') {
       if (!lab && !vals.length) return;
-      entries.push({fracLabel: lab || `F${idx + 1}`, rawVals: vals, dil: dil ?? 1, volMl, excluded: false});
+      entries.push({fracLabel: lab || `F${idx + 1}`, rawVals: vals, rawUnit, dil: dil ?? 1, volMl, excluded: false});
       return;
     }
     if (mode === 'profile') {
       if (!lab && !vals.length) return;
-      entries.push({group: cGroup >= 0 && r[cGroup] ? r[cGroup] : 'pH', xLabel: lab, xNum: parseAssayCell(lab, dc), series: cSeries >= 0 ? String(r[cSeries] || '').trim() : '', rawVals: vals, rawSd: cSd >= 0 ? parseAssayCell(r[cSd], dc) : null});
+      entries.push({group: cGroup >= 0 && r[cGroup] ? r[cGroup] : 'pH', xLabel: lab, xNum: parseAssayCell(lab, dc), series: cSeries >= 0 ? String(r[cSeries] || '').trim() : '', rawVals: vals, rawSd: cSd >= 0 ? parseAssayCell(r[cSd], dc) : null, rawUnit, dil: dil ?? 1});
       return;
     }
     if (!lab && !vals.length) return;
@@ -14147,10 +14147,11 @@ $('#assayCalcList').addEventListener('click', e => {
   const addE = e.target.closest('[data-entry-add]');
   if (addE) {
     const a = assays.find(x => x.id === addE.dataset.entryAdd); if (!a) return;
-    if (a.mode === 'kinetics') a.entries.push({conc: null, concUnit: assayConcUnit(a), rawVals: [], rawUnit: 'dA/min', dil: 1, series: ''});
-    else if (a.mode === 'fractions') a.entries.push({fracLabel: '', rawVals: [], dil: 1, volMl: null, excluded: false});
-    else if (a.mode === 'profile') a.entries.push({group: 'pH', xLabel: '', xNum: null, series: '', rawVals: [], rawSd: null});
-    else a.entries.push({stepRef: '', name: `Step ${a.entries.length + 1}`, rawVals: [], rawUnit: 'dA/min', dil: 1, volMl: null, volSd: null, protMgMl: null, protSd: null, protSource: 'auto'});
+    const rawUnit = (a.entries[0] && a.entries[0].rawUnit) || 'dA/min';
+    if (a.mode === 'kinetics') a.entries.push({conc: null, concUnit: assayConcUnit(a), rawVals: [], rawUnit, dil: 1, series: ''});
+    else if (a.mode === 'fractions') a.entries.push({fracLabel: '', rawVals: [], rawUnit, dil: 1, volMl: null, excluded: false});
+    else if (a.mode === 'profile') a.entries.push({group: 'pH', xLabel: '', xNum: null, series: '', rawVals: [], rawSd: null, rawUnit, dil: 1});
+    else a.entries.push({stepRef: '', name: `Step ${a.entries.length + 1}`, rawVals: [], rawUnit, dil: 1, volMl: null, volSd: null, protMgMl: null, protSd: null, protSource: 'auto'});
     render(); if (PROJ) queueSave(); return;
   }
   const delE = e.target.closest('[data-entry-del]');
