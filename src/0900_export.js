@@ -138,7 +138,6 @@ function zip(files){
 }
 $('#saveAll').addEventListener('click', async () => {
   const dpi = +opt.dpi || 600, enc = new TextEncoder(), files = [], used = new Set();
-  const keep = marking; marking = null;
   toast('Rendering figures…');
   await agEnsureAdjImage();
   for (const f of figures()) {
@@ -147,7 +146,6 @@ $('#saveAll').addEventListener('click', async () => {
     files.push({name: b + '.svg', data: enc.encode(XMLH + svg)});
     try { const png = await withDpi(await toPng(svg, geo, dpi), dpi); files.push({name: `${b}_${dpi}dpi.png`, data: new Uint8Array(await png.arrayBuffer())}); } catch (e) {}
   }
-  marking = keep;
   const sumCsv = buildSumCsvString(); if (sumCsv) files.push({name: 'purification_summary.csv', data: enc.encode(sumCsv)});
   const intCsv = buildIntCsvString(); if (intCsv) files.push({name: 'peak_integration.csv', data: enc.encode(intCsv)});
   const usedBand = new Set();
