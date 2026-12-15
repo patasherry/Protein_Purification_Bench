@@ -4490,7 +4490,7 @@ function insetAvoid(svg, g){
   return out.filter(b => b.x1 >= g.L && b.x0 <= g.R && b.y1 >= g.T - 6 && b.y0 <= g.B);
 }
 function mainObstacles(m, win, rTop){
-  const g = m.geo, {L, R, T, B} = g, band = g.band || 0, plotB = B - band, avoid = insetAvoid(m.svg, g);
+  const g = m.geo, {L, R, T, B} = g, cB = g.plotB || B, band = g.band || 0, plotB = cB - band, avoid = insetAvoid(m.svg, g);
   const NB = 64, cwCol = Math.max(1, (R - L)/NB), colTop = new Float64Array(NB).fill(Infinity), colBot = new Float64Array(NB).fill(-Infinity), colData = new Float64Array(NB).fill(-Infinity), secTop = new Float64Array(NB).fill(Infinity), secBot = new Float64Array(NB).fill(-Infinity);
   const binOf = x => Math.min(NB - 1, Math.max(0, Math.floor((x - L)/cwCol)));
   const markSeg = (topA, botA, x0, y0, x1, y1, padY) => {
@@ -4527,13 +4527,13 @@ function mainObstacles(m, win, rTop){
     }
   }
   const xa = win ? g.px(win.a) : L, xb = win ? g.px(win.b) : L;
-  const sBox = win ? {x0: Math.min(xa, xb), x1: Math.max(xa, xb), y0: Math.min(rTop, B), y1: Math.max(rTop, B)} : null;
-  return {avoid, NB, cwCol, colTop, colBot, colData, secTop, secBot, pyBase, plotB, band, sBox};
+  const sBox = win ? {x0: Math.min(xa, xb), x1: Math.max(xa, xb), y0: Math.min(rTop, cB), y1: Math.max(rTop, cB)} : null;
+  return {avoid, NB, cwCol, colTop, colBot, colData, secTop, secBot, pyBase, plotB, cB, band, sBox};
 }
 function insetDefault(S, m, iw, ih, beside, win, rTop){
   const g = m.geo, pad = 3;
   if (beside) return {x: S.W - iw, y: 0, hard: 0, score: 0};
-  const obs = mainObstacles(m, win, rTop == null ? g.T : rTop), {avoid, NB, cwCol, colTop, colBot, secTop, secBot, pyBase, plotB, band, sBox} = obs;
+  const obs = mainObstacles(m, win, rTop == null ? g.T : rTop), {avoid, NB, cwCol, colTop, colBot, secTop, secBot, pyBase, plotB, cB, band, sBox} = obs;
   const prefer = zoomPos(), trX = g.R - iw - pad, tlX = g.L + pad, botY = Math.max(g.T + pad, Math.min(plotB - pad, pyBase - 3.5) - ih), brY = Math.max(g.T + pad, plotB - ih - pad);
   const c = [{x: trX, y: g.T + pad, k: 'tr'}, {x: tlX, y: g.T + pad, k: 'tl'}, {x: trX, y: botY, k: 'br'}, {x: tlX, y: botY, k: 'bl'}];
   if (Math.abs(brY - botY) > 2) { c.push({x: trX, y: brY, k: 'br-low'}, {x: tlX, y: brY, k: 'bl-low'}); }
@@ -4556,7 +4556,7 @@ function insetDefault(S, m, iw, ih, beside, win, rTop){
   c.forEach(q => {
     q.x = Math.max(0, Math.min(S.W - iw, q.x)); q.y = Math.max(0, Math.min(S.H - ih, q.y));
     let hard = 0, soft = 0;
-    if (band > 0 && q.y + ih > plotB - 0.5) hard += (q.y + ih - (plotB - 0.5))*iw*60;
+    if ((band > 0 || cB < g.B) && q.y + ih > plotB - 0.5) hard += (q.y + ih - (plotB - 0.5))*iw*60;
     avoid.forEach(b => {
       const w = Math.max(0, Math.min(q.x + iw, b.x1) - Math.max(q.x, b.x0)), h = Math.max(0, Math.min(q.y + ih, b.y1) - Math.max(q.y, b.y0));
       if (w > 0 && h > 0) hard += w*h*(b.pool ? 18 : 35) + (b.leg ? iw*ih : 0);
@@ -4640,9 +4640,9 @@ function zoomDefaultWin(run, lo, hi, zA, zB, wa, wb){
 /* the inset shares its parent's ordinate, so its Y title is the unit alone, and none when even that is longer than the inset's side */
 function zoomYTitle(t, fsz, side){ t = String(t || '').trim(); const u = t.match(/\(([^()]+)\)\s*$/), s = u ? u[1].trim() : t; return s && textW(s, fsz) <= side ? s : ''; }
 function insetHeadroom(m, iw, ih, win){
-  const g = m.geo, {L, R, T, B} = g, plotB = B - (g.band || 0), pad = 3, obs = mainObstacles(m, win, T);
+  const g = m.geo, {L, R, T, B} = g, cB = g.plotB || B, plotB = cB - (g.band || 0), pad = 3, obs = mainObstacles(m, win, T);
   const tlX = L + pad, trX = R - iw - pad, span = Math.max(0, trX - tlX);
-  if (span < 0 || B - T < ih + 20) return null;
+  if (span < 0 || cB - T < ih + 20) return null;
   const search = skipSBox => {
     let best = Infinity;
     for (let s = 0; s <= 8; s++) {
@@ -4653,15 +4653,15 @@ function insetHeadroom(m, iw, ih, win){
       const b0 = Math.max(0, Math.floor((qx - 2 - L)/obs.cwCol)), b1 = Math.min(obs.NB - 1, Math.floor((qx + iw + 2 - L)/obs.cwCol));
       let yMax = -Infinity;
       for (let b = b0; b <= b1; b++) if (obs.colData[b] > yMax) yMax = obs.colData[b];
-      const availCurve = B - (qy + ih + 5);
+      const availCurve = cB - (qy + ih + 5);
       if (availCurve <= Math.max(16, (plotB - T)*0.24)) continue;
-      let y1Slot = isFinite(yMax) && yMax > g.y0 ? g.y0 + (yMax - g.y0)*(B - T)/availCurve : -Infinity;
+      let y1Slot = isFinite(yMax) && yMax > g.y0 ? g.y0 + (yMax - g.y0)*(cB - T)/availCurve : -Infinity;
       obs.avoid.forEach(b => {
         if (b.leg || b.pool || b.y0 < T + fontSize()*2.4 || b.x1 <= qx - 2 || b.x0 >= qx + iw + 2) return;
-        const hLbl = Math.max(6, b.y1 - b.y0 + 3), availLbl = B - hLbl - (qy + ih + 3);
+        const hLbl = Math.max(6, b.y1 - b.y0 + 3), availLbl = cB - hLbl - (qy + ih + 3);
         if (availLbl <= Math.max(14, (plotB - T)*0.22)) { y1Slot = Infinity; return; }
-        const yAnc = g.y0 + (B - Math.min(B, b.y1 + 2))/Math.max(1, B - T)*(g.y1 - g.y0);
-        if (yAnc > g.y0) y1Slot = Math.max(y1Slot, g.y0 + (yAnc - g.y0)*(B - T)/availLbl);
+        const yAnc = g.y0 + (cB - Math.min(cB, b.y1 + 2))/Math.max(1, cB - T)*(g.y1 - g.y0);
+        if (yAnc > g.y0) y1Slot = Math.max(y1Slot, g.y0 + (yAnc - g.y0)*(cB - T)/availLbl);
       });
       if (isFinite(y1Slot) && y1Slot > g.y1 && y1Slot < best) best = y1Slot;
     }
@@ -4677,18 +4677,18 @@ function zoomCompose(S, m, win, buildIn, zObj, cfg){
   zObj = zObj || opt;
   const lay = insetLayout(zObj, false), val = v => v !== null && v !== undefined && isFinite(+v) ? +v : null, old = k => !beside && !above && lay && val(lay[k]) !== null ? val(lay[k]) : (!beside && !above && zObj ? val(zObj['zoomInset' + k.toUpperCase()]) : null);
   const pad = 3, oyMain = above ? (cfg.aboveH || Math.round(S.H*0.38)) + (cfg.aboveGap || 10) : 0;
-  let g = m.geo, {L, R, T, B} = g, plotB = B - (g.band || 0), ar = Math.max(.2, (R - L)/Math.max(1, B - T));
+  let g = m.geo, {L, R, T, B} = g, cB = g.plotB || B, plotB = cB - (g.band || 0), ar = Math.max(.2, (R - L)/Math.max(1, cB - T));
   let iw = old('w') > 0 ? old('w') : beside ? S.W*share : above ? S.W : (R - L)*zf;
   let ih = old('h') > 0 ? old('h') : beside ? S.H : above ? (cfg.aboveH || Math.round(S.H*0.38)) : iw/ar;
   const minAutoW = cfg.nest ? 46 : 54, minAutoH = cfg.nest ? 34 : 38;
   if (!beside && !above && !(old('w') > 0) && iw < minAutoW && R - L > minAutoW + 8) { iw = Math.min(R - L - pad*2, minAutoW + 2); ih = Math.max(minAutoH, iw/ar); }
   iw = Math.max(30, Math.min(S.W, iw)); ih = Math.max(20, Math.min(S.H, ih));
   if (!beside && !above && !(old('h') > 0) && ih > plotB - T - pad*2 && plotB - T - pad*2 >= 34) { ih = plotB - T - pad*2; iw = Math.min(R - L - pad*2, Math.max(cfg.nest ? 44 : 52, ih*ar)); }
-  else if (!beside && !above && ih > B - T - pad*2) { ih = Math.max(20, B - T - pad*2); iw = Math.max(30, ih*ar); }
+  else if (!beside && !above && ih > cB - T - pad*2) { ih = Math.max(20, cB - T - pad*2); iw = Math.max(30, ih*ar); }
   const calcRTop = geo => {
     const s = geo.uv ? [{xs: geo.uv.xs, yp: geo.uv.ys}] : geo.P; let mx = -Infinity;
     s.forEach(p => { for (let i = Math.max(0, lowerBound(p.xs, win.a)); i < p.xs.length && p.xs[i] <= win.b; i++) if (p.yp[i] > mx) mx = p.yp[i]; });
-    return isFinite(mx) ? Math.max(geo.T, Math.min(geo.B - 4, geo.py(mx) - 3)) : geo.T;
+    return isFinite(mx) ? Math.max(geo.T, Math.min((geo.plotB || geo.B) - 4, geo.py(mx) - 3)) : geo.T;
   };
   let rTop = calcRTop(g);
   let def = above ? {x: 0, y: 0, hard: 0} : insetDefault(S, m, iw, ih, beside, win, rTop);
@@ -4703,7 +4703,7 @@ function zoomCompose(S, m, win, buildIn, zObj, cfg){
     const rT2 = calcRTop(m2.geo), d2 = insetDefault(S, m2, w, h, false, win, rT2);
     return {m: m2, d: d2, rTop: rT2, raised: true};
   };
-  const take = q => { m = q.m; g = m.geo; ({L, R, T, B} = g); rTop = q.rTop; def = q.d; };
+  const take = q => { m = q.m; g = m.geo; ({L, R, T, B} = g); cB = g.plotB || B; plotB = cB - (g.band || 0); rTop = q.rTop; def = q.d; };
   let fitted = false;
   /* a workflow panel is small, so a fixed fraction leaves the magnified view too small to read: take the largest size that can sit in open space */
   if (auto && cfg.nest && !(old('w') > 0) && !(old('h') > 0)) {
@@ -4717,11 +4717,12 @@ function zoomCompose(S, m, win, buildIn, zObj, cfg){
     }
   }
   if (!fitted && auto && def.hard > 0) { const q = fit(iw, ih); if (q && q.raised) take(q); }
+  const effH = (!beside && !above && g.H > S.H) ? g.H : S.H;
   let ix = old('x') !== null ? old('x') : def.x;
   let iy = old('y') !== null ? old('y') : def.y;
-  ix = Math.max(0, Math.min(S.W - iw, ix)); iy = Math.max(0, Math.min(S.H - ih, iy));
+  ix = Math.max(0, Math.min(S.W - iw, ix)); iy = Math.max(0, Math.min(effH - ih, iy));
   if (ix + iw > S.W) iw = Math.max(30, S.W - ix);
-  if (iy + ih > S.H) ih = Math.max(20, S.H - iy);
+  if (iy + ih > effH) ih = Math.max(20, effH - iy);
   const ins = buildIn(iw, ih, g); if (!ins || !ins.svg) return null;
   const xa = g.px(win.a), xb = g.px(win.b);
   const tg = beside ? {x0: ix + ins.geo.L, x1: ix + ins.geo.R, y0: ins.geo.T, y1: ins.geo.B} : above ? {x0: ix + ins.geo.L, x1: ix + ins.geo.R, y0: ins.geo.T, y1: ih + 1.5} : {x0: ix, x1: ix + iw, y0: iy, y1: iy + ih};
@@ -4730,7 +4731,7 @@ function zoomCompose(S, m, win, buildIn, zObj, cfg){
   const lblAll = ((def && def.obs) || mainObstacles(m, win, rTop)).avoid || [], lbl = lblAll.filter(b => !b.leg);
   let rDraw = rTop;
   for (let k = 0; k < 6; k++) { const q = lbl.find(b => b.x1 > Math.min(xa, xb) && b.x0 < Math.max(xa, xb) && b.y0 < rDraw - 0.5 && b.y1 > rDraw + 0.5); if (!q || q.y0 - 1.5 < g.T) break; rDraw = q.y0 - 1.5; }
-  const sBox = {x0: Math.min(xa, xb), x1: Math.max(xa, xb), y0: oyMain + Math.min(rDraw, B), y1: oyMain + Math.max(rDraw, B)};
+  const sBox = {x0: Math.min(xa, xb), x1: Math.max(xa, xb), y0: oyMain + Math.min(rDraw, cB), y1: oyMain + Math.max(rDraw, cB)};
   const iBox = {x0: Math.min(tg.x0, tg.x1), x1: Math.max(tg.x0, tg.x1), y0: Math.min(tg.y0, tg.y1), y1: Math.max(tg.y0, tg.y1)};
   let con = '';
   const abut = cfg.noCon ? true : sBox.x0 <= iBox.x1 + 1 && sBox.x1 >= iBox.x0 - 1 && sBox.y0 <= iBox.y1 + 1 && sBox.y1 >= iBox.y0 - 1;
@@ -4741,22 +4742,22 @@ function zoomCompose(S, m, win, buildIn, zObj, cfg){
     const gR = iBox.x0 - sBox.x1, gL = sBox.x0 - iBox.x1, gA = sBox.y0 - iBox.y1, gB = iBox.y0 - sBox.y1, side = [['r', gR], ['l', gL], ['a', gA], ['b', gB]].sort((p, q) => q[1] - p[1])[0][0];
     const S0 = {tl: [sBox.x0, sBox.y0], tr: [sBox.x1, sBox.y0], bl: [sBox.x0, sBox.y1], br: [sBox.x1, sBox.y1]}, I0 = {tl: [iBox.x0, iBox.y0], tr: [iBox.x1, iBox.y0], bl: [iBox.x0, iBox.y1], br: [iBox.x1, iBox.y1]};
     const pairs = {r: [['tr', 'tl'], ['br', 'bl']], l: [['tl', 'tr'], ['bl', 'br']], a: [['tl', 'bl'], ['tr', 'br']], b: [['bl', 'tl'], ['br', 'tr']]}[side];
-    const yAx = oyMain + B, xAx = L, onAxis = (a, b) => (Math.abs(a[1] - yAx) < 1 && Math.abs(b[1] - yAx) < 1) || (Math.abs(a[0] - xAx) < 1 && Math.abs(b[0] - xAx) < 1);
+    const yAx = oyMain + cB, xAx = L, onAxis = (a, b) => (Math.abs(a[1] - yAx) < 1 && Math.abs(b[1] - yAx) < 1) || (Math.abs(a[0] - xAx) < 1 && Math.abs(b[0] - xAx) < 1);
     const crossesLabel = (a, b) => lblAll.some(q => { for (let t = 0.04; t < 0.97; t += 0.04) { const x = a[0] + (b[0] - a[0])*t, y = a[1] - oyMain + (b[1] - a[1])*t; if (x > q.x0 && x < q.x1 && y > q.y0 && y < q.y1) return true; } return false; });
     /* both lines or neither: one lone diagonal reads as a stray line, not a funnel */
     const fun = pairs.map(([sk, ik]) => [S0[sk], I0[ik]]), okL = ([a, b]) => Math.hypot(b[0] - a[0], b[1] - a[1]) >= 2 && !onAxis(a, b) && !crossesLabel(a, b);
     if (fun.every(okL)) fun.forEach(([a, b]) => { con += ln(a[0], a[1], b[0], b[1]); });
   }
-  const inner = (beside || above) ? m.svg : m.svg.slice(S.head.length, m.svg.length - 6);
+  const inner = (beside || above) ? m.svg : m.svg.slice(m.svg.indexOf('>') + 1, m.svg.lastIndexOf('</svg>'));
   const regId = !idp || idp === 'p0-' ? 'zoom-region' : idp + 'zoom-region';
   const conId = !idp || idp === 'p0-' ? 'zoomInsetContainer' : idp + 'zoomInsetContainer';
   const insId = !idp || idp === 'p0-' ? 'zoom-inset' : idp + 'zoom-inset';
-  const out = [S.head];
-  if ((beside || above) && o.bg && !cfg.nest) out.push(`<rect width="${r2(S.W)}" height="${r2(S.H)}" fill="#ffffff"/>`);
+  const out = [effH > S.H ? style({wPt: S.W, hPt: effH, nest: !!cfg.nest}).head : S.head];
+  if ((beside || above) && o.bg && !cfg.nest) out.push(`<rect width="${r2(S.W)}" height="${r2(effH)}" fill="#ffffff"/>`);
   out.push(`<g data-plot="main"${oyMain ? ` transform="translate(0 ${r2(oyMain)})"` : ''}>${inner}</g>`);
   /* #1930: the window and the inset share one outline and one pale tint (the Okabe-Ito blue at 7%, which over white is #EDF5FA), so they read as a pair */
   const zC = '#555555', zW = r2(Math.max(0.5, S.aw*0.75));
-  out.push(`<g id="${regId}" class="zoom-inset-region" stroke="${zC}" stroke-width="${zW}" fill="none"><rect x="${r2(xa)}" y="${r2(oyMain + rDraw)}" width="${r2(xb - xa)}" height="${r2(B - rDraw)}" fill="#0072B2" fill-opacity="0.07"/>${con}</g>`);
+  out.push(`<g id="${regId}" class="zoom-inset-region" stroke="${zC}" stroke-width="${zW}" fill="none"><rect x="${r2(xa)}" y="${r2(oyMain + rDraw)}" width="${r2(xb - xa)}" height="${r2(cB - rDraw)}" fill="#0072B2" fill-opacity="0.07"/>${con}</g>`);
   let handles = '';
   if (FIG_SCREEN && !beside && !above) {
     const hw = 5.5, mw = 6, mh2 = 4, hit = 13;
@@ -4773,7 +4774,7 @@ function zoomCompose(S, m, win, buildIn, zObj, cfg){
       + `</g>`;
   }
   out.push(`<g id="${conId}" class="zoom-inset" data-plot="inset" transform="translate(${r2(ix)} ${r2(iy)})"><g id="${insId}" class="zoom-inset-inner">${(beside || above) ? `<rect class="zoom-inset-tint" x="${r2(ins.geo.L)}" y="${r2(ins.geo.T)}" width="${r2(ins.geo.R - ins.geo.L)}" height="${r2(ins.geo.B - ins.geo.T)}" fill="#EDF5FA" stroke="${zC}" stroke-width="${zW}"/>` : `<rect class="zoom-inset-bg" width="${r2(iw)}" height="${r2(ih)}" fill="#EDF5FA" stroke="${zC}" stroke-width="${zW}"/>`}${ins.svg}</g>${handles}</g></svg>`);
-  return {svg: out.join(''), geo: Object.assign({}, g, {W: S.W, H: S.H, oyMain, zoomInset: (beside || above) ? null : {x: ix, y: iy, w: iw, h: ih, figW: S.W, figH: S.H, zObj}})};
+  return {svg: out.join(''), geo: Object.assign({}, g, {W: S.W, H: effH, oyMain, zoomInset: (beside || above) ? null : {x: ix, y: iy, w: iw, h: ih, figW: S.W, figH: effH, zObj}})};
 }
 
 /* ---------- figure: HPLC overlay ---------- */
