@@ -282,11 +282,11 @@ function tutLab4(host){
   const bar = host.querySelector('#tut4Bar'), svgW = host.querySelector('#tut4Svg'), out = host.querySelector('#tut4Out');
   const draw = () => {
     bar.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', (b.dataset.a === '1') === after));
-    const px = v => 245 + (v / 50) * 365, py = u => 156 - (Math.min(u, 340) / 340) * 120, pyB = b => 156 - (b / 100) * 120;
+    const px = v => 262 + (v / 50) * 348, py = u => 156 - (Math.min(u, 340) / 340) * 120, pyB = b => 156 - (b / 100) * 120;
     let uvP = '', bP = '';
     for (let v = 0; v <= 50; v += 0.4) { uvP += `${v ? 'L' : 'M'}${px(v).toFixed(1)},${py(revUv(v)).toFixed(1)}`; bP += `${v ? 'L' : 'M'}${px(v).toFixed(1)},${pyB(revB(v)).toFixed(1)}`; }
     const left = after
-      ? `<rect x="18" y="28" width="76" height="32" rx="6" fill="#CC79A7"/><text x="56" y="48" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">His-SUMO 13.5</text>
+      ? `<rect x="18" y="28" width="76" height="32" rx="6" fill="#CC79A7"/><text x="56" y="41" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">His-SUMO</text><text x="56" y="54" text-anchor="middle" font-size="10" font-weight="700" fill="#fff">13.5 kDa</text>
          <text x="105" y="49" text-anchor="middle" font-size="14" font-weight="700" fill="#137257">✂</text>
          <rect x="116" y="28" width="96" height="32" rx="6" fill="#D55E00"/><text x="164" y="48" text-anchor="middle" font-size="10.5" font-weight="700" fill="#fff">Standin 50.4 kDa</text>
          <text x="114" y="84" text-anchor="middle" font-size="11" font-weight="700" fill="#137257">Target has NO His-tag → flows through!</text>
@@ -298,18 +298,20 @@ function tutLab4(host){
          <text x="115" y="96" text-anchor="middle" font-size="11" fill="#4d5468">Still fused together after IMAC #1.</text>
          <text x="115" y="114" text-anchor="middle" font-size="11" fill="#4d5468">Dialyze overnight at 4 °C with His6-Ulp1</text>
          <text x="115" y="129" text-anchor="middle" font-size="11" fill="#4d5468">to cut tag AND remove high imidazole.</text>`;
-    svgW.innerHTML = `<svg viewBox="0 0 640 182" width="640" height="182" role="img" aria-label="Cleavage schematic and Reverse IMAC chromatogram">
+    svgW.innerHTML = `<svg viewBox="0 0 640 196" width="640" height="196" role="img" aria-label="Cleavage schematic and Reverse IMAC chromatogram">
       <rect x="10" y="14" width="210" height="148" rx="8" fill="#f7f8fb" stroke="#d8dce6"/>
       ${left}
       <rect x="${px(4).toFixed(1)}" y="34" width="${(px(24) - px(4)).toFixed(1)}" height="122" fill="#137257" opacity="${after ? 0.14 : 0.04}"/>
       <rect x="${px(32).toFixed(1)}" y="34" width="${(px(40) - px(32)).toFixed(1)}" height="122" fill="#CC79A7" opacity="${after ? 0.14 : 0.04}"/>
-      <line x1="245" y1="156" x2="610" y2="156" stroke="#151a28" stroke-width="1.2"/><line x1="245" y1="34" x2="245" y2="156" stroke="#0072B2" stroke-width="1.2"/>
+      <line x1="262" y1="156" x2="610" y2="156" stroke="#151a28" stroke-width="1.2"/><line x1="262" y1="34" x2="262" y2="156" stroke="#0072B2" stroke-width="1.2"/>
+      ${tutAxis({x:[262, 610], y:[156, 36], xr:[0, 50], yr:[0, 340], xt:[0, 10, 20, 30, 40, 50], yt:[0, 100, 200, 300]})}
+      <text x="232" y="95" text-anchor="middle" font-size="10.5" fill="#0072B2" transform="rotate(-90 232 95)">UV A₂₈₀ (mAU)</text>
       <path d="${bP}" fill="none" stroke="#009E73" stroke-width="1.5" stroke-dasharray="5 3"/>
       <path d="${uvP}" fill="none" stroke="#0072B2" stroke-width="2.2"/>
       <text x="${px(14).toFixed(1)}" y="78" text-anchor="middle" font-size="10.5" font-weight="700" fill="#137257">KEEP FT (B2–B6)</text>
       <text x="${px(14).toFixed(1)}" y="92" text-anchor="middle" font-size="10" fill="#137257">Cleaved 50.4 kDa</text>
       <text x="${px(36).toFixed(1)}" y="50" text-anchor="middle" font-size="10" font-weight="700" fill="#6a2f77">Bound waste (B7–B10)</text>
-      <text x="428" y="175" text-anchor="middle" font-size="11" fill="#4d5468">Volume (mL) — Reverse IMAC</text>
+      <text x="436" y="188" text-anchor="middle" font-size="11" fill="#4d5468">Volume (mL) — Reverse IMAC</text>
     </svg>`;
     out.className = 'tut-lab-out ' + (after ? 'ok' : '');
     out.innerHTML = after
@@ -344,10 +346,10 @@ function tutLab5(host){
     bar.querySelectorAll('[data-agg]').forEach(b => b.setAttribute('aria-pressed', (b.dataset.agg === '1') === agg));
     bar.querySelectorAll('[data-f]').forEach(b => b.setAttribute('aria-pressed', b.dataset.f === focus));
     const uv = v => agg ? (2 + 1950 * g(v, 8.6, 0.42) + 480 * g(v, 11.4, 0.7) + 320 * g(v, 13.3, 0.5)) : (1.5 + 90 * g(v, 8.6, 0.28) + 2550 * g(v, 13.3, 0.42) + 120 * g(v, 17.4, 0.4));
-    const px = v => 235 + ((v - 6) / 19) * 380, py = u => 158 - (Math.min(u, 2700) / 2700) * 124;
+    const px = v => 258 + ((v - 6) / 19) * 357, py = u => 158 - (Math.min(u, 2700) / 2700) * 124;
     let d = ''; for (let v = 6; v <= 25; v += 0.1) d += `${v === 6 ? 'M' : 'L'}${px(v).toFixed(1)},${py(uv(v)).toFixed(1)}`;
     const fx = focus === 'v0' ? 8.6 : focus === 'mono' ? 13.3 : 17.4;
-    svgW.innerHTML = `<svg viewBox="0 0 640 184" width="640" height="184" role="img" aria-label="SEC porous bead cartoon and chromatogram">
+    svgW.innerHTML = `<svg viewBox="0 0 640 198" width="640" height="198" role="img" aria-label="SEC porous bead cartoon and chromatogram">
       <rect x="10" y="14" width="196" height="150" rx="8" fill="#f7f8fb" stroke="#d8dce6"/>
       <text x="108" y="30" text-anchor="middle" font-size="11" font-weight="700" fill="#151a28">Why BIG elutes FIRST</text>
       <circle cx="62" cy="76" r="24" fill="#e2e6f6" stroke="#2b3c9b" stroke-dasharray="3 2"/><circle cx="144" cy="76" r="24" fill="#e2e6f6" stroke="#2b3c9b" stroke-dasharray="3 2"/>
@@ -357,19 +359,22 @@ function tutLab5(host){
       <path d="M40,42 C58,56 76,66 56,82 C44,94 82,118 104,126 C116,132 94,146 62,154" fill="none" stroke="#0072B2" stroke-width="1.8" stroke-dasharray="3 2"/>
       <circle cx="58" cy="78" r="4" fill="#0072B2"/><text x="20" y="156" font-size="10" font-weight="700" fill="#0072B2">Small = slow</text>
       <rect x="${(px(fx) - 18).toFixed(1)}" y="30" width="36" height="128" fill="#E69F00" opacity="0.18"/>
-      <line x1="235" y1="158" x2="615" y2="158" stroke="#151a28" stroke-width="1.2"/><line x1="235" y1="30" x2="235" y2="158" stroke="#0072B2" stroke-width="1.2"/>
+      <line x1="258" y1="158" x2="615" y2="158" stroke="#151a28" stroke-width="1.2"/><line x1="258" y1="30" x2="258" y2="158" stroke="#0072B2" stroke-width="1.2"/>
+      ${tutAxis({x:[258, 615], y:[158, 34], xr:[6, 25], yr:[0, 2700], xt:[6, 10, 15, 20, 25], yt:[0, 1000, 2000]})}
+      <text x="221" y="96" text-anchor="middle" font-size="10.5" fill="#0072B2" transform="rotate(-90 221 96)">UV A₂₈₀ (mAU)</text>
       <line x1="${px(8.2).toFixed(1)}" y1="30" x2="${px(8.2).toFixed(1)}" y2="158" stroke="#848a98" stroke-dasharray="4 3"/>
       <text x="${px(8.2).toFixed(1)}" y="25" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4d5468">V₀ 8.2</text>
       <line x1="${px(24).toFixed(1)}" y1="30" x2="${px(24).toFixed(1)}" y2="158" stroke="#848a98" stroke-dasharray="4 3"/>
       <text x="${px(24).toFixed(1)}" y="25" text-anchor="middle" font-size="10.5" font-weight="700" fill="#4d5468">Vₜ 24</text>
       <path d="${d}" fill="none" stroke="${agg ? '#b0201f' : '#0072B2'}" stroke-width="2.4"/>
       <text x="${px(13.3).toFixed(1)}" y="${agg ? 132 : 42}" text-anchor="middle" font-size="10.5" font-weight="700" fill="#137257">Monomer (13.3 mL)</text>
-      <text x="425" y="177" text-anchor="middle" font-size="11" fill="#4d5468">Elution Volume (mL) — Superdex 200 Increase 10/300 GL</text>
+      <text x="436" y="190" text-anchor="middle" font-size="11" fill="#4d5468">Elution Volume (mL) — Superdex 200 Increase 10/300 GL</text>
     </svg>`;
     out.className = 'tut-lab-out ' + (agg ? 'bad' : 'ok');
+    const zone = `<strong>${focus === 'v0' ? 'Void Peak' : focus === 'mono' ? 'Monomer Peak' : 'Free Tag Peak'}${agg ? ' (what this zone means)' : ''}:</strong> ${info[focus]}`;
     out.innerHTML = agg
-      ? `<strong>Aggregated Prep Warning:</strong> Most of the protein crashed into soluble clumps eluting right at the void volume V₀ (~8.6 mL)! Check salt concentration, buffer pH vs. pI, reducing agent (TCEP), or lower protein concentration.`
-      : `<strong>${focus === 'v0' ? 'Void Peak' : focus === 'mono' ? 'Monomer Peak' : 'Free Tag Peak'}:</strong> ${info[focus]}`;
+      ? `<strong>Aggregated Prep Warning:</strong> Most of the protein crashed into soluble clumps eluting right at the void volume V₀ (~8.6 mL)! Check salt concentration, buffer pH vs. pI, reducing agent (TCEP), or lower protein concentration.<br>${zone}`
+      : zone;
   };
   bar.addEventListener('click', e => {
     const ba = e.target.closest('[data-agg]'), bf = e.target.closest('[data-f]');
@@ -395,8 +400,9 @@ function tutLab6(host){
     {nm:'D2', step:'SEC Tail D2', bands:[[50.4,.45]], note:'Trailing edge of SEC peak: pure 50.4 kDa target.'}
   ];
   let sel = 6, spot = '';
-  host.innerHTML = `<div class="tut-lab-head"><h4 class="tut-lab-title">Interactive Synthetic Coomassie SDS-PAGE Gel (12 Lanes)</h4><p class="tut-lab-prompt">Click any lane to inspect its bands, or try the quick challenge: <strong>click the lane where cleavage first appears</strong>.</p></div>
+  host.innerHTML = `<div class="tut-lab-head"><h4 class="tut-lab-title">Interactive Synthetic Coomassie SDS-PAGE Gel (12 Lanes)</h4><p class="tut-lab-prompt">Click (or Tab to and press Enter on) any lane to inspect its bands, or try the quick challenge: <strong>click the lane where cleavage first appears</strong>.</p></div>
     <div class="tut-svg-wrap" id="tut6Svg"></div>
+    <p class="tut-lab-prompt" id="tut6Log">The size axis (kDa, left) is logarithmic: band position follows log₁₀ of mass, so 100 → 50 kDa and 50 → 25 kDa are the same distance apart.</p>
     <div class="tut-lab-bar"><button type="button" class="tut-pill" id="tut6SpotBtn">Challenge: Spot the band-shift lane (64 → 50.4 kDa)</button></div>
     <div class="tut-lab-out" id="tut6Out"></div>`;
   const svgW = host.querySelector('#tut6Svg'), out = host.querySelector('#tut6Out'), spotBtn = host.querySelector('#tut6SpotBtn');
@@ -406,20 +412,20 @@ function tutLab6(host){
     const cols = lanes.map((l, i) => {
       const x = x0 + i * lw;
       const bSvg = l.bands.map(([mw, a]) => `<rect x="${x + 5}" y="${(yMw(mw) - 2.4).toFixed(1)}" width="${lw - 10}" height="${(3.2 + 2.8 * a).toFixed(1)}" rx="2" fill="#1d2b6c" opacity="${Math.min(1, a).toFixed(2)}"/>`).join('');
-      return `<g data-l="${i}" style="cursor:pointer"><rect x="${x}" y="22" width="${lw}" height="182" fill="${i === sel ? '#fff8dc' : '#e6e9f2'}" stroke="${i === sel ? '#D55E00' : '#cfd4df'}" stroke-width="${i === sel ? 2 : 0.8}"/>${bSvg}<text x="${x + lw / 2}" y="16" text-anchor="middle" font-size="9.5" font-weight="${i === sel ? 700 : 500}" fill="${i === sel ? '#D55E00' : '#151a28'}">${l.nm}</text></g>`;
+      return `<g data-l="${i}" tabindex="0" role="button" aria-pressed="${i === sel}" aria-label="Lane ${l.nm}: ${l.step}" style="cursor:pointer"><rect x="${x}" y="22" width="${lw}" height="182" fill="${i === sel ? '#fff8dc' : '#e6e9f2'}" stroke="${i === sel ? '#D55E00' : '#cfd4df'}" stroke-width="${i === sel ? 2 : 0.8}"/>${bSvg}<text x="${x + lw / 2}" y="16" text-anchor="middle" font-size="9.5" font-weight="${i === sel ? 700 : 500}" fill="${i === sel ? '#D55E00' : '#151a28'}">${l.nm}</text></g>`;
     }).join('');
     const mwLbls = [250, 75, 50, 25, 15].map(m => `<text x="58" y="${(yMw(m) + 3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="#4d5468">${m}</text>`).join('');
     svgW.innerHTML = `<svg viewBox="0 0 640 218" width="640" height="218" role="img" aria-label="Synthetic 12-lane SDS-PAGE Coomassie gel">
-      ${cols}${mwLbls}
+      ${cols}${mwLbls}<text x="58" y="16" text-anchor="end" font-size="9.5" font-weight="700" fill="#4d5468">kDa</text>
       <text x="16" y="42" font-size="10" font-weight="700" fill="#2b3c9b">BIG</text>
       <text x="10" y="53" font-size="9" fill="#4d5468">(slow)</text>
       <line x1="25" y1="62" x2="25" y2="162" stroke="#2b3c9b" stroke-width="1.6"/>
       <polygon points="25,172 20,160 30,160" fill="#2b3c9b"/>
       <text x="7" y="186" font-size="10" font-weight="700" fill="#2b3c9b">SMALL</text>
       <text x="11" y="197" font-size="9" fill="#4d5468">(fast)</text>
-      <text x="614" y="${(yMw(64) + 3).toFixed(1)}" font-size="9.5" font-weight="700" fill="#CC79A7">64 kDa</text>
-      <text x="614" y="${(yMw(50.4) + 3).toFixed(1)}" font-size="9.5" font-weight="700" fill="#D55E00">50.4</text>
-      <text x="614" y="${(yMw(13.5) + 3).toFixed(1)}" font-size="9.5" font-weight="700" fill="#6a2f77">13.5</text>
+      <text x="636" y="${(yMw(64) + 3).toFixed(1)}" text-anchor="end" font-size="9.5" font-weight="700" fill="#CC79A7">64 kDa</text>
+      <text x="636" y="${(yMw(50.4) + 3).toFixed(1)}" text-anchor="end" font-size="9.5" font-weight="700" fill="#D55E00">50.4</text>
+      <text x="636" y="${(yMw(13.5) + 3).toFixed(1)}" text-anchor="end" font-size="9.5" font-weight="700" fill="#6a2f77">13.5</text>
     </svg>`;
     const l = lanes[sel];
     out.className = 'tut-lab-out ' + (spot === 'ok' ? 'ok' : spot === 'try' ? 'warn' : '');
@@ -428,11 +434,15 @@ function tutLab6(host){
   };
   let challenge = false;
   spotBtn.addEventListener('click', () => { challenge = true; spot = 'try'; draw(); });
-  svgW.addEventListener('click', e => {
-    const gEl = e.target.closest('g[data-l]'); if (!gEl) return;
-    sel = +gEl.dataset.l;
+  const pick = i => {
+    sel = i;
     if (challenge) { spot = sel === 6 ? 'ok' : 'try'; if (sel === 6) challenge = false; } else spot = '';
     draw();
+  };
+  svgW.addEventListener('click', e => { const gEl = e.target.closest('g[data-l]'); if (gEl) pick(+gEl.dataset.l); });
+  svgW.addEventListener('keydown', e => {
+    const gEl = e.target.closest('g[data-l]'); if (!gEl || !(e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar')) return;
+    e.preventDefault(); pick(+gEl.dataset.l); const f = svgW.querySelector(`g[data-l="${sel}"]`); if (f) f.focus();
   });
   draw();
 }
@@ -441,10 +451,12 @@ function tutLab7(host){
   const g = (w, c, s) => Math.exp(-0.5 * ((w - c) / s) ** 2);
   let specMode = 'pure', a280 = 6.80;
   const eps01 = 1.741, volMl = 1.5;
+  // Synthetic protein band (A₂₆₀/A₂₈₀ ≈ 0.56, peak 280 nm), nucleic acid band (peak 260 nm) and λ^-1.4 scattering.
+  const prot = w => 0.86 * g(w, 278, 16.6) + 0.08 * g(w, 289, 5.2) + 0.65 * Math.exp(-(w - 220) / 9.2);
   const specs = {
-    pure: {cls:'ok', r:'0.56', a340:'0.002', title:'Pure Protein (A₂₆₀/A₂₈₀ = 0.56, A₃₄₀ = 0.002)', fn: w => 0.86 * g(w, 280, 11.2) + 0.22 * g(w, 289, 5.2) + 0.65 * Math.exp(-(w - 220) / 9.2), callX:280, callY:1.0, callTxt:'Clean 280 nm Trp/Tyr peak!', msg:'Classic pure protein spectrum: peak centered at 280 nm, ratio A₂₆₀/A₂₈₀ ≈ 0.56, and flat baseline at 340 nm (no light scattering).'},
-    dna: {cls:'bad', r:'1.25', a340:'0.004', title:'DNA / RNA Contamination (A₂₆₀/A₂₈₀ = 1.25)', fn: w => 0.86 * g(w, 280, 11.2) + 1.15 * g(w, 260, 11.5) + 0.7 * Math.exp(-(w - 220) / 9.2), callX:260, callY:1.45, callTxt:'Peak shifted left to 260 nm = DNA/RNA!', msg:'Even ~5% nucleic acid by mass shifts the peak toward 260 nm and pushes A₂₆₀/A₂₈₀ > 1.0—causing Beer-Lambert at 280 nm to OVERESTIMATE protein concentration!'},
-    turbid: {cls:'warn', r:'0.68', a340:'0.180', title:'Turbid / Aggregated Sample (A₃₄₀ = 0.18 AU)', fn: w => 0.86 * g(w, 280, 11.2) + 0.22 * g(w, 289, 5.2) + 0.65 * Math.exp(-(w - 220) / 9.2) + 0.18 * Math.pow(340 / w, 1.4), callX:330, callY:0.22, callTxt:'Lifted baseline at 340 nm = scattering!', msg:'Suspended aggregates scatter light across all wavelengths, lifting A₃₄₀ well above 0.05 AU (>2% of A₂₈₀). Spin at 17,000 × g or filter before measuring.'}
+    pure: {cls:'ok', r:'0.56', a340:0.002, title:'Pure Protein (A₂₆₀/A₂₈₀ = 0.56, A₃₄₀ = 0.002)', fn: w => 0.001 + prot(w), callX:280, callY:1.0, callTxt:'Clean 280 nm Trp/Tyr peak!', msg:'Classic pure protein spectrum: peak centered at 280 nm, ratio A₂₆₀/A₂₈₀ ≈ 0.56, and flat baseline at 340 nm (no light scattering).'},
+    dna: {cls:'bad', r:'1.25', a340:0.004, title:'DNA / RNA Contamination (A₂₆₀/A₂₈₀ = 1.25)', fn: w => 0.003 + 0.6 * prot(w) + 1.12 * g(w, 260, 18), callX:260, callY:1.6, callTxt:'Peak shifted left to 260 nm = DNA/RNA!', msg:'Nucleic acid absorbs ~20× more per mg at 260 nm than protein does, so it shifts the peak toward 260 nm and makes Beer-Lambert at 280 nm OVERESTIMATE protein concentration. For Standin it takes ~8 to 10% DNA by mass (RNA, which absorbs a little more, needs somewhat less) to push A₂₆₀/A₂₈₀ above 1.0. A raised ratio tells you nucleic acid is present, not how much.'},
+    turbid: {cls:'warn', r:'0.68', a340:0.180, title:'Turbid / Aggregated Sample (A₃₄₀ = 0.18 AU)', fn: w => 0.001 + prot(w) + 0.18 * Math.pow(340 / w, 1.4), callX:340, callY:0.18, callEnd:true, callTxt:'Lifted baseline at 340 nm', callTxt2:'= light scattering!', msg:'Suspended aggregates scatter light across all wavelengths, lifting A₃₄₀ well above 0.05 AU (>2% of A₂₈₀). The slider below now subtracts A₃₄₀ from A₂₈₀, but that is only a first-order fix (scattering grows toward shorter wavelengths), so spin at 17,000 × g or filter before measuring.'}
   };
   host.innerHTML = `<div class="tut-lab-head"><h4 class="tut-lab-title">Synthetic NanoDrop UV Spectrum, Beer-Lambert Slider &amp; Purification Table</h4><p class="tut-lab-prompt">1) Toggle spectrum states to spot DNA or turbidity. 2) Slide A₂₈₀ to compute concentration for Standin (A₂₈₀⁰·¹% = 1.741).</p></div>
     <div class="tut-lab-bar" id="tut7Bar">
@@ -454,21 +466,28 @@ function tutLab7(host){
     </div>
     <div class="tut-svg-wrap" id="tut7Svg"></div>
     <div class="tut-lab-out" id="tut7Out"></div>
-    <div class="tut-slider-row"><label for="tut7Slider"><strong>Measured A₂₈₀ (1 cm eq.):</strong> <span id="tut7AVal">6.80</span> AU</label><input type="range" id="tut7Slider" min="0.5" max="12" step="0.1" value="6.8"><span id="tut7Calc"></span></div>
-    <div class="tut-table-wrap"><table class="tut-table"><thead><tr><th>Step</th><th>Volume</th><th>A₂₈₀</th><th>A₂₈₀⁰·¹%</th><th>Conc (mg/mL)</th><th>Total Mass</th><th>Purity</th></tr></thead>
+    <div class="tut-slider-row"><label for="tut7Slider"><strong>Measured A₂₈₀ (1 cm eq.):</strong> <span id="tut7AVal">6.80</span> AU</label><input type="range" id="tut7Slider" min="0.5" max="12" step="0.1" value="6.8"><span id="tut7Corr"></span><span id="tut7Calc"></span></div>
+    <div class="tut-table-wrap"><table class="tut-table" id="tut7Table"><thead><tr><th>Step</th><th>Volume</th><th>A₂₈₀</th><th>A₂₈₀⁰·¹%</th><th>Conc (mg/mL)</th><th>Total protein (A₂₈₀)</th><th>Purity</th><th>Target (mg)</th><th>Specific activity (U/mg)</th><th>Fold purification</th></tr></thead>
     <tbody>
-      <tr><td>IMAC pool (A8–A10, tagged 64.0 kDa)</td><td>6.0 mL</td><td>2.43</td><td>1.395</td><td>1.74 mg/mL</td><td>10.4 mg</td><td>~85%</td></tr>
-      <tr><td>Reverse IMAC FT (B2–B6, cleaved 50.4 kDa)</td><td>20.0 mL</td><td>0.67</td><td>1.741</td><td>0.38 mg/mL</td><td>7.7 mg*</td><td>~94%</td></tr>
-      <tr><td>SEC pool (C11–D1, concentrated)</td><td>1.5 mL</td><td>6.80</td><td>1.741</td><td>3.91 mg/mL</td><td>5.9 mg</td><td>&gt;98%</td></tr>
+      <tr><td>Clarified lysate (tagged 64.0 kDa)</td><td>40.0 mL</td><td>—</td><td>—</td><td>2.35 mg/mL†</td><td>94.0 mg†</td><td>~12%</td><td>11.3 mg</td><td>12.3</td><td>1.0</td></tr>
+      <tr><td>IMAC pool (A8–A10, tagged 64.0 kDa)</td><td>6.0 mL</td><td>2.68</td><td>1.395</td><td>1.92 mg/mL</td><td>11.5 mg</td><td>~85%</td><td>9.8 mg</td><td>87.0</td><td>7.1</td></tr>
+      <tr><td>Reverse IMAC FT (B2–B6, cleaved 50.4 kDa)</td><td>20.0 mL</td><td>0.67</td><td>1.741</td><td>0.385 mg/mL</td><td>7.7 mg</td><td>~94%</td><td>7.2 mg*</td><td>122.2</td><td>9.9</td></tr>
+      <tr><td>SEC pool (C11–D1, concentrated)</td><td>1.5 mL</td><td>6.80</td><td>1.741</td><td>3.91 mg/mL</td><td>5.9 mg</td><td>~99%</td><td>5.8 mg</td><td>128.7</td><td>10.5</td></tr>
     </tbody></table></div>
-    <p class="tut-lab-prompt">*Cleaving the 13.5 kDa tag off a 64.0 kDa fusion removes <strong>21.1% of total mass</strong> even at 100% molar recovery (10.4 mg tagged = 8.2 mg theoretical untagged target → 7.7 mg is ~94% molar recovery!).</p>`;
-  const bar = host.querySelector('#tut7Bar'), svgW = host.querySelector('#tut7Svg'), out = host.querySelector('#tut7Out'), sl = host.querySelector('#tut7Slider'), aVal = host.querySelector('#tut7AVal'), calc = host.querySelector('#tut7Calc');
+    <p class="tut-lab-prompt">Target (mg) = total protein × purity. *Step yield is worked out on the target only, in moles (mg ÷ kDa): Reverse IMAC takes in 9.8 mg ÷ 64.0 kDa = 153 nmol of fusion and gives 7.2 mg ÷ 50.4 kDa = 144 nmol of cleaved Standin, a <strong>~94% molar recovery</strong>, even though cutting off the 13.5 kDa tag removes <strong>21.1% of each molecule’s mass</strong>. The other steps: lysate → IMAC 176 → 153 nmol (~87%), Reverse IMAC → SEC 144 → 115 nmol (~80%). Never compute yield from A₂₈₀ total protein across a step that changes purity: the contaminants it removes would be counted as lost (or, with a tag cut off, gained) target.</p>
+    <p class="tut-lab-prompt"><strong>Fold purification</strong> = the specific activity (U/mg of total protein) of a step ÷ that of the lysate, so it shows how many times the target was enriched. Synthetic activities assume 130 U/mg for pure Standin and the same activity per molecule with the tag on (130 × 50.4 ÷ 64.0 = 102.4 U/mg of fusion), so specific activity = purity × that value; it also rises after cleavage because each mg then holds more molecules. †Lysate protein by Bradford assay, since nucleic acids in a lysate inflate A₂₈₀.</p>`;
+  const bar = host.querySelector('#tut7Bar'), svgW = host.querySelector('#tut7Svg'), out = host.querySelector('#tut7Out'), sl = host.querySelector('#tut7Slider'), aVal = host.querySelector('#tut7AVal'), calc = host.querySelector('#tut7Calc'), corr = host.querySelector('#tut7Corr');
   const drawSpec = () => {
     bar.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === specMode));
     const s = specs[specMode], px = w => 56 + ((w - 220) / 130) * 540, py = a => 148 - (Math.min(a, 1.8) / 1.8) * 120;
     let d = ''; for (let w = 220; w <= 350; w += 2) d += `${w === 220 ? 'M' : 'L'}${px(w).toFixed(1)},${py(s.fn(w)).toFixed(1)}`;
-    svgW.innerHTML = `<svg viewBox="0 0 640 174" width="640" height="174" role="img" aria-label="Synthetic NanoDrop UV spectrum">
+    const cc = specMode === 'pure' ? '#137257' : specMode === 'dna' ? '#b0201f' : '#8a5a00', cx = px(s.callX), cy = py(s.callY);
+    const call = s.callEnd
+      ? `<text x="${(cx - 14).toFixed(1)}" y="70" text-anchor="end" font-size="11.5" font-weight="700" fill="${cc}">${s.callTxt}</text><text x="${(cx - 14).toFixed(1)}" y="85" text-anchor="end" font-size="11.5" font-weight="700" fill="${cc}">${s.callTxt2}</text><line x1="${(cx - 10).toFixed(1)}" y1="90" x2="${(cx - 2).toFixed(1)}" y2="${(cy - 5).toFixed(1)}" stroke="${cc}" stroke-width="1.4"/><circle cx="${cx.toFixed(1)}" cy="${cy.toFixed(1)}" r="3" fill="${cc}"/>`
+      : `<text x="${Math.min(580, cx + 8).toFixed(1)}" y="${Math.max(36, cy - 8).toFixed(1)}" font-size="11.5" font-weight="700" fill="${cc}">← ${s.callTxt}</text>`;
+    svgW.innerHTML = `<svg viewBox="0 0 640 190" width="640" height="190" role="img" aria-label="Synthetic NanoDrop UV spectrum">
       <line x1="56" y1="148" x2="596" y2="148" stroke="#151a28" stroke-width="1.2"/><line x1="56" y1="22" x2="56" y2="148" stroke="#151a28" stroke-width="1.2"/>
+      ${tutAxis({x:[56, 596], y:[148, 28], xr:[220, 350], yr:[0, 1.8], xt:[220, 240, 260, 280, 300, 320, 340], yt:[0, 0.5, 1, 1.5], fy: v => v.toFixed(1)})}
       <line x1="${px(260).toFixed(1)}" y1="24" x2="${px(260).toFixed(1)}" y2="148" stroke="#CC79A7" stroke-dasharray="4 3"/>
       <line x1="${px(280).toFixed(1)}" y1="24" x2="${px(280).toFixed(1)}" y2="148" stroke="#0072B2" stroke-dasharray="4 3"/>
       <line x1="${px(340).toFixed(1)}" y1="24" x2="${px(340).toFixed(1)}" y2="148" stroke="#848a98" stroke-dasharray="4 3"/>
@@ -476,19 +495,20 @@ function tutLab7(host){
       <text x="${px(280).toFixed(1)}" y="18" text-anchor="middle" font-size="10" font-weight="700" fill="#0072B2">280 nm</text>
       <text x="${px(340).toFixed(1)}" y="18" text-anchor="middle" font-size="10" fill="#4d5468">340 nm</text>
       <path d="${d}" fill="none" stroke="${specMode === 'pure' ? '#0072B2' : specMode === 'dna' ? '#b0201f' : '#b36b00'}" stroke-width="2.5"/>
-      <text x="${Math.min(580, px(s.callX) + 8).toFixed(1)}" y="${Math.max(36, py(s.callY) - 8).toFixed(1)}" font-size="11.5" font-weight="700" fill="${specMode === 'pure' ? '#137257' : specMode === 'dna' ? '#b0201f' : '#8a5a00'}">← ${s.callTxt}</text>
-      <text x="326" y="167" text-anchor="middle" font-size="11" fill="#4d5468">Wavelength (nm)</text>
+      ${call}
+      <text x="326" y="184" text-anchor="middle" font-size="11" fill="#4d5468">Wavelength (nm)</text>
       <text x="18" y="88" text-anchor="middle" font-size="11" fill="#4d5468" transform="rotate(-90 18 88)">Absorbance (AU)</text>
     </svg>`;
     out.className = 'tut-lab-out ' + s.cls;
     out.innerHTML = `<strong>${s.title}:</strong> ${s.msg}`;
   };
   const drawCalc = () => {
-    const c = a280 / eps01, mg = c * volMl;
+    const turb = specMode === 'turbid', a340 = specs[specMode].a340, aUse = turb ? a280 - a340 : a280, c = aUse / eps01, mg = c * volMl;
     aVal.textContent = a280.toFixed(2);
-    calc.innerHTML = `→ <strong>${c.toFixed(2)} mg/mL</strong> × ${volMl} mL = <strong>${mg.toFixed(2)} mg total</strong>`;
+    corr.innerHTML = turb ? `A₂₈₀ corrected = A₂₈₀ − A₃₄₀ = ${a280.toFixed(2)} − ${a340.toFixed(2)} = <strong>${aUse.toFixed(2)} AU</strong>` : '';
+    calc.innerHTML = `→ ${turb ? `${aUse.toFixed(2)} ÷ ${eps01} = ` : ''}<strong>${c.toFixed(2)} mg/mL</strong> × ${volMl} mL = <strong>${mg.toFixed(2)} mg total</strong>${turb ? ' (A₃₄₀-corrected)' : ''}`;
   };
-  bar.addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (!b) return; specMode = b.dataset.s; drawSpec(); });
+  bar.addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (!b) return; specMode = b.dataset.s; drawSpec(); drawCalc(); });
   sl.addEventListener('input', () => { a280 = +sl.value; drawCalc(); });
   drawSpec(); drawCalc();
 }
