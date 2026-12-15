@@ -16334,10 +16334,45 @@ let dirMoveTarget = null;
 let dirTreeExpanded = new Set(['root']);
 
 function cleanDirectory(d){
-  if (!d || typeof d !== 'object') return null;
+  if (!d || typeof d !== 'object' || Array.isArray(d)) return null;
   const isO = o => o && typeof o === 'object' && !Array.isArray(o), hasXY = c => isO(c) && Array.isArray(c.xs) && Array.isArray(c.ys);
-  const folders = Array.isArray(d.folders) ? d.folders.filter(isO) : [];
-  const preparations = Array.isArray(d.preparations) ? d.preparations.filter(isO).map(p => {
+  const normStr = v => typeof v === 'string' ? v.trim() : (typeof v === 'number' && Number.isFinite(v) ? String(v) : '');
+  const rawFs = Array.isArray(d.folders) ? d.folders.filter(isO) : [];
+  const rawPs = Array.isArray(d.preparations) ? d.preparations.filter(isO) : [];
+  const rawFls = Array.isArray(d.files) ? d.files.filter(isO) : [];
+  const reserved = new Set(['root']);
+  [rawFs, rawPs, rawFls].forEach(L => L.forEach(x => { const k = normStr(x.id); if (k) reserved.add(k); }));
+  const seen = new Set();
+  let seq = 1;
+  const allocList = (list, pfx, defName, allowRoot) => list.map(x => {
+    const c = Object.assign({}, x);
+    let id = normStr(c.id);
+    if (!id || (!allowRoot && id === 'root') || seen.has(id)) {
+      do { id = `${pfx}-${seq++}`; } while (seen.has(id) || reserved.has(id));
+    }
+    seen.add(id);
+    c.id = id;
+    c.name = normStr(c.name) || defName;
+    c.archived = id === 'root' ? false : !!c.archived;
+    return c;
+  });
+  const folders = allocList(rawFs, 'f', 'Untitled Folder', true);
+  seen.add('root');
+  const fMap = new Map();
+  folders.forEach(f => { if (f.id !== 'root') fMap.set(f.id, f); });
+  folders.forEach(f => {
+    if (f.id === 'root') { f.parentId = null; return; }
+    const pid = normStr(f.parentId);
+    f.parentId = pid && pid !== f.id && (pid === 'root' || fMap.has(pid)) ? pid : 'root';
+  });
+  folders.forEach(f => {
+    if (f.id === 'root') return;
+    const vis = new Set([f.id]); let curF = f.parentId === 'root' ? null : fMap.get(f.parentId);
+    while (curF) { if (vis.has(curF.id)) { f.parentId = 'root'; break; } vis.add(curF.id); curF = curF.parentId === 'root' ? null : fMap.get(curF.parentId); }
+  });
+  const normFolderRef = v => { const fid = normStr(v); return fid === 'root' || fMap.has(fid) ? fid : 'root'; };
+  const preparations = allocList(rawPs, 'prep', 'Untitled Prep', false).map(p => {
+    p.folderId = normFolderRef(p.folderId);
     if (p.data && isO(p.data)) {
       const pd = p.data;
       pd.runs = Array.isArray(pd.runs) ? pd.runs.filter(r => isO(r) && r.id && Array.isArray(r.uvs) && pd.runs && r.uvs.length && r.uvs.every(hasXY)) : [];
@@ -16349,18 +16384,24 @@ function cleanDirectory(d){
       if (!isO(pd.struct)) pd.struct = null;
       if (!isO(pd.opt)) pd.opt = null;
       if (isO(pd.prep)) { canonClones(pd.prep); canonCloning(pd.prep); canonGrowth(pd.prep); }
+    } else if (p.data != null) {
+      p.data = null;
     }
     return p;
-  }) : [];
-  const files = Array.isArray(d.files) ? d.files.filter(isO) : [];
+  });
+  const files = allocList(rawFls, 'file', 'Untitled File', false).map(fl => { fl.folderId = normFolderRef(fl.folderId); return fl; });
   const livePreps = preparations.filter(p => !p.archived && typeof p.id === 'string' && p.id.trim());
-  const activePrepId = typeof d.activePrepId === 'string' && livePreps.some(p => p.id === d.activePrepId) ? d.activePrepId : (livePreps[0] ? livePreps[0].id : '');
+  const reqAct = normStr(d.activePrepId);
+  const activePrepId = reqAct && livePreps.some(p => p.id === reqAct) ? reqAct : (livePreps[0] ? livePreps[0].id : '');
+  const reqCur = normStr(d.currentFolderId);
+  const curF = reqCur && reqCur !== 'root' ? fMap.get(reqCur) : null;
+  const currentFolderId = reqCur === 'root' ? 'root' : (curF && !curF.archived ? reqCur : 'root');
   return {
     folders,
     preparations,
     files,
     activePrepId,
-    currentFolderId: typeof d.currentFolderId === 'string' ? d.currentFolderId : 'root'
+    currentFolderId
   };
 }
 
@@ -16945,6 +16986,7 @@ const DIR_ICONS = {
 function renderExplorer(){
   if (!PROJ || !PROJ.directory) return;
   const dir = PROJ.directory;
+  if (dirCurrentFolder !== 'root' && !dir.folders.some(f => !f.archived && f.id === dirCurrentFolder)) dirCurrentFolder = 'root';
   dir.currentFolderId = dirCurrentFolder;
 
   // Breadcrumbs
@@ -16964,13 +17006,13 @@ function renderExplorer(){
       const rootF = dir.folders.find(f => f.id === 'root');
       if (rootF && !pathList.some(p => p.id === 'root')) pathList.unshift(rootF);
     }
-    bcEl.innerHTML = pathList.map((f, i) => `<button type="button" class="btn quiet dir-crumb" data-crumb-id="${esc(f.id)}">${esc(f.name)}</button>${i < pathList.length - 1 ? '<span class="crumb-sep">/</span>' : ''}`).join(' ');
+    bcEl.innerHTML = pathList.map((f, i) => `<button type="button" class="btn quiet dir-crumb" data-crumb-id="${esc(f.id)}">${esc(String(f.name || ''))}</button>${i < pathList.length - 1 ? '<span class="crumb-sep">/</span>' : ''}`).join(' ');
   }
 
   // Tree Navigation
   const treeEl = $('#dirTree');
   const buildTree = (pId, depth) => {
-    const subFs = dir.folders.filter(f => !f.archived && (f.parentId === pId || (pId === 'root' && !f.parentId && f.id !== 'root')));
+    const subFs = dir.folders.filter(f => !f.archived && f.id !== 'root' && (f.parentId === pId || (pId === 'root' && !f.parentId)));
     const subPreps = dir.preparations.filter(p => !p.archived && p.folderId === pId);
     let html = '';
     subFs.forEach(f => {
@@ -16979,7 +17021,7 @@ function renderExplorer(){
       const hasKids = dir.folders.some(x => !x.archived && x.parentId === f.id) || dir.preparations.some(x => !x.archived && x.folderId === f.id);
       html += `<div class="dir-tree-node ${isCur ? 'active' : ''}" style="padding-left:${depth * 14 + 6}px" data-folder-id="${esc(f.id)}" data-dir-type="folder" data-dir-id="${esc(f.id)}" draggable="${f.id !== 'root'}">`;
       html += `<span class="dir-tree-toggle" data-tree-toggle="${esc(f.id)}">${hasKids ? (isExpanded ? '▾' : '▸') : '•'}</span>`;
-      html += `<span class="dir-ico">${DIR_ICONS.folder}</span> <span class="dir-tree-name">${esc(f.name)}</span>`;
+      html += `<span class="dir-ico">${DIR_ICONS.folder}</span> <span class="dir-tree-name">${esc(String(f.name || ''))}</span>`;
       html += `</div>`;
       if (isExpanded) {
         html += buildTree(f.id, depth + 1);
@@ -16988,14 +17030,14 @@ function renderExplorer(){
     subPreps.forEach(p => {
       const isCurPrep = p.id === dir.activePrepId;
       html += `<div class="dir-tree-node ${isCurPrep ? 'active-prep' : ''}" style="padding-left:${depth * 14 + 18}px" data-dir-type="prep" data-dir-id="${esc(p.id)}" draggable="true">`;
-      html += `<span class="dir-ico">${DIR_ICONS.prep}</span> <span class="dir-tree-name">${esc(p.name)}</span>${isCurPrep ? ' <span class="dir-badge">Active</span>' : ''}`;
+      html += `<span class="dir-ico">${DIR_ICONS.prep}</span> <span class="dir-tree-name">${esc(String(p.name || ''))}</span>${isCurPrep ? ' <span class="dir-badge">Active</span>' : ''}`;
       html += `</div>`;
     });
     return html;
   };
   const rootFolder = dir.folders.find(f => f.id === 'root') || { id: 'root', name: PROJ.name || 'Project' };
   let treeHtml = `<div class="dir-tree-node ${dirCurrentFolder === 'root' && !dirShowArchive ? 'active' : ''}" data-folder-id="root" data-dir-type="folder" data-dir-id="root">`;
-  treeHtml += `<span class="dir-tree-toggle" data-tree-toggle="root">${dirTreeExpanded.has('root') ? '▾' : '▸'}</span><span class="dir-ico">${DIR_ICONS.folder}</span> <span class="dir-tree-name">${esc(rootFolder.name)}</span></div>`;
+  treeHtml += `<span class="dir-tree-toggle" data-tree-toggle="root">${dirTreeExpanded.has('root') ? '▾' : '▸'}</span><span class="dir-ico">${DIR_ICONS.folder}</span> <span class="dir-tree-name">${esc(String(rootFolder.name || ''))}</span></div>`;
   if (dirTreeExpanded.has('root')) {
     treeHtml += buildTree('root', 1);
   }
@@ -17014,22 +17056,23 @@ function renderExplorer(){
     let rawFls = dir.files.filter(f => !f.archived && f.folderId === dirCurrentFolder).map(f => Object.assign({}, f, { itemType: 'file' }));
     if (dirSearchTerm) {
       const q = dirSearchTerm.toLowerCase();
-      rawFs = dir.folders.filter(f => !f.archived && f.id !== 'root' && f.name.toLowerCase().includes(q)).map(f => Object.assign({}, f, { itemType: 'folder' }));
-      rawPs = dir.preparations.filter(p => !p.archived && p.name.toLowerCase().includes(q)).map(p => Object.assign({}, p, { itemType: 'prep' }));
-      rawFls = dir.files.filter(f => !f.archived && f.name.toLowerCase().includes(q)).map(f => Object.assign({}, f, { itemType: 'file' }));
+      rawFs = dir.folders.filter(f => !f.archived && f.id !== 'root' && String(f.name || '').toLowerCase().includes(q)).map(f => Object.assign({}, f, { itemType: 'folder' }));
+      rawPs = dir.preparations.filter(p => !p.archived && String(p.name || '').toLowerCase().includes(q)).map(p => Object.assign({}, p, { itemType: 'prep' }));
+      rawFls = dir.files.filter(f => !f.archived && String(f.name || '').toLowerCase().includes(q)).map(f => Object.assign({}, f, { itemType: 'file' }));
     }
     items = [...rawFs, ...rawPs, ...rawFls];
   }
 
   // Sorting
   items.sort((a, b) => {
+    const an = String(a.name || ''), bn = String(b.name || '');
     if (dirSortBy === 'type') {
       const rank = { folder: 1, prep: 2, file: 3 };
       if (rank[a.itemType] !== rank[b.itemType]) return rank[a.itemType] - rank[b.itemType];
-      return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
+      return an.localeCompare(bn, undefined, { sensitivity: 'base' });
     }
-    if (dirSortBy === 'name-asc') return a.name.localeCompare(b.name, undefined, { sensitivity: 'base' });
-    if (dirSortBy === 'name-desc') return b.name.localeCompare(a.name, undefined, { sensitivity: 'base' });
+    if (dirSortBy === 'name-asc') return an.localeCompare(bn, undefined, { sensitivity: 'base' });
+    if (dirSortBy === 'name-desc') return bn.localeCompare(an, undefined, { sensitivity: 'base' });
     if (dirSortBy === 'date-desc') return (b.updated || b.created || 0) - (a.updated || a.created || 0);
     if (dirSortBy === 'date-asc') return (a.updated || a.created || 0) - (b.updated || b.created || 0);
     return 0;
@@ -17054,9 +17097,10 @@ function renderExplorer(){
       const typeLabel = item.itemType === 'folder' ? 'Folder' : item.itemType === 'prep' ? 'Preparation' : 'File';
       const fsInfo = fileStatusInfo(item);
       const sumTxt = item.itemType === 'prep' ? prepDirSummary(item, dir) : '';
-      return `<div class="dir-card ${isCurPrep ? 'active-prep' : ''}" draggable="true" data-dir-type="${esc(item.itemType)}" data-dir-id="${esc(item.id)}" data-dir-name="${esc(item.name)}" ${item.itemType === 'folder' ? `data-folder-id="${esc(item.id)}"` : ''}>
+      const nm = String(item.name || '');
+      return `<div class="dir-card ${isCurPrep ? 'active-prep' : ''}" draggable="true" data-dir-type="${esc(item.itemType)}" data-dir-id="${esc(item.id)}" data-dir-name="${esc(nm)}" ${item.itemType === 'folder' ? `data-folder-id="${esc(item.id)}"` : ''}>
         <div class="dir-card-icon">${icon}</div>
-        <div class="dir-card-name" title="${esc(item.name)}">${esc(item.name)}${isCurPrep ? ' <span class="dir-badge">Active</span>' : ''}${fsInfo.badge}</div>
+        <div class="dir-card-name" title="${esc(nm)}">${esc(nm)}${isCurPrep ? ' <span class="dir-badge">Active</span>' : ''}${fsInfo.badge}</div>
         <div class="dir-card-meta">${typeLabel}${sumTxt ? ' · ' + esc(sumTxt) : ''}</div>
         <div class="dir-card-acts">
           <button type="button" class="mini" data-dir-open="${esc(item.id)}" data-dir-type="${esc(item.itemType)}"${fsInfo.hollow ? ' disabled title="Files over 5 MB are not embedded in .json exports"' : ''}>Open</button>
@@ -17085,8 +17129,9 @@ function renderExplorer(){
           const typeLabel = item.itemType === 'folder' ? 'Folder' : item.itemType === 'prep' ? 'Preparation' : 'File';
           const fsInfo = fileStatusInfo(item);
           const sumTxt = item.itemType === 'prep' ? prepDirSummary(item, dir) : (item.itemType === 'file' && item.size ? fmtSize(item.size) : '—');
-          return `<tr class="dir-row ${isCurPrep ? 'active-prep' : ''}" draggable="true" data-dir-type="${esc(item.itemType)}" data-dir-id="${esc(item.id)}" data-dir-name="${esc(item.name)}" ${item.itemType === 'folder' ? `data-folder-id="${esc(item.id)}"` : ''}>
-            <td><div class="dir-name-cell"><span class="dir-ico">${icon}</span> <span>${esc(item.name)}</span>${isCurPrep ? ' <span class="dir-badge">Active</span>' : ''}${fsInfo.badge}</div></td>
+          const nm = String(item.name || '');
+          return `<tr class="dir-row ${isCurPrep ? 'active-prep' : ''}" draggable="true" data-dir-type="${esc(item.itemType)}" data-dir-id="${esc(item.id)}" data-dir-name="${esc(nm)}" ${item.itemType === 'folder' ? `data-folder-id="${esc(item.id)}"` : ''}>
+            <td><div class="dir-name-cell"><span class="dir-ico">${icon}</span> <span>${esc(nm)}</span>${isCurPrep ? ' <span class="dir-badge">Active</span>' : ''}${fsInfo.badge}</div></td>
             <td>${typeLabel}</td>
             <td class="dir-summary-cell">${esc(sumTxt)}</td>
             <td>${fmtWhen(item.updated || item.created)}</td>
@@ -17113,7 +17158,7 @@ function renderExplorer(){
   // Status bar
   $('#dirStatusCount').textContent = `${items.length} item${items.length === 1 ? '' : 's'}`;
   const curP = dir.preparations.find(p => p.id === dir.activePrepId);
-  $('#dirStatusActive').textContent = curP ? `Active: ${curP.name}` : '';
+  $('#dirStatusActive').textContent = curP ? `Active: ${String(curP.name || '')}` : '';
 
   // Drag-and-drop setup
   contentEl.querySelectorAll('[draggable="true"]').forEach(el => {
