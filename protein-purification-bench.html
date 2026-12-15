@@ -14877,18 +14877,24 @@ const ENTITY_CODECS = {
 const NUM_KEY = /^(?:dil|dilution|a2[68]0|r280|conc|kda|ve|len|xshift|offset|scale|rot|bright|contrast|rawOd|elapsed|volMl|protMgMl|ndVol|ndFinalVol)$/;
 const UNSAFE_ID = /[<>"'`&\\\u0000-\u001f]/, OK_COLOR = /^(?:#[0-9a-f]{3,8}|[a-z]{3,20}|(?:rgb|hsl)a?\([0-9.,%\s]+\)|)$/i, COLOR_KEY = /^colou?r$|Colou?r$/;
 function safeProjectStrings(o){
-  const bad = new Map(); let n = 0;
-  const scan = x => { if (Array.isArray(x)) x.forEach(scan); else if (x && typeof x === 'object') Object.keys(x).forEach(k => { let v = x[k];
-    if ((k === 'id' || /[a-z]Id$/.test(k)) && v && typeof v === 'object') v = x[k] = String(v);
-    if (COLOR_KEY.test(k) && v && typeof v === 'object') v = x[k] = '';  /* a gel's colour is a true/false flag, so only lists and objects go */
-    if (NUM_KEY.test(k) && v != null && typeof v !== 'number' && typeof v !== 'boolean' && !(typeof v === 'string' && (!v.trim() || isFinite(+v)))) v = x[k] = '';
-    if (k === 'id' && typeof v === 'string' && UNSAFE_ID.test(v) && !bad.has(v)) bad.set(v, `imp${++n}_${Math.random().toString(36).slice(2, 8)}`);
-    if (COLOR_KEY.test(k) && typeof v === 'string' && !OK_COLOR.test(v.trim())) x[k] = '';
-    scan(v); }); };
+  const bad = new Map(), isO = v => !!v && typeof v === 'object' && !Array.isArray(v), clForms = new Set(), boolKeys = new Set(['bypass']); let n = 0;
+  if (typeof CL_KIND === 'object' && CL_KIND) Object.values(CL_KIND).forEach(d => String((d && d.f) || '').split(';').forEach(s => { const p = s.split(':'); if (p[2] === 'c' && p[0]) boolKeys.add(p[0]); }));
+  const addCl = r => { const st = isO(r) && isO(r.prep) && isO(r.prep.cloning) && Array.isArray(r.prep.cloning.stages) ? r.prep.cloning.stages : null;
+    if (st) st.forEach(s => { if (isO(s) && Array.isArray(s.at)) s.at.forEach(a => { if (isO(a) && isO(a.f)) clForms.add(a.f); }); }); };
+  addCl(o); if (isO(o) && isO(o.directory) && Array.isArray(o.directory.preparations)) o.directory.preparations.forEach(ip => { if (isO(ip)) addCl(ip.data); });
+  const scan = x => { if (Array.isArray(x)) x.forEach(scan); else if (x && typeof x === 'object') {
+    if (clForms.has(x)) { Object.keys(x).forEach(k => { const v = x[k]; if (v && typeof v === 'object') x[k] = boolKeys.has(k) ? Boolean(Array.isArray(v) ? v[0] : Object.keys(v).length) : String(v); }); return; }
+    Object.keys(x).forEach(k => { let v = x[k];
+      if ((k === 'id' || /[a-z]Id$/.test(k)) && v && typeof v === 'object') v = x[k] = String(v);
+      if (COLOR_KEY.test(k) && v && typeof v === 'object') v = x[k] = '';  /* a gel's colour is a true/false flag, so only lists and objects go */
+      if (NUM_KEY.test(k) && v != null && typeof v !== 'number' && typeof v !== 'boolean' && !(typeof v === 'string' && (!v.trim() || isFinite(+v)))) v = x[k] = '';
+      if (k === 'id' && typeof v === 'string' && UNSAFE_ID.test(v) && !bad.has(v)) bad.set(v, `imp${++n}_${Math.random().toString(36).slice(2, 8)}`);
+      if (COLOR_KEY.test(k) && typeof v === 'string' && !OK_COLOR.test(v.trim())) x[k] = '';
+      scan(v); }); } };
   scan(o); if (!bad.size) return o;
   const fix = x => { if (Array.isArray(x)) x.forEach((v, i) => { if (typeof v === 'string' && bad.has(v)) x[i] = bad.get(v); else fix(v); });
-    else if (x && typeof x === 'object') Object.keys(x).forEach(k => { let v = x[k]; if (typeof v === 'string' && bad.has(v)) v = bad.get(v); else fix(v);
-      if (bad.has(k)) { delete x[k]; x[bad.get(k)] = v; } else x[k] = v; }); };
+    else if (x && typeof x === 'object') { if (clForms.has(x)) return; Object.keys(x).forEach(k => { let v = x[k]; if (typeof v === 'string' && bad.has(v)) v = bad.get(v); else fix(v);
+      if (bad.has(k)) { delete x[k]; x[bad.get(k)] = v; } else x[k] = v; }); } };
   fix(o); return o;
 }
 function migrateProject(rawData){
