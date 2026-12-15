@@ -3,21 +3,27 @@
 let NC_ALIGN = null;
 function ncSVG(W, H, fs, aw, run){ const nf = fs*0.85, lh = nf*1.3, s = [], lines = ncLines(run), sp = ndFinalOf(run).filter(x => x.spec);
   /* the numbers sit on top; the spectra fill the rest of the panel as a small chart with both axes, as tall as the chromatograms beside it */
-  const tf = fs*0.9, yTitleW = fs*1.4, L0 = fs*0.3;
+  const tf = fs*0.9, yTitleW = fs*1.4, L0 = fs*0.3, isFin = v => typeof v === 'number' ? Number.isFinite(v) : (typeof v === 'string' && v.trim() !== '' && Number.isFinite(+v));
   let y = nf*1.05; if (!lines.length) { s.push(`<text x="${r2(L0)}" y="${r2(y)}" font-size="${r2(nf)}" fill="#888888">Load the NanoDrop export</text>`); y += lh; }
   lines.forEach((o, i) => { const x = typeof o === 'string' ? {t: o} : o; s.push(`<text x="${r2(L0)}" y="${r2(y)}" font-size="${r2(i === 0 ? fs : nf)}"${i === 0 ? ' font-weight="bold"' : ''} fill="${x.c || '#000000'}">${esc(x.t)}</text>`); y += i === 0 ? fs*1.3 : lh; });
-  if (!sp.length) { const rec = (run && prep.btw && prep.btw[run.id]) || {}, how = rec.how || 'conc', gk = ({conc: 'btw_conc', dil: 'btw_dil', exch: 'btw_exch', filt: 'btw_filt', hold: 'btw_hold'})[how] || 'btw_conc';
+  const allPts = sp.flatMap(q => Array.isArray(q.spec.wl) && Array.isArray(q.spec.ab) ? q.spec.wl.map((w, i) => isFin(w) && isFin(q.spec.ab[i]) ? [+w, +q.spec.ab[i]] : null).filter(Boolean) : []);
+  if (allPts.length < 2) { const rec = (run && prep.btw && prep.btw[run.id]) || {}, how = rec.how || 'conc', gk = ({conc: 'btw_conc', dil: 'btw_dil', exch: 'btw_exch', filt: 'btw_filt', hold: 'btw_hold'})[how] || 'btw_conc';
     const gy = y + fs*0.15, availW = Math.max(48, W - fs*0.5), availH = Math.max(38, H - gy - fs*0.25), gw = Math.min(availW, availH*(180/116), fs*18.5), gh = gw*(116/180), gx = Math.max(L0, (W - gw)/2);
     s.push(stepGlyphSVG(gk, {x: gx, y: gy, w: gw, h: gh, mwco: rec.mwco, vIn: rec.vIn, vOut: rec.vOut, device: rec.device, note: rec.note, unit: runVolUnit(run)})); PREP_USED = Math.min(H, gy + gh + fs*0.2); return s.join(''); }
-  const xlo = 240, xhi = 340, pal = PAL[opt.palette] || PAL.okabe, ys = sp.flatMap(q => q.spec.ab.filter((v, i) => q.spec.wl[i] >= xlo && q.spec.wl[i] <= xhi)), y0 = Math.min(0, ...ys), y1 = Math.max(...ys)*1.08 || 1;
+  const stdPts = allPts.filter(p => p[0] >= 240 && p[0] <= 340), useStd = stdPts.length >= 2, pts = useStd ? stdPts : allPts;
+  const w0 = Math.min(...pts.map(p => p[0])), w1 = Math.max(...pts.map(p => p[0])), xlo = useStd ? 240 : (w1 > w0 ? w0 : w0 - 5), xhi = useStd ? 340 : (w1 > w0 ? w1 : w0 + 5);
+  const pal = PAL[opt.palette] || PAL.okabe, ys = pts.map(p => p[1]), y0 = Math.min(0, ...ys), y1 = Math.max(y0 + 0.05, Math.max(0, ...ys)*1.08 || 1);
   const B = NC_ALIGN && NC_ALIGN.B > y + fs*3 ? NC_ALIGN.B : H - tf*2.9, T = Math.max(y + fs*0.3, NC_ALIGN ? NC_ALIGN.T : 0);
-  let yt = ticks(y0, y1, 3); yt = fitTicks(yt, y0, y1, 3, B - T, 0, fs*1.28); if (yt.v.length > 1) yt.v = yt.v.filter(v => v > y0); const ytl = yt.v.map(v => fmt(v, yt.dec)), L = L0 + yTitleW + Math.max(...ytl.map(t => t.length))*tf*0.56 + 4, R = W - fs*0.9;
+  let yt = ticks(y0, y1, 3); yt = fitTicks(yt, y0, y1, 3, B - T, 0, fs*1.28); if (yt.v.length > 1) yt.v = yt.v.filter(v => v > y0); const ytl = yt.v.map(v => fmt(v, yt.dec)), L = L0 + yTitleW + Math.max(1, ...ytl.map(t => t.length))*tf*0.56 + 4;
+  let R = useStd ? W - fs*0.9 : Math.max(L + 1, W - fs*0.9), xt = useStd ? null : fitTicks(ticks(xlo, xhi, 4), xlo, xhi, 4, Math.max(1, R - L), tf*0.56, tf);
+  if (xt && xt.v.length) { const hw = textW(fmt(xt.v[xt.v.length - 1], xt.dec), tf)/2; if (R + hw > W - 0.5) { R = Math.max(L + 1, W - hw - 0.5); xt = fitTicks(ticks(xlo, xhi, 4), xlo, xhi, 4, Math.max(1, R - L), tf*0.56, tf); } }
+  const xvs = useStd ? [250, 280, 310, 340] : xt.v, xtl = useStd ? ['250', '280', '310', '340'] : xt.v.map(v => fmt(v, xt.dec));
   const px = x => L + (x - xlo)/(xhi - xlo)*(R - L), py = v => B - (v - y0)/(y1 - y0)*(B - T), tl = fs*0.35;
-  s.push(`<line x1="${r2(px(280))}" y1="${r2(T)}" x2="${r2(px(280))}" y2="${r2(B)}" stroke="#a0a0a0" stroke-width="${r2(aw*0.6)}" stroke-dasharray="2 2"/>`);
-  sp.forEach((q, k) => { let d = ''; q.spec.wl.forEach((w, i) => { if (w < xlo || w > xhi) return; d += (d ? 'L' : 'M') + r2(px(w)) + ' ' + r2(py(q.spec.ab[i])); }); s.push(`<path d="${d}" fill="none" stroke="${sp.length > 1 ? pal[k % pal.length] : (opt.palette === 'gray' ? '#222222' : '#0072B2')}" stroke-width="${r2(Math.max(0.6, aw*1.1))}" stroke-linejoin="round"/>`); });
+  if (280 >= xlo && 280 <= xhi) s.push(`<line x1="${r2(px(280))}" y1="${r2(T)}" x2="${r2(px(280))}" y2="${r2(B)}" stroke="#a0a0a0" stroke-width="${r2(aw*0.6)}" stroke-dasharray="2 2"/>`);
+  sp.forEach((q, k) => { if (!Array.isArray(q.spec.wl) || !Array.isArray(q.spec.ab)) return; let d = ''; q.spec.wl.forEach((w, i) => { const v = q.spec.ab[i]; if (!isFin(w) || !isFin(v) || +w < xlo || +w > xhi) return; d += (d ? 'L' : 'M') + r2(px(+w)) + ' ' + r2(py(+v)); }); if (d) s.push(`<path d="${d}" fill="none" stroke="${sp.length > 1 ? pal[k % pal.length] : (opt.palette === 'gray' ? '#222222' : '#0072B2')}" stroke-width="${r2(Math.max(0.6, aw*1.1))}" stroke-linejoin="round"/>`); });
   s.push(`<g stroke="#000000" stroke-width="${r2(aw)}" fill="none"><path d="M${r2(L)} ${r2(T)}V${r2(B)}H${r2(R)}"/>`);
-  [250, 280, 310, 340].forEach(w => s.push(`<line x1="${r2(px(w))}" y1="${r2(B)}" x2="${r2(px(w))}" y2="${r2(B + tl)}"/>`)); yt.v.forEach(v => s.push(`<line x1="${r2(L)}" y1="${r2(py(v))}" x2="${r2(L - tl)}" y2="${r2(py(v))}"/>`)); s.push('</g>');
-  s.push(`<g font-size="${r2(tf)}" fill="#000000">`); [250, 280, 310, 340].forEach(w => s.push(`<text x="${r2(px(w))}" y="${r2(B + tl + 3 + fs*0.78)}" text-anchor="middle">${w}</text>`));
+  xvs.forEach(w => s.push(`<line x1="${r2(px(w))}" y1="${r2(B)}" x2="${r2(px(w))}" y2="${r2(B + tl)}"/>`)); yt.v.forEach(v => s.push(`<line x1="${r2(L)}" y1="${r2(py(v))}" x2="${r2(L - tl)}" y2="${r2(py(v))}"/>`)); s.push('</g>');
+  s.push(`<g font-size="${r2(tf)}" fill="#000000">`); xvs.forEach((w, i) => s.push(`<text x="${r2(px(w))}" y="${r2(B + tl + 3 + fs*0.78)}" text-anchor="middle">${xtl[i]}</text>`));
   yt.v.forEach((v, i) => s.push(`<text x="${r2(L - tl - 2)}" y="${r2(py(v) + tf*0.35)}" text-anchor="end">${ytl[i]}</text>`));
   s.push(`<text x="${r2((L + R)/2)}" y="${r2(B + tl + 7 + fs*1.93)}" text-anchor="middle">Wavelength (nm)</text><text transform="translate(${r2(L0 + tf*0.8)} ${r2((T + B)/2)}) rotate(-90)" text-anchor="middle">A (10 mm)</text></g>`);
   PREP_USED = H; return s.join(''); }
