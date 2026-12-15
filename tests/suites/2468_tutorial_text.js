@@ -49,7 +49,8 @@ const {open, suite} = require('../lib/harness');
     await goMod(7);
     const txt = await p.locator('#tutStage .tut-body').innerText({timeout: 3000});
     T.check('module 7 no longer claims ~5% DNA pushes the ratio above 1.0', !/~?5% DNA/.test(txt), txt.match(/A₂₆₀\/A₂₈₀ ratio:[^\n]*/)?.[0]);
-    T.check('module 7 says ~8 to 10% nucleic acid', /8 to 10%/.test(txt), txt.match(/A₂₆₀\/A₂₈₀ ratio:[^\n]*/)?.[0]);
+    // #2499: 7.7% dsDNA and 5.6% RNA for Standin, so ~8% DNA (~6% RNA) rather than 8 to 10%.
+    T.check('module 7 says ~8% DNA (~6% RNA) nucleic acid', /~8% DNA/.test(txt) && /~6% RNA/.test(txt) && !/8 to 10%/.test(txt), txt.match(/A₂₆₀\/A₂₈₀ ratio:[^\n]*/)?.[0]);
     T.check('module 7 says the ratio shows presence, not amount', /present, not how much/.test(txt));
     T.check('module 7 defines specific activity and fold purification', /Specific activity/.test(txt) && /fold purification/i.test(txt) && /U\/mg/.test(txt));
   });

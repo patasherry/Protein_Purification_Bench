@@ -128,8 +128,10 @@ const num = s => { const m = String(s).replace(/,/g, '').match(/-?\d+(\.\d+)?/);
     await p.locator('#tut7Bar button[data-s="turbid"]').click({timeout: 3000});
     const row = await p.locator('#tutLabHost .tut-slider-row').innerText({timeout: 3000});
     T.check('turbid: slider row names the A₃₄₀ correction', /A₂₈₀ corrected = A₂₈₀ − A₃₄₀/.test(row), row);
-    T.check('turbid: (6.80 − 0.18) / 1.741 = 3.80 mg/mL at the default slider value', /3\.80 mg\/mL/.test(row) && !/3\.91 mg\/mL/.test(row), row);
-    T.check('turbid: total mass uses the corrected value (3.80 x 1.5 = 5.70 mg)', /5\.70 mg/.test(row), row);
+    // #2499: A₃₄₀ keeps the drawn spectrum's A₃₄₀ : A₂₈₀ ratio (0.1818 / 1.1098 = 16.4%), so at 6.80 it is 1.11, not the 0.18 of the
+    // diluted trace (which was only 2.6% of 6.80 against 21% scattering on the plot).
+    T.check('turbid: (6.80 − 1.11) / 1.741 = 3.27 mg/mL at the default slider value', /6\.80 − 1\.11 = 5\.69 AU/.test(row) && /3\.27 mg\/mL/.test(row) && !/3\.91 mg\/mL/.test(row), row);
+    T.check('turbid: total mass uses the corrected value (3.27 x 1.5 = 4.90 mg)', /4\.90 mg/.test(row), row);
     await p.locator('#tut7Bar button[data-s="pure"]').click({timeout: 3000});
     const row2 = await p.locator('#tutLabHost .tut-slider-row').innerText({timeout: 3000});
     T.check('pure: no correction, 3.91 mg/mL', /3\.91 mg\/mL/.test(row2) && !/corrected/.test(row2), row2);
@@ -140,7 +142,8 @@ const num = s => { const m = String(s).replace(/,/g, '').match(/-?\d+(\.\d+)?/);
     await p.locator('#tut7Bar button[data-s="dna"]').click({timeout: 3000});
     const out = await p.locator('#tut7Out').innerText({timeout: 3000});
     T.check('DNA state no longer says ~5% pushes the ratio above 1.0', !/~?5% nucleic acid/.test(out), out);
-    T.check('DNA state says ~8 to 10% and presence, not amount', /8 to 10%/.test(out) && /present, not how much/.test(out), out);
+    // #2499: for Standin (A₂₈₀⁰·¹% 1.741, pure ratio 0.56) the ratio crosses 1.0 at 7.7% dsDNA and 5.6% RNA, not 8 to 10%.
+    T.check('DNA state says ~8% DNA (~6% RNA) and presence, not amount', /~8% DNA/.test(out) && /~6% RNA/.test(out) && !/8 to 10%/.test(out) && /present, not how much/.test(out), out);
   });
 
   await T.t('module-6-keyboard', async () => {
