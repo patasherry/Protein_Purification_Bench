@@ -7090,21 +7090,21 @@ function finalYield(path){
   /* the final sample's own concentration and volume, when entered, give the amount kept; the last pool stays the chromatography figure */
   const bw = prep.on ? btwMg(fin.r) : null, kc = bw && bw.mg != null && (fin.p.viaConc || mgOf(fin) === null) ? bw.mg : null, pm = kc !== null ? kc : mgOf(fin);
   let fc = (!path || wfBranches().length <= 1) && prep.on ? numOr(prep.finConc, null) : null, fv = (!path || wfBranches().length <= 1) && prep.on ? numOr(prep.finVol, null) : null, meas = fc !== null && fv !== null && fc >= 0 && fv >= 0;
-  let manLoad = null;
+  let manLoad = null, manStep = null;
   /* no final sample entered: a measured step without a chromatogram after the last pool (a concentration, a buffer exchange) is what was kept */
-  if (!meas && prep.on) { const wf = path || wfList(); for (let j = wf.indexOf(fin.r) + 1; j > 0 && j < wf.length; j++) if (wf[j].prep === 'manual' && manMg(wf[j].man) !== null) { const m = wf[j].man; fc = numOr(m.conc, null); fv = numOr(m.vol, null); meas = true; manLoad = mgOf(fin); } }
+  if (!meas && prep.on) { const wf = path || wfList(); for (let j = wf.indexOf(fin.r) + 1; j > 0 && j < wf.length; j++) { if (!wf[j].prep) break; if (wf[j].prep === 'manual' && manMg(wf[j].man) !== null) { const m = wf[j].man; fc = numOr(m.conc, null); fv = numOr(m.vol, null); meas = true; manLoad = pm; manStep = wf[j]; } } }
   const mg = meas ? fc*fv : pm;
   const cL = prep.on ? numOr(prep.cultureL, 0) : 0, cG = prep.on ? numOr(prep.pellet, 0) : 0, perG = cG > 0 ? mg/cG : null;
   const poolVol = fin.nd && fin.nd.mg !== null ? fin.nd.vol : fin.p && fin.p.measured ? fin.p.measVol : fin.p && fin.p.volMl >= 0 ? fin.p.volMl : null;
   const oddRow = rows.find(x => x.yld > 100 || x.stepY > 105);
-  return {fin, k: allRows.indexOf(fin), mg, poolMg: pm, fromConc: kc !== null, poolVol, poolPerL: cL > 0 ? pm/cL : null, meas, fc, fv, perL: cL > 0 ? mg/cL : null, perG, cL, basis: meas ? 'final' : kc !== null && mgOf(fin) === null ? 'nd' : allRows.basis, poolBasis: allRows.basis, pur: meas ? null : fin.pur, purEst: meas ? false : fin.purEst,
+  return {fin, manStep, k: allRows.indexOf(fin), mg, poolMg: pm, fromConc: kc !== null, poolVol, poolPerL: cL > 0 ? pm/cL : null, meas, fc, fv, perL: cL > 0 ? mg/cL : null, perG, cL, basis: meas ? 'final' : kc !== null && mgOf(fin) === null ? 'nd' : allRows.basis, poolBasis: allRows.basis, pur: meas ? null : fin.pur, purEst: meas ? false : fin.purEst,
     perGTxt: perG == null ? '' : `${sig2(perG)} mg per g of wet cells`, odd: !!oddRow, oddRow,
-    loaded: (() => { if (manLoad > 0) return {mg: manLoad, kept: false, r: fin.r}; const i = rows.indexOf(fin); if (i < 1) return null; const pr = rows[i - 1], k = prep.on ? loadedAfter(pr.r) : null; return k ? {mg: k, kept: true, r: fin.r} : mgOf(pr) > 0 ? {mg: mgOf(pr), kept: false, r: fin.r} : null; })(),
+    loaded: (() => { if (manLoad > 0) return {mg: manLoad, kept: false, r: manStep || fin.r}; const i = rows.indexOf(fin); if (i < 1) return null; const pr = rows[i - 1], k = prep.on ? loadedAfter(pr.r) : null; return k ? {mg: k, kept: true, r: fin.r} : mgOf(pr) > 0 ? {mg: mgOf(pr), kept: false, r: fin.r} : null; })(),
     purTyped: prep.on && hasTxt(prep.qcPurity) && (meas || fin.pur == null), qcPurity: prep.on && hasTxt(prep.qcPurity) ? prep.qcPurity : null}; }
 function finalYields(){
   const paths = wfBranches(); if (paths.length <= 1) { const y = finalYield(); return y ? [y] : []; }
   const ys = [], seenFin = new Set();
-  paths.forEach(p => { const y = finalYield(p); if (y && !seenFin.has(y.fin.r)) { seenFin.add(y.fin.r); ys.push(y); } });
+  paths.forEach(p => { const y = finalYield(p), k = y && (y.manStep || y.fin.r); if (y && !seenFin.has(k)) { seenFin.add(k); ys.push(y); } });
   return ys.length ? ys : (finalYield() ? [finalYield()] : []);
 }
 function yieldLine(res){
@@ -7112,9 +7112,9 @@ function yieldLine(res){
   const fs = fontSize(), W = res.geo.W, H = res.geo.H, cm = cleanSeq(opt.protSeq) || prep.gb ? constructModel() : null;
   const allLines = [], lf = fs*0.9;
   ys.forEach(y => {
-    const pos = prepSteps().concat(wfFigList()).indexOf(y.fin.r), letter = opt.wfLetters && pos >= 0 ? String.fromCharCode(65 + pos) + ', ' : '';
+    const step = y.manStep || y.fin.r, pos = prepSteps().concat(wfFigList()).indexOf(step), letter = opt.wfLetters && pos >= 0 ? String.fromCharCode(65 + pos) + ', ' : '';
     const pnm = cm ? (ndForm(y.fin.r) === 'tagged' && cm.tagParts.length ? cm.tn : cm.pn) : '';
-    const namePart = ys.length > 1 ? `${letter}${stepTitle(y.fin.r)}` : (y.meas ? '' : `${letter}${stepTitle(y.fin.r)}`);
+    const namePart = ys.length > 1 ? `${letter}${stepTitle(step)}` : (y.meas ? '' : `${letter}${stepTitle(step)}`);
     const label = y.meas ? (ys.length > 1 ? `Final sample (${namePart})` : 'Final sample') : `Final pool (${namePart})`;
     const t = y.meas ? `${label}: ${y.mg !== null ? sig2(y.mg) + ' mg' : 'unknown yield'}${(() => { const cm = cleanSeq(opt.protSeq) || prep.gb ? constructModel() : null; return cm && cm.pn !== 'protein' ? ' ' + cm.pn : ''; })()} (${sig2(y.fc)} mg/mL in ${fmtAuto(y.fv)} mL)${y.perL != null ? `, ${sig2(y.perL)} mg per L of culture` : ''}${y.perG != null ? `, ${y.perGTxt}` : ''}${y.qcPurity ? `, ${String(y.qcPurity).trim()}` : y.pur != null && !(y.purEst && y.pur < 15) ? `, ${y.purEst ? '≈' : ''}${fmt(y.pur, 0)}% pure by gel` : ', purity not measured by gel'}${y.loaded && y.mg > y.loaded.mg*1.05 ? ` (unverified: the final sample exceeds the amount loaded on ${stepTitle(y.loaded.r).toLowerCase()})` : y.odd ? (o => ` (column amounts unverified: ${o ? `${stepTitle(o.r).toLowerCase()} step yield ${fmt(Math.max(o.yld > 100 ? o.yld : 0, o.stepY || 0), 0)}%` : 'a step yield is above 100%'})`)(y.oddRow) : ''}` : `${label}: ${y.mg !== null ? sig2(y.mg) + ' mg' : 'unknown yield'}${pnm && pnm !== 'protein' ? ' ' + pnm : ''}${y.perL != null ? `, ${sig2(y.perL)} mg per L of culture` : ''}${y.perG != null ? `, ${y.perGTxt}` : ''}${y.qcPurity ? `, ${String(y.qcPurity).trim()}` : y.pur != null && !(y.purEst && y.pur < 15) ? `, ${y.purEst ? '≈' : ''}${fmt(y.pur, 0)}% pure by gel` : ', purity not measured by gel'}${['mg', 'mgmol', 'area'].includes(y.basis) ? ' (from the A280 area' : ' (NanoDrop'}${y.odd ? (o => `, unverified because the ${o ? `${stepTitle(o.r).toLowerCase()} step yield is ${fmt(Math.max(o.yld > 100 ? o.yld : 0, o.stepY || 0), 0)}%` : 'a step yield is above 100%'}`)(y.oddRow) : ''})`;
     allLines.push(...wrapWords(nbsp(t), Math.max(20, Math.floor(W/(lf*0.52)))));
