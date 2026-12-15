@@ -604,7 +604,7 @@ function gelPart(g, ix, y, iw, maxH, laneIdx, extraW, view){
 function buildGelSVG(g){
   if (!g.out) return {svg: null, geo: null};
   const fs = fontSize(), pad = fs*0.6, pf = Math.max(5/0.75, fs*0.75); let W = numOr(opt.w, 3.5)*72;
-  let mwW = (g.marks.length || marking) ? textW('250', fs) + 8 : 0;
+  let mwW = (g.marks.length || (FIG_SCREEN && marking && marking.gelId === g.id)) ? textW('250', fs) + 8 : 0;
   if (opt.purRow) mwW = Math.max(mwW, opt.purBase === 'tagged' ? pf*8.2 + 6 : pf*2.4 + 5);
   const ix = pad + mwW, iw = Math.max(fs*2, W - ix - pad); W = Math.max(W, ix + iw + pad);
   const pre = gelPart(g, ix, pad, iw, Infinity, null, true), rOver = Math.max(opt.purRow ? Math.max(0, pf*1.4 - pre.laneW/2) : 0, pre.diagOver || 0), grow = Math.max(0, pre.ix + pre.iw + Math.max(pre.arrowW, rOver) - (ix + iw)); W += grow;
@@ -612,9 +612,9 @@ function buildGelSVG(g){
   const s = [svgHead(W, H), `<defs>${p.defs}</defs>`];
   if (opt.bg) s.push(`<rect width="${r2(W)}" height="${r2(H)}" fill="#ffffff"/>`);
   s.push(p.s);
-  if (marking && marking.gelId === g.id) {
+  if (FIG_SCREEN && marking && marking.gelId === g.id) {
     const mi = lanesFor(g, 'marker')[0] ?? 0, X = p.laneX(mi);
-    s.push(`<rect x="${r2(X - p.laneW/2)}" y="${r2(p.imgTop)}" width="${r2(p.laneW)}" height="${r2(p.ih)}" fill="none" stroke="#0c6a67" stroke-width="1" stroke-dasharray="3 2"/>`);
+    s.push(`<rect class="gel-mark-box" x="${r2(X - p.laneW/2)}" y="${r2(p.imgTop)}" width="${r2(p.laneW)}" height="${r2(p.ih)}" fill="none" stroke="#0c6a67" stroke-width="1" stroke-dasharray="3 2"/>`);
   }
   s.push('</svg>');
   return {svg: s.join(''), geo: {W, H, gel: g, p}};
