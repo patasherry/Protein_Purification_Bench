@@ -5471,10 +5471,14 @@ function buildCalSVG(cal){
 const MARKER_RE = /^(m|mw|ladder|marker|std|kda)$/i;
 const gelLabels = g => { const a = String(g.labels || '').split(',').map(s => s.trim()), n = Math.max(1, Math.min(40, Math.round(+g.nLanes) || a.length));
   while (a.length < n) a.push(''); return a.slice(0, n); };
-const ladderVals = g => String(g.ladder || '').split(/[,;\s]+/).map(Number).filter(v => v > 0);
+const ladderVals = g => String(g.ladder || '').split(/[,;\s]+/).map(Number).filter(v => isFinite(v) && v > 0);
 function laneAssign(g, i){
   const a = g.assign && g.assign[i];
-  if (a !== undefined && a !== null) return (a === 'marker' || a === '' || PREP_LANE.includes(a) || isManId(a) || runs.some(r => r.id === a)) ? a : '';
+  if (a !== undefined && a !== null) {
+    if (a === 'marker' || a === '' || PREP_LANE.includes(a) || isManId(a) || runs.some(r => r.id === a)) return a;
+    if (typeof a === 'string' && a.includes(':')) { const rid = a.split(':')[0]; if (runs.some(r => r.id === rid)) return rid; }
+    return '';
+  }
   if (MARKER_RE.test(gelLabels(g)[i] || '')) return 'marker';
   const pa = prepAuto(g)[i]; if (pa) return pa;
   const m = autoAssign(g)[i]; if (m) return m;
@@ -5549,7 +5553,7 @@ function gelLaneAuto(g, laneIdx){
   const protSeq = F.length ? ((cx.post || !F[1]) ? F[0].seq : F[1].seq) : (cleanSeq(opt.protSeq) || (prep && prep.gb && constructModel() ? constructModel().protSeq : '') || '');
   const labs = gelLabels(g), lab = String(labs[laneIdx] || '').trim(), rawA = g.assign && g.assign[laneIdx], asg = laneAssign(g, laneIdx);
   let autoFracMl = null, concMgMl = null, r = runs.find(x => x.id === asg), colonSub = null;
-  if (!r && typeof rawA === 'string' && rawA.includes(':')) { const [rid, sub] = rawA.split(':'); r = runs.find(x => x.id === rid); colonSub = sub && sub.trim(); }
+  if (typeof rawA === 'string' && rawA.includes(':')) { const [rid, sub] = rawA.split(':'); if (!r) r = runs.find(x => x.id === rid); if (r && r.id === rid) colonSub = sub && sub.trim(); }
   const toMl = (dv, run) => !(dv > 0) ? null : xUnit(run) === 'min' ? (uvFlow(run) > 0 ? dv * uvFlow(run) : null) : volMl(dv, run);
   if (r) {
     if (colonSub != null) {
@@ -5652,7 +5656,7 @@ function processGel(g){
   const s = g.src, r = ((+g.rot % 360) + 360) % 360, sw = s.width, sh = s.height;
   const sideways = r === 90 || r === 270, rw = sideways ? sh : sw, rh = sideways ? sw : sh;
   const c1 = document.createElement('canvas'); c1.width = rw; c1.height = rh; const x1 = c1.getContext('2d');
-  x1.fillStyle = '#ffffff'; x1.fillRect(0, 0, rw, rh);
+  x1.fillStyle = g.invert ? '#000000' : '#ffffff'; x1.fillRect(0, 0, rw, rh);
   x1.translate(rw/2, rh/2); x1.rotate((r + (+g.fine || 0)) * Math.PI/180); x1.drawImage(s, -sw/2, -sh/2);
   let l = g.cl/100, rr = 1 - g.cr/100, t = g.ct/100, b = 1 - g.cb/100;
   if (rr - l < 0.05) rr = Math.min(1, l + 0.05); if (b - t < 0.05) b = Math.min(1, t + 0.05);
