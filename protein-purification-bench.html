@@ -18325,7 +18325,6 @@ function clMethodsText(){
   const wfName = c.tpl && CL_TPL[c.tpl] ? CL_TPL[c.tpl].t : '';
   const pl = (ta && hasTxt(ta.f.plasmid) ? ta.f.plasmid.trim() : '') ||
              (lastOkAt('select') && hasTxt(lastOkAt('select').f.plasmid) ? lastOkAt('select').f.plasmid.trim() : '') ||
-             (lastOkAt('design_mut') && hasTxt(lastOkAt('design_mut').f.parent) ? lastOkAt('design_mut').f.parent.trim() : '') ||
              (lastOkAt('design') && hasTxt(lastOkAt('design').f.construct) ? lastOkAt('design').f.construct.trim() : '') ||
              (hasTxt(prep.name) ? prep.name.trim() : '') ||
              (hasTxt(prep.trPlasmid) ? prep.trPlasmid.trim() : '');
@@ -18412,7 +18411,7 @@ function clMethodsText(){
   const seqAt = lastOkAt('seq'), selAt = lastOkAt('select');
   const prov = seqAt && hasTxt(seqAt.f.provider) ? seqAt.f.provider.trim() : '';
   const seqM = seqAt && hasTxt(seqAt.f.method) ? seqAt.f.method.trim() : '';
-  const verified = c.stages.some(s => s.kind === 'select' && !s.skip && s.at.some(a => CL_OK(a.st) && a.f.ver === 'Sequence verified'));
+  const verified = c.stages.some(s => { if (s.kind !== 'select' || s.skip || clFlags(s).length) return false; const ok = okAttempts(s); return !!(ok.length && ok[ok.length - 1].f.ver === 'Sequence verified'); });
   const bypassed = !!(ta && ta.f.bypass), seqScope = /sanger/i.test(seqM) ? 'the insert and cloning junctions' : /whole-plasmid|nanopore|\bont\b/i.test(seqM) ? 'the whole-plasmid sequence' : 'the sequence';
   let seqSent = '';
   if (prov) {
@@ -18687,7 +18686,7 @@ async function handleAgaroseGelUpload(file, s){
       s.gel.rawId = rawId;
       s.gel.replaced = true;
     }
-    s.gel.adj = null; agCropMode = false; agDrag = null;
+    s.gel.adj = null; s.gel.adjImage = null; agCropMode = false; agDrag = null;
     if (s.at && s.at.length) {
       s.at.forEach(a => { if (a.f && (!a.f.gel || a.f.gel === prevName || a.f.gel === s.gel.origName)) a.f.gel = s.gel.name; });
     }
