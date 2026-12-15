@@ -784,7 +784,7 @@ function buildIntCsvString(){
   return lines.length < 2 ? '' : lines.join('\r\n');
 }
 $('#intCsv').addEventListener('click', () => {
-  if (cur === 'overlay' && !runs.length) {
+  if (cur === 'overlay') {
     const q = csvQuote, ovRows = overlayPeakRows();
     if (!ovRows.length) return toast('No peaks in the visible window');
     const csv = ['Trace,Peak,RT,Height,Area,% Area'].concat(ovRows.map(r => [q(r.trace.name), q(r.peak), r.rt, r.height.toFixed(2), r.area == null ? '' : r.area.toFixed(3), r.pct == null ? '' : r.pct.toFixed(2)].join(','))).join('\r\n');
