@@ -94,7 +94,7 @@ function tutLab0(host){
     </svg>`;
     out.innerHTML = `<strong>${s.n} (${s.sub}):</strong> ${s.note}`;
   };
-  bar.addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (!b) return; sel = +b.dataset.i; draw(); });
+  bar.addEventListener('click', e => { const b = e.target.closest('button[data-i]'); if (!b) return; sel = +b.dataset.i; draw(); tutSay(out); });
   draw();
 }
 
@@ -119,18 +119,20 @@ function tutLab1(host){
   const cWrap = host.querySelector('#tut1Construct'), pOut = host.querySelector('#tut1PartOut'), tBar = host.querySelector('#tut1TimeBar'), gWrap = host.querySelector('#tut1Growth'), tOut = host.querySelector('#tut1TimeOut');
   const drawC = () => {
     const rects = parts.map((p, i) => `<g data-p="${i}" tabindex="0" role="button" aria-pressed="${i === selP}" aria-label="${p.label}: ${p.tech}" style="cursor:pointer"><rect x="${p.x}" y="22" width="${p.w}" height="40" rx="6" fill="${p.c}" opacity="${i === selP ? 1 : 0.72}" stroke="${i === selP ? '#151a28' : 'none'}" stroke-width="2.5"/><text x="${p.x + p.w / 2}" y="46" text-anchor="middle" font-size="12" font-weight="700" fill="#fff">${p.label}</text></g>`).join('');
-    cWrap.innerHTML = `<svg viewBox="0 0 640 82" width="640" height="82" role="img" aria-label="Plasmid construct diagram"><line x1="12" y1="42" x2="628" y2="42" stroke="#848a98" stroke-width="3"/>${rects}<text x="320" y="76" text-anchor="middle" font-size="11" fill="#4d5468">Click a block above — 4 parts of plasmid pET28-SUMO-Standin (4,331 bp)</text></svg>`;
+    cWrap.innerHTML = `<svg viewBox="0 0 640 82" width="640" height="82" role="group" aria-label="Plasmid construct diagram: 4 parts to choose from"><line x1="12" y1="42" x2="628" y2="42" stroke="#848a98" stroke-width="3"/>${rects}<text x="320" y="76" text-anchor="middle" font-size="11" fill="#4d5468">Click a block above — 4 parts of plasmid pET28-SUMO-Standin (4,331 bp)</text></svg>`;
     const p = parts[selP]; pOut.innerHTML = `<strong>${p.label}</strong> <em>(${p.tech})</em>: ${p.desc}`;
   };
   const drawG = () => {
     tBar.innerHTML = pts.map((pt, i) => `<button type="button" class="tut-pill" data-t="${i}" aria-pressed="${i === selT}">${pt.lbl}</button>`).join('');
-    const px = t => 54 + (t / 20) * 350, py = od => 148 - (od / 4.6) * 116;
+    /* #2555: the y axis floor is -0.25, not 0, so the 0 h point (OD 0.05) is drawn above the axis line instead of on it,
+       where the selected dot's 7 px radius ran into the "0" x tick label below. tutAxis is given the same range. */
+    const px = t => 54 + (t / 20) * 350, py = od => 148 - ((od + 0.25) / 4.85) * 116;
     const path = pts.map((pt, i) => `${i ? 'L' : 'M'}${px(pt.t).toFixed(1)},${py(pt.od).toFixed(1)}`).join(' ');
     const dots = pts.map((pt, i) => `<circle data-t="${i}" tabindex="0" role="button" aria-pressed="${i === selT}" aria-label="${pt.lbl}, OD₆₀₀ ${pt.od.toFixed(2)}" cx="${px(pt.t).toFixed(1)}" cy="${py(pt.od).toFixed(1)}" r="${i === selT ? 7 : 4.5}" fill="${i === 2 ? '#D55E00' : '#0072B2'}" stroke="#fff" stroke-width="1.5" style="cursor:pointer"/>`).join('');
     const cur = pts[selT];
-    gWrap.innerHTML = `<svg viewBox="0 0 640 186" width="640" height="186" role="img" aria-label="Synthetic OD600 growth curve and culture flask">
+    gWrap.innerHTML = `<svg viewBox="0 0 640 186" width="640" height="186" role="group" aria-label="Synthetic OD600 growth curve and culture flask: 5 timepoints to choose from">
       <line x1="54" y1="148" x2="416" y2="148" stroke="#151a28" stroke-width="1.2"/><line x1="54" y1="24" x2="54" y2="148" stroke="#151a28" stroke-width="1.2"/>
-      ${tutAxis({x:[54, 404], y:[148, 32], xr:[0, 20], yr:[0, 4.6], xt:[0, 4, 8, 12, 16, 20], yt:[0, 1, 2, 3, 4]})}
+      ${tutAxis({x:[54, 404], y:[148, 32], xr:[0, 20], yr:[-0.25, 4.6], xt:[0, 4, 8, 12, 16, 20], yt:[0, 1, 2, 3, 4]})}
       <path d="${path}" fill="none" stroke="#0072B2" stroke-width="2.4"/>
       <line x1="${px(1.5).toFixed(1)}" y1="26" x2="${px(1.5).toFixed(1)}" y2="148" stroke="#D55E00" stroke-dasharray="4 3" stroke-width="1.3"/>
       <text x="${(px(1.5) + 5).toFixed(1)}" y="38" font-size="11" font-weight="700" fill="#D55E00">IPTG + cool to 18 °C at 1.5 h</text>
@@ -145,12 +147,12 @@ function tutLab1(host){
     </svg>`;
     tOut.innerHTML = `<strong>${cur.lbl}:</strong> ${cur.txt}`;
   };
-  cWrap.addEventListener('click', e => { const g = e.target.closest('g[data-p]'); if (!g) return; selP = +g.dataset.p; drawC(); });
-  tBar.addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (!b) return; selT = +b.dataset.t; drawG(); });
-  gWrap.addEventListener('click', e => { const c = e.target.closest('circle[data-t]'); if (!c) return; selT = +c.dataset.t; drawG(); });
+  cWrap.addEventListener('click', e => { const g = e.target.closest('g[data-p]'); if (!g) return; selP = +g.dataset.p; drawC(); tutSay(pOut); });
+  tBar.addEventListener('click', e => { const b = e.target.closest('button[data-t]'); if (!b) return; selT = +b.dataset.t; drawG(); tutSay(tOut); });
+  gWrap.addEventListener('click', e => { const c = e.target.closest('circle[data-t]'); if (!c) return; selT = +c.dataset.t; drawG(); tutSay(tOut); });
   const keyAct = e => e.key === 'Enter' || e.key === ' ' || e.key === 'Spacebar';
-  cWrap.addEventListener('keydown', e => { const g = e.target.closest('g[data-p]'); if (!g || !keyAct(e)) return; e.preventDefault(); selP = +g.dataset.p; drawC(); const f = cWrap.querySelector(`g[data-p="${selP}"]`); if (f) f.focus(); });
-  gWrap.addEventListener('keydown', e => { const c = e.target.closest('circle[data-t]'); if (!c || !keyAct(e)) return; e.preventDefault(); selT = +c.dataset.t; drawG(); const f = gWrap.querySelector(`circle[data-t="${selT}"]`); if (f) f.focus(); });
+  cWrap.addEventListener('keydown', e => { const g = e.target.closest('g[data-p]'); if (!g || !keyAct(e)) return; e.preventDefault(); selP = +g.dataset.p; drawC(); tutSay(pOut); const f = cWrap.querySelector(`g[data-p="${selP}"]`); if (f) f.focus(); });
+  gWrap.addEventListener('keydown', e => { const c = e.target.closest('circle[data-t]'); if (!c || !keyAct(e)) return; e.preventDefault(); selT = +c.dataset.t; drawG(); tutSay(tOut); const f = gWrap.querySelector(`circle[data-t="${selT}"]`); if (f) f.focus(); });
   drawC(); drawG();
 }
 
@@ -190,7 +192,7 @@ function tutLab2(host){
     out.className = 'tut-lab-out ' + m.cls;
     out.innerHTML = `<strong>${m.title}:</strong> ${m.txt}`;
   };
-  bar.addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (!b) return; cur = b.dataset.m; draw(); });
+  bar.addEventListener('click', e => { const b = e.target.closest('button[data-m]'); if (!b) return; cur = b.dataset.m; draw(); tutSay(out); });
   draw();
 }
 
@@ -235,7 +237,7 @@ function tutLab3(host){
       : phase === 'wash'
       ? `<circle cx="52" cy="46" r="5" fill="#D55E00"/><circle cx="80" cy="72" r="5" fill="#D55E00"/><circle cx="102" cy="96" r="5" fill="#D55E00"/><polygon points="72,142 80,142 76,152" fill="#009E73"/><text x="76" y="176" text-anchor="middle" font-size="10.5" font-weight="700" fill="#009E73">Low imidazole rinses</text>`
       : `<polygon points="48,40 54,50 42,50" fill="#009E73"/><polygon points="78,66 84,76 72,76" fill="#009E73"/><circle cx="64" cy="144" r="5.5" fill="#D55E00"/><circle cx="80" cy="154" r="5.5" fill="#D55E00"/><circle cx="94" cy="146" r="5.5" fill="#D55E00"/><text x="76" y="176" text-anchor="middle" font-size="10.5" font-weight="700" fill="#D55E00">Imidazole elutes target!</text>`;
-    const fmarks = fracs.map((f, i) => { const on = picked.has(f.id), x0 = px(f.v - 1), x1 = px(f.v + 1); return `<rect x="${x0.toFixed(1)}" y="181" width="${(x1 - x0).toFixed(1)}" height="7" fill="${on ? '#D55E00' : '#d8dce6'}" stroke="#4d5468" stroke-width="0.6"/><text x="${px(f.v).toFixed(1)}" y="${i % 2 ? 209 : 199}" text-anchor="middle" font-size="9.5" font-weight="${on ? 700 : 400}" fill="${on ? '#D55E00' : '#4d5468'}">${f.id}</text>`; }).join('');
+    const fmarks = fracs.map((f, i) => { const on = picked.has(f.id), x0 = px(f.v - 1), x1 = px(f.v + 1); return `<rect x="${x0.toFixed(1)}" y="181" width="${(x1 - x0).toFixed(1)}" height="7" fill="${on ? '#D55E00' : '#d8dce6'}" stroke="#4d5468" stroke-width="0.6"/><text x="${px(f.v).toFixed(1)}" y="${i % 2 ? 211 : 198}" text-anchor="middle" font-size="9.5" font-weight="${on ? 700 : 400}" fill="${on ? '#D55E00' : '#4d5468'}">${f.id}</text>`; }).join('');
     svgW.innerHTML = `<svg viewBox="0 0 640 228" width="640" height="228" role="img" aria-label="IMAC column cartoon and chromatogram with fractions A7 to A12">
       <rect x="26" y="22" width="100" height="118" rx="10" fill="#f7f8fb" stroke="#4d5468" stroke-width="1.8"/>
       <text x="76" y="15" text-anchor="middle" font-size="11" font-weight="700" fill="#151a28">Ni²⁺ Column</text>
@@ -274,11 +276,11 @@ function tutLab3(host){
       : wide ? `<strong>Good higher-yield pool (A7–A10)!</strong> Recovery ≈ ${yld}% of eluted target at ~${pur}% purity. A7 is the leading edge of the peak but still ~${a7p}% target, so taking it is fine if a polishing step such as SEC follows. For the purest pool, leave A7 out (A8–A10).`
       : `<strong>Pool (${sel.map(f => f.id).join(', ')}):</strong> Recovery ≈ ${yld}%, Purity ≈ ${pur}%. ${picked.has('A12') || picked.has('A11') ? 'Including the trailing shoulder (A11–A12) pulls in a contaminant peak!' : 'You left a big chunk of target behind. Try A8–A10 (purest) or A7–A10 (higher yield, if a polishing step follows).'}`;
   };
-  phBar.addEventListener('click', e => { const b = e.target.closest('button[data-ph]'); if (!b) return; phase = b.dataset.ph; drawSvg(); });
+  phBar.addEventListener('click', e => { const b = e.target.closest('button[data-ph]'); if (!b) return; phase = b.dataset.ph; drawSvg(); tutSay(phOut); });
   fBar.addEventListener('click', e => {
     const b = e.target.closest('button[data-fr]');
-    if (b) { const id = b.dataset.fr; if (picked.has(id)) picked.delete(id); else picked.add(id); drawPool(false); drawSvg(); return; }
-    if (e.target.closest('#tut3Check')) drawPool(true);
+    if (b) { const id = b.dataset.fr; if (picked.has(id)) picked.delete(id); else picked.add(id); drawPool(false); drawSvg(); tutSay(pOut); return; }
+    if (e.target.closest('#tut3Check')) { drawPool(true); tutSay(pOut); }
   });
   drawSvg(); drawPool(false);
 }
@@ -333,7 +335,7 @@ function tutLab4(host){
       ? '<strong>Reverse IMAC Result:</strong> Untagged Standin (50.4 kDa) cannot bind Ni²⁺, so you <strong>collect the Flow-Through (B2–B6)</strong>. Meanwhile, cleaved His-SUMO, His-Ulp1 protease, and any His-binding E. coli contaminants stick to the column until the imidazole wash (B7–B10).'
       : '<strong>Before Cleavage:</strong> Your 64.0 kDa fusion just eluted from IMAC #1 in ~250 mM imidazole. Adding His6-Ulp1 while dialyzing overnight both snips off the tag and drops imidazole back down so the 2nd Ni²⁺ column can capture the tag.';
   };
-  bar.addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (!b) return; after = b.dataset.a === '1'; draw(); });
+  bar.addEventListener('click', e => { const b = e.target.closest('button[data-a]'); if (!b) return; after = b.dataset.a === '1'; draw(); tutSay(out); });
   draw();
 }
 
@@ -395,6 +397,7 @@ function tutLab5(host){
     const ba = e.target.closest('[data-agg]'), bf = e.target.closest('[data-f]');
     if (ba) { agg = ba.dataset.agg === '1'; draw(); }
     if (bf) { focus = bf.dataset.f; draw(); }
+    if (ba || bf) tutSay(out);
   });
   draw();
 }
@@ -430,7 +433,7 @@ function tutLab6(host){
       return `<g data-l="${i}" tabindex="0" role="button" aria-pressed="${i === sel}" aria-label="Lane ${l.nm}: ${l.step}" style="cursor:pointer"><rect x="${x}" y="22" width="${lw}" height="182" fill="${i === sel ? '#fff8dc' : '#e6e9f2'}" stroke="${i === sel ? '#D55E00' : '#cfd4df'}" stroke-width="${i === sel ? 2 : 0.8}"/>${bSvg}<text x="${x + lw / 2}" y="16" text-anchor="middle" font-size="9.5" font-weight="${i === sel ? 700 : 500}" fill="${i === sel ? '#D55E00' : '#151a28'}">${l.nm}</text></g>`;
     }).join('');
     const mwLbls = [250, 75, 50, 25, 15].map(m => `<text x="58" y="${(yMw(m) + 3).toFixed(1)}" text-anchor="end" font-size="9.5" fill="#4d5468">${m}</text>`).join('');
-    svgW.innerHTML = `<svg viewBox="0 0 640 218" width="640" height="218" role="img" aria-label="Synthetic 12-lane SDS-PAGE Coomassie gel">
+    svgW.innerHTML = `<svg viewBox="0 0 640 218" width="640" height="218" role="group" aria-label="Synthetic 12-lane SDS-PAGE Coomassie gel: 12 lanes to choose from">
       ${cols}${mwLbls}<text x="58" y="16" text-anchor="end" font-size="9.5" font-weight="700" fill="#4d5468">kDa</text>
       <text x="16" y="42" font-size="10" font-weight="700" fill="#2b3c9b">BIG</text>
       <text x="10" y="53" font-size="9" fill="#4d5468">(slow)</text>
@@ -448,11 +451,11 @@ function tutLab6(host){
       `<strong>Lane ${l.nm} (${l.step}):</strong> ${l.note}`;
   };
   let challenge = false;
-  spotBtn.addEventListener('click', () => { challenge = true; spot = 'try'; draw(); });
+  spotBtn.addEventListener('click', () => { challenge = true; spot = 'try'; draw(); tutSay(out); });
   const pick = i => {
     sel = i;
     if (challenge) { spot = sel === 6 ? 'ok' : 'try'; if (sel === 6) challenge = false; } else spot = '';
-    draw();
+    draw(); tutSay(out);
   };
   svgW.addEventListener('click', e => { const gEl = e.target.closest('g[data-l]'); if (gEl) pick(+gEl.dataset.l); });
   svgW.addEventListener('keydown', e => {
@@ -548,8 +551,10 @@ function tutLab7(host){
     corr.innerHTML = turb ? `A₂₈₀ corrected = A₂₈₀ − A₃₄₀ = ${a280.toFixed(2)} − ${a340.toFixed(2)} = <strong>${aUse.toFixed(2)} AU</strong>` : '';
     calc.innerHTML = `→ ${turb ? `${aUse.toFixed(2)} ÷ ${eps01} = ` : ''}<strong>${c.toFixed(2)} mg/mL</strong> × ${volMl} mL = <strong>${mg.toFixed(2)} mg total</strong>${turb ? ' (A₃₄₀-corrected)' : ''}`;
   };
-  bar.addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (!b) return; specMode = b.dataset.s; drawSpec(); drawCalc(); });
+  bar.addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (!b) return; specMode = b.dataset.s; drawSpec(); drawCalc(); tutSay(out); });
   sl.addEventListener('input', () => { a280 = +sl.value; drawCalc(); });
+  /* on change, not on input: the slider fires input on every pixel of a drag, which would flood the live region */
+  sl.addEventListener('change', () => { tutSay(`${corr.textContent} ${calc.textContent}`); });
   /* the fold exercise. Answers live in tutState.fold under their own keys and never feed module completion, which is
      recomputed from the quiz answers alone (#2474). */
   const foldFb = (i, raw) => {
@@ -576,7 +581,8 @@ function tutLab7(host){
     if (bridge) bridge.hidden = !allOk;
   };
   const foldBtn = host.querySelector('#tutFoldCheck');
-  if (foldBtn) foldBtn.addEventListener('click', foldCheck);
+  const foldSay = () => tutSay([...host.querySelectorAll('[id^="tutFoldFb"], #tutFoldDone')].filter(x => !x.hidden).map(x => x.textContent.trim()).filter(Boolean).join(' '));
+  if (foldBtn) foldBtn.addEventListener('click', () => { foldCheck(); foldSay(); });
   const foldClear = () => { host.querySelectorAll('input[data-fold]').forEach(x => x.classList.remove('is-right', 'is-wrong'));
     host.querySelectorAll('[id^="tutFoldFb"], #tutFoldDone, #tutFoldBridge').forEach(x => { x.hidden = true; }); };
   host.addEventListener('input', e => { const el = e.target.closest('input[data-fold]'); if (!el) return; foldSet(+el.dataset.fold, el.value); foldClear(); });
@@ -818,6 +824,12 @@ function tutOpenInApp(i){
     const g = a.gel && gels[gels.length - 1]; if (g) selectFig(g.id);
   }).catch(e => toast('Could not open the example project: ' + (e && e.message || e)));
 }
+/* #2555: a mini-lab's result goes to the one live region tutLive() owns as well as to the visible .tut-lab-out box, so a
+   screen-reader user hears what the sighted user reads. Called from the labs' event handlers and not from their draw
+   functions, so opening a module announces the module and not a lab the student has not touched yet. */
+function tutSay(x){ const lv = tutLive(); if (!lv || !x) return;
+  /* innerText, not textContent: a result box may hold a <br>, and textContent would run the two sentences together */
+  lv.textContent = (typeof x === 'string' ? x : (x.innerText || x.textContent || '')).replace(/\s+/g, ' ').trim(); }
 /* screen readers hear only the feedback sentence, not the whole re-drawn module (#2469) */
 function tutLive(){
   let el = $('#tutLive'); const st = $('#tutStage');
