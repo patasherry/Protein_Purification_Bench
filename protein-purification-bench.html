@@ -946,6 +946,8 @@ button,input,select,textarea{font-family:inherit}
 .tut-pill[aria-pressed="true"]{background:#2b3c9b;color:#fff;border-color:#2b3c9b;font-weight:600}
 /* #2464, #2558: one sideways-scrolling wrapper for everything in a mini-lab that can be wider than the stage, figures and
    purification tables alike. Both carry the scroll timeline, so both get the same "scroll" hint from the one rule below. */
+/* #2560: Home's Tutorial button with its Resume line under it. Was an inline style on the span. */
+.home-tut{display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px}
 .tut-svg-wrap,.tut-table-wrap{overflow-x:auto;scroll-timeline:--tut-x inline;-webkit-overflow-scrolling:touch}
 .tut-svg-wrap{width:100%}
 .tut-svg-wrap svg,.tut-svg-wrap canvas{display:block;max-width:100%;min-width:600px;height:auto;margin:0 auto}
@@ -1147,7 +1149,7 @@ button,input,select,textarea{font-family:inherit}
   <p class="home-where" id="homeWhere"></p>
   <div class="home-alt">
     <button class="btn" id="homeImport" type="button">Open project (.json)</button>
-    <button class="btn" id="homeQuick" type="button">Make a quick figure with example data</button><button class="btn" id="homeExample" type="button" title="A full project with invented data: PCR/Gibson cloning with agarose gel verification, construct and 3D model, OD600 growth curve, three runs, SDS-PAGE, NanoDrop spectra, SEC calibration and enzyme kinetics">Open an example project</button><span class="home-tut" style="display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px"><button class="btn" id="homeTutorial" type="button" title="Interactive 8-module guide to recombinant protein purification using 100% synthetic data">Learn protein purification (Tutorial)</button><button class="btn quiet" id="homeTutResume" type="button" hidden></button></span>
+    <button class="btn" id="homeQuick" type="button">Make a quick figure with example data</button><button class="btn" id="homeExample" type="button" title="A full project with invented data: PCR/Gibson cloning with agarose gel verification, construct and 3D model, OD600 growth curve, three runs, SDS-PAGE, NanoDrop spectra, SEC calibration and enzyme kinetics">Open an example project</button><span class="home-tut"><button class="btn" id="homeTutorial" type="button" title="Interactive 8-module guide to recombinant protein purification using 100% synthetic data">Learn protein purification (Tutorial)</button><button class="btn quiet" id="homeTutResume" type="button" hidden></button></span>
   </div>
 </section>
 
@@ -16409,7 +16411,7 @@ function leaveWorkspace(){ tutHash(false);
 function showHome(){ document.title = 'Protein Purification Bench'; leaveWorkspace().then(() => { if (MODE === 'home') renderHome(); }); setSaveState(''); document.body.classList.remove('proj'); $('#home').hidden = false; $('#tutorial').hidden = true; document.querySelector('.app').hidden = true; window.scrollTo(0, 0); applyProjUI(); renderHome(); paintHomeTut(); }
 /* the Resume line under Home's Tutorial button (#2465): shown once a module is done, and opens the saved module */
 function paintHomeTut(){ const b = $('#homeTutResume'); if (!b) return; const N = TUT_MODS.length, n = new Set((tutState.done || []).filter(i => Number.isInteger(i) && i >= 0 && i < N)).size, i = Math.max(0, Math.min(N - 1, tutState.idx || 0));
-  b.hidden = !n; b.textContent = `${n} / ${N} modules done · Resume`; b.title = `Resume the tutorial at Module ${i}: ${TUT_MODS[i].short}`; }
+  b.hidden = !n; b.textContent = `${n} / ${N} modules done · Resume`; b.title = `Resume the tutorial at Module ${i + 1}: ${TUT_MODS[i].short}`; }  /* #2560: 1-based, like the kicker this opens */
 function showTutorial(modIdx){ document.title = 'Tutorial — Protein Purification Bench'; leaveWorkspace().then(() => { if (MODE === 'home') renderHome(); }); MODE = 'tutorial'; tutHash(true); setSaveState(''); document.body.classList.remove('proj'); $('#home').hidden = true; document.querySelector('.app').hidden = true; $('#tutorial').hidden = false; window.scrollTo(0, 0); applyProjUI(); if (typeof renderTutorial === 'function') renderTutorial(modIdx); }
 function enterApp(){ $('#home').hidden = true; $('#tutorial').hidden = true; document.querySelector('.app').hidden = false; window.scrollTo(0, 0); }
 function resetWorkspace(){ rawFiles = []; runs = []; traces = []; gels = []; struct = null; ndSamples = []; assays = []; srcDiag = {}; uid = 1; ndUid = 1; prep = JSON.parse(JSON.stringify(PREP_DEF)); prep.on = true;
@@ -19969,8 +19971,8 @@ const TUT_GLOSSARY = [
 const tutTerm = (k, label) => `<button type="button" class="tut-term" data-term="${k}">${label}</button>`;
 
 function tutLoadState(){
-  try { const s = JSON.parse(localStorage.getItem(TUT_KEY) || 'null'); if (s && typeof s === 'object') return {idx: Number.isInteger(s.idx) ? s.idx : 0, done: Array.isArray(s.done) ? s.done : [], ans: s.ans && typeof s.ans === 'object' ? s.ans : {}, fold: s.fold && typeof s.fold === 'object' ? s.fold : {}}; } catch (e) {}
-  return {idx: 0, done: [], ans: {}, fold: {}};
+  try { const s = JSON.parse(localStorage.getItem(TUT_KEY) || 'null'); if (s && typeof s === 'object') return {idx: Number.isInteger(s.idx) ? s.idx : 0, done: Array.isArray(s.done) ? s.done : [], ans: s.ans && typeof s.ans === 'object' ? s.ans : {}, fold: s.fold && typeof s.fold === 'object' ? s.fold : {}, exPid: typeof s.exPid === 'string' ? s.exPid : ''}; } catch (e) {}
+  return {idx: 0, done: [], ans: {}, fold: {}, exPid: ''};
 }
 let tutState = tutLoadState();
 function tutSaveState(){ try { localStorage.setItem(TUT_KEY, JSON.stringify(tutState)); } catch (e) {} }
@@ -20698,8 +20700,7 @@ const TUT_MODS = [
           {t:'~10.5-fold: 128.7 U/mg ÷ 12.3 U/mg.', ok:true, fb:'Correct! Fold purification = specific activity of the step ÷ specific activity of the lysate = 128.7 ÷ 12.3 ≈ 10.5-fold. Keeping 65% of the units while U/mg rises 10.5-fold is the usual purity vs. yield trade-off.'}
         ]
       }
-    ],
-    cta:true
+    ]
   }
 ];
 
@@ -20730,9 +20731,17 @@ const TUT_APP = [
   {run: /^IMAC$/i, gel: true, t: 'The <strong>gel tools</strong> read PNG, JPEG and TIFF gel photos, crop to the lanes, calibrate band sizes from the ladder and measure band purity by densitometry.'},
   {step: 'final', t: 'The <strong>NanoDrop</strong> tools read NanoDrop CSV, TSV and TXT exports, and the <strong>Final sample</strong> step turns concentration and volume into the yield.'}
 ];
+/* #2560: one example project for the whole tutorial, not one per bridge click. The project's id is remembered in
+   tutState, so a second click reopens it; a new one is made only when none is remembered or the remembered one is gone
+   (deleted, or a store that lists nothing). Older saved progress simply has no exPid and gets one on the first click. */
+async function tutExampleProject(){
+  const pid = tutState.exPid;
+  if (pid) { const list = await storeList().catch(() => []); if (list.some(x => x && x.id === pid)) { await openStoredProject(pid); return; } }
+  await openExampleProject(made => { if (made !== tutState.exPid) { tutState.exPid = made; tutSaveState(); } });
+}
 function tutOpenInApp(i){
   const a = TUT_APP[i]; if (!a) return;
-  openExampleProject().then(() => {
+  tutExampleProject().then(() => {
     const r = a.run ? runs.find(x => x && a.run.test(x.stepName || '')) : null, k = r ? 'run:' + r.id : a.step;
     if (k && stepList().some(s => s.k === k)) selectStep(k);
     const g = a.gel && gels[gels.length - 1]; if (g) selectFig(g.id);
@@ -20785,15 +20794,12 @@ function renderTutorial(modIdx){
     ${TUT_APP[idx] ? `<div class="tut-cta tut-bridge"><p>${TUT_APP[idx].t}</p><button type="button" class="btn" data-tut-app="${idx}">Open this in the app →</button></div>` : ''}
     ${m.gold ? `<div class="tut-callout gold">${m.gold}</div>` : ''}
     <div class="tut-callout">${m.warn}</div>
-    <section class="tut-quiz" aria-label="Quick Check"><h3>Quick Check</h3>${quizHtml}</section>
-    ${m.cta ? `<div class="tut-cta"><p><strong>Ready to explore real figures?</strong> Open the full synthetic <em>His6-SUMO-Standin</em> project in Protein Purification Bench to inspect the live chromatograms, gel densitometry, SEC calibration, and Methods text.</p><button type="button" class="btn primary" id="tutOpenEx">Open synthetic example project →</button></div>` : ''}`;
+    <section class="tut-quiz" aria-label="Quick Check"><h3>Quick Check</h3>${quizHtml}</section>`;
   const labHost = stage.querySelector('#tutLabHost');
   if (labHost && typeof m.lab === 'function') m.lab(labHost);
   if ($('#tutPrev')) $('#tutPrev').disabled = idx === 0;
   if ($('#tutNext')) { $('#tutNext').disabled = idx === TUT_MODS.length - 1; $('#tutNext').textContent = idx === TUT_MODS.length - 1 ? 'Finished ✓' : 'Next →'; }
   if ($('#tutStepCount')) $('#tutStepCount').textContent = `Module ${idx + 1} / ${TUT_MODS.length}`;
-  const exBtn = stage.querySelector('#tutOpenEx');
-  if (exBtn) exBtn.addEventListener('click', () => openExampleProject().catch(e => toast('Could not open the example project: ' + (e && e.message || e))));
 }
 
 {
@@ -20803,7 +20809,7 @@ function renderTutorial(modIdx){
   if (next) next.addEventListener('click', () => { if (tutState.idx < TUT_MODS.length - 1) { renderTutorial(tutState.idx + 1); window.scrollTo(0, 0); } });
   if (gBtn) gBtn.addEventListener('click', () => tutOpenGlossary());
   if (gClose) gClose.addEventListener('click', () => { const m = $('#tutGlossaryModal'); if (m && m.open) m.close(); });
-  if (rBtn) rBtn.addEventListener('click', () => { if (!confirm('Clear all tutorial progress and answers?')) return; tutState = {idx: 0, done: [], ans: {}, fold: {}}; tutSaveState(); renderTutorial(0); toast('Tutorial progress reset.'); });
+  if (rBtn) rBtn.addEventListener('click', () => { if (!confirm('Clear all tutorial progress and answers?')) return; tutState = {idx: 0, done: [], ans: {}, fold: {}, exPid: ''}; tutSaveState(); renderTutorial(0); toast('Tutorial progress reset.'); });
   if (stage) stage.addEventListener('click', e => {
     const t = e.target.closest('button.tut-term[data-term]');
     if (t) { tutOpenGlossary(t.dataset.term); return; }
@@ -21137,8 +21143,12 @@ function exMutantPrepSnapshot(baseOpt){
   const o = plain(baseOpt); o.targetName = 'Standin K142A';
   return {schemaVersion: SCHEMA_VERSION, runs: [], traces: [], gels: [], struct: null, ndSamples: [], assays: [], rawFiles: [], srcDiag: {}, prep: mp, curStep: 'clone:s4', cur: 'step:clone:s4', opt: o};
 }
-async function openExampleProject(){
+/* onNew, when given, is called with the new project's id the moment it exists (#2560): the tutorial's bridges remember it
+   so a later click reopens this project instead of making another. It is called early on purpose, because the rest of this
+   function takes a second or two, and by the time it returns the student may have left and PROJ may be null again. */
+async function openExampleProject(onNew){
   await newProject('Example project: His-SUMO protein purification', 'Standin', 'cloning');
+  if (PROJ && PROJ.id && typeof onNew === 'function') onNew(PROJ.id);
   loadGenBankText(EX_GB, 'pET28-SUMO-example.gb');
   exPopulateCloning();
   Object.assign(prep, {name: 'pET28-SUMO-example', backbone: 'pET-28a-SUMO', cMethod: 'overlap', cOverlap: '20', cDetails: {digest: {}, overlap: {overlapBp: '20'}, recomb: {}},

@@ -310,8 +310,12 @@ function exMutantPrepSnapshot(baseOpt){
   const o = plain(baseOpt); o.targetName = 'Standin K142A';
   return {schemaVersion: SCHEMA_VERSION, runs: [], traces: [], gels: [], struct: null, ndSamples: [], assays: [], rawFiles: [], srcDiag: {}, prep: mp, curStep: 'clone:s4', cur: 'step:clone:s4', opt: o};
 }
-async function openExampleProject(){
+/* onNew, when given, is called with the new project's id the moment it exists (#2560): the tutorial's bridges remember it
+   so a later click reopens this project instead of making another. It is called early on purpose, because the rest of this
+   function takes a second or two, and by the time it returns the student may have left and PROJ may be null again. */
+async function openExampleProject(onNew){
   await newProject('Example project: His-SUMO protein purification', 'Standin', 'cloning');
+  if (PROJ && PROJ.id && typeof onNew === 'function') onNew(PROJ.id);
   loadGenBankText(EX_GB, 'pET28-SUMO-example.gb');
   exPopulateCloning();
   Object.assign(prep, {name: 'pET28-SUMO-example', backbone: 'pET-28a-SUMO', cMethod: 'overlap', cOverlap: '20', cDetails: {digest: {}, overlap: {overlapBp: '20'}, recomb: {}},

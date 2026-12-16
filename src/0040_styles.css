@@ -936,6 +936,8 @@ button,input,select,textarea{font-family:inherit}
 .tut-pill[aria-pressed="true"]{background:#2b3c9b;color:#fff;border-color:#2b3c9b;font-weight:600}
 /* #2464, #2558: one sideways-scrolling wrapper for everything in a mini-lab that can be wider than the stage, figures and
    purification tables alike. Both carry the scroll timeline, so both get the same "scroll" hint from the one rule below. */
+/* #2560: Home's Tutorial button with its Resume line under it. Was an inline style on the span. */
+.home-tut{display:inline-flex;flex-direction:column;align-items:flex-start;gap:2px}
 .tut-svg-wrap,.tut-table-wrap{overflow-x:auto;scroll-timeline:--tut-x inline;-webkit-overflow-scrolling:touch}
 .tut-svg-wrap{width:100%}
 .tut-svg-wrap svg,.tut-svg-wrap canvas{display:block;max-width:100%;min-width:600px;height:auto;margin:0 auto}

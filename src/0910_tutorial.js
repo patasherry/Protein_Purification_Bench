@@ -42,8 +42,8 @@ const TUT_GLOSSARY = [
 const tutTerm = (k, label) => `<button type="button" class="tut-term" data-term="${k}">${label}</button>`;
 
 function tutLoadState(){
-  try { const s = JSON.parse(localStorage.getItem(TUT_KEY) || 'null'); if (s && typeof s === 'object') return {idx: Number.isInteger(s.idx) ? s.idx : 0, done: Array.isArray(s.done) ? s.done : [], ans: s.ans && typeof s.ans === 'object' ? s.ans : {}, fold: s.fold && typeof s.fold === 'object' ? s.fold : {}}; } catch (e) {}
-  return {idx: 0, done: [], ans: {}, fold: {}};
+  try { const s = JSON.parse(localStorage.getItem(TUT_KEY) || 'null'); if (s && typeof s === 'object') return {idx: Number.isInteger(s.idx) ? s.idx : 0, done: Array.isArray(s.done) ? s.done : [], ans: s.ans && typeof s.ans === 'object' ? s.ans : {}, fold: s.fold && typeof s.fold === 'object' ? s.fold : {}, exPid: typeof s.exPid === 'string' ? s.exPid : ''}; } catch (e) {}
+  return {idx: 0, done: [], ans: {}, fold: {}, exPid: ''};
 }
 let tutState = tutLoadState();
 function tutSaveState(){ try { localStorage.setItem(TUT_KEY, JSON.stringify(tutState)); } catch (e) {} }
@@ -771,8 +771,7 @@ const TUT_MODS = [
           {t:'~10.5-fold: 128.7 U/mg ÷ 12.3 U/mg.', ok:true, fb:'Correct! Fold purification = specific activity of the step ÷ specific activity of the lysate = 128.7 ÷ 12.3 ≈ 10.5-fold. Keeping 65% of the units while U/mg rises 10.5-fold is the usual purity vs. yield trade-off.'}
         ]
       }
-    ],
-    cta:true
+    ]
   }
 ];
 
@@ -803,9 +802,17 @@ const TUT_APP = [
   {run: /^IMAC$/i, gel: true, t: 'The <strong>gel tools</strong> read PNG, JPEG and TIFF gel photos, crop to the lanes, calibrate band sizes from the ladder and measure band purity by densitometry.'},
   {step: 'final', t: 'The <strong>NanoDrop</strong> tools read NanoDrop CSV, TSV and TXT exports, and the <strong>Final sample</strong> step turns concentration and volume into the yield.'}
 ];
+/* #2560: one example project for the whole tutorial, not one per bridge click. The project's id is remembered in
+   tutState, so a second click reopens it; a new one is made only when none is remembered or the remembered one is gone
+   (deleted, or a store that lists nothing). Older saved progress simply has no exPid and gets one on the first click. */
+async function tutExampleProject(){
+  const pid = tutState.exPid;
+  if (pid) { const list = await storeList().catch(() => []); if (list.some(x => x && x.id === pid)) { await openStoredProject(pid); return; } }
+  await openExampleProject(made => { if (made !== tutState.exPid) { tutState.exPid = made; tutSaveState(); } });
+}
 function tutOpenInApp(i){
   const a = TUT_APP[i]; if (!a) return;
-  openExampleProject().then(() => {
+  tutExampleProject().then(() => {
     const r = a.run ? runs.find(x => x && a.run.test(x.stepName || '')) : null, k = r ? 'run:' + r.id : a.step;
     if (k && stepList().some(s => s.k === k)) selectStep(k);
     const g = a.gel && gels[gels.length - 1]; if (g) selectFig(g.id);
@@ -858,15 +865,12 @@ function renderTutorial(modIdx){
     ${TUT_APP[idx] ? `<div class="tut-cta tut-bridge"><p>${TUT_APP[idx].t}</p><button type="button" class="btn" data-tut-app="${idx}">Open this in the app →</button></div>` : ''}
     ${m.gold ? `<div class="tut-callout gold">${m.gold}</div>` : ''}
     <div class="tut-callout">${m.warn}</div>
-    <section class="tut-quiz" aria-label="Quick Check"><h3>Quick Check</h3>${quizHtml}</section>
-    ${m.cta ? `<div class="tut-cta"><p><strong>Ready to explore real figures?</strong> Open the full synthetic <em>His6-SUMO-Standin</em> project in Protein Purification Bench to inspect the live chromatograms, gel densitometry, SEC calibration, and Methods text.</p><button type="button" class="btn primary" id="tutOpenEx">Open synthetic example project →</button></div>` : ''}`;
+    <section class="tut-quiz" aria-label="Quick Check"><h3>Quick Check</h3>${quizHtml}</section>`;
   const labHost = stage.querySelector('#tutLabHost');
   if (labHost && typeof m.lab === 'function') m.lab(labHost);
   if ($('#tutPrev')) $('#tutPrev').disabled = idx === 0;
   if ($('#tutNext')) { $('#tutNext').disabled = idx === TUT_MODS.length - 1; $('#tutNext').textContent = idx === TUT_MODS.length - 1 ? 'Finished ✓' : 'Next →'; }
   if ($('#tutStepCount')) $('#tutStepCount').textContent = `Module ${idx + 1} / ${TUT_MODS.length}`;
-  const exBtn = stage.querySelector('#tutOpenEx');
-  if (exBtn) exBtn.addEventListener('click', () => openExampleProject().catch(e => toast('Could not open the example project: ' + (e && e.message || e))));
 }
 
 {
@@ -876,7 +880,7 @@ function renderTutorial(modIdx){
   if (next) next.addEventListener('click', () => { if (tutState.idx < TUT_MODS.length - 1) { renderTutorial(tutState.idx + 1); window.scrollTo(0, 0); } });
   if (gBtn) gBtn.addEventListener('click', () => tutOpenGlossary());
   if (gClose) gClose.addEventListener('click', () => { const m = $('#tutGlossaryModal'); if (m && m.open) m.close(); });
-  if (rBtn) rBtn.addEventListener('click', () => { if (!confirm('Clear all tutorial progress and answers?')) return; tutState = {idx: 0, done: [], ans: {}, fold: {}}; tutSaveState(); renderTutorial(0); toast('Tutorial progress reset.'); });
+  if (rBtn) rBtn.addEventListener('click', () => { if (!confirm('Clear all tutorial progress and answers?')) return; tutState = {idx: 0, done: [], ans: {}, fold: {}, exPid: ''}; tutSaveState(); renderTutorial(0); toast('Tutorial progress reset.'); });
   if (stage) stage.addEventListener('click', e => {
     const t = e.target.closest('button.tut-term[data-term]');
     if (t) { tutOpenGlossary(t.dataset.term); return; }
