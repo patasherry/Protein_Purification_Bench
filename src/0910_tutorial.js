@@ -469,7 +469,7 @@ function tutLab7(host){
      extract's, so no figure is typed in twice and nothing is rounded before it is divided (3940 / 85.8 would give 45.92). */
   const FOLD_TOL = 0.02, FOLD_REC = 1510 / 1690, FOLD_SHAW = 14;  /* +-0.02 counts as right; Table 2's 89.3% recovery; the crude U/mg Shaw printed */
   const FOLD_CRUDE = {nm:'Crude extract', u:4740, mg:350};
-  const FOLD_ROWS = [{nm:'Q-Sepharose', aria:'Q-Sepharose', u:4410, mg:96.0}, {nm:'Size-exclusion polish', aria:'size-exclusion polish', u:3940, mg:96.0 * FOLD_REC}];
+  const FOLD_ROWS = [{nm:'Q-Sepharose', aria:'Q-Sepharose', u:4410, mg:96.0}, {nm:'Size-exclusion polish', aria:'size-exclusion polish', u:3940, mg:96.0 * FOLD_REC, note:'†'}];
   const fmt1 = v => v.toFixed(1), fmt2 = v => v.toFixed(2), crudeSa = FOLD_CRUDE.u / FOLD_CRUDE.mg;
   FOLD_ROWS.forEach(r => { r.sa = r.u / r.mg; r.fold = r.sa / crudeSa; });
   const foldKey = i => `fold:7:${i + 1}`;
@@ -505,14 +505,14 @@ function tutLab7(host){
     <div class="tut-lab-head"><h4 class="tut-lab-title">Now do it on a real paper: untagged <em>E. coli</em> DHFR</h4><p class="tut-lab-prompt">Units, protein and specific activity are given. Work out the two blank <strong>Fold purification</strong> cells and press Check (within 0.02 counts as right).</p></div>
     <div class="tut-table-wrap"><table class="tut-table" id="tutFoldTable"><thead><tr><th>Step</th><th>Total units</th><th>Total protein (mg)</th><th>Specific activity (U/mg)</th><th>Fold purification</th></tr></thead><tbody>
       <tr><td>${FOLD_CRUDE.nm}</td><td>${FOLD_CRUDE.u}</td><td>${fmt2(FOLD_CRUDE.mg)}</td><td>${fmt2(crudeSa)}</td><td><input class="tut-num" id="tutFoldRef" type="number" step="0.01" value="1.00" readonly aria-label="Fold purification for the crude extract, fixed at 1.00 by definition"><span class="tut-num-note">fixed</span></td></tr>
-      ${FOLD_ROWS.map((r, i) => `<tr><td>${r.nm}</td><td>${r.u}</td><td>${fmt2(r.mg)}</td><td>${fmt2(r.sa)}</td><td><input class="tut-num" type="number" step="0.01" inputmode="decimal" data-fold="${i}" value="${foldGet(i)}" aria-label="Fold purification for the ${r.aria} step"></td></tr>`).join('')}
+      ${FOLD_ROWS.map((r, i) => `<tr><td>${r.nm}${r.note || ''}</td><td>${r.u}</td><td>${fmt2(r.mg)}</td><td>${fmt2(r.sa)}</td><td><input class="tut-num" type="number" step="0.01" inputmode="decimal" data-fold="${i}" value="${foldGet(i)}" aria-label="Fold purification for the ${r.aria} step"></td></tr>`).join('')}
     </tbody></table></div>
     <p class="tut-lab-prompt">The crude extract is fixed at 1.00 because fold is defined against the lysate: the reference row is 1.00 by definition, not something to work out.</p>
     <div class="tut-lab-bar"><button type="button" class="btn primary" id="tutFoldCheck">Check</button><span class="tut-lab-prompt">Fold purification = this step’s specific activity ÷ the crude extract’s ${fmt2(crudeSa)} U/mg.</span></div>
     ${FOLD_ROWS.map((r, i) => `<div class="tut-lab-out" id="tutFoldFb${i}" hidden></div>`).join('')}
     <div class="tut-lab-out ok" id="tutFoldDone" hidden></div>
     <div class="tut-lab-cta" id="tutFoldBridge" hidden><p>The step timeline records each stage of a prep, and <strong>Figure and methods</strong> draws the whole purification as one figure with a written summary, so you can enter these three steps and let the app build it.</p><button type="button" class="btn" data-tut-app="0">Build this figure in the app →</button></div>
-    <p class="tut-lab-prompt">Shaw, Odom &amp; Dunlap 1999, <em>Biochim. Biophys. Acta</em> 1429:401, Tables 1 and 2, pp. 405 to 406. The polish step’s ${fmt1(FOLD_REC * 100)}% recovery is borrowed from Shaw’s selenomethionyl preparation in Table 2, a differently labelled protein, and is applied to units and protein alike, which is why its specific activity holds at ${fmt1(FOLD_ROWS[1].sa)} U/mg rather than being measured on this enzyme.</p>`;
+    <p class="tut-lab-prompt">Shaw, Odom &amp; Dunlap 1999, <em>Biochim. Biophys. Acta</em> 1429:401, Tables 1 and 2, pp. 405 to 406. †Every figure on the polish row is constructed, its units as well as its protein: the ${fmt1(FOLD_REC * 100)}% recovery is borrowed from Shaw’s selenomethionyl preparation in Table 2, a differently labelled protein, and is applied to units and protein alike (${FOLD_ROWS[0].u} × 1510/1690 rounds to the ${Math.round(FOLD_ROWS[0].u * FOLD_REC)} units shown, and ${fmt2(FOLD_ROWS[0].mg)} × 1510/1690 = ${fmt2(FOLD_ROWS[1].mg)} mg), which is why its specific activity holds at ${fmt1(FOLD_ROWS[1].sa)} U/mg rather than being measured on this enzyme. The crude extract and Q-Sepharose rows are Shaw’s own measurements.</p>`;
   const bar = host.querySelector('#tut7Bar'), svgW = host.querySelector('#tut7Svg'), out = host.querySelector('#tut7Out'), sl = host.querySelector('#tut7Slider'), aVal = host.querySelector('#tut7AVal'), calc = host.querySelector('#tut7Calc'), corr = host.querySelector('#tut7Corr');
   const drawSpec = () => {
     bar.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === specMode));
@@ -550,13 +550,14 @@ function tutLab7(host){
   /* the fold exercise. Answers live in tutState.fold under their own keys and never feed module completion, which is
      recomputed from the quiz answers alone (#2474). */
   const foldFb = (i, raw) => {
-    const r = FOLD_ROWS[i], v = parseFloat(raw), near = (a, t) => Math.abs(v - a) <= (t || FOLD_TOL);
+    const r = FOLD_ROWS[i], v = parseFloat(raw), near = a => Math.abs(v - a) <= FOLD_TOL;
     if (!String(raw).trim() || !Number.isFinite(v)) return {cls:'warn', txt:`type a number first: this step’s specific activity (${fmt2(r.sa)}) ÷ the crude extract’s ${fmt2(crudeSa)}.`};
     if (near(r.fold)) return {cls:'ok', txt:`correct, ${fmt2(r.sa)} ÷ ${fmt2(crudeSa)} = ${fmt2(r.fold)}.`};
     if (near(r.u / FOLD_CRUDE.u)) return {cls:'bad', txt:`that is the activity yield, the ratio of total units (${r.u} ÷ ${FOLD_CRUDE.u}). Fold compares specific activities, not totals.`};
     if (near(r.mg / FOLD_CRUDE.mg)) return {cls:'bad', txt:'that is the mass ratio. Fold is about activity per mg, not how much protein is left.'};
-    if (i === FOLD_ROWS.length - 1 && near(1)) return {cls:'bad', txt:'fold is always measured against the lysate, not against the previous step. Against the Q pool this step is 1.00, which is the point of the paragraph below, but the column is referenced to the lysate.'};
-    if (near(r.sa) || v > 10) return {cls:'bad', txt:`that is the specific activity itself. Divide it by the lysate’s ${fmt2(crudeSa)}.`};
+    if (i === FOLD_ROWS.length - 1 && near(1)) return {cls:'bad', txt:'fold is always measured against the lysate, not against the previous step. Against the Q pool this step is 1.00, which is what the note after Check comes back to, but the column is referenced to the lysate.'};
+    if (near(r.sa)) return {cls:'bad', txt:`that is the specific activity itself. Divide it by the lysate’s ${fmt2(crudeSa)}.`};
+    if (v > 10) return {cls:'bad', txt:`too large for a fold on this prep. The lysate already starts at ${fmt2(crudeSa)} U/mg, so the fold here is a small number, and a value in the tens or hundreds means a division has been missed: ${fmt2(r.sa)} ÷ ${fmt2(crudeSa)}.`};
     return {cls:'bad', txt:`not quite: divide this step’s specific activity (${fmt2(r.sa)}) by the lysate’s ${fmt2(crudeSa)}.`};
   };
   const foldCheck = () => {
@@ -573,7 +574,9 @@ function tutLab7(host){
   };
   const foldBtn = host.querySelector('#tutFoldCheck');
   if (foldBtn) foldBtn.addEventListener('click', foldCheck);
-  host.addEventListener('input', e => { const el = e.target.closest('input[data-fold]'); if (!el) return; foldSet(+el.dataset.fold, el.value); el.classList.remove('is-right', 'is-wrong'); });
+  const foldClear = () => { host.querySelectorAll('input[data-fold]').forEach(x => x.classList.remove('is-right', 'is-wrong'));
+    host.querySelectorAll('[id^="tutFoldFb"], #tutFoldDone, #tutFoldBridge').forEach(x => { x.hidden = true; }); };
+  host.addEventListener('input', e => { const el = e.target.closest('input[data-fold]'); if (!el) return; foldSet(+el.dataset.fold, el.value); foldClear(); });
   drawSpec(); drawCalc();
   if (FOLD_ROWS.every((r, i) => foldGet(i) !== '')) foldCheck();
 }
