@@ -128,8 +128,18 @@ const num = s => { const m = String(s).replace(/,/g, '').match(/-?\d+(\.\d+)?/);
     await p.locator('#tut7Bar button[data-s="turbid"]').click({timeout: 3000});
     const row = await p.locator('#tutLabHost .tut-slider-row').innerText({timeout: 3000});
     T.check('turbid: slider row names the A₃₄₀ correction', /A₂₈₀ corrected = A₂₈₀ − A₃₄₀/.test(row), row);
-    T.check('turbid: (6.80 − 0.18) / 1.741 = 3.80 mg/mL at the default slider value', /3\.80 mg\/mL/.test(row) && !/3\.91 mg\/mL/.test(row), row);
-    T.check('turbid: total mass uses the corrected value (3.80 x 1.5 = 5.70 mg)', /5\.70 mg/.test(row), row);
+    /* #2499: the two expectations below moved from 3.80 mg/mL and 5.70 mg. The drawn turbid spectrum scatters 21% of its
+       A₂₈₀ at 280 nm and its A₃₄₀ is 0.164 of its A₂₈₀, but the slider subtracted the drawn 0.18 AU from 6.80, which is
+       2.6%: the figure and the slider described different samples. A₃₄₀ is now 0.164 x A₂₈₀ = 1.11 at the default 6.80, so
+       (6.80 - 1.11) / 1.741 = 3.27 mg/mL and 3.27 x 1.5 = 4.90 mg. The old values were wrong, not weakened. */
+    T.check('turbid: A₃₄₀ is the spectrum\'s own share of A₂₈₀, 0.164 x 6.80 = 1.11', /0\.164 × A₂₈₀ = 1\.11/.test(row) && /6\.80 − 1\.11 = 5\.69 AU/.test(row), row);
+    T.check('turbid: (6.80 − 1.11) / 1.741 = 3.27 mg/mL at the default slider value', /3\.27 mg\/mL/.test(row) && !/3\.80 mg\/mL/.test(row) && !/3\.91 mg\/mL/.test(row), row);
+    T.check('turbid: total mass uses the corrected value (3.27 x 1.5 = 4.90 mg)', /4\.90 mg/.test(row) && !/5\.70 mg/.test(row), row);
+    /* the correction has to scale with the measurement, or it is just another constant that fits one slider value */
+    await p.locator('#tut7Slider').fill('3.0', {timeout: 3000});
+    const half = await p.locator('#tutLabHost .tut-slider-row').innerText({timeout: 3000});
+    T.check('turbid: halving A₂₈₀ halves the A₃₄₀ subtracted (0.164 x 3.00 = 0.49)', /0\.164 × A₂₈₀ = 0\.49/.test(half) && /3\.00 − 0\.49 = 2\.51 AU/.test(half) && /1\.44 mg\/mL/.test(half), half);
+    await p.locator('#tut7Slider').fill('6.8', {timeout: 3000});
     await p.locator('#tut7Bar button[data-s="pure"]').click({timeout: 3000});
     const row2 = await p.locator('#tutLabHost .tut-slider-row').innerText({timeout: 3000});
     T.check('pure: no correction, 3.91 mg/mL', /3\.91 mg\/mL/.test(row2) && !/corrected/.test(row2), row2);
@@ -140,7 +150,11 @@ const num = s => { const m = String(s).replace(/,/g, '').match(/-?\d+(\.\d+)?/);
     await p.locator('#tut7Bar button[data-s="dna"]').click({timeout: 3000});
     const out = await p.locator('#tut7Out').innerText({timeout: 3000});
     T.check('DNA state no longer says ~5% pushes the ratio above 1.0', !/~?5% nucleic acid/.test(out), out);
-    T.check('DNA state says ~8 to 10% and presence, not amount', /8 to 10%/.test(out) && /present, not how much/.test(out), out);
+    /* #2499: moved from "~8 to 10% DNA/RNA". Solving (0.975(1-f) + 20f) = (1.741(1-f) + 11.1f) for Standin puts the dsDNA
+       crossing at 7.9% (7.3% if pure protein is taken at A₂₆₀/A₂₈₀ = 0.60), and the RNA crossing at 5.8% (5.3%), so the
+       old range overstated DNA and lumped RNA in with it. The old wording was wrong, not weakened. */
+    T.check('DNA state says ~8% dsDNA and ~6% RNA separately, and presence not amount',
+      /~8% dsDNA/.test(out) && /~6% RNA/.test(out) && !/8 to 10%/.test(out) && /present, not how much/.test(out), out);
   });
 
   await T.t('module-6-keyboard', async () => {

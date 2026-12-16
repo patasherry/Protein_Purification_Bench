@@ -49,7 +49,10 @@ const {open, suite} = require('../lib/harness');
     await goMod(7);
     const txt = await p.locator('#tutStage .tut-body').innerText({timeout: 3000});
     T.check('module 7 no longer claims ~5% DNA pushes the ratio above 1.0', !/~?5% DNA/.test(txt), txt.match(/A₂₆₀\/A₂₈₀ ratio:[^\n]*/)?.[0]);
-    T.check('module 7 says ~8 to 10% nucleic acid', /8 to 10%/.test(txt), txt.match(/A₂₆₀\/A₂₈₀ ratio:[^\n]*/)?.[0]);
+    /* #2499: moved from "~8 to 10%", which overstated the dsDNA crossing (7.3 to 7.9% for Standin) and lumped RNA
+       (5.3 to 5.8%) in with it. The module summary and the lab 7 DNA state now give the two separately. */
+    T.check('module 7 says ~8% dsDNA and ~6% RNA, not a single ~8 to 10% range',
+      /~8% dsDNA/.test(txt) && /~6% RNA/.test(txt) && !/8 to 10%/.test(txt), txt.match(/A₂₆₀\/A₂₈₀ ratio:[^\n]*/)?.[0]);
     T.check('module 7 says the ratio shows presence, not amount', /present, not how much/.test(txt));
     T.check('module 7 defines specific activity and fold purification', /Specific activity/.test(txt) && /fold purification/i.test(txt) && /U\/mg/.test(txt));
   });
