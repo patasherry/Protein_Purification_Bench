@@ -20415,9 +20415,9 @@ function tutLab7(host){
   // Synthetic protein band (A₂₆₀/A₂₈₀ ≈ 0.56, peak 280 nm), nucleic acid band (peak 260 nm) and λ^-1.4 scattering.
   const prot = w => 0.86 * g(w, 278, 16.6) + 0.08 * g(w, 289, 5.2) + 0.65 * Math.exp(-(w - 220) / 9.2);
   const specs = {
-    pure: {cls:'ok', r:'0.56', a340:0.002, title:'Pure Protein (A₂₆₀/A₂₈₀ = 0.56, A₃₄₀ = 0.002)', fn: w => 0.001 + prot(w), callX:280, callY:1.0, callTxt:'Clean 280 nm Trp/Tyr peak!', msg:'Classic pure protein spectrum: peak centered at 280 nm, ratio A₂₆₀/A₂₈₀ ≈ 0.56, and flat baseline at 340 nm (no light scattering).'},
-    dna: {cls:'bad', r:'1.25', a340:0.004, title:'DNA / RNA Contamination (A₂₆₀/A₂₈₀ = 1.25)', fn: w => 0.003 + 0.6 * prot(w) + 1.12 * g(w, 260, 18), callX:260, callY:1.6, callTxt:'Peak shifts toward 260 nm (max ≈ 265 nm) = DNA/RNA!', msg:'Nucleic acid absorbs ~20× more per mg at 260 nm than Standin does (a Trp/Tyr-rich protein; for a typical protein with A₂₈₀⁰·¹% ≈ 1 it is ~35 to 45×), so it shifts the peak toward 260 nm and makes Beer-Lambert at 280 nm OVERESTIMATE protein concentration. For Standin it takes ~8 to 10% DNA by mass (RNA, which absorbs a little more, needs somewhat less) to push A₂₆₀/A₂₈₀ above 1.0. A raised ratio tells you nucleic acid is present, not how much.'},
-    turbid: {cls:'warn', r:'0.68', a340:0.180, title:'Turbid / Aggregated Sample (A₃₄₀ = 0.18 AU)', fn: w => 0.001 + prot(w) + 0.18 * Math.pow(340 / w, 1.4), callX:340, callY:0.18, callEnd:true, callTxt:'Lifted baseline at 340 nm', callTxt2:'= light scattering!', msg:'Suspended aggregates scatter light across all wavelengths, lifting A₃₄₀ well above 0.05 AU (>2% of A₂₈₀). The slider below now subtracts A₃₄₀ from A₂₈₀, but that is only a first-order fix (scattering grows toward shorter wavelengths), so spin at 17,000 × g or filter before measuring.'}
+    pure: {cls:'ok', r:'0.56', title:'Pure Protein (A₂₆₀/A₂₈₀ = 0.56, A₃₄₀ = 0.002)', fn: w => 0.001 + prot(w), callX:280, callY:1.0, callTxt:'Clean 280 nm Trp/Tyr peak!', msg:'Classic pure protein spectrum: peak centered at 280 nm, ratio A₂₆₀/A₂₈₀ ≈ 0.56, and flat baseline at 340 nm (no light scattering).'},
+    dna: {cls:'bad', r:'1.25', title:'DNA / RNA Contamination (A₂₆₀/A₂₈₀ = 1.25)', fn: w => 0.003 + 0.6 * prot(w) + 1.12 * g(w, 260, 18), callX:260, callY:1.6, callTxt:'Peak shifts toward 260 nm (max ≈ 265 nm) = DNA/RNA!', msg:'Nucleic acid absorbs ~20× more per mg at 260 nm than Standin does (a Trp/Tyr-rich protein; for a typical protein with A₂₈₀⁰·¹% ≈ 1 it is ~35 to 45×), so it shifts the peak toward 260 nm and makes Beer-Lambert at 280 nm OVERESTIMATE protein concentration. For Standin it takes ~8% dsDNA by mass to push A₂₆₀/A₂₈₀ above 1.0, and only ~6% RNA, which absorbs more per mg at 260 nm. A raised ratio tells you nucleic acid is present, not how much.'},
+    turbid: {cls:'warn', r:'0.68', title:'Turbid / Aggregated Sample (A₃₄₀ = 0.18 AU)', fn: w => 0.001 + prot(w) + 0.18 * Math.pow(340 / w, 1.4), callX:340, callY:0.18, callEnd:true, callTxt:'Lifted baseline at 340 nm', callTxt2:'= light scattering!', msg:'Suspended aggregates scatter light across all wavelengths, lifting A₃₄₀ well above 0.05 AU (>2% of A₂₈₀). The slider below now subtracts A₃₄₀ from A₂₈₀, but that is only a first-order fix (scattering grows toward shorter wavelengths), so spin at 17,000 × g or filter before measuring.'}
   };
   host.innerHTML = `<div class="tut-lab-head"><h4 class="tut-lab-title">Synthetic NanoDrop UV Spectrum, Beer-Lambert Slider &amp; Purification Table</h4><p class="tut-lab-prompt">1) Toggle spectrum states to spot DNA or turbidity. 2) Slide A₂₈₀ to compute concentration for Standin (A₂₈₀⁰·¹% = 1.741).</p></div>
     <div class="tut-lab-bar" id="tut7Bar">
@@ -20475,9 +20475,14 @@ function tutLab7(host){
     out.innerHTML = `<strong>${s.title}:</strong> ${s.msg}`;
   };
   const drawCalc = () => {
-    const turb = specMode === 'turbid', a340 = specs[specMode].a340, aUse = turb ? a280 - a340 : a280, c = aUse / eps01, mg = c * volMl;
+    /* #2499: the A₃₄₀ to subtract scales with the sample. Each spectrum above is a shape drawn on a fixed 0 to 1.8 AU axis, so
+       its own A₃₄₀ ÷ A₂₈₀ is what carries over to a measurement, not its A₃₄₀ in absolute AU. The turbid curve scatters
+       0.164 of its A₂₈₀ at 340 nm, so at the slider's 6.80 that is 1.11 AU: taking the drawn 0.18 instead subtracted 2.6% from
+       a sample the figure shows as 21% scattering, which is a different sample. */
+    const s = specs[specMode], rat = s.fn(340) / s.fn(280);
+    const turb = specMode === 'turbid', a340 = a280 * rat, aUse = turb ? a280 - a340 : a280, c = aUse / eps01, mg = c * volMl;
     aVal.textContent = a280.toFixed(2);
-    corr.innerHTML = turb ? `A₂₈₀ corrected = A₂₈₀ − A₃₄₀ = ${a280.toFixed(2)} − ${a340.toFixed(2)} = <strong>${aUse.toFixed(2)} AU</strong>` : '';
+    corr.innerHTML = turb ? `A₃₄₀ = ${rat.toFixed(3)} × A₂₈₀ = ${a340.toFixed(2)} (the spectrum's own A₃₄₀ ÷ A₂₈₀), so A₂₈₀ corrected = A₂₈₀ − A₃₄₀ = ${a280.toFixed(2)} − ${a340.toFixed(2)} = <strong>${aUse.toFixed(2)} AU</strong>` : '';
     calc.innerHTML = `→ ${turb ? `${aUse.toFixed(2)} ÷ ${eps01} = ` : ''}<strong>${c.toFixed(2)} mg/mL</strong> × ${volMl} mL = <strong>${mg.toFixed(2)} mg total</strong>${turb ? ' (A₃₄₀-corrected)' : ''}`;
   };
   bar.addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (!b) return; specMode = b.dataset.s; drawSpec(); drawCalc(); tutSay(out); });
@@ -20673,7 +20678,7 @@ const TUT_MODS = [
     tldr:'Measure how much pure protein you recovered using UV light (A₂₈₀), check for hidden DNA or turbidity, verify activity, and freeze single-use aliquots safely.',
     body:`<p>A NanoDrop measures UV absorbance (normalized to a <strong>1.0 cm pathlength</strong>) using just 1–2 µL of protein—always <strong>blank with the exact sample buffer</strong> first! Under the hood it uses the <strong>Beer-Lambert law</strong>: <code>c (mg/mL) = A₂₈₀ / A₂₈₀⁰·¹%</code>, where ${tutTerm('eps','A₂₈₀⁰·¹%')} comes from your sequence’s Trp and Tyr residues (for cleaved Standin: 10 Trp, 22 Tyr → <strong>ε₂₈₀ = 87,780 M⁻¹cm⁻¹</strong>, <strong>A₂₈₀⁰·¹% = 1.741</strong>).</p>
       <ul>
-        <li><strong>A₂₆₀/A₂₈₀ ratio:</strong> Pure protein ≈ <strong>0.56–0.60</strong>. For Standin it takes ~8 to 10% DNA/RNA by mass to push it &gt;1.0 (nucleic acids absorb ~20–25× more strongly per mg at 260 nm than Standin, a Trp/Tyr-rich protein; ~35 to 45× more than a typical protein with A₂₈₀⁰·¹% ≈ 1). A raised ratio tells you nucleic acid is present, not how much.</li>
+        <li><strong>A₂₆₀/A₂₈₀ ratio:</strong> Pure protein ≈ <strong>0.56–0.60</strong>. For Standin it takes ~8% dsDNA by mass to push it &gt;1.0, and only ~6% RNA, which absorbs more per mg (nucleic acids absorb ~20–25× more strongly per mg at 260 nm than Standin, a Trp/Tyr-rich protein; ~35 to 45× more than a typical protein with A₂₈₀⁰·¹% ≈ 1). A raised ratio tells you nucleic acid is present, not how much.</li>
         <li><strong>A₃₄₀ baseline:</strong> Should be near zero (<strong>&lt; 0.02–0.05 AU and &lt; 2% of A₂₈₀</strong>). Elevated A₃₄₀ means light scattering from aggregates.</li>
         <li><strong>Pure ≠ Active!</strong> Good QC checks three pillars: <strong>Purity</strong> (SDS-PAGE), <strong>Homogeneity</strong> (SEC), and <strong>Function</strong> (e.g., specific activity U/mg or ligand binding—included in the app’s Example Project).</li>
         <li><strong>Purification table:</strong> <em>Specific activity</em> (U/mg) is the enzyme activity units divided by the total protein mass, and <em>fold purification</em> is the specific activity of a step divided by that of the lysate.</li>
