@@ -64,6 +64,23 @@ const until = (p, fn, arg, ms) => p.waitForFunction(fn, arg, {timeout: ms, polli
     T.check('the example project was saved when the tutorial opened', n === 1, `pcards=${n}`);
   });
 
+  /* #2560: paintHomeTut built the Resume tooltip from the raw 0-based index, so a saved index of 3 offered "Module 3"
+     and the module it then opened read "Module 4 of 8". #2469 made every other module number 1-based. */
+  await T.t('resume-tooltip-is-one-based', async () => {
+    await p.goto(p.url().split('#')[0]);
+    await p.evaluate(() => localStorage.setItem('ppb-tutorial-progress', JSON.stringify({idx: 3, done: [0], ans: {'0:0': 0}})));
+    await p.reload({waitUntil: 'domcontentloaded'});
+    await p.locator('#home').waitFor({state: 'visible', timeout: 10000});
+    const r = p.locator('#homeTutResume');
+    await r.waitFor({state: 'visible', timeout: 5000});
+    const title = (await r.getAttribute('title')) || '';
+    T.check('Resume tooltip names Module 4 for a saved index of 3', /Module 4\b/.test(title) && !/Module 3\b/.test(title), title);
+    await r.click({timeout: 3000});
+    await p.locator('#tutorial').waitFor({state: 'visible', timeout: 5000});
+    const k = (await p.locator('#tutStage .tut-mod-kicker').textContent({timeout: 3000})).trim();
+    T.check('the module it opens is the one the tooltip named', k === 'Module 4 of 8' && /Module 4\b/.test(title), `${title} :: ${k}`);
+  });
+
   T.check('no page errors', !errs.length, errs.join(' | '));
   await close();
   T.done();

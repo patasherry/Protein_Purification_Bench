@@ -101,6 +101,59 @@ async function mod(p, i){ await p.locator(`#tutList .tut-nav-btn[data-mod="${i}"
     } finally { await s.close(); }
   });
 
+  /* #2560: every bridge click called openExampleProject(), which calls newProject(), so each click left another identical
+     example project behind. A bridge now reopens the one an earlier click made, and still lands on its own mapped step. */
+  await T.t('bridges-reuse-one-example-project', async () => {
+    const s = await open(); errs.push(...s.errs);
+    const cards = async () => { await s.p.locator('#home').waitFor({state: 'visible', timeout: 10000});
+      await s.p.waitForFunction(() => document.querySelectorAll('#projList .pcard').length > 0, null, {timeout: 10000}).catch(() => {});
+      return s.p.locator('#projList .pcard').count(); };
+    try {
+      await tut(s.p); await mod(s.p, 2);
+      await s.p.getByRole('button', {name: /Open this in the app/}).click({timeout: 3000});
+      await s.p.locator('.app').waitFor({state: 'visible', timeout: 30000});
+      await s.p.locator('#tl .tl-i[data-step="lysis"]').waitFor({state: 'attached', timeout: 30000});
+      /* the example project is only written to storage at the end of openExampleProject, which announces itself; reloading
+         before that leaves a half-written project, so wait for the announcement rather than for the timeline alone */
+      await s.p.waitForFunction(() => /Example project opened/.test((document.getElementById('toast') || {}).innerText || ''), null, {timeout: 20000}).catch(() => {});
+      await s.p.locator('#homeBtn').click({timeout: 5000});
+      const n1 = await cards();
+      T.check('one example project after the first bridge click', n1 === 1, `pcards=${n1}`);
+      /* the remembered id has to survive a reload, since tutLoadState only keeps the keys it names */
+      await s.p.reload({waitUntil: 'domcontentloaded'});
+      await s.p.locator('#home').waitFor({state: 'visible', timeout: 15000});
+      const kept = await s.p.evaluate(() => { try { return !!(JSON.parse(localStorage.getItem('ppb-tutorial-progress') || '{}').exPid); } catch (e) { return false; } });
+      T.check('the remembered example project survives a reload', kept, String(kept));
+      await tut(s.p); await mod(s.p, 5);
+      await s.p.getByRole('button', {name: /Open this in the app/}).click({timeout: 3000});
+      await s.p.locator('.app').waitFor({state: 'visible', timeout: 30000});
+      await s.p.waitForFunction(() => { const li = document.querySelector('#tl li.cur'); return li && /size exclusion/i.test(li.innerText); }, null, {timeout: 20000}).catch(() => {});
+      const cur = await s.p.locator('#tl li.cur').innerText({timeout: 3000}).catch(() => '');
+      T.check('the second bridge still lands on its own mapped step', /size exclusion/i.test(cur), cur.replace(/\s+/g, ' ').slice(0, 80));
+      await s.p.locator('#homeBtn').click({timeout: 5000});
+      const n2 = await cards();
+      T.check('the second bridge click reuses that project instead of making another', n2 === 1, `pcards=${n2}`);
+    } finally { await s.close(); }
+  });
+
+  /* #2560: module 8 carried three buttons opening the same project (its own bridge, the fold exercise's reward added by
+     #2554, and a generic "Open synthetic example project"). The generic one is gone, so before the exercise is solved
+     exactly one way into the app is on screen. */
+  await T.t('module-8-has-one-way-into-the-app', async () => {
+    const s = await open(); errs.push(...s.errs);
+    try {
+      await tut(s.p); await mod(s.p, 7);
+      await s.p.locator('#tutFoldTable').waitFor({state: 'visible', timeout: 10000});
+      const r = await s.p.evaluate(() => {
+        const all = [...document.querySelectorAll('#tutStage button[data-tut-app], #tutStage #tutOpenEx')];
+        return {total: all.length, visible: all.filter(b => b.offsetParent !== null).map(b => b.textContent.trim())};
+      });
+      T.check('module 8 shows one way into the app before the exercise is solved', r.visible.length === 1, JSON.stringify(r));
+      T.check('the one shown is the module\'s own bridge', /Open this in the app/i.test(r.visible[0] || ''), JSON.stringify(r.visible));
+      T.check('the generic example-project button is gone', await s.p.locator('#tutOpenEx').count() === 0);
+    } finally { await s.close(); }
+  });
+
   T.check('no page errors', !errs.length, errs.join(' | '));
   T.done();
 })();
