@@ -61,6 +61,19 @@ const {open, suite} = require('../lib/harness');
     let foldQi = -1;
     for (let qi = 0; qi < n; qi++) if (/fold purification/i.test(await qs.nth(qi).locator('.tut-q-text').innerText({timeout: 3000}))) foldQi = qi;
     T.check('module 7 has a fold-purification Quick Check', foldQi >= 0, `questions=${n}`);
+    /* #2556: the Quick Check used to describe a different prep from the purification table one screen above (200 mg at
+       12 U/mg and 6.0 mg at 128 U/mg against the table's 94.00 mg at 12.3 and 5.86 mg at 128.7), so module 7 told a student
+       the same lysate held both 200 mg and 94 mg. The question and every option now read off the table. */
+    if (foldQi >= 0) {
+      const qTxt = await qs.nth(foldQi).locator('.tut-q-text').innerText({timeout: 3000});
+      const optTxt = (await p.locator(`#tutStage button.tut-opt[data-qi="${foldQi}"]`).allInnerTexts()).join(' | ');
+      T.check('the fold Quick Check uses the purification table\'s own figures',
+        /94\.00 mg/.test(qTxt) && /12\.3 U\/mg/.test(qTxt) && /5\.86 mg/.test(qTxt) && /128\.7 U\/mg/.test(qTxt), qTxt);
+      T.check('it no longer carries the contradicting 200 mg / 6.0 mg prep',
+        !/200 mg/.test(qTxt + optTxt) && !/6\.0 mg/.test(qTxt + optTxt) && !/2,400 U/.test(qTxt + optTxt), `${qTxt} || ${optTxt}`);
+      T.check('the two distractors stay the activity-yield and mass-ratio misconceptions, on the table\'s figures',
+        /754 U ÷ 1,156 U/.test(optTxt) && /94\.00 mg ÷ 5\.86 mg/.test(optTxt), optTxt);
+    }
     // Answer a question by trying options in order until the feedback is marked correct (drives the UI only).
     const answer = async qi => {
       const k = await p.locator(`#tutStage button.tut-opt[data-qi="${qi}"]`).count();
@@ -82,7 +95,9 @@ const {open, suite} = require('../lib/harness');
       T.check('fold distractor feedback explains the misconception', /\bbad\b/.test(badCls) && /yield|ratio|enrich/i.test(badTxt), badTxt);
       const r = await answer(foldQi);
       T.check('fold check correct feedback mentions fold', !!r && /fold/i.test(r.fb), r && r.fb);
-      T.check('fold check correct answer is ~10.7-fold', !!r && /10\.7/.test(r.fb), r && r.fb);
+      /* #2556: 128.7 / 12.3 = 10.46, so the answer is ~10.5-fold. Main reads 10.7, from the 128 / 12 prep the table contradicts. */
+      T.check('fold check correct answer is ~10.5-fold, from the table\'s 128.7 and 12.3',
+        !!r && /10\.5/.test(r.fb) && /128\.7/.test(r.fb) && /12\.3/.test(r.fb) && !/10\.7/.test(r.fb), r && r.fb);
     }
     T.check('module 7 marked complete after all its checks are right', (await chk()) === '✓');
     const prog = (await p.locator('#tutProgText').innerText({timeout: 3000})).trim();

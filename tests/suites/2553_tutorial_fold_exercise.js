@@ -33,7 +33,15 @@ const tryCell = async (p, i, val) => {
     T.check('its columns are step, units, protein, specific activity and fold', /Fold/.test(head.join('|')) && /Total units/.test(head.join('|')) && /Specific activity/.test(head.join('|')), JSON.stringify(head));
     const given = await p.evaluate(() => [...document.querySelectorAll('#tutFoldTable tbody tr')].map(r => [...r.cells].slice(0, 4).map(c => c.textContent.trim())));
     T.check('Shaw\'s three steps carry the published units, protein and specific activity',
-      JSON.stringify(given) === JSON.stringify([['Crude extract', '4740', '350.00', '13.54'], ['Q-Sepharose', '4410', '96.00', '45.94'], ['Size-exclusion polish†', '3940', '85.78', '45.93']]), JSON.stringify(given));
+      JSON.stringify(given) === JSON.stringify([['Crude extract', '4740', '350.00', '13.54'], ['Q-Sepharose', '4410', '96.00', '45.94'], ['Size-exclusion polish†', '3940', '85.78', '45.94']]), JSON.stringify(given));
+    /* #2556: the polish row applies Shaw's 1510/1690 recovery to units and protein alike, as its footnote says, so the factor
+       cancels and its specific activity is the Q row's exactly. Main shows 45.93 because it hard-codes the rounded 3940 as the
+       numerator over the unrounded 85.78 denominator: the one thing the row exists to warn against. The expected value on the
+       line above moved from 45.93 to 45.94 for that reason, and this check states the equality directly. The units cell still
+       reads 3940, so only the display is rounded. */
+    T.check('the polish row\'s specific activity equals the Q row\'s, because the recovery cancels',
+      given[1] && given[2] && given[2][3] === given[1][3] && given[2][3] === '45.94' && given[2][1] === '3940',
+      JSON.stringify({q: given[1] && given[1][3], polish: given[2] && given[2][3], units: given[2] && given[2][1]}));
     const cells = await p.evaluate(() => [...document.querySelectorAll('#tutFoldTable input')].map(x => ({v: x.value, ro: x.readOnly, type: x.type, mode: x.getAttribute('inputmode'), aria: x.getAttribute('aria-label') || ''})));
     T.check('three fold cells: one fixed reference and two to fill in', cells.length === 3, JSON.stringify(cells));
     T.check('the lysate cell reads 1.00 and is read-only', cells[0] && cells[0].v === '1.00' && cells[0].ro === true, JSON.stringify(cells[0]));
