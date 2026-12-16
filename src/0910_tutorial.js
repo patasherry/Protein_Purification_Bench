@@ -471,8 +471,10 @@ function tutLab7(host){
      basis, total units and total protein, with specific activity = units / protein and fold = specific activity / the crude
      extract's, so no figure is typed in twice and nothing is rounded before it is divided. #2556: the polish row's units are
      derived as 4410 * FOLD_REC, the same expression as its mass, because the footnote says the recovery is applied to units
-     and protein alike. The factor therefore cancels and the row holds at 45.94 U/mg, exactly the Q row's. Only fmt0 rounds the
-     units, and only for display: the 3940 shown must never be divided by the unrounded 85.78 (that would give 45.92). */
+     and protein alike. The factor therefore cancels and the row holds at 45.94 U/mg, exactly the Q row's. #2564: fmt0 and fmt2
+     round for display only, and the division happens before either, on 4410 * FOLD_REC / (96.0 * FOLD_REC) = 45.9375. The trap
+     is recomputing the row from the figures on screen, and every mix of rounded and unrounded misses the same way: the shown
+     3940 over the shown 85.78 is 45.931, and over the unrounded 85.775148 it is 45.934, so both display as 45.93, not 45.94. */
   const FOLD_TOL = 0.02, FOLD_REC = 1510 / 1690, FOLD_SHAW = 14;  /* +-0.02 counts as right; Table 2's 89.3% recovery; the crude U/mg Shaw printed */
   const FOLD_CRUDE = {nm:'Crude extract', u:4740, mg:350};
   const FOLD_ROWS = [{nm:'Q-Sepharose', aria:'Q-Sepharose', u:4410, mg:96.0}, {nm:'Size-exclusion polish', aria:'size-exclusion polish', u:4410 * FOLD_REC, mg:96.0 * FOLD_REC, note:'†'}];
@@ -488,7 +490,7 @@ function tutLab7(host){
   const specs = {
     pure: {cls:'ok', r:'0.56', title:'Pure Protein (A₂₆₀/A₂₈₀ = 0.56, A₃₄₀ = 0.002)', fn: w => 0.001 + prot(w), callX:280, callY:1.0, callTxt:'Clean 280 nm Trp/Tyr peak!', msg:'Classic pure protein spectrum: peak centered at 280 nm, ratio A₂₆₀/A₂₈₀ ≈ 0.56, and flat baseline at 340 nm (no light scattering).'},
     dna: {cls:'bad', r:'1.25', title:'DNA / RNA Contamination (A₂₆₀/A₂₈₀ = 1.25)', fn: w => 0.003 + 0.6 * prot(w) + 1.12 * g(w, 260, 18), callX:260, callY:1.6, callTxt:'Peak shifts toward 260 nm (max ≈ 265 nm) = DNA/RNA!', msg:'Nucleic acid absorbs ~20× more per mg at 260 nm than Standin does (a Trp/Tyr-rich protein; for a typical protein with A₂₈₀⁰·¹% ≈ 1 it is ~35 to 45×), so it shifts the peak toward 260 nm and makes Beer-Lambert at 280 nm OVERESTIMATE protein concentration. For Standin it takes ~8% dsDNA by mass to push A₂₆₀/A₂₈₀ above 1.0, and only ~6% RNA, which absorbs more per mg at 260 nm. A raised ratio tells you nucleic acid is present, not how much.'},
-    turbid: {cls:'warn', r:'0.68', title:'Turbid / Aggregated Sample (A₃₄₀ = 0.18 AU)', fn: w => 0.001 + prot(w) + 0.18 * Math.pow(340 / w, 1.4), callX:340, callY:0.18, callEnd:true, callTxt:'Lifted baseline at 340 nm', callTxt2:'= light scattering!', msg:'Suspended aggregates scatter light across all wavelengths, lifting A₃₄₀ well above 0.05 AU (>2% of A₂₈₀). The slider below now subtracts A₃₄₀ from A₂₈₀, but that is only a first-order fix (scattering grows toward shorter wavelengths), so spin at 17,000 × g or filter before measuring.'}
+    turbid: {cls:'warn', r:'0.68', title:'Turbid / Aggregated Sample (A₃₄₀/A₂₈₀ = 0.164)', fn: w => 0.001 + prot(w) + 0.18 * Math.pow(340 / w, 1.4), callX:340, callY:0.18, callEnd:true, callTxt:'Lifted baseline at 340 nm', callTxt2:'= light scattering!', msg:'Suspended aggregates scatter light across all wavelengths, lifting A₃₄₀ well above 0.05 AU (>2% of A₂₈₀): this curve scatters 0.164 of its own A₂₈₀ at 340 nm, eight times that rule of thumb, so at the 6.80 the slider starts on its A₃₄₀ is 1.11 AU. The slider below now subtracts A₃₄₀ from A₂₈₀, but that is only a first-order fix (scattering grows toward shorter wavelengths), so spin at 17,000 × g or filter before measuring.'}
   };
   host.innerHTML = `<div class="tut-lab-head"><h4 class="tut-lab-title">Synthetic NanoDrop UV Spectrum, Beer-Lambert Slider &amp; Purification Table</h4><p class="tut-lab-prompt">1) Toggle spectrum states to spot DNA or turbidity. 2) Slide A₂₈₀ to compute concentration for Standin (A₂₈₀⁰·¹% = 1.741).</p></div>
     <div class="tut-lab-bar" id="tut7Bar">
@@ -499,7 +501,7 @@ function tutLab7(host){
     <div class="tut-svg-wrap" id="tut7Svg"></div>
     <div class="tut-lab-out" id="tut7Out"></div>
     <div class="tut-slider-row"><label for="tut7Slider"><strong>Measured A₂₈₀ (1 cm eq.):</strong> <span id="tut7AVal">6.80</span> AU</label><input type="range" id="tut7Slider" min="0.5" max="12" step="0.1" value="6.8"><span id="tut7Corr"></span><span id="tut7Calc"></span></div>
-    <div class="tut-table-wrap"><table class="tut-table" id="tut7Table"><thead><tr><th>Step</th><th>Volume</th><th>A₂₈₀</th><th>A₂₈₀⁰·¹%</th><th>Conc (mg/mL)</th><th>Total protein (A₂₈₀, or Bradford†)</th><th>Purity</th><th>Target (mg)</th><th>Specific activity (U/mg)</th><th>Fold purification</th></tr></thead>
+    <div class="tut-table-wrap"><table class="tut-table tut-step-wrap" id="tut7Table"><thead><tr><th>Step</th><th>Volume</th><th>A₂₈₀</th><th>A₂₈₀⁰·¹%</th><th>Conc (mg/mL)</th><th>Total protein (A₂₈₀, or Bradford†)</th><th>Purity</th><th>Target (mg)</th><th>Specific activity (U/mg)</th><th>Fold purification</th></tr></thead>
     <tbody>
       <tr><td>Clarified lysate (tagged 64.0 kDa)</td><td>40.0 mL</td><td>—</td><td>—</td><td>2.350 mg/mL†</td><td>94.00 mg†</td><td>~12%</td><td>11.28 mg</td><td>12.3</td><td>1.0</td></tr>
       <tr><td>IMAC pool (A8–A10, tagged 64.0 kDa)</td><td>6.0 mL</td><td>2.68</td><td>1.395</td><td>1.921 mg/mL</td><td>11.53 mg</td><td>~85%</td><td>9.80 mg</td><td>87.0</td><td>7.1</td></tr>
@@ -847,6 +849,17 @@ function tutDoneSync(idx){
   tutState.done = (tutState.done || []).filter(d => d !== idx); if (allOk) tutState.done.push(idx);
 }
 
+/* #2564: the "scroll →" hint belongs on the lab wrappers that really overflow, and nothing in CSS can measure that: a
+   viewport width is a guess about the content, which is how #2558 came to hint a table that fits and hide one that does not.
+   So the overflow is measured here, after each module is drawn and on every resize, and the wrapper is marked .tut-over. The
+   stylesheet's scroll-driven animation still fades the hint while the wrapper is scrolled where that is supported. */
+function tutMarkOver(){
+  document.querySelectorAll('#tutorial .tut-svg-wrap, #tutorial .tut-table-wrap').forEach(w => {
+    w.classList.toggle('tut-over', w.scrollWidth - w.clientWidth > 1);
+  });
+}
+addEventListener('resize', tutMarkOver);
+
 function renderTutorial(modIdx){
   if (typeof modIdx === 'number' && modIdx >= 0 && modIdx < TUT_MODS.length) { tutState.idx = modIdx; tutSaveState(); }
   const idx = Math.max(0, Math.min(TUT_MODS.length - 1, tutState.idx || 0));
@@ -885,6 +898,8 @@ function renderTutorial(modIdx){
     <section class="tut-quiz" aria-label="Quick Check"><h3>Quick Check</h3>${quizHtml}</section>`;
   const labHost = stage.querySelector('#tutLabHost');
   if (labHost && typeof m.lab === 'function') m.lab(labHost);
+  /* once now, and once more after the frame the web font lands in, since a wider font can push a table past its wrapper */
+  tutMarkOver(); requestAnimationFrame(tutMarkOver);
   if ($('#tutPrev')) $('#tutPrev').disabled = idx === 0;
   if ($('#tutNext')) { $('#tutNext').disabled = idx === TUT_MODS.length - 1; $('#tutNext').textContent = idx === TUT_MODS.length - 1 ? 'Finished ✓' : 'Next →'; }
   if ($('#tutStepCount')) $('#tutStepCount').textContent = `Module ${idx + 1} / ${TUT_MODS.length}`;

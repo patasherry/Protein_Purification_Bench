@@ -139,7 +139,23 @@ const num = s => { const m = String(s).replace(/,/g, '').match(/-?\d+(\.\d+)?/);
     await p.locator('#tut7Slider').fill('3.0', {timeout: 3000});
     const half = await p.locator('#tutLabHost .tut-slider-row').innerText({timeout: 3000});
     T.check('turbid: halving A₂₈₀ halves the A₃₄₀ subtracted (0.164 x 3.00 = 0.49)', /0\.164 × A₂₈₀ = 0\.49/.test(half) && /3\.00 − 0\.49 = 2\.51 AU/.test(half) && /1\.44 mg\/mL/.test(half), half);
+    /* #2564: the heading of the spectrum and the row under it are read together, so they have to be the same sample.
+       #2563 left the heading at "A₃₄₀ = 0.18 AU", the drawn curve's scattering at 340 nm, which is an A₃₄₀ only for a
+       sample whose A₂₈₀ is the drawn 1.11, while the row below it derived 1.11 AU for the 6.80 the slider starts on. The
+       heading now gives the ratio, which holds at every slider setting, so the two are checked against each other at two. */
+    const headRatio = async () => { const h = await p.locator('#tut7Out').innerText({timeout: 3000});
+      const m = h.match(/A₃₄₀\s*\/\s*A₂₈₀\s*=\s*(\d+(?:\.\d+)?)/); return {txt: h, r: m ? +m[1] : NaN}; };
+    const rowA340 = async () => { const t = await p.locator('#tutLabHost .tut-slider-row').innerText({timeout: 3000});
+      const m = t.match(/A₃₄₀\s*=\s*\d+(?:\.\d+)?\s*×\s*A₂₈₀\s*=\s*(\d+(?:\.\d+)?)/); return m ? +m[1] : NaN; };
+    const hd = await headRatio();
+    T.check('turbid: the heading no longer calls the drawn 0.18 the sample\'s A₃₄₀', !/A₃₄₀\s*=\s*0\.18\s*AU/.test(hd.txt), hd.txt.slice(0, 160));
+    T.check('turbid: the heading states A₃₄₀ as a share of A₂₈₀', Number.isFinite(hd.r) && Math.abs(hd.r - 0.164) <= 0.005, JSON.stringify(hd));
+    await p.locator('#tut7Slider').fill('3.0', {timeout: 3000});
+    const at3 = await rowA340();
     await p.locator('#tut7Slider').fill('6.8', {timeout: 3000});
+    const at68 = await rowA340();
+    T.check('turbid: the heading\'s ratio gives the row\'s A₃₄₀ at both 6.80 and 3.00',
+      Math.abs(hd.r * 6.8 - at68) <= 0.01 && Math.abs(hd.r * 3.0 - at3) <= 0.01, JSON.stringify({ratio: hd.r, at68, at3}));
     await p.locator('#tut7Bar button[data-s="pure"]').click({timeout: 3000});
     const row2 = await p.locator('#tutLabHost .tut-slider-row').innerText({timeout: 3000});
     T.check('pure: no correction, 3.91 mg/mL', /3\.91 mg\/mL/.test(row2) && !/corrected/.test(row2), row2);
