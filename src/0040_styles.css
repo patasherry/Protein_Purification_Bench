@@ -934,12 +934,18 @@ button,input,select,textarea{font-family:inherit}
 .tut-pill{font:inherit;font-size:12.5px;padding:5px 10px;border-radius:99px;border:1px solid #b9c0d0;background:#f4f6fa;color:#151a28;cursor:pointer;font-weight:500}
 .tut-pill:hover{background:#e2e6f6;border-color:#2b3c9b}
 .tut-pill[aria-pressed="true"]{background:#2b3c9b;color:#fff;border-color:#2b3c9b;font-weight:600}
-.tut-svg-wrap{width:100%;overflow-x:auto;scroll-timeline:--tut-x inline;-webkit-overflow-scrolling:touch}
+/* #2464, #2558: one sideways-scrolling wrapper for everything in a mini-lab that can be wider than the stage, figures and
+   purification tables alike. Both carry the scroll timeline, so both get the same "scroll" hint from the one rule below. */
+.tut-svg-wrap,.tut-table-wrap{overflow-x:auto;scroll-timeline:--tut-x inline;-webkit-overflow-scrolling:touch}
+.tut-svg-wrap{width:100%}
 .tut-svg-wrap svg,.tut-svg-wrap canvas{display:block;max-width:100%;min-width:600px;height:auto;margin:0 auto}
 /* #2464: figures shrink only to 600 px, then scroll sideways; the hint shows only while the wrapper overflows (its scroll timeline is active) */
-.tut-svg-wrap::before{content:"scroll \2192";content:"scroll \2192"/"";display:block;position:sticky;left:0;height:0;overflow:hidden;opacity:0;text-align:right;font-size:11.5px;line-height:18px;font-weight:600;color:#4d5468;pointer-events:none;animation:tut-scroll-hint linear both;animation-timeline:--tut-x}
+.tut-svg-wrap::before,.tut-table-wrap::before{content:"scroll \2192";content:"scroll \2192"/"";display:block;position:sticky;left:0;height:0;overflow:hidden;opacity:0;text-align:right;font-size:11.5px;line-height:18px;font-weight:600;color:#4d5468;pointer-events:none;animation:tut-scroll-hint linear both;animation-timeline:--tut-x}
 @keyframes tut-scroll-hint{from{height:18px;opacity:1}to{height:18px;opacity:.35}}
-@supports not (animation-timeline:scroll()){@media (max-width:700px){.tut-svg-wrap::before{height:18px;opacity:1}}}
+/* #2558: without scroll-driven animations the hint cannot follow the overflow, so it is shown on faith up to the widest
+   viewport where a lab can still overflow. A figure's wrapper falls under its 600 px min-width at about 997 px of viewport,
+   so 700 px left tablet portrait with no hint at all in those browsers. */
+@supports not (animation-timeline:scroll()){@media (max-width:1000px){.tut-svg-wrap::before,.tut-table-wrap::before{height:18px;opacity:1}}}
 .tut-lab-out{background:#f4f6fa;border:1px solid #d8dce6;border-radius:var(--r-s);padding:9px 12px;font-size:13px;color:#151a28;line-height:1.48}
 .tut-lab-out.ok{background:#e7f6f0;border-color:#137257;color:#0e4f3c}
 .tut-lab-out.warn{background:#fff6e5;border-color:#b36b00;color:#663d00}
@@ -949,7 +955,6 @@ button,input,select,textarea{font-family:inherit}
 .tut-table{width:100%;border-collapse:collapse;font-size:12.5px;color:#151a28}
 .tut-table th,.tut-table td{padding:6px 8px;border-bottom:1px solid #d8dce6;text-align:left;white-space:nowrap}
 .tut-table th{background:#eef0f6;font-weight:600}
-.tut-table-wrap{overflow-x:auto}
 .tut-num[type=number]{font:inherit;font-size:12.5px;width:5.6em;padding:4px 6px;border:1px solid #b9c0d0;border-radius:var(--r-s);background:#fff;color:#151a28;text-align:right}
 .tut-num[type=number]:hover{border-color:#2b3c9b}
 .tut-num[type=number]:focus{border-color:#2b3c9b;box-shadow:0 0 0 3px rgba(43,60,155,.25)}
