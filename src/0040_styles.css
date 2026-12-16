@@ -950,6 +950,15 @@ button,input,select,textarea{font-family:inherit}
 .tut-table th,.tut-table td{padding:6px 8px;border-bottom:1px solid #d8dce6;text-align:left;white-space:nowrap}
 .tut-table th{background:#eef0f6;font-weight:600}
 .tut-table-wrap{overflow-x:auto}
+.tut-num[type=number]{font:inherit;font-size:12.5px;width:5.6em;padding:4px 6px;border:1px solid #b9c0d0;border-radius:var(--r-s);background:#fff;color:#151a28;text-align:right}
+.tut-num[type=number]:hover{border-color:#2b3c9b}
+.tut-num[type=number]:focus{border-color:#2b3c9b;box-shadow:0 0 0 3px rgba(43,60,155,.25)}
+.tut-num[type=number][readonly]{background:#eef0f6;color:#4d5468}
+.tut-num[type=number].is-right{border-color:#137257;background:#e7f6f0}
+.tut-num[type=number].is-wrong{border-color:#b0201f;background:#fdecea}
+.tut-num-note{font-size:11px;color:#4d5468;margin-left:5px}
+.tut-lab-cta{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:10px;padding:10px 12px;border:1px solid #137257;border-radius:var(--r-s);background:#e7f6f0;color:#0e4f3c;font-size:13px;line-height:1.48}
+.tut-lab-cta p{margin:0;max-width:62ch}
 .tut-callout{background:var(--soft);border:1px solid var(--line);border-left:4px solid var(--warn);border-radius:var(--r-s);padding:10px 13px;font-size:13px;display:grid;gap:5px}
 .tut-callout.gold{border-left-color:var(--t-ok)}
 .tut-callout strong{color:var(--ink)}

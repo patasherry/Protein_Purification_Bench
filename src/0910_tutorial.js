@@ -42,8 +42,8 @@ const TUT_GLOSSARY = [
 const tutTerm = (k, label) => `<button type="button" class="tut-term" data-term="${k}">${label}</button>`;
 
 function tutLoadState(){
-  try { const s = JSON.parse(localStorage.getItem(TUT_KEY) || 'null'); if (s && typeof s === 'object') return {idx: Number.isInteger(s.idx) ? s.idx : 0, done: Array.isArray(s.done) ? s.done : [], ans: s.ans && typeof s.ans === 'object' ? s.ans : {}}; } catch (e) {}
-  return {idx: 0, done: [], ans: {}};
+  try { const s = JSON.parse(localStorage.getItem(TUT_KEY) || 'null'); if (s && typeof s === 'object') return {idx: Number.isInteger(s.idx) ? s.idx : 0, done: Array.isArray(s.done) ? s.done : [], ans: s.ans && typeof s.ans === 'object' ? s.ans : {}, fold: s.fold && typeof s.fold === 'object' ? s.fold : {}}; } catch (e) {}
+  return {idx: 0, done: [], ans: {}, fold: {}};
 }
 let tutState = tutLoadState();
 function tutSaveState(){ try { localStorage.setItem(TUT_KEY, JSON.stringify(tutState)); } catch (e) {} }
@@ -464,6 +464,17 @@ function tutLab6(host){
 
 function tutLab7(host){
   const g = (w, c, s) => Math.exp(-0.5 * ((w - c) / s) ** 2);
+  /* #2553: the fold exercise on a real published prep (Shaw 1999, untagged E. coli DHFR). Every cell is derived here from one
+     basis, total units and total protein, with specific activity = units / protein and fold = specific activity / the crude
+     extract's, so no figure is typed in twice and nothing is rounded before it is divided (3940 / 85.8 would give 45.92). */
+  const FOLD_TOL = 0.02, FOLD_REC = 1510 / 1690, FOLD_SHAW = 14;  /* +-0.02 counts as right; Table 2's 89.3% recovery; the crude U/mg Shaw printed */
+  const FOLD_CRUDE = {nm:'Crude extract', u:4740, mg:350};
+  const FOLD_ROWS = [{nm:'Q-Sepharose', aria:'Q-Sepharose', u:4410, mg:96.0}, {nm:'Size-exclusion polish', aria:'size-exclusion polish', u:3940, mg:96.0 * FOLD_REC}];
+  const fmt1 = v => v.toFixed(1), fmt2 = v => v.toFixed(2), crudeSa = FOLD_CRUDE.u / FOLD_CRUDE.mg;
+  FOLD_ROWS.forEach(r => { r.sa = r.u / r.mg; r.fold = r.sa / crudeSa; });
+  const foldKey = i => `fold:7:${i + 1}`;
+  const foldGet = i => String((tutState.fold || {})[foldKey(i)] || '').replace(/[^0-9.eE+-]/g, '').slice(0, 12);
+  const foldSet = (i, v) => { (tutState.fold = tutState.fold || {})[foldKey(i)] = String(v).slice(0, 12); tutSaveState(); };
   let specMode = 'pure', a280 = 6.80;
   const eps01 = 1.741, volMl = 1.5;
   // Synthetic protein band (A₂₆₀/A₂₈₀ ≈ 0.56, peak 280 nm), nucleic acid band (peak 260 nm) and λ^-1.4 scattering.
@@ -490,7 +501,18 @@ function tutLab7(host){
       <tr><td>SEC pool (C11–D1, concentrated)</td><td>1.5 mL</td><td>6.80</td><td>1.741</td><td>3.906 mg/mL</td><td>5.86 mg</td><td>~99%</td><td>5.80 mg</td><td>128.7</td><td>10.5</td></tr>
     </tbody></table></div>
     <p class="tut-lab-prompt">Target (mg) = total protein × purity. *Step yield is worked out on the target only, in moles (mg ÷ kDa): Reverse IMAC takes in 9.80 mg ÷ 64.0 kDa = 153 nmol of fusion and gives 7.24 mg ÷ 50.4 kDa = 144 nmol of cleaved Standin, a <strong>~94% molar recovery</strong>, even though cutting off the 13.5 kDa tag removes <strong>21.1% of each molecule’s mass</strong>. The other steps: lysate → IMAC 11.28 mg ÷ 64.0 kDa = 176 → 153 nmol (~87%), Reverse IMAC → SEC 144 → 5.80 mg ÷ 50.4 kDa = 115 nmol (~80%). Never compute yield from A₂₈₀ total protein across a step that changes purity: the contaminants it removes, and any tag mass cut off, would be counted as lost target.</p>
-    <p class="tut-lab-prompt"><strong>Fold purification</strong> = the specific activity (U/mg of total protein) of a step ÷ that of the lysate, so it shows how many times the target was enriched. Synthetic activities assume 130 U/mg for pure Standin and the same activity per molecule with the tag on (130 × 50.4 ÷ 64.0 = 102.4 U/mg of fusion), so specific activity = purity × that value; it also rises after cleavage because each mg then holds more molecules. †Lysate protein by Bradford assay, since nucleic acids in a lysate inflate A₂₈₀.</p>`;
+    <p class="tut-lab-prompt"><strong>Fold purification</strong> = the specific activity (U/mg of total protein) of a step ÷ that of the lysate, so it shows how many times the target was enriched. Synthetic activities assume 130 U/mg for pure Standin and the same activity per molecule with the tag on (130 × 50.4 ÷ 64.0 = 102.4 U/mg of fusion), so specific activity = purity × that value; it also rises after cleavage because each mg then holds more molecules. †Lysate protein by Bradford assay, since nucleic acids in a lysate inflate A₂₈₀.</p>
+    <div class="tut-lab-head"><h4 class="tut-lab-title">Now do it on a real paper: untagged <em>E. coli</em> DHFR</h4><p class="tut-lab-prompt">Units, protein and specific activity are given. Work out the two blank <strong>Fold purification</strong> cells and press Check (within 0.02 counts as right).</p></div>
+    <div class="tut-table-wrap"><table class="tut-table" id="tutFoldTable"><thead><tr><th>Step</th><th>Total units</th><th>Total protein (mg)</th><th>Specific activity (U/mg)</th><th>Fold purification</th></tr></thead><tbody>
+      <tr><td>${FOLD_CRUDE.nm}</td><td>${FOLD_CRUDE.u}</td><td>${fmt2(FOLD_CRUDE.mg)}</td><td>${fmt2(crudeSa)}</td><td><input class="tut-num" id="tutFoldRef" type="number" step="0.01" value="1.00" readonly aria-label="Fold purification for the crude extract, fixed at 1.00 by definition"><span class="tut-num-note">fixed</span></td></tr>
+      ${FOLD_ROWS.map((r, i) => `<tr><td>${r.nm}</td><td>${r.u}</td><td>${fmt2(r.mg)}</td><td>${fmt2(r.sa)}</td><td><input class="tut-num" type="number" step="0.01" inputmode="decimal" data-fold="${i}" value="${foldGet(i)}" aria-label="Fold purification for the ${r.aria} step"></td></tr>`).join('')}
+    </tbody></table></div>
+    <p class="tut-lab-prompt">The crude extract is fixed at 1.00 because fold is defined against the lysate: the reference row is 1.00 by definition, not something to work out.</p>
+    <div class="tut-lab-bar"><button type="button" class="btn primary" id="tutFoldCheck">Check</button><span class="tut-lab-prompt">Fold purification = this step’s specific activity ÷ the crude extract’s ${fmt2(crudeSa)} U/mg.</span></div>
+    ${FOLD_ROWS.map((r, i) => `<div class="tut-lab-out" id="tutFoldFb${i}" hidden></div>`).join('')}
+    <div class="tut-lab-out ok" id="tutFoldDone" hidden></div>
+    <div class="tut-lab-cta" id="tutFoldBridge" hidden><p>The step timeline records each stage of a prep, and <strong>Figure and methods</strong> draws the whole purification as one figure with a written summary, so you can enter these three steps and let the app build it.</p><button type="button" class="btn" data-tut-app="0">Build this figure in the app →</button></div>
+    <p class="tut-lab-prompt">Shaw, Odom &amp; Dunlap 1999, <em>Biochim. Biophys. Acta</em> 1429:401, Tables 1 and 2, pp. 405 to 406. The polish step’s ${fmt1(FOLD_REC * 100)}% recovery is borrowed from Shaw’s selenomethionyl preparation in Table 2, a differently labelled protein, and is applied to units and protein alike, which is why its specific activity holds at ${fmt1(FOLD_ROWS[1].sa)} U/mg rather than being measured on this enzyme.</p>`;
   const bar = host.querySelector('#tut7Bar'), svgW = host.querySelector('#tut7Svg'), out = host.querySelector('#tut7Out'), sl = host.querySelector('#tut7Slider'), aVal = host.querySelector('#tut7AVal'), calc = host.querySelector('#tut7Calc'), corr = host.querySelector('#tut7Corr');
   const drawSpec = () => {
     bar.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === specMode));
@@ -525,7 +547,35 @@ function tutLab7(host){
   };
   bar.addEventListener('click', e => { const b = e.target.closest('button[data-s]'); if (!b) return; specMode = b.dataset.s; drawSpec(); drawCalc(); });
   sl.addEventListener('input', () => { a280 = +sl.value; drawCalc(); });
+  /* the fold exercise. Answers live in tutState.fold under their own keys and never feed module completion, which is
+     recomputed from the quiz answers alone (#2474). */
+  const foldFb = (i, raw) => {
+    const r = FOLD_ROWS[i], v = parseFloat(raw), near = (a, t) => Math.abs(v - a) <= (t || FOLD_TOL);
+    if (!String(raw).trim() || !Number.isFinite(v)) return {cls:'warn', txt:`type a number first: this step’s specific activity (${fmt2(r.sa)}) ÷ the crude extract’s ${fmt2(crudeSa)}.`};
+    if (near(r.fold)) return {cls:'ok', txt:`correct, ${fmt2(r.sa)} ÷ ${fmt2(crudeSa)} = ${fmt2(r.fold)}.`};
+    if (near(r.u / FOLD_CRUDE.u)) return {cls:'bad', txt:`that is the activity yield, the ratio of total units (${r.u} ÷ ${FOLD_CRUDE.u}). Fold compares specific activities, not totals.`};
+    if (near(r.mg / FOLD_CRUDE.mg)) return {cls:'bad', txt:'that is the mass ratio. Fold is about activity per mg, not how much protein is left.'};
+    if (i === FOLD_ROWS.length - 1 && near(1)) return {cls:'bad', txt:'fold is always measured against the lysate, not against the previous step. Against the Q pool this step is 1.00, which is the point of the paragraph below, but the column is referenced to the lysate.'};
+    if (near(r.sa) || v > 10) return {cls:'bad', txt:`that is the specific activity itself. Divide it by the lysate’s ${fmt2(crudeSa)}.`};
+    return {cls:'bad', txt:`not quite: divide this step’s specific activity (${fmt2(r.sa)}) by the lysate’s ${fmt2(crudeSa)}.`};
+  };
+  const foldCheck = () => {
+    let allOk = true;
+    FOLD_ROWS.forEach((r, i) => {
+      const el = host.querySelector(`input[data-fold="${i}"]`), box = host.querySelector(`#tutFoldFb${i}`), fb = foldFb(i, el ? el.value : '');
+      if (el) { el.classList.toggle('is-right', fb.cls === 'ok'); el.classList.toggle('is-wrong', fb.cls === 'bad'); }
+      if (box) { box.className = 'tut-lab-out ' + fb.cls; box.innerHTML = `<strong>${r.nm}:</strong> ${fb.txt}`; box.hidden = false; }
+      if (fb.cls !== 'ok') allOk = false;
+    });
+    const done = host.querySelector('#tutFoldDone'), bridge = host.querySelector('#tutFoldBridge');
+    if (done) { done.innerHTML = allOk ? `<strong>Both right, and two things follow.</strong> First, the fold is <strong>flat across the polish step</strong>: specific activity holds at about ${fmt1(FOLD_ROWS[1].sa)} U/mg, so size exclusion here buys assurance of homogeneity rather than more purification, which is what Shaw reports after a single Q pass. Second, <strong>Shaw’s own table prints ${fmt1(FOLD_ROWS[0].sa / FOLD_SHAW)}, not ${fmt2(FOLD_ROWS[0].fold)}</strong>, because he divides by the crude specific activity he printed, ${FOLD_SHAW}, while ${FOLD_CRUDE.u} ÷ ${FOLD_CRUDE.mg} = ${fmt2(crudeSa)}. Anyone checking the paper will see ${fmt1(FOLD_ROWS[0].sa / FOLD_SHAW)} and now knows why it differs.` : ''; done.hidden = !allOk; }
+    if (bridge) bridge.hidden = !allOk;
+  };
+  const foldBtn = host.querySelector('#tutFoldCheck');
+  if (foldBtn) foldBtn.addEventListener('click', foldCheck);
+  host.addEventListener('input', e => { const el = e.target.closest('input[data-fold]'); if (!el) return; foldSet(+el.dataset.fold, el.value); el.classList.remove('is-right', 'is-wrong'); });
   drawSpec(); drawCalc();
+  if (FOLD_ROWS.every((r, i) => foldGet(i) !== '')) foldCheck();
 }
 
 const TUT_MODS = [
@@ -820,7 +870,7 @@ function renderTutorial(modIdx){
   if (next) next.addEventListener('click', () => { if (tutState.idx < TUT_MODS.length - 1) { renderTutorial(tutState.idx + 1); window.scrollTo(0, 0); } });
   if (gBtn) gBtn.addEventListener('click', () => tutOpenGlossary());
   if (gClose) gClose.addEventListener('click', () => { const m = $('#tutGlossaryModal'); if (m && m.open) m.close(); });
-  if (rBtn) rBtn.addEventListener('click', () => { if (!confirm('Clear all tutorial progress and answers?')) return; tutState = {idx: 0, done: [], ans: {}}; tutSaveState(); renderTutorial(0); toast('Tutorial progress reset.'); });
+  if (rBtn) rBtn.addEventListener('click', () => { if (!confirm('Clear all tutorial progress and answers?')) return; tutState = {idx: 0, done: [], ans: {}, fold: {}}; tutSaveState(); renderTutorial(0); toast('Tutorial progress reset.'); });
   if (stage) stage.addEventListener('click', e => {
     const t = e.target.closest('button.tut-term[data-term]');
     if (t) { tutOpenGlossary(t.dataset.term); return; }
