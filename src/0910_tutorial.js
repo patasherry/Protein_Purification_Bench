@@ -466,11 +466,14 @@ function tutLab7(host){
   const g = (w, c, s) => Math.exp(-0.5 * ((w - c) / s) ** 2);
   /* #2553: the fold exercise on a real published prep (Shaw 1999, untagged E. coli DHFR). Every cell is derived here from one
      basis, total units and total protein, with specific activity = units / protein and fold = specific activity / the crude
-     extract's, so no figure is typed in twice and nothing is rounded before it is divided (3940 / 85.8 would give 45.92). */
+     extract's, so no figure is typed in twice and nothing is rounded before it is divided. #2556: the polish row's units are
+     derived as 4410 * FOLD_REC, the same expression as its mass, because the footnote says the recovery is applied to units
+     and protein alike. The factor therefore cancels and the row holds at 45.94 U/mg, exactly the Q row's. Only fmt0 rounds the
+     units, and only for display: the 3940 shown must never be divided by the unrounded 85.78 (that would give 45.92). */
   const FOLD_TOL = 0.02, FOLD_REC = 1510 / 1690, FOLD_SHAW = 14;  /* +-0.02 counts as right; Table 2's 89.3% recovery; the crude U/mg Shaw printed */
   const FOLD_CRUDE = {nm:'Crude extract', u:4740, mg:350};
-  const FOLD_ROWS = [{nm:'Q-Sepharose', aria:'Q-Sepharose', u:4410, mg:96.0}, {nm:'Size-exclusion polish', aria:'size-exclusion polish', u:3940, mg:96.0 * FOLD_REC, note:'†'}];
-  const fmt1 = v => v.toFixed(1), fmt2 = v => v.toFixed(2), crudeSa = FOLD_CRUDE.u / FOLD_CRUDE.mg;
+  const FOLD_ROWS = [{nm:'Q-Sepharose', aria:'Q-Sepharose', u:4410, mg:96.0}, {nm:'Size-exclusion polish', aria:'size-exclusion polish', u:4410 * FOLD_REC, mg:96.0 * FOLD_REC, note:'†'}];
+  const fmt0 = v => String(Math.round(v)), fmt1 = v => v.toFixed(1), fmt2 = v => v.toFixed(2), crudeSa = FOLD_CRUDE.u / FOLD_CRUDE.mg;
   FOLD_ROWS.forEach(r => { r.sa = r.u / r.mg; r.fold = r.sa / crudeSa; });
   const foldKey = i => `fold:7:${i + 1}`;
   const foldGet = i => String((tutState.fold || {})[foldKey(i)] || '').replace(/[^0-9.eE+-]/g, '').slice(0, 12);
@@ -504,15 +507,15 @@ function tutLab7(host){
     <p class="tut-lab-prompt"><strong>Fold purification</strong> = the specific activity (U/mg of total protein) of a step ÷ that of the lysate, so it shows how many times the target was enriched. Synthetic activities assume 130 U/mg for pure Standin and the same activity per molecule with the tag on (130 × 50.4 ÷ 64.0 = 102.4 U/mg of fusion), so specific activity = purity × that value; it also rises after cleavage because each mg then holds more molecules. †Lysate protein by Bradford assay, since nucleic acids in a lysate inflate A₂₈₀.</p>
     <div class="tut-lab-head"><h4 class="tut-lab-title">Now do it on a real paper: untagged <em>E. coli</em> DHFR</h4><p class="tut-lab-prompt">Units, protein and specific activity are given. Work out the two blank <strong>Fold purification</strong> cells and press Check (within 0.02 counts as right).</p></div>
     <div class="tut-table-wrap"><table class="tut-table" id="tutFoldTable"><thead><tr><th>Step</th><th>Total units</th><th>Total protein (mg)</th><th>Specific activity (U/mg)</th><th>Fold purification</th></tr></thead><tbody>
-      <tr><td>${FOLD_CRUDE.nm}</td><td>${FOLD_CRUDE.u}</td><td>${fmt2(FOLD_CRUDE.mg)}</td><td>${fmt2(crudeSa)}</td><td><input class="tut-num" id="tutFoldRef" type="number" step="0.01" value="1.00" readonly aria-label="Fold purification for the crude extract, fixed at 1.00 by definition"><span class="tut-num-note">fixed</span></td></tr>
-      ${FOLD_ROWS.map((r, i) => `<tr><td>${r.nm}${r.note || ''}</td><td>${r.u}</td><td>${fmt2(r.mg)}</td><td>${fmt2(r.sa)}</td><td><input class="tut-num" type="number" step="0.01" inputmode="decimal" data-fold="${i}" value="${foldGet(i)}" aria-label="Fold purification for the ${r.aria} step"></td></tr>`).join('')}
+      <tr><td>${FOLD_CRUDE.nm}</td><td>${fmt0(FOLD_CRUDE.u)}</td><td>${fmt2(FOLD_CRUDE.mg)}</td><td>${fmt2(crudeSa)}</td><td><input class="tut-num" id="tutFoldRef" type="number" step="0.01" value="1.00" readonly aria-label="Fold purification for the crude extract, fixed at 1.00 by definition"><span class="tut-num-note">fixed</span></td></tr>
+      ${FOLD_ROWS.map((r, i) => `<tr><td>${r.nm}${r.note || ''}</td><td>${fmt0(r.u)}</td><td>${fmt2(r.mg)}</td><td>${fmt2(r.sa)}</td><td><input class="tut-num" type="number" step="0.01" inputmode="decimal" data-fold="${i}" value="${foldGet(i)}" aria-label="Fold purification for the ${r.aria} step"></td></tr>`).join('')}
     </tbody></table></div>
     <p class="tut-lab-prompt">The crude extract is fixed at 1.00 because fold is defined against the lysate: the reference row is 1.00 by definition, not something to work out.</p>
     <div class="tut-lab-bar"><button type="button" class="btn primary" id="tutFoldCheck">Check</button><span class="tut-lab-prompt">Fold purification = this step’s specific activity ÷ the crude extract’s ${fmt2(crudeSa)} U/mg.</span></div>
     ${FOLD_ROWS.map((r, i) => `<div class="tut-lab-out" id="tutFoldFb${i}" hidden></div>`).join('')}
     <div class="tut-lab-out ok" id="tutFoldDone" hidden></div>
     <div class="tut-lab-cta" id="tutFoldBridge" hidden><p>The step timeline records each stage of a prep, and <strong>Figure and methods</strong> draws the whole purification as one figure with a written summary, so you can enter these three steps and let the app build it.</p><button type="button" class="btn" data-tut-app="0">Build this figure in the app →</button></div>
-    <p class="tut-lab-prompt">Shaw, Odom &amp; Dunlap 1999, <em>Biochim. Biophys. Acta</em> 1429:401, Tables 1 and 2, pp. 405 to 406. †Every figure on the polish row is constructed, its units as well as its protein: the ${fmt1(FOLD_REC * 100)}% recovery is borrowed from Shaw’s selenomethionyl preparation in Table 2, a differently labelled protein, and is applied to units and protein alike (${FOLD_ROWS[0].u} × 1510/1690 rounds to the ${Math.round(FOLD_ROWS[0].u * FOLD_REC)} units shown, and ${fmt2(FOLD_ROWS[0].mg)} × 1510/1690 = ${fmt2(FOLD_ROWS[1].mg)} mg), which is why its specific activity holds at ${fmt1(FOLD_ROWS[1].sa)} U/mg rather than being measured on this enzyme. The crude extract and Q-Sepharose rows are Shaw’s own measurements.</p>`;
+    <p class="tut-lab-prompt">Shaw, Odom &amp; Dunlap 1999, <em>Biochim. Biophys. Acta</em> 1429:401, Tables 1 and 2, pp. 405 to 406. †Every figure on the polish row is constructed, its units as well as its protein: the ${fmt1(FOLD_REC * 100)}% recovery is borrowed from Shaw’s selenomethionyl preparation in Table 2, a differently labelled protein, and is applied to units and protein alike (${fmt0(FOLD_ROWS[0].u)} × 1510/1690 rounds to the ${fmt0(FOLD_ROWS[1].u)} units shown, and ${fmt2(FOLD_ROWS[0].mg)} × 1510/1690 = ${fmt2(FOLD_ROWS[1].mg)} mg), which is why its specific activity holds at ${fmt1(FOLD_ROWS[1].sa)} U/mg rather than being measured on this enzyme. The crude extract and Q-Sepharose rows are Shaw’s own measurements.</p>`;
   const bar = host.querySelector('#tut7Bar'), svgW = host.querySelector('#tut7Svg'), out = host.querySelector('#tut7Out'), sl = host.querySelector('#tut7Slider'), aVal = host.querySelector('#tut7AVal'), calc = host.querySelector('#tut7Calc'), corr = host.querySelector('#tut7Corr');
   const drawSpec = () => {
     bar.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === specMode));
@@ -553,7 +556,7 @@ function tutLab7(host){
     const r = FOLD_ROWS[i], v = parseFloat(raw), near = a => Math.abs(v - a) <= FOLD_TOL;
     if (!String(raw).trim() || !Number.isFinite(v)) return {cls:'warn', txt:`type a number first: this step’s specific activity (${fmt2(r.sa)}) ÷ the crude extract’s ${fmt2(crudeSa)}.`};
     if (near(r.fold)) return {cls:'ok', txt:`correct, ${fmt2(r.sa)} ÷ ${fmt2(crudeSa)} = ${fmt2(r.fold)}.`};
-    if (near(r.u / FOLD_CRUDE.u)) return {cls:'bad', txt:`that is the activity yield, the ratio of total units (${r.u} ÷ ${FOLD_CRUDE.u}). Fold compares specific activities, not totals.`};
+    if (near(r.u / FOLD_CRUDE.u)) return {cls:'bad', txt:`that is the activity yield, the ratio of total units (${fmt0(r.u)} ÷ ${fmt0(FOLD_CRUDE.u)}). Fold compares specific activities, not totals.`};
     if (near(r.mg / FOLD_CRUDE.mg)) return {cls:'bad', txt:'that is the mass ratio. Fold is about activity per mg, not how much protein is left.'};
     if (i === FOLD_ROWS.length - 1 && near(1)) return {cls:'bad', txt:'fold is always measured against the lysate, not against the previous step. Against the Q pool this step is 1.00, which is what the note after Check comes back to, but the column is referenced to the lysate.'};
     if (near(r.sa)) return {cls:'bad', txt:`that is the specific activity itself. Divide it by the lysate’s ${fmt2(crudeSa)}.`};
@@ -569,7 +572,7 @@ function tutLab7(host){
       if (fb.cls !== 'ok') allOk = false;
     });
     const done = host.querySelector('#tutFoldDone'), bridge = host.querySelector('#tutFoldBridge');
-    if (done) { done.innerHTML = allOk ? `<strong>Both right, and two things follow.</strong> First, the fold is <strong>flat across the polish step</strong>: specific activity holds at about ${fmt1(FOLD_ROWS[1].sa)} U/mg, so size exclusion here buys assurance of homogeneity rather than more purification, which is what Shaw reports after a single Q pass. Second, <strong>Shaw’s own table prints ${fmt1(FOLD_ROWS[0].sa / FOLD_SHAW)}, not ${fmt2(FOLD_ROWS[0].fold)}</strong>, because he divides by the crude specific activity he printed, ${FOLD_SHAW}, while ${FOLD_CRUDE.u} ÷ ${FOLD_CRUDE.mg} = ${fmt2(crudeSa)}. Anyone checking the paper will see ${fmt1(FOLD_ROWS[0].sa / FOLD_SHAW)} and now knows why it differs.` : ''; done.hidden = !allOk; }
+    if (done) { done.innerHTML = allOk ? `<strong>Both right, and two things follow.</strong> First, the fold is <strong>flat across the polish step</strong>: specific activity holds at about ${fmt1(FOLD_ROWS[1].sa)} U/mg, so size exclusion here buys assurance of homogeneity rather than more purification, which is what Shaw reports after a single Q pass. Second, <strong>Shaw’s own table prints ${fmt1(FOLD_ROWS[0].sa / FOLD_SHAW)}, not ${fmt2(FOLD_ROWS[0].fold)}</strong>, because he divides by the crude specific activity he printed, ${FOLD_SHAW}, while ${fmt0(FOLD_CRUDE.u)} ÷ ${FOLD_CRUDE.mg} = ${fmt2(crudeSa)}. Anyone checking the paper will see ${fmt1(FOLD_ROWS[0].sa / FOLD_SHAW)} and now knows why it differs.` : ''; done.hidden = !allOk; }
     if (bridge) bridge.hidden = !allOk;
   };
   const foldBtn = host.querySelector('#tutFoldCheck');
@@ -761,11 +764,11 @@ const TUT_MODS = [
         ]
       },
       {
-        q:'Your enzyme assay gives 2,400 U in the lysate (200 mg total protein, 12 U/mg) and 768 U in the final SEC pool (6.0 mg, 128 U/mg). What is the fold purification of the SEC pool?',
+        q:'Take the purification table above. Your enzyme assay gives 1,156 U in the clarified lysate (94.00 mg total protein, 12.3 U/mg) and 754 U in the final SEC pool (5.86 mg, 128.7 U/mg). What is the fold purification of the SEC pool?',
         opts:[
-          {t:'~0.32-fold: 768 U ÷ 2,400 U, so the purification made the sample worse.', ok:false, fb:'That ratio of total units is the yield (32% of the activity recovered), not the fold purification. Fold purification compares specific activity (U/mg), which rose from 12 to 128 U/mg.'},
-          {t:'~33-fold: 200 mg ÷ 6.0 mg, because that much protein was removed.', ok:false, fb:'Losing protein mass alone does not prove enrichment, because you can throw away your target too. Only the activity per mg shows how much the target was enriched: 128 ÷ 12 ≈ 10.7-fold.'},
-          {t:'~10.7-fold: 128 U/mg ÷ 12 U/mg.', ok:true, fb:'Correct! Fold purification = specific activity of the step ÷ specific activity of the lysate = 128 ÷ 12 ≈ 10.7-fold. Keeping only 32% of the units while U/mg rises 10.7-fold is the usual purity vs. yield trade-off.'}
+          {t:'~0.65-fold: 754 U ÷ 1,156 U, so the purification made the sample worse.', ok:false, fb:'That ratio of total units is the yield (65% of the activity recovered), not the fold purification. Fold purification compares specific activity (U/mg), which rose from 12.3 to 128.7 U/mg.'},
+          {t:'~16-fold: 94.00 mg ÷ 5.86 mg, because that much protein was removed.', ok:false, fb:'Losing protein mass alone does not prove enrichment, because you can throw away your target too. Only the activity per mg shows how much the target was enriched: 128.7 ÷ 12.3 ≈ 10.5-fold.'},
+          {t:'~10.5-fold: 128.7 U/mg ÷ 12.3 U/mg.', ok:true, fb:'Correct! Fold purification = specific activity of the step ÷ specific activity of the lysate = 128.7 ÷ 12.3 ≈ 10.5-fold. Keeping 65% of the units while U/mg rises 10.5-fold is the usual purity vs. yield trade-off.'}
         ]
       }
     ],
