@@ -58,8 +58,8 @@
 | 19220–19392 | `the step timeline` | `src/0860_the_step_timeline.js` · Step-by-step purification timeline editor and step metadata sheet |
 | 19393–19719 | `quick fill: standard biochemistry procedures, one click per step; every field stays editable` | `src/0880_quick_fill_standard_biochemistry_procedu.js` · Preset procedures that fill a step's fields in one click |
 | 19720–19929 | `export` | `src/0900_export.js` · Exporting figures to High-DPI PNG, SVG, and bundled ZIP archives |
-| 19930–20845 | `tutorial: interactive protein purification guide` | `src/0910_tutorial.js` ·  |
-| 20846–21252 | `example data` | `src/0920_example_data.js` · Built-in demo chromatogram curves and gel images for instant testing |
+| 19930–20850 | `tutorial: interactive protein purification guide` | `src/0910_tutorial.js` ·  |
+| 20851–21257 | `example data` | `src/0920_example_data.js` · Built-in demo chromatogram curves and gel images for instant testing |
 
 ---
 
