@@ -941,13 +941,17 @@ button,input,select,textarea{font-family:inherit}
 .tut-svg-wrap,.tut-table-wrap{overflow-x:auto;scroll-timeline:--tut-x inline;-webkit-overflow-scrolling:touch}
 .tut-svg-wrap{width:100%}
 .tut-svg-wrap svg,.tut-svg-wrap canvas{display:block;max-width:100%;min-width:600px;height:auto;margin:0 auto}
-/* #2464: figures shrink only to 600 px, then scroll sideways; the hint shows only while the wrapper overflows (its scroll timeline is active) */
-.tut-svg-wrap::before,.tut-table-wrap::before{content:"scroll \2192";content:"scroll \2192"/"";display:block;position:sticky;left:0;height:0;overflow:hidden;opacity:0;text-align:right;font-size:11.5px;line-height:18px;font-weight:600;color:#4d5468;pointer-events:none;animation:tut-scroll-hint linear both;animation-timeline:--tut-x}
+/* #2464: figures shrink only to 600 px, then scroll sideways; the hint shows only on a wrapper that overflows (#2564) */
+.tut-svg-wrap::before,.tut-table-wrap::before{content:"scroll \2192";content:"scroll \2192"/"";display:block;position:sticky;left:0;height:0;overflow:hidden;opacity:0;text-align:right;font-size:11.5px;line-height:18px;font-weight:600;color:#4d5468;pointer-events:none}
+/* #2564, replacing #2558's width guess: whether a wrapper overflows is something only script can measure, so `tutMarkOver`
+   measures it and marks the wrapper `.tut-over`. That is right at any width, so no viewport is left hinting a table that
+   fits or hiding one that does not. The scroll-driven animation below only fades the hint as the wrapper is scrolled, and
+   is declared where it works: with `animation-timeline` unsupported the shorthand falls back to the document timeline for
+   0s and `both` parks every wrapper, overflowing or not, at the faded end state, which was the permanent hint #2558's
+   media query was trying to brighten. */
+.tut-svg-wrap.tut-over::before,.tut-table-wrap.tut-over::before{height:18px;opacity:1}
+@supports (animation-timeline:--tut-x){.tut-svg-wrap::before,.tut-table-wrap::before{animation:tut-scroll-hint linear both;animation-timeline:--tut-x}}
 @keyframes tut-scroll-hint{from{height:18px;opacity:1}to{height:18px;opacity:.35}}
-/* #2558: without scroll-driven animations the hint cannot follow the overflow, so it is shown on faith up to the widest
-   viewport where a lab can still overflow. A figure's wrapper falls under its 600 px min-width at about 997 px of viewport,
-   so 700 px left tablet portrait with no hint at all in those browsers. */
-@supports not (animation-timeline:scroll()){@media (max-width:1000px){.tut-svg-wrap::before,.tut-table-wrap::before{height:18px;opacity:1}}}
 .tut-lab-out{background:#f4f6fa;border:1px solid #d8dce6;border-radius:var(--r-s);padding:9px 12px;font-size:13px;color:#151a28;line-height:1.48}
 .tut-lab-out.ok{background:#e7f6f0;border-color:#137257;color:#0e4f3c}
 .tut-lab-out.warn{background:#fff6e5;border-color:#b36b00;color:#663d00}
@@ -957,6 +961,15 @@ button,input,select,textarea{font-family:inherit}
 .tut-table{width:100%;border-collapse:collapse;font-size:12.5px;color:#151a28}
 .tut-table th,.tut-table td{padding:6px 8px;border-bottom:1px solid #d8dce6;text-align:left;white-space:nowrap}
 .tut-table th{background:#eef0f6;font-weight:600}
+/* #2564: the module 8 purification table has ten columns, and its headers set the width of six of them (Total protein
+   (A₂₈₀, or Bradford†) alone took 214 px for a column whose widest cell is "94.00 mg†"). On .tut-table-wide the headers
+   wrap, which takes 271 px off it, and so do the step names, which take it the rest of the way to the 830 px the stage
+   gives it. Every data cell still stays on one line, so no number is ever broken, and the text is the same 12.5 px:
+   the table is folded, not shrunk. Both rules are scoped to that table. The fold table beneath it fits from 700 px up,
+   and at phone width it is meant to scroll rather than shrink its columns (#2553, which measures its width there), so
+   it is left exactly as it was. */
+.tut-table-wide th{white-space:normal;vertical-align:bottom}
+.tut-table-wide td:first-child{white-space:normal}
 .tut-num[type=number]{font:inherit;font-size:12.5px;width:5.6em;padding:4px 6px;border:1px solid #b9c0d0;border-radius:var(--r-s);background:#fff;color:#151a28;text-align:right}
 .tut-num[type=number]:hover{border-color:#2b3c9b}
 .tut-num[type=number]:focus{border-color:#2b3c9b;box-shadow:0 0 0 3px rgba(43,60,155,.25)}
