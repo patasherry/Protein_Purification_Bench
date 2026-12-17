@@ -52,12 +52,15 @@ const ENTITY_CODECS = {
       ['src', 'thumb', 'out', 'pix', 'hist', 'crop', 'cropPrev', 'bandHist'].forEach(k => delete o[k]);
       o.prepDef = g && g.prepDef && typeof g.prepDef === 'object' && !Array.isArray(g.prepDef) ? clonePlain(g.prepDef) : {};
       o.lanePrep = g && g.lanePrep && typeof g.lanePrep === 'object' && !Array.isArray(g.lanePrep) ? clonePlain(g.lanePrep) : {};
+      const img16 = g && typeof (g._image16 || g.image16) === 'string' ? (g._image16 || g.image16) : '';
       if (forFile) {
         let img = g._img || g.image || '';
         if (!img && g.src) { try { /* always PNG: a JPEG copy of a large gel read differently after export and import (#1324, #1426). JPEG only if the browser cannot make the PNG. */
           img = g.src.toDataURL('image/png'); if (img.length < 100) img = g.src.toDataURL('image/jpeg', 0.95); g._img = img; } catch (e) {} }
         delete o.image; o.image = img; delete o.imageId;
-      }
+        if (img16) o.image16 = img16; else delete o.image16;
+        delete o.image16Id;
+      } else if (img16) o.image16 = img16;
       return o;
     },
     fromJSON(sg, fallbackPreset){
@@ -89,6 +92,8 @@ const ENTITY_CODECS = {
         rawHiClip: !(sg && sg.rawHiClip === false),
         rawLoClip: !(sg && sg.rawLoClip === false)
       });
+      if (g.image16 != null && typeof g.image16 !== 'string') delete g.image16;
+      if (g.image16Id != null && typeof g.image16Id !== 'string') delete g.image16Id;
       return g;
     }
   },
@@ -328,8 +333,13 @@ async function openProject(rawData, name, noUndo){
   const ng = []; failedGels = [];
   for (const sg of data.gels || []) { try { const img = new Image(); await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = sg.image; });
       const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d').drawImage(img, 0, 0);
+      if (typeof sg.image16 === 'string' && sg.image16) {
+        const r16 = await decodeImage16(sg.image16, c.width, c.height);
+        if (r16) { c._raw16 = r16.raw16; c._ceil16 = r16.ceil16; c._image16 = sg.image16.trim(); }
+        else delete sg.image16Id;
+      }
       const pngCache = typeof sg.image === 'string' && sg.image.startsWith('data:image/png') ? sg.image : '';
-      const g = Object.assign(makeGel(sg.name || 'Gel', c, sg.id), sg); delete g.image; if (pngCache) g._img = pngCache;
+      const g = Object.assign(makeGel(sg.name || 'Gel', c, sg.id), sg); delete g.image; delete g.image16; if (pngCache) g._img = pngCache;
       processGel(g); g._prepA = null; ng.push(g); } catch (e) { failedGels.push(sg); toast(`Could not restore gel ${sg.name || ''}`); } }
   runs = data.runs.map(r => makeRun(r));
   traces = data.traces.map((t, i, a) => ENTITY_CODECS.Trace.fromJSON(t, i, a.length, paletteColor));
@@ -376,7 +386,7 @@ async function importAsProject(rawData, fname){
   PROJ = mkProj(newPid(), projNm, Date.now());
   if (targetHomeFolder !== 'root') await assignProjectHomeFolder(PROJ.id, targetHomeFolder);
   initProjectDirectory(PROJ, data.directory);
-  if (failedGels.length) PROJ.lost.gels = failedGels.map(g => Object.assign({}, g, {imageId: undefined}));
+  if (failedGels.length) PROJ.lost.gels = failedGels.map(g => Object.assign({}, g, {imageId: undefined, image16Id: undefined}));
   prep.on = true; MODE = 'proj'; enterApp(); applyProjUI(); renderList();
   const defStep = stepList().some(s => s.k === data.step) ? data.step : (data.cur && stepList().some(s => s.k === 'run:' + data.cur)) ? 'run:' + data.cur : (data.cur && stepList().some(s => s.k === data.cur)) ? data.cur : (runs.some(r => r.inWf) ? 'run:' + runs.find(r => r.inWf).id : 'construct');
   selectStep(defStep); await flushSave(true); toast(`Opened ${PROJ.name} as a new project`); }
