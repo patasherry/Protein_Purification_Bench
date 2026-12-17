@@ -450,15 +450,14 @@ function gelPart(g, ix, y, iw, maxH, laneIdx, extraW, view){
   const wOf = key => tas.length ? Math.max(...tas.map(a => textW(a[key], fs)*(a.kind === 'exp' ? 1 : 1.12))) + 6 + fs*0.72 : 0;
   const spill0 = (view && view.spill) || 0, minLaneRoom = (5/0.75)*1.25;
   let taW = wOf('text'), taText = 'text';
-  if (extraW) { iw += taW; }
-  else {
+  if (!extraW) {
     if (taW > iw*0.45 || (idx.length > 6 && (iw - Math.max(0, taW - spill0))/idx.length < minLaneRoom)) { taW = wOf('short'); taText = 'short'; }
     if (taText === 'short' && (taW > iw*0.62 || (idx.length > 6 && (iw - Math.max(0, taW - spill0))/idx.length < minLaneRoom))) { taText = ''; taW = tas.length ? Math.max(fs*1.1, 2 + fs*0.72) : 0; }
   }
   /* one arrow-label style for every gel in the figure */
   if (view && view.taMode != null && tas.length) { const m0 = taText === 'text' ? 0 : taText === 'short' ? 1 : 2; if (view.taMode !== m0) { if (view.taMode === 1) { taText = 'short'; taW = wOf('short'); } else if (view.taMode === 0) { taText = 'text'; taW = wOf('text'); } else { taText = ''; taW = Math.max(fs*1.1, 2 + fs*0.72); } } }
   /* arrow labels may hang into the gap beside the panel instead of shrinking the gel */
-  iw = Math.max(fs*2, iw - Math.max(0, taW - (view && view.spill || 0)));
+  iw = Math.max(fs*2, extraW ? iw : iw - Math.max(0, taW - (view && view.spill || 0)));
   const room = (iw - gap*(groups.length-1))/idx.length; let laneW = room, ih;
   if (view && view.fixedH) {
     /* a height shared with the other gels in the figure: lanes keep their proportions when there is room, else they are narrowed */
@@ -622,16 +621,18 @@ function buildGelSVG(g){
     if (p.arrowW > Math.min(availW*0.72, Math.max(0, availW - fs*2))) { view = {taMode: 2}; p = gelPart(g, ix, pad, iw, Infinity, null, true, view); }
   }
   const minDiagIw = Math.max(fs*2, Math.min(availW*0.35, fs*6));
+  let iwPrev = null, overPrev = 0;
   for (let it = 0; it < 8; it++) {
     const ex = overOf(p); if (ex <= 0.05) break;
-    const iw2 = Math.max(fs*2, iw - ex);
+    const slope = iwPrev !== null && iwPrev > iw + 1e-4 && overPrev > ex + 1e-4 ? Math.max(0.01, (overPrev - ex)/(iwPrev - iw)) : 1;
+    const iw2 = Math.max(fs*2, iw - ex/slope);
     if (iw2 >= iw - 0.02) {
-      if (!(view && view.labMode === 2) && p.labMode === 1 && (p.diagOver || 0) > 0.05) { view = Object.assign({}, view, {labMode: 2}); iw = availW; p = gelPart(g, ix, pad, iw, Infinity, null, true, view); continue; }
+      if (!(view && view.labMode === 2) && p.labMode === 1 && (p.diagOver || 0) > 0.05) { view = Object.assign({}, view, {labMode: 2}); iw = availW; iwPrev = null; p = gelPart(g, ix, pad, iw, Infinity, null, true, view); continue; }
       break;
     }
-    iw = iw2; p = gelPart(g, ix, pad, iw, Infinity, null, true, view);
+    iwPrev = iw; overPrev = ex; iw = iw2; p = gelPart(g, ix, pad, iw, Infinity, null, true, view);
     if (!(view && view.labMode === 2) && (p.labMode === 2 || (p.labMode === 1 && (iw < minDiagIw || (iw <= fs*2 + 0.05 && (p.diagOver || 0) > 0.05))))) {
-      view = Object.assign({}, view, {labMode: 2}); iw = availW; p = gelPart(g, ix, pad, iw, Infinity, null, true, view);
+      view = Object.assign({}, view, {labMode: 2}); iw = availW; iwPrev = null; p = gelPart(g, ix, pad, iw, Infinity, null, true, view);
     }
   }
   W += overOf(p);
