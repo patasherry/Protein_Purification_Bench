@@ -49,7 +49,9 @@ function renderSec(){
   if (fromEl._h !== fromHtml) { fromEl._h = fromHtml; fromEl.innerHTML = fromHtml; if (rank(prevFrom) < 3 && src.some(x => x[0] === prevFrom)) fromEl.value = prevFrom; }
   const fit = secFit(c);
   const vc = $('#sec-viewCal'); if (vc) { vc.hidden = !(fit && fit.mw); vc.textContent = kind === 'cal' ? 'Back to SEC run' : 'View calibration plot'; }
-  $('#sec-fit').textContent = !fit || !fit.mw ? `Enter elution volumes for at least two standards (${fit ? fit.n : 0} so far), or read them from a standards run.${secGeomWarn(fit)}`
+  const fitEl = $('#sec-fit'); fitEl.classList.toggle('warnc', !!(fit && fit.badSlope));
+  fitEl.textContent = !fit || (!fit.mw && !fit.badSlope) ? `Enter elution volumes for at least two standards (${fit ? fit.n : 0} so far), or read them from a standards run.${secGeomWarn(fit)}`
+    : fit.badSlope ? `Invalid calibration (log MW = ${fmt(fit.a, 3)} + ${fmt(Math.abs(fit.b), 3)}·${fit.useKav ? 'Kav' : 'Ve'}): larger standards must elute first: check for swapped entries.${secGeomWarn(fit)}`
     : `Fit from ${fit.n} standards against ${fit.useKav ? 'Kav' : 'Ve'}: log MW = ${fmt(fit.a, 3)} ${fit.b < 0 ? '−' : '+'} ${fmt(Math.abs(fit.b), 3)}·${fit.useKav ? 'Kav' : 'Ve'}, R² = ${fmt(fit.r2, 4)}.${(w => w ? ` Largest miss: ${w.name} ${w.e > 0 ? '+' : '−'}${Math.round(Math.abs(w.e))}%.` : '')(secWorst(fit))}${fit.r2 < 0.97 ? ' The fit is loose, so check the volumes.' : ''}${secGeomWarn(fit)}`;
   const colP = c.col ? SEC_COLUMNS[c.col] : null, colVt = colP && typeof colP.vt === 'number' ? colP.vt : null, colV0 = colVt != null ? Math.round(colVt * 0.36 * 100) / 100 : null;
   /* compare in the calibration's own unit: the column presets are in mL, so they stand in only for a calibration in mL (#2059) */

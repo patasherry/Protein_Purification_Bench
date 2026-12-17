@@ -210,7 +210,7 @@ function ndTrpLess(runId){
   const f = form === 'tagged' && F[1] ? F[1] : F[0];
   return !!(f && f.a280 === 0); }
 /* the methods phrase for the A280 coefficient, said only when a reading of this run was actually converted with it (not for instrument, A205 or typed concentrations) */
-const epPhrase = E => E ? `, A280 of ${fmt(E.e, 2)} for 1 mg/mL of the ${E.src === 'set' ? 'protein' : E.src + ' form'}${cysNote(E.cys) ? ', ' + cysNote(E.cys) : ''}` : '';
+const epPhrase = E => E ? `, A280 of ${fmtA280(E.e, 2)} for 1 mg/mL of the ${E.src === 'set' ? 'protein' : E.src + ' form'}${cysNote(E.cys) ? ', ' + cysNote(E.cys) : ''}` : '';
 const ndUnitQuarantined = s => !!(s.unitWarn && /instrument/.test(ndConc(s).src));
 const ndEpsUsed = (r, ss) => { const E = r && ndEpsFor(r.id); return E && (ss || ndFinalOf(r)).filter(s => !ndUnitQuarantined(s)).some(s => s.kind !== 'nucleic' && s.a280 != null && (s.kind === 'protein' || s.conc == null)) ? E : null; };
 /* readings whose concentration is the instrument's own A205 value, so the methods say A205 rather than A280 */

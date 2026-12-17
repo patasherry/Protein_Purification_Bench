@@ -78,6 +78,62 @@ function effGelSigMode(g){
   const st = STAIN_CFG[g && g.stain] || STAIN_CFG.other;
   return st.odOk ? 'od' : 'linear';
 }
+const fracStatMemo = new WeakMap();
+function localSpanInfo(xs, ys, a, b, mode){
+  if (b < a) [a, b] = [b, a];
+  let ia = Math.max(0, lowerBound(xs, a)), ib = Math.min(xs.length - 1, lowerBound(xs, b));
+  if (mode === 'zero') return {il: ia, ir: ib, base: () => 0};
+  let st = fracStatMemo.get(ys);
+  if (!st || st.n !== ys.length || st.y0 !== ys[0] || st.ym !== ys[ys.length >> 1]) {
+    const rng0 = (arrMax(ys) - arrMin(ys)) || 1, step = Math.max(1, ys.length >> 11), m = Math.ceil(ys.length/step), sy = new Float64Array(m);
+    for (let i = 0, k = 0; i < ys.length; i += step) sy[k++] = ys[i];
+    sy.sort(); st = {n: ys.length, y0: ys[0], ym: ys[ys.length >> 1], rng: rng0, bFloor: sy[Math.floor(m*0.05)] ?? sy[0] ?? 0}; fracStatMemo.set(ys, st);
+  }
+  const rng = st.rng, bFloor = st.bFloor, tol = rng*0.003, w = Math.max(1, Math.round(xs.length*0.002)), flatMax = Math.max(6, Math.round(xs.length*0.02/w));
+  if (ib > ia && xs[ib] >= b && ys[ib - 1] < ys[ib] - tol) ib--;
+  if (ia < ib && xs[ia] <= a && ys[ia + 1] < ys[ia] - tol) ia++;
+  const walk0 = (i, d) => { let cur = i;
+    for (let c = 0; c < ys.length; c++) { const f = footWalk(ys, cur, d, w, tol, flatMax);
+      if (ys[f] < ys[cur] - 0.1*tol) { cur = f; continue; }
+      let ok = true, n = cur; for (let k = 0; k < flatMax; k++) { n += d*w; if (n < 0 || n >= ys.length || ys[n] > ys[f] + tol) { ok = false; break; } }
+      return {i: f, settled: ok}; }
+    return {i: cur, settled: false}; };
+  const walk = (i, d) => { let r = walk0(i, d), f = r.i;
+    for (let pass = 0; !r.settled && pass < 3 && ys[f] - bFloor > 0.05*rng; pass++) { let n = f, pk = f;
+      while (n + d*w >= 0 && n + d*w < ys.length) { n += d*w; if (ys[n] > ys[pk]) pk = n; else if (ys[pk] - ys[n] > tol) break; }
+      if (n === f || !(ys[pk] >= ys[f])) break; const r2 = walk0(n, d); if (ys[r2.i] < ys[f] - tol) { f = r2.i; r = r2; } else break; }
+    return f; };
+  const il = walk(ia, -1), ir = walk(ib, 1);
+  return {il, ir, base: x => ys[il] + (ys[ir] - ys[il])*(x - xs[il])/((xs[ir] - xs[il]) || 1)};
+}
+function fracSpanArea(run, a, b){
+  const uv = run && typeof uvOf === 'function' ? uvOf(run) : null;
+  if (!uv || !uv.xs || uv.xs.length < 2) return null;
+  if (b < a) [a, b] = [b, a];
+  const fc = clipXY(uv.xs, uv.ys, a, b); if (fc.xs.length < 2) return null;
+  const regs = (run.integ || []).map(r => ({reg: r, a: Math.min(r.a, r.b), b: Math.max(r.a, r.b)})).filter(r => r.b > r.a).sort((p, q) => p.a - q.a);
+  const regBase = r => {
+    if ((opt.intMethod === 'gauss' || opt.intMethod === 'tail') && typeof gaussRowsMemo === 'function') {
+      const gr = gaussRowsMemo(uv, regs.map(x => x.reg)).find(x => x.reg === r.reg);
+      if (gr && gr.base) return gr.base;
+    }
+    const rc = clipXY(uv.xs, uv.ys, r.a, r.b);
+    return rc.xs.length >= 2 ? intBaseOf(rc.xs, rc.ys, opt.intBase) : () => 0;
+  };
+  const enc = regs.find(r => r.a <= a + 1e-9 && r.b >= b - 1e-9);
+  if (enc) return trapArea(fc.xs, fc.ys, regBase(enc));
+  const ov = regs.filter(r => Math.min(b, r.b) - Math.max(a, r.a) > 1e-9);
+  if (ov.length) {
+    let cov = 0, cur = a;
+    ov.forEach(r => { const s = Math.max(cur, r.a), e = Math.min(b, r.b); if (e > s) { cov += e - s; cur = e; } });
+    if (cov >= (b - a) - 1e-6) {
+      let sum = 0; cur = a;
+      ov.forEach(r => { const s = Math.max(cur, r.a), e = Math.min(b, r.b); if (e > s + 1e-9) { const sc = clipXY(uv.xs, uv.ys, s, e); if (sc.xs.length >= 2) sum += trapArea(sc.xs, sc.ys, regBase(r)); cur = e; } });
+      return sum;
+    }
+  }
+  return trapArea(fc.xs, fc.ys, localSpanInfo(uv.xs, uv.ys, a, b, opt.intBase).base);
+}
 function gelLaneAuto(g, laneIdx){
   if (!g || laneAssign(g, laneIdx) === 'marker') return {autoFracMl: null, concMgMl: null, protSeq: ''};
   const F = protForms(), cx = laneCtx(g, laneIdx);
@@ -91,7 +147,7 @@ function gelLaneAuto(g, laneIdx){
       const uv = uvOf(r); if (uv && uv.xs && uv.xs.length >= 2) {
         const fi = /^\d+$/.test(colonSub) ? +colonSub : fracIdx(r, colonSub, null, shadeSet(r));
         const seg = fracSegments(r, uv.xs[uv.xs.length - 1]).find(s => s.i === fi && !s.waste);
-        if (seg && seg.b > seg.a) { autoFracMl = toMl(seg.b - seg.a, r); const fc = clipXY(uv.xs, uv.ys, seg.a, seg.b), mg = fc.xs.length >= 2 ? massOf(trapArea(fc.xs, fc.ys, intBaseOf(uv.xs, uv.ys, opt.intBase)), r) : null; if (mg > 0 && autoFracMl > 0) concMgMl = mg / autoFracMl; }
+        if (seg && seg.b > seg.a) { autoFracMl = toMl(seg.b - seg.a, r); const fa = fracSpanArea(r, seg.a, seg.b), mg = fa > 0 ? massOf(fa, r) : null; if (mg > 0 && autoFracMl > 0) concMgMl = mg / autoFracMl; }
       }
     } else if (/\b(conc|concentrated|final)\b/i.test(lab)) {
       const ms = poolMeas(r);
@@ -106,7 +162,7 @@ function gelLaneAuto(g, laneIdx){
           concMgMl = nd && nd.P && nd.P.m > 0 ? nd.P.m : (pr && pr.conc > 0 ? pr.conc : (pr && pr.mg > 0 && autoFracMl > 0 ? pr.mg / autoFracMl : null));
         } else {
           autoFracMl = toMl(t.b - t.a, r);
-          const uv = uvOf(r); if (uv && uv.xs && uv.xs.length >= 2 && autoFracMl > 0) { const fc = clipXY(uv.xs, uv.ys, t.a, t.b), mg = fc.xs.length >= 2 ? massOf(trapArea(fc.xs, fc.ys, intBaseOf(uv.xs, uv.ys, opt.intBase)), r) : null; if (mg > 0) concMgMl = mg / autoFracMl; }
+          const fa = autoFracMl > 0 ? fracSpanArea(r, t.a, t.b) : null, mg = fa > 0 ? massOf(fa, r) : null; if (mg > 0) concMgMl = mg / autoFracMl;
         }
       }
     }
