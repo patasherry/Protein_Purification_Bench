@@ -60,10 +60,13 @@ function ticks(lo, hi, n){
 /* fewer x ticks when their labels would touch in a narrow plot */
 /* a run's name without the words it shares with another run's name ("Human NADK ..."), for tabs and tight titles */
 /* what kind of step a run is, from its name: the default panel title */
+/* a desalting or gel-filtration buffer-exchange device, by name. Shared by guessStep (column names) and manSentence
+   (the manual step's "Membrane or device" field), so the two cannot drift apart (#2572) */
+const DESALT_DEV = /desalt|hitrap[\s.-]*desalting|\bpd[\s.-]*10\b|sephadex[\s.-]*g[\s.-]*25/i;
 function guessStep(r){ const n = ' ' + String(r.name || '').replace(/[_]+/g, ' ') + ' ';
   if (/reverse(?!\s*phase)|\bortho\b|subtract|negative[\s.-]*imac|\brimac\b|2nd[\s.-]*(imac|histrap|ni)|second[\s.-]*(imac|histrap|ni)/i.test(n)) return 'Reverse IMAC';
   if (/his[\s.-]*trap|\bimac\b|ni[\s.-]*nta|ni[\s.-]*ida|hisprep|talon|ni[\s.-]*sepharose|ni[\s.-]*excel|cobalt|\bco[\s.-]*resin/i.test(n)) return 'IMAC';
-  if (/desalt|hitrap[\s.-]*desalting|\bpd[\s.-]*10\b|sephadex[\s.-]*g[\s.-]*25/i.test(n)) return 'Desalting';
+  if (DESALT_DEV.test(n)) return 'Desalting';
   if (isSec(r) || /\bsec\b|superdex|superose|sephacryl|\bs-?(75|100|200|300|400)\b|\b(16|26)\/600\b|10\/300|gel[\s.-]*filtration|\bgf\b|size[\s.-]*excl/i.test(n)) return 'Size exclusion';
   if (/heparin|\bhep\b/i.test(n)) return 'Heparin';
   if (/hydroxyapatite|\bcht\b/i.test(n)) return 'Hydroxyapatite';

@@ -31,7 +31,11 @@ function manSentence(o, Lt, wf){ const m = (o && o.man) || o || {}, t = x => Str
   const head = `${o.name || ''}${Lt ? ` (panel ${Lt})` : ''}${o.name ? ': ' : ''}`, gap = w => `[${w} not entered]`, u = (m && m.unit) || (o && xUnit(o) !== 'min' ? xUnit(o) : '') || 'mL';
   let b = m.kind === 'batch' ? `${src} was bound in batch to ${rs || gap('resin')}${bf ? ` in ${bf}` : ''}${wa ? `, washed with ${wa}` : ''}${el ? ` and eluted with ${el}` : ''}`
     : m.kind === 'precip' ? `the protein was precipitated${rs ? ` with ${rs}` : ''}${el ? ` (${el})` : ''}${bf ? ` and resuspended in ${bf}` : ''}`
-    : m.kind === 'dialysis' ? `the sample was dialyzed${rs ? ` (${rs})` : ''}${bf ? ` against ${bf}` : ` ${gap('buffer')}`}${el ? `, ${el}` : ''}`
+    /* the "Dialysis or buffer exchange" kind covers two different operations. A desalting column is a single
+       gel-filtration pass, not diffusion across a membrane, so it must not be written up as dialysis (#2572) */
+    : m.kind === 'dialysis' ? (DESALT_DEV.test(rs)
+      ? `the sample was buffer exchanged on ${rs}${/column$/i.test(rs) ? '' : ' column'}${bf ? ` into ${bf}` : ` ${gap('buffer')}`}${el ? `, ${el}` : ''}`
+      : `the sample was dialyzed${rs ? ` (${rs})` : ''}${bf ? ` against ${bf}` : ` ${gap('buffer')}`}${el ? `, ${el}` : ''}`)
     : m.kind === 'conc' ? `the sample was concentrated${rs ? ` (${rs})` : ''}${vo > 0 ? ` to ${fmtAuto(vo)} ${u}` : ''}${bf ? ` in ${bf}` : ''}${el ? `, ${el}` : ''}`
     : m.kind === 'other' ? (el || bf || rs ? [rs, bf, el].filter(Boolean).join(', ') : nt || gap('details'))
     : `${src} was loaded onto ${rs || gap('column or resin')}${bf ? ` equilibrated in ${bf}` : ''}${wa ? `, washed with ${wa}` : ''}${el ? ` and eluted with ${el}` : ''}`;
