@@ -1,7 +1,7 @@
 /* ---------- activity assays: data model ---------- */
 let assays = [];
 const KAT_PER_U = 1000/60;
-const ASSAY_PROTOCOL_DEF = {substrate: '', substrateConc: '', buffer: '', pH: null, pHTemp: null, tempC: null, wavelengthNm: null, eps_mM: null, pathCm: 1, rxnVolMl: null, enzVolMl: null, protCvPct: null, unitDef: '', readoutKind: 'abs'};
+const ASSAY_PROTOCOL_DEF = {substrate: '', substrateConc: '', buffer: '', pH: null, pHTemp: null, tempC: null, wavelengthNm: null, eps_mM: null, pathCm: 1, stoichiometry: 1, rxnVolMl: null, enzVolMl: null, protCvPct: null, unitDef: '', readoutKind: 'abs'};
 const ASSAY_FIT_DEF = {model: 'mm', enzConc_uM: null, activeSitesPerMol: 1, weight: 'none'};
 const ASSAY_DISPLAY_DEF = {visible: true, placement: 'track', color: '#D55E00', showErr: 'sd', yUnit: 'U/mL', logX: false};
 const ASSAY_DEF = {
