@@ -229,8 +229,28 @@ function methodsText(){
     if (smN > 2) parts.push(`${parts.length ? 'displayed traces were smoothed' : 'Chromatogram traces were smoothed'} with a ${smN}-point Savitzky–Golay filter`);
     if (parts.length) P.push(parts.join('; ') + '.');
   }
-  /* densitometry is cited only when a gel lane is assigned to a step or gives a purity, not as soon as a gel image is loaded (#2064) */
-  { const gs = gels.filter(g => g && g.pix && gelBands(g).some(ln => { if (!ln || ln.marker) return false; const as = laneAssign(g, ln.i); if (as && as !== 'marker') return true; const pu = lanePurity(g, ln); return !!(pu && pu.purity != null); })); if (gs.length) {
+  /* densitometry is cited only when a quantity read off a lane profile actually reaches the output, never because a lane
+     carries a label. Assignment is not a measurement, and laneAssign auto-assigns (src/0340_gels.js), so the old
+     assignment branch fired in almost every project and claimed an analysis that was never run (#2064, #2573).
+     Every quantity below is conditional (it needs tags, a calibration or a fraction match), so a gel that only shows a
+     band at the expected mass cites nothing, while a gel whose numbers are reported still does:
+       purity   lanePurity().purity   -> Results text and the figure purity row
+       cleaved  cleaveQuant()         -> "About X% of the fusion was cleaved, by SDS-PAGE"
+       expr     exprQuant()           -> "the tagged protein was about X% of total cell protein ... X% soluble"
+       frac Y   laneFracYield()       -> the lane table and the band CSV
+       rec pur  laneIntensityPurity() -> the recovery matrix
+       load     laneLoadInfo().vEff   -> the sentence's own load clause, and per-band estUg and areaConc
+     A lane purity being null does NOT mean nothing was quantified: lanePurity returns {purity: null, ..., cleaved}, and
+     the expression lanes never carry a purity at all, so a purity-only gate would use the method without citing it. */
+  { const eq = prep.on ? exprQuant() : null, exprSaid = !!(eq && (eq.level || eq.sol)), clvSaid = prep.cleave ? !!cleaveQuant() : false;
+    const quantified = (g, ln) => { if (!ln || ln.marker) return false;
+      const pu = lanePurity(g, ln); if (pu && pu.purity != null) return true;
+      if (clvSaid && lanesFor(g, 'cleave').includes(ln.i)) return true;
+      if (exprSaid && lanesFor(g, 'expr').includes(ln.i)) return true;
+      if (laneIntensityPurity(g, ln.i) != null) return true;
+      if (laneLoadInfo(g, ln.i).vEff != null) return true;
+      return !!laneFracYield(g, ln.i); };
+    const gs = gels.filter(g => g && g.pix && gelBands(g).some(ln => quantified(g, ln))); if (gs.length) {
     const g0 = gs[0], stNames = [...new Set(gs.map(g => g.stain && g.stain !== 'other' && STAIN_CFG[g.stain] ? STAIN_CFG[g.stain].name : '').filter(Boolean))];
     const modes = [...new Set(gs.map(effGelSigMode))], modeTxt = modes.length === 1 ? (modes[0] === 'od' ? 'Beer–Lambert optical density (−log₁₀(I/I₀))' : 'linear pixel intensity') : 'Beer–Lambert optical density or linear pixel intensity';
     const srgbTxt = gs.some(g => g.srgbLin) ? ' after IEC 61966-2-1 sRGB gamma linearization' : '';
