@@ -34,7 +34,7 @@ function manSentence(o, Lt, wf){ const m = (o && o.man) || o || {}, t = x => Str
     /* the "Dialysis or buffer exchange" kind covers two different operations. A desalting column is a single
        gel-filtration pass, not diffusion across a membrane, so it must not be written up as dialysis (#2572) */
     : m.kind === 'dialysis' ? (DESALT_DEV.test(rs)
-      ? `the sample was buffer exchanged on ${rs}${/column$/i.test(rs) ? '' : ' column'}${bf ? ` into ${bf}` : ` ${gap('buffer')}`}${el ? `, ${el}` : ''}`
+      ? `the sample was buffer exchanged on ${rs}${DEV_FORMAT.test(rs) ? '' : ' column'}${bf ? ` into ${bf}` : ` ${gap('buffer')}`}${el ? `, ${el}` : ''}`
       : `the sample was dialyzed${rs ? ` (${rs})` : ''}${bf ? ` against ${bf}` : ` ${gap('buffer')}`}${el ? `, ${el}` : ''}`)
     : m.kind === 'conc' ? `the sample was concentrated${rs ? ` (${rs})` : ''}${vo > 0 ? ` to ${fmtAuto(vo)} ${u}` : ''}${bf ? ` in ${bf}` : ''}${el ? `, ${el}` : ''}`
     : m.kind === 'other' ? (el || bf || rs ? [rs, bf, el].filter(Boolean).join(', ') : nt || gap('details'))

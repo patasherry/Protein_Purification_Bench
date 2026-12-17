@@ -63,6 +63,8 @@ function ticks(lo, hi, n){
 /* a desalting or gel-filtration buffer-exchange device, by name. Shared by guessStep (column names) and manSentence
    (the manual step's "Membrane or device" field), so the two cannot drift apart (#2572) */
 const DESALT_DEV = /desalt|hitrap[\s.-]*desalting|\bpd[\s.-]*10\b|sephadex[\s.-]*g[\s.-]*25/i;
+/* the device text already names its own format, so a noun must not be appended after it ("G-25 columns column") */
+const DEV_FORMAT = /\b(columns?|plates?|cartridges?|cassettes?|devices?|tubes?)\b/i;
 function guessStep(r){ const n = ' ' + String(r.name || '').replace(/[_]+/g, ' ') + ' ';
   if (/reverse(?!\s*phase)|\bortho\b|subtract|negative[\s.-]*imac|\brimac\b|2nd[\s.-]*(imac|histrap|ni)|second[\s.-]*(imac|histrap|ni)/i.test(n)) return 'Reverse IMAC';
   if (/his[\s.-]*trap|\bimac\b|ni[\s.-]*nta|ni[\s.-]*ida|hisprep|talon|ni[\s.-]*sepharose|ni[\s.-]*excel|cobalt|\bco[\s.-]*resin/i.test(n)) return 'IMAC';

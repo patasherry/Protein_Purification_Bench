@@ -2499,6 +2499,8 @@ function ticks(lo, hi, n){
 /* a desalting or gel-filtration buffer-exchange device, by name. Shared by guessStep (column names) and manSentence
    (the manual step's "Membrane or device" field), so the two cannot drift apart (#2572) */
 const DESALT_DEV = /desalt|hitrap[\s.-]*desalting|\bpd[\s.-]*10\b|sephadex[\s.-]*g[\s.-]*25/i;
+/* the device text already names its own format, so a noun must not be appended after it ("G-25 columns column") */
+const DEV_FORMAT = /\b(columns?|plates?|cartridges?|cassettes?|devices?|tubes?)\b/i;
 function guessStep(r){ const n = ' ' + String(r.name || '').replace(/[_]+/g, ' ') + ' ';
   if (/reverse(?!\s*phase)|\bortho\b|subtract|negative[\s.-]*imac|\brimac\b|2nd[\s.-]*(imac|histrap|ni)|second[\s.-]*(imac|histrap|ni)/i.test(n)) return 'Reverse IMAC';
   if (/his[\s.-]*trap|\bimac\b|ni[\s.-]*nta|ni[\s.-]*ida|hisprep|talon|ni[\s.-]*sepharose|ni[\s.-]*excel|cobalt|\bco[\s.-]*resin/i.test(n)) return 'IMAC';
@@ -8189,7 +8191,7 @@ function manSentence(o, Lt, wf){ const m = (o && o.man) || o || {}, t = x => Str
     /* the "Dialysis or buffer exchange" kind covers two different operations. A desalting column is a single
        gel-filtration pass, not diffusion across a membrane, so it must not be written up as dialysis (#2572) */
     : m.kind === 'dialysis' ? (DESALT_DEV.test(rs)
-      ? `the sample was buffer exchanged on ${rs}${/column$/i.test(rs) ? '' : ' column'}${bf ? ` into ${bf}` : ` ${gap('buffer')}`}${el ? `, ${el}` : ''}`
+      ? `the sample was buffer exchanged on ${rs}${DEV_FORMAT.test(rs) ? '' : ' column'}${bf ? ` into ${bf}` : ` ${gap('buffer')}`}${el ? `, ${el}` : ''}`
       : `the sample was dialyzed${rs ? ` (${rs})` : ''}${bf ? ` against ${bf}` : ` ${gap('buffer')}`}${el ? `, ${el}` : ''}`)
     : m.kind === 'conc' ? `the sample was concentrated${rs ? ` (${rs})` : ''}${vo > 0 ? ` to ${fmtAuto(vo)} ${u}` : ''}${bf ? ` in ${bf}` : ''}${el ? `, ${el}` : ''}`
     : m.kind === 'other' ? (el || bf || rs ? [rs, bf, el].filter(Boolean).join(', ') : nt || gap('details'))
