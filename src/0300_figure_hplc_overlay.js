@@ -37,7 +37,8 @@ function buildOverlaySVG(ov){
   let yt = ticks(y0, y1, Math.max(3, Math.round(numOr(o.h,2.6)*1.8)));
   let xt = ticks(xlo, xhi, Math.max(4, Math.round(numOr(o.w,3.5)*2)));
   const ytl = yt.v.map(v => tkf(v, yt.dec)), padL = compactIn ? 3 : 0, yl = o.showY ? yLabelText() : '';
-  const mL = ov.fixL != null ? ov.fixL : padL + (o.showY ? (tOut + 3 + Math.max(0, ...ytl.map(s=>textW(s, fs))) + (yl ? 5 + fs*1.2 : 2)) : fs*0.8);
+  const ylWrapW = Math.max(12, Math.min(H - 6, (H - 8)*0.92)), ylFit = yl ? fitPanelTitle(yl, ylWrapW, fs, 3, false) : null, ylStep = ylFit ? ylFit.tfs*1.2 : 0;
+  const mL = ov.fixL != null ? ov.fixL : padL + (o.showY ? (tOut + 3 + Math.max(0, ...ytl.map(s=>textW(s, fs))) + (ylFit ? 5 + (ylFit.lines.length > 1 ? ylFit.tfs*1.2 + (ylFit.lines.length - 1)*ylStep : fs*1.2) : 2)) : fs*0.8);
   const mB = mB0, mT = ov.fixT != null ? ov.fixT : minTop;
   const B = ov.fixB != null ? ov.fixB : compactIn ? Math.max(mT + 8, H - mB) : Math.max(H - mB, mT + 24), T = mT;
   const plotH = Math.max(8, B - T);
@@ -68,7 +69,12 @@ function buildOverlaySVG(ov){
   if (xLabel) s.push(`<text x="${r2((L+R)/2)}" y="${r2(xly + 4 + fs*1.15)}" text-anchor="middle">${esc(xLabel)}</text>`);
   if (o.showY) {
     yt.v.forEach((v,i) => s.push(`<text x="${r2(L - tOut - 3)}" y="${r2(py(v) + fs*0.35)}" text-anchor="end">${ytl[i]}</text>`));
-    if (yl) s.push(`<text transform="translate(${r2(padL + fs*0.85)} ${r2((T+B)/2)}) rotate(-90)" text-anchor="middle">${esc(yl)}</text>`);
+    if (ylFit) {
+      const half = Math.min(Math.max(0, (H - 6)/2), Math.max(...ylFit.lines.map(l => textW(l, ylFit.tfs)))*0.54);
+      const yc = ylFit.lines.length === 1 && (T+B)/2 >= half + 2.5 && (T+B)/2 <= H - half - 2.5 ? (T+B)/2 : Math.max(half + 3, Math.min(H - half - 3, (T+B)/2));
+      const x0 = padL + (ylFit.lines.length > 1 ? ylFit.tfs : fs)*0.85, tfa = ylFit.tfs < fs ? ` font-size="${r2(ylFit.tfs)}"` : '';
+      ylFit.lines.forEach((ln, li) => s.push(`<text transform="translate(${r2(x0 + li*ylStep)} ${r2(yc)}) rotate(-90)" text-anchor="middle"${tfa}>${esc(ln)}</text>`));
+    }
   }
   s.push('</g>');
   const lblLeft = [];

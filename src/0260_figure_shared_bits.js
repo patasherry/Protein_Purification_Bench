@@ -28,15 +28,31 @@ function placeLabel(boxes, x1, x2, bot, h, top){
   if (bot - h < top || boxes.some(hits)) return null;
   boxes.push({x1, x2, y1: bot - h, y2: bot}); return bot;
 }
+function traceYUnit(t){
+  const col = String((t && t.cols && t.cols[t.yc]) || '').trim();
+  const isWl = s => /^(?:(?:ex|em)\b.*\bnm|\d+(?:\.\d+)?\s*nm)$/i.test(s);
+  const gs = [...col.matchAll(/\(([^()]+)\)|\[([^\[\]]+)\]/g)].map(m => (m[1] || m[2] || '').trim().replace(/\s+/g, ' ')).filter(s => s && !isWl(s));
+  if (gs.length) return gs[gs.length - 1];
+  const u = t && t.yu ? String(t.yu).trim().replace(/\s+/g, ' ') : '';
+  if (!u || isWl(u)) return '';
+  if (t.cols && t.cols.some((c, i) => i !== t.yc && (String(c || '').includes('(' + u + ')') || String(c || '').includes('[' + u + ']')))) return '';
+  return u;
+}
 function yLabelText(){
   if (opt.normalize && opt.ylabel === DEF.ylabel) return 'Normalized absorbance';
   if (opt.ylabel === DEF.ylabel) {
     const visList = traces.filter(t => t.visible);
-    const wls = new Set(visList.map(t => (t.cols && uvWavelengthOf(t.cols[t.yc])) || (t.uvWl ? +t.uvWl : 0)).filter(Boolean));
-    if (wls.size > 1) {
-      const yus = new Set(visList.map(t => t.yu || '').filter(Boolean));
-      return yus.size === 1 ? `Absorbance (${[...yus][0]})` : opt.ylabel;
+    const units = [], tUnits = visList.map(t => { const u = traceYUnit(t); if (u && !units.includes(u)) units.push(u); return u; });
+    if (units.length > 1) {
+      const allUv = visList.every((t, i) => {
+        const c = String((t && t.cols && t.cols[t.yc]) || '');
+        if (/\b(flr|fluor(?:escence)?|ri|refractive|cond(?:uctivity)?|elsd|cad|pressure|temp(?:erature)?)\b/i.test(c)) return false;
+        return !!((c && uvWavelengthOf(c)) || (t && t.uvWl && +t.uvWl) || /\b(uv|abs(?:orb(?:ance)?)?|od)\b/i.test(c) || /^[mµu]?au$/i.test(tUnits[i]));
+      });
+      return `${allUv ? 'Absorbance' : 'Signal'} (${units.join(' / ')})`;
     }
+    const wls = new Set(visList.map(t => (t.cols && uvWavelengthOf(t.cols[t.yc])) || (t.uvWl ? +t.uvWl : 0)).filter(Boolean));
+    if (wls.size > 1) return units.length === 1 ? `Absorbance (${units[0]})` : opt.ylabel;
     const vis = visList[0];
     if (vis && vis.cols && vis.cols[vis.yc]) return vis.cols[vis.yc];
   }
