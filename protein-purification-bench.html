@@ -11549,6 +11549,7 @@ function protFormsCalc(){
   return out.map(x => Object.assign(x, {mass: seqMass(x.seq), pi: seqPI(x.seq), a280: seqA280(x.seq), unk: seqUnknowns(x.seq)}));
 }
 const epsMwDa = () => { const F = protForms(), f = opt.epsMode === 'tagged' && F[1] ? F[1] : F[0]; return (f && f.mass > 0) ? f.mass : (numOr(opt.protKda, 0) > 0 ? +opt.protKda * 1000 : 0); };
+const fmtA280 = (v, d = 2) => { const x = +v; if (!(x > 0) || x >= 0.1) return fmt(x, d); const k = 2 - Math.floor(Math.log10(+x.toPrecision(3)) + 1e-12); return k > 20 ? x.toPrecision(3) : fmt(x, Math.max(d, k)); };
 function renderProt(){
   const put = (sel, v) => { const e = $(sel); if (e && e !== document.activeElement && e.value !== v) e.value = v; };
   put('#pdbCode', opt.pdbCode || ''); put('#protSeq', opt.protSeq || ''); put('#tagSeq', opt.tagSeq || '');
@@ -11558,8 +11559,8 @@ function renderProt(){
   if (epsSel) {
     const F = protForms();
     const v = opt.epsMode || 'auto';
-    const ut = F.length && F[0].a280 ? `Untagged (${fmt(F[0].a280, 3)})` : 'Untagged';
-    const tg = F.length > 1 && F[1].a280 ? `Tagged (${fmt(F[1].a280, 3)})` : 'Tagged';
+    const ut = F.length && F[0].a280 ? `Untagged (${fmtA280(F[0].a280, 3)})` : 'Untagged';
+    const tg = F.length > 1 && F[1].a280 ? `Tagged (${fmtA280(F[1].a280, 3)})` : 'Tagged';
     epsSel.innerHTML = `<option value="auto">Auto (by step)</option><option value="untagged">${esc(ut)}</option><option value="tagged">${esc(tg)}</option>`;
     epsSel.value = v;
   }
@@ -11567,11 +11568,11 @@ function renderProt(){
   if (pe.length > 1) { const h = pe.map(e => `<option value="${esc(e.id)}"${e.id === struct.ent ? ' selected' : ''}>${esc(e.desc || 'Entity ' + e.id)} (chain${e.chains.length > 1 ? 's' : ''} ${esc(e.chains.join(', '))})</option>`).join(''); const sl = $('#protEnt'); if (sl._h !== h) { sl._h = h; sl.innerHTML = h; } }
   const F = protForms();
   $('#protTable').innerHTML = F.length ? `<tr><th>Form</th><th title="Residues">aa</th><th>kDa</th><th>pI</th><th title="A280 of a 1 mg/mL solution, 1 cm path, ${opt.cysOx ? 'cystines oxidized' : 'cysteines reduced'}">A₂₈₀</th></tr>` +
-    F.map(x => `<tr><td${x.t ? ` title="${esc(x.t)}"` : ''}>${esc(x.k)}${x.unk ? `<br><span class="warnc" style="font-size:0.85em">(approximate: ${x.unk} unknown residue${x.unk > 1 ? 's' : ''} counted as average)</span>` : ''}</td><td>${x.seq.length}</td><td>${x.unk ? '≈ ' : ''}${fmt(x.mass/1000, 1)}</td><td class="prot-pi-cell" data-pi="${x.pi ?? ''}" data-seq="${esc(x.seq || '')}" tabindex="0" role="button" style="cursor:pointer;text-decoration:underline dotted var(--muted);" title="Click or hover to view net charge curve Z(pH)">${x.unk ? '≈ ' : ''}${fmt(x.pi, 2)}</td><td>${x.a280 ? (x.unk ? '≈ ' : '') + fmt(x.a280, 2) : '<span title="No Trp or Tyr">none</span>'}</td></tr>`).join('') : '';
+    F.map(x => `<tr><td${x.t ? ` title="${esc(x.t)}"` : ''}>${esc(x.k)}${x.unk ? `<br><span class="warnc" style="font-size:0.85em">(approximate: ${x.unk} unknown residue${x.unk > 1 ? 's' : ''} counted as average)</span>` : ''}</td><td>${x.seq.length}</td><td>${x.unk ? '≈ ' : ''}${fmt(x.mass/1000, 1)}</td><td class="prot-pi-cell" data-pi="${x.pi ?? ''}" data-seq="${esc(x.seq || '')}" tabindex="0" role="button" style="cursor:pointer;text-decoration:underline dotted var(--muted);" title="Click or hover to view net charge curve Z(pH)">${x.unk ? '≈ ' : ''}${fmt(x.pi, 2)}</td><td>${x.a280 ? (x.unk ? '≈ ' : '') + fmtA280(x.a280, 2) : '<span title="No Trp or Tyr">none</span>'}</td></tr>`).join('') : '';
   const cw = $('#cysOxWrap'); if (cw) cw.hidden = !F.some(x => seqCys(x.seq) >= 2);
   $('#protUse').hidden = !F.length;
-  $('#protEps').textContent = F.length ? F.slice(0, 2).map(x => { const t = x.a280 ? `${x.k}: ε₂₈₀ ${Math.round(x.a280*x.mass).toLocaleString('en-US')} M⁻¹cm⁻¹, E1% ${fmt(x.a280*10, 2)}, A₂₈₀ of 1 mg/mL ${fmt(x.a280, 3)}${(c => c >= 2 ? (opt.cysOx ? ` (${cysNote(c)}, +${125*Math.floor(c/2)} M⁻¹cm⁻¹ for ${Math.floor(c/2)} cystine${Math.floor(c/2) > 1 ? 's' : ''}; reduced ε₂₈₀ ${Math.round(x.a280*x.mass - 125*Math.floor(c/2)).toLocaleString('en-US')} M⁻¹cm⁻¹, Pace et al., 1995)` : ` (${cysNote(c)}; with all ${2*Math.floor(c/2)} of ${c} Cys as cystine, ε₂₈₀ ${Math.round(x.a280*x.mass + 125*Math.floor(c/2)).toLocaleString('en-US')} M⁻¹cm⁻¹, Pace et al., 1995)`) : '')(seqCys(x.seq))}` : ''; return x.unk ? (t ? t + ` ` : `${x.k}: `) + `(approximate: ${x.unk} unknown residue${x.unk > 1 ? 's' : ''} counted as average)` : t; }).filter(Boolean).join('. ') + (F.some(x => x.a280 || x.unk) ? '.' : '') : '';
-  { const man = manEps(), mw = epsMwDa(), wh = man > 100 ? `${esc(Math.round(man).toLocaleString('en-US'))} looks like a molar ε₂₈₀ (M⁻¹cm⁻¹), not A₂₈₀ of 1 mg/mL — Beer-Lambert mass is withheld.${mw > 0 ? ` <button type="button" class="linkbtn" data-epsconv="1">Convert ÷ MW → ${fmt(man/mw, 2)}</button>` : ' Divide by MW (Da) to get A₂₈₀ of 1 mg/mL.'}` : man > 10 ? `Unit check: ${esc(fmtAuto(man))} is used as A₂₈₀ of 1 mg/mL (most proteins are 0.3–3.5; check this is not mM⁻¹cm⁻¹ or E1%).` : '';
+  $('#protEps').textContent = F.length ? F.slice(0, 2).map(x => { const t = x.a280 ? `${x.k}: ε₂₈₀ ${Math.round(x.a280*x.mass).toLocaleString('en-US')} M⁻¹cm⁻¹, E1% ${fmtA280(x.a280*10, 2)}, A₂₈₀ of 1 mg/mL ${fmtA280(x.a280, 3)}${(c => c >= 2 ? (opt.cysOx ? ` (${cysNote(c)}, +${125*Math.floor(c/2)} M⁻¹cm⁻¹ for ${Math.floor(c/2)} cystine${Math.floor(c/2) > 1 ? 's' : ''}; reduced ε₂₈₀ ${Math.round(x.a280*x.mass - 125*Math.floor(c/2)).toLocaleString('en-US')} M⁻¹cm⁻¹, Pace et al., 1995)` : ` (${cysNote(c)}; with all ${2*Math.floor(c/2)} of ${c} Cys as cystine, ε₂₈₀ ${Math.round(x.a280*x.mass + 125*Math.floor(c/2)).toLocaleString('en-US')} M⁻¹cm⁻¹, Pace et al., 1995)`) : '')(seqCys(x.seq))}` : ''; return x.unk ? (t ? t + ` ` : `${x.k}: `) + `(approximate: ${x.unk} unknown residue${x.unk > 1 ? 's' : ''} counted as average)` : t; }).filter(Boolean).join('. ') + (F.some(x => x.a280 || x.unk) ? '.' : '') : '';
+  { const man = manEps(), mw = epsMwDa(), wh = man > 100 ? `${esc(Math.round(man).toLocaleString('en-US'))} looks like a molar ε₂₈₀ (M⁻¹cm⁻¹), not A₂₈₀ of 1 mg/mL — Beer-Lambert mass is withheld.${mw > 0 ? ` <button type="button" class="linkbtn" data-epsconv="1">Convert ÷ MW → ${fmtA280(man/mw, 2)}</button>` : ' Divide by MW (Da) to get A₂₈₀ of 1 mg/mL.'}` : man > 10 ? `Unit check: ${esc(fmtAuto(man))} is used as A₂₈₀ of 1 mg/mL (most proteins are 0.3–3.5; check this is not mM⁻¹cm⁻¹ or E1%).` : '';
     ['#epsWarn', '#extWarn'].forEach(sel => { const w = $(sel); if (!w) return; if (w._h !== wh) { w._h = wh; w.innerHTML = wh; } w.hidden = !wh; }); }
   if (struct) { const m = auMass(struct), np = struct.chains.length;
     const big = struct.ents.filter(e => e.fw >= 500 && !/water/i.test(e.type)), cut = t => t.length > 26 ? t.slice(0, 24).trim() + '…' : t;
@@ -15214,7 +15215,7 @@ function ndTrpLess(runId){
   const f = form === 'tagged' && F[1] ? F[1] : F[0];
   return !!(f && f.a280 === 0); }
 /* the methods phrase for the A280 coefficient, said only when a reading of this run was actually converted with it (not for instrument, A205 or typed concentrations) */
-const epPhrase = E => E ? `, A280 of ${fmt(E.e, 2)} for 1 mg/mL of the ${E.src === 'set' ? 'protein' : E.src + ' form'}${cysNote(E.cys) ? ', ' + cysNote(E.cys) : ''}` : '';
+const epPhrase = E => E ? `, A280 of ${fmtA280(E.e, 2)} for 1 mg/mL of the ${E.src === 'set' ? 'protein' : E.src + ' form'}${cysNote(E.cys) ? ', ' + cysNote(E.cys) : ''}` : '';
 const ndUnitQuarantined = s => !!(s.unitWarn && /instrument/.test(ndConc(s).src));
 const ndEpsUsed = (r, ss) => { const E = r && ndEpsFor(r.id); return E && (ss || ndFinalOf(r)).filter(s => !ndUnitQuarantined(s)).some(s => s.kind !== 'nucleic' && s.a280 != null && (s.kind === 'protein' || s.conc == null)) ? E : null; };
 /* readings whose concentration is the instrument's own A205 value, so the methods say A205 rather than A280 */
