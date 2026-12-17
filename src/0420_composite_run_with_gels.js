@@ -350,7 +350,7 @@ function composeRuns(list, cfg){
     body.push(`<g fill="#000000" stroke="#000000">`);
     for (let i=0;i<n-1;i++){
       if (par[i + 1] !== i || isAux(list[i + 1]) || isAux(list[i])) continue;
-      const lab = poolLabel(list[i]), note = edgeNote(i), nf = fs*0.8, eid = ` data-wfe="${esc(list[i].id)}>${esc(list[i + 1].id)}"`;
+      const lab = poolLabel(list[i]), note = edgeNote(i), nf = Math.max(5, fs*0.8), lf = Math.max(5, fs*0.9), eid = ` data-wfe="${esc(list[i].id)}>${esc(list[i + 1].id)}"`;
       /* the note wraps to the gap's width and sits under the arrow */
       const wrapN = (t, w) => { const room = Math.max(6, Math.floor(w/(nf*0.52))), out = []; let ln = ''; t.replace(/(\d) (°C|°|mM|µM|M|h|min|mL|µL|kDa|%)(?=\s|,|$)/g, '$1\u00a0$2').split(/ +/).forEach(x => { if (ln && (ln + ' ' + x).length > room) { out.push(ln); ln = x; } else ln = ln ? ln + ' ' + x : x; }); if (ln) out.push(ln); return out; };
       if (grid && gcell[i + 1].row !== gcell[i].row) {
@@ -359,14 +359,14 @@ function composeRuns(list, cfg){
         const xa = pos[i].x + pw[i]/2, xb = pos[i+1].x + fs*0.4, y1 = pos[i].y + rowH[gcell[i].row] + fs*0.5, y2 = pos[i+1].y + fs*0.1, ym = Math.max(y1 + fs*0.4, y2 - vgap*0.45);
         body.push(`<path${eid} d="M${r2(xa)} ${r2(y1)}V${r2(ym)}H${r2(xb)}V${r2(y2 - 5)}" fill="none" stroke-width="1"/>`);
         body.push(`<path d="M${r2(xb)} ${r2(y2)}L${r2(xb - 2.6)} ${r2(y2 - 5)}L${r2(xb + 2.6)} ${r2(y2 - 5)}Z" stroke="none"/>`);
-        if (lab || note) body.push(`<text x="${r2((xa + xb)/2)}" y="${r2(ym - 3)}" text-anchor="middle" stroke="none" fill="${pc}" font-size="${r2(fs*0.9)}">${esc(lab)}${note ? `<tspan fill="#444444" font-size="${r2(nf)}">${lab ? ', ' : ''}${esc(note)}</tspan>` : ''}</text>`);
+        if (lab || note) body.push(`<text x="${r2((xa + xb)/2)}" y="${r2(ym - 3)}" text-anchor="middle" stroke="none" fill="${pc}" font-size="${r2(lf)}">${esc(lab)}${note ? `<tspan fill="#444444" font-size="${r2(nf)}">${lab ? ', ' : ''}${esc(note)}</tspan>` : ''}</text>`);
       } else if (row || grid) {
         const x1 = pos[i].x + pw[i] + 3, x2 = pos[i+1].x - 3, ay1 = pos[i].y + titleH + (cfg.bandH ? Math.min(fs*2.9, cfg.bandH*0.45) : Math.min(panels[i].ch, panels[i+1].ch)*0.45), ay2 = ay1 - pos[i].y + pos[i+1].y, ay = (ay1 + ay2)/2, words = lab ? lab.split(' ') : [];
         if (ay1 === ay2) {
           body.push(`<line${eid} x1="${r2(x1)}" y1="${r2(ay)}" x2="${r2(x2 - 4)}" y2="${r2(ay)}" stroke-width="1"/>`);
           body.push(`<path d="M${r2(x2)} ${r2(ay)}L${r2(x2 - 5)} ${r2(ay - 2.6)}L${r2(x2 - 5)} ${r2(ay + 2.6)}Z" stroke="none"/>`);
         } else body.push(orthoArrow(x1, ay1, x2, ay2, 'x').replace('<path', '<path' + eid));
-        words.forEach((w, k) => body.push(`<text x="${r2((x1 + x2)/2)}" y="${r2(ay - 4 - (words.length - 1 - k)*fs*1.1)}" text-anchor="middle" stroke="none" fill="${pc}" font-size="${r2(fs*0.9)}">${esc(w)}</text>`));
+        words.forEach((w, k) => body.push(`<text x="${r2((x1 + x2)/2)}" y="${r2(ay - 4 - (words.length - 1 - k)*fs*1.1)}" text-anchor="middle" stroke="none" fill="${pc}" font-size="${r2(lf)}">${esc(w)}</text>`));
         if (note) wrapN(note, x2 - x1).forEach((t, k) => body.push(`<text x="${r2((x1 + x2)/2)}" y="${r2(ay + nf*1.25 + k*nf*1.1)}" text-anchor="middle" stroke="none" fill="#444444" font-size="${r2(nf)}">${esc(t)}</text>`));
       } else {
         const ax = fs*1.2 + pos[i].x, ax2 = fs*1.2 + pos[i+1].x, y1 = pos[i].y + panels[i].h + 3, y2 = pos[i+1].y - 3;
@@ -374,11 +374,11 @@ function composeRuns(list, cfg){
           body.push(`<line${eid} x1="${r2(ax)}" y1="${r2(y1)}" x2="${r2(ax)}" y2="${r2(y2 - 4)}" stroke-width="1"/>`);
           body.push(`<path d="M${r2(ax)} ${r2(y2)}L${r2(ax - 2.6)} ${r2(y2 - 5)}L${r2(ax + 2.6)} ${r2(y2 - 5)}Z" stroke="none"/>`);
         } else body.push(orthoArrow(ax, y1, ax2, y2, 'y').replace('<path', '<path' + eid));
-        if (lab || note) body.push(`<text x="${r2(ax + fs*0.8)}" y="${r2((y1 + y2)/2 + fs*0.35)}" stroke="none" fill="${pc}" font-size="${r2(fs*0.9)}">${esc(lab)}${note ? `<tspan fill="#444444" font-size="${r2(nf)}">${lab ? ', ' : ''}${esc(note)}</tspan>` : ''}</text>`);
+        if (lab || note) body.push(`<text x="${r2(ax + fs*0.8)}" y="${r2((y1 + y2)/2 + fs*0.35)}" stroke="none" fill="${pc}" font-size="${r2(lf)}">${esc(lab)}${note ? `<tspan fill="#444444" font-size="${r2(nf)}">${lab ? ', ' : ''}${esc(note)}</tspan>` : ''}</text>`);
       }
     }
     /* the extra branches: from the end of the parent's arrow, round the panels in between, onto the branch */
-    skips.forEach((c, k) => { const q = par[c], nf = fs*0.8, txt = [poolLabel(list[q]), fromN(c)].filter(Boolean).join(', '), eid = `data-wfe="${esc(list[q].id)}>${esc(list[c].id)}"`;
+    skips.forEach((c, k) => { const q = par[c], nf = Math.max(5, fs*0.8), txt = [poolLabel(list[q]), fromN(c)].filter(Boolean).join(', '), eid = `data-wfe="${esc(list[q].id)}>${esc(list[c].id)}"`;
       if (row) {
         const x1 = pos[q].x + pw[q] + 3, x2 = pos[c].x - 3, xt = x1 + 4, xd = x2 - gap*0.4, yT = railBase + k*fs, ay = pos[q].y + titleH + (cfg.bandH ? Math.min(fs*2.9, cfg.bandH*0.45) : Math.min(panels[q].ch, panels[Math.min(n - 1, q + 1)].ch)*0.45);
         body.push(`<path ${eid} d="M${r2(xt)} ${r2(ay)}V${r2(yT)}H${r2(xd)}V${r2(ay)}H${r2(x2 - 4)}" fill="none" stroke-width="1"/>`);
@@ -435,7 +435,7 @@ function finalYields(){
 function yieldLine(res){
   if (opt.wfYield === false || !res || !res.svg || !res.geo) return res; const ys = finalYields(); if (!ys.length) return res;
   const fs = fontSize(), W = res.geo.W, H = res.geo.H, cm = cleanSeq(opt.protSeq) || prep.gb ? constructModel() : null;
-  const allLines = [], lf = fs*0.9;
+  const allLines = [], lf = Math.max(5, fs*0.9);
   ys.forEach(y => {
     const step = y.manStep || y.fin.r, pos = prepSteps().concat(wfFigList()).indexOf(step), letter = opt.wfLetters && pos >= 0 ? String.fromCharCode(65 + pos) + ', ' : '';
     const pnm = cm ? (ndForm(y.fin.r) === 'tagged' && cm.tagParts.length ? cm.tn : cm.pn) : '';
@@ -489,7 +489,7 @@ function buildWorkflow(){
     /* #1921: straight down when the band's last panel spans the point the arrow lands on (a full-width Construct band); a stepped route only
        when no straight drop can connect them, because the first panel was dragged out from under the band or the last band panel sits to one side */
     const straight = xb >= lp.x && xb <= lp.x + lp.w;
-    out.push(`<g fill="#000000" stroke="#000000"><path d="M${r2(straight ? xb : xa)} ${r2(y1)}${straight ? '' : `V${r2(ym)}H${r2(xb)}`}V${r2(y2 - 5)}" fill="none" stroke-width="1"/><path d="M${r2(xb)} ${r2(y2)}L${r2(xb - 2.6)} ${r2(y2 - 5)}L${r2(xb + 2.6)} ${r2(y2 - 5)}Z" stroke="none"/>${note ? `<text x="${r2(xb + fs*0.6)}" y="${r2(ym - 3)}" text-anchor="start" stroke="none" fill="#444444" font-size="${r2(fs*0.8)}">${esc(note)}</text>` : ''}</g>`); }
+    out.push(`<g fill="#000000" stroke="#000000"><path d="M${r2(straight ? xb : xa)} ${r2(y1)}${straight ? '' : `V${r2(ym)}H${r2(xb)}`}V${r2(y2 - 5)}" fill="none" stroke-width="1"/><path d="M${r2(xb)} ${r2(y2)}L${r2(xb - 2.6)} ${r2(y2 - 5)}L${r2(xb + 2.6)} ${r2(y2 - 5)}Z" stroke="none"/>${note ? `<text x="${r2(xb + fs*0.6)}" y="${r2(ym - 3)}" text-anchor="start" stroke="none" fill="#444444" font-size="${r2(Math.max(5, fs*0.8))}">${esc(note)}</text>` : ''}</g>`); }
   out.push('</svg>');
   const geo = {W, H, comp: true, chart: null, gelBoxes: top.geo.gelBoxes.concat(bot.geo.gelBoxes.map(b => Object.assign({}, b, {y: b.y + oy}))), zoomInsets: (top.geo.zoomInsets || []).concat((bot.geo.zoomInsets || []).map(z => Object.assign({}, z, {oy: (z.oy || 0) + oy}))), truncTitles: (top.geo.truncTitles || []).concat(bot.geo.truncTitles || []), widened: bot.geo.widened || top.geo.widened, taller: bot.geo.taller, fitted: bot.geo.fitted, band: true, pos: top.geo.pos.concat(bot.geo.pos.map(q => Object.assign({}, q, {y: q.y + oy})))};
   return memo(yieldLine({svg: out.join(''), geo}));
