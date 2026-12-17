@@ -3503,6 +3503,7 @@ function secFit(cal){
   const mx = xs.reduce((a, b) => a + b, 0)/n, my = ys.reduce((a, b) => a + b, 0)/n; let sxx = 0, sxy = 0, syy = 0;
   xs.forEach((x, k) => { sxx += (x - mx)**2; sxy += (x - mx)*(ys[k] - my); syy += (ys[k] - my)**2; }); if (!(sxx > 0)) return {cal, n, useKav, v0, vt, pts};
   const b = sxy/sxx, a = my - b*mx, r2 = syy > 0 ? (sxy*sxy)/(sxx*syy) : 1;
+  if (!(b < 0)) return {cal, n, useKav, v0, vt, a, b, r2, X, xlo: Math.min(...xs), xhi: Math.max(...xs), badSlope: true, pts};
   return {cal, n, useKav, v0, vt, a, b, r2, X, xlo: Math.min(...xs), xhi: Math.max(...xs), mw: ve => Math.pow(10, a + b*X(ve)), pts};
 }
 /* volumes that cannot be right: a standard at or before the void, or at or after the bed volume */
@@ -3595,7 +3596,7 @@ function secInfo(fit, ve, run){
   if (fit.useKav && ve <= fit.v0*1.02) { out.void = true; out.v0est = !!(fit.cal && fit.cal.v0est); return out; }
   /* a peak this close to V₀ is excluded from the pores: its mass is not measurable, whatever the fit extrapolates to (#2065) */
   if (fit.useKav && out.kav < 0.02) { out.void = true; out.nearVoid = true; out.v0est = !!(fit.cal && fit.cal.v0est); return out; }
-  if (fit.mw) { out.mw = fit.mw(ve); const x = fit.X(ve), eps = 1e-9*Math.max(1, Math.abs(fit.xhi)); out.extrap = x < fit.xlo - eps || x > fit.xhi + eps; /* any point outside the standards themselves is an extrapolation */
+  if (fit.mw && !(fit.b >= 0)) { out.mw = fit.mw(ve); const x = fit.X(ve), eps = 1e-9*Math.max(1, Math.abs(fit.xhi)); out.extrap = x < fit.xlo - eps || x > fit.xhi + eps; /* any point outside the standards themselves is an extrapolation */
     const m = secMonoFor(run); if (m > 0) { out.ratio = out.mw/m; out.olig = out.ratio < 0.75 ? 0 : Math.round(out.ratio); } }
   return out;
 }
@@ -15390,7 +15391,9 @@ function renderSec(){
   if (fromEl._h !== fromHtml) { fromEl._h = fromHtml; fromEl.innerHTML = fromHtml; if (rank(prevFrom) < 3 && src.some(x => x[0] === prevFrom)) fromEl.value = prevFrom; }
   const fit = secFit(c);
   const vc = $('#sec-viewCal'); if (vc) { vc.hidden = !(fit && fit.mw); vc.textContent = kind === 'cal' ? 'Back to SEC run' : 'View calibration plot'; }
-  $('#sec-fit').textContent = !fit || !fit.mw ? `Enter elution volumes for at least two standards (${fit ? fit.n : 0} so far), or read them from a standards run.${secGeomWarn(fit)}`
+  const fitEl = $('#sec-fit'); fitEl.classList.toggle('warnc', !!(fit && fit.badSlope));
+  fitEl.textContent = !fit || (!fit.mw && !fit.badSlope) ? `Enter elution volumes for at least two standards (${fit ? fit.n : 0} so far), or read them from a standards run.${secGeomWarn(fit)}`
+    : fit.badSlope ? `Invalid calibration (log MW = ${fmt(fit.a, 3)} + ${fmt(Math.abs(fit.b), 3)}·${fit.useKav ? 'Kav' : 'Ve'}): larger standards must elute first: check for swapped entries.${secGeomWarn(fit)}`
     : `Fit from ${fit.n} standards against ${fit.useKav ? 'Kav' : 'Ve'}: log MW = ${fmt(fit.a, 3)} ${fit.b < 0 ? '−' : '+'} ${fmt(Math.abs(fit.b), 3)}·${fit.useKav ? 'Kav' : 'Ve'}, R² = ${fmt(fit.r2, 4)}.${(w => w ? ` Largest miss: ${w.name} ${w.e > 0 ? '+' : '−'}${Math.round(Math.abs(w.e))}%.` : '')(secWorst(fit))}${fit.r2 < 0.97 ? ' The fit is loose, so check the volumes.' : ''}${secGeomWarn(fit)}`;
   const colP = c.col ? SEC_COLUMNS[c.col] : null, colVt = colP && typeof colP.vt === 'number' ? colP.vt : null, colV0 = colVt != null ? Math.round(colVt * 0.36 * 100) / 100 : null;
   /* compare in the calibration's own unit: the column presets are in mL, so they stand in only for a calibration in mL (#2059) */
