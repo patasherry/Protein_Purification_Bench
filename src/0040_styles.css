@@ -960,14 +960,16 @@ button,input,select,textarea{font-family:inherit}
 .tut-slider-row input[type=range]{flex:1;min-width:140px;accent-color:#2b3c9b}
 .tut-table{width:100%;border-collapse:collapse;font-size:12.5px;color:#151a28}
 .tut-table th,.tut-table td{padding:6px 8px;border-bottom:1px solid #d8dce6;text-align:left;white-space:nowrap}
+.tut-table th{background:#eef0f6;font-weight:600}
 /* #2564: the module 8 purification table has ten columns, and its headers set the width of six of them (Total protein
-   (A₂₈₀, or Bradford†) alone took 214 px for a column whose widest cell is "94.00 mg†"). Letting the headers wrap, while
-   every data cell stays on one line so no number is ever broken, takes 271 px off it. The step names of that table wrap
-   as well (.tut-step-wrap), which takes it the rest of the way to the 830 px the stage gives it, at the same 12.5 px
-   text. The fold table is not marked: it fits from 700 px up, and at phone width it is meant to scroll rather than
-   shrink its columns (#2553). */
-.tut-table th{background:#eef0f6;font-weight:600;white-space:normal;vertical-align:bottom}
-.tut-table.tut-step-wrap td:first-child{white-space:normal}
+   (A₂₈₀, or Bradford†) alone took 214 px for a column whose widest cell is "94.00 mg†"). On .tut-table-wide the headers
+   wrap, which takes 271 px off it, and so do the step names, which take it the rest of the way to the 830 px the stage
+   gives it. Every data cell still stays on one line, so no number is ever broken, and the text is the same 12.5 px:
+   the table is folded, not shrunk. Both rules are scoped to that table. The fold table beneath it fits from 700 px up,
+   and at phone width it is meant to scroll rather than shrink its columns (#2553, which measures its width there), so
+   it is left exactly as it was. */
+.tut-table-wide th{white-space:normal;vertical-align:bottom}
+.tut-table-wide td:first-child{white-space:normal}
 .tut-num[type=number]{font:inherit;font-size:12.5px;width:5.6em;padding:4px 6px;border:1px solid #b9c0d0;border-radius:var(--r-s);background:#fff;color:#151a28;text-align:right}
 .tut-num[type=number]:hover{border-color:#2b3c9b}
 .tut-num[type=number]:focus{border-color:#2b3c9b;box-shadow:0 0 0 3px rgba(43,60,155,.25)}

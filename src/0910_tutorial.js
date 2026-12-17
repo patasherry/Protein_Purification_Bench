@@ -501,7 +501,7 @@ function tutLab7(host){
     <div class="tut-svg-wrap" id="tut7Svg"></div>
     <div class="tut-lab-out" id="tut7Out"></div>
     <div class="tut-slider-row"><label for="tut7Slider"><strong>Measured A₂₈₀ (1 cm eq.):</strong> <span id="tut7AVal">6.80</span> AU</label><input type="range" id="tut7Slider" min="0.5" max="12" step="0.1" value="6.8"><span id="tut7Corr"></span><span id="tut7Calc"></span></div>
-    <div class="tut-table-wrap"><table class="tut-table tut-step-wrap" id="tut7Table"><thead><tr><th>Step</th><th>Volume</th><th>A₂₈₀</th><th>A₂₈₀⁰·¹%</th><th>Conc (mg/mL)</th><th>Total protein (A₂₈₀, or Bradford†)</th><th>Purity</th><th>Target (mg)</th><th>Specific activity (U/mg)</th><th>Fold purification</th></tr></thead>
+    <div class="tut-table-wrap"><table class="tut-table tut-table-wide" id="tut7Table"><thead><tr><th>Step</th><th>Volume</th><th>A₂₈₀</th><th>A₂₈₀⁰·¹%</th><th>Conc (mg/mL)</th><th>Total protein (A₂₈₀, or Bradford†)</th><th>Purity</th><th>Target (mg)</th><th>Specific activity (U/mg)</th><th>Fold purification</th></tr></thead>
     <tbody>
       <tr><td>Clarified lysate (tagged 64.0 kDa)</td><td>40.0 mL</td><td>—</td><td>—</td><td>2.350 mg/mL†</td><td>94.00 mg†</td><td>~12%</td><td>11.28 mg</td><td>12.3</td><td>1.0</td></tr>
       <tr><td>IMAC pool (A8–A10, tagged 64.0 kDa)</td><td>6.0 mL</td><td>2.68</td><td>1.395</td><td>1.921 mg/mL</td><td>11.53 mg</td><td>~85%</td><td>9.80 mg</td><td>87.0</td><td>7.1</td></tr>
