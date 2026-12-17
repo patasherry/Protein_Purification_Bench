@@ -465,24 +465,30 @@ function tutLab6(host){
   draw();
 }
 
+/* #2553: the fold exercise on a real published prep (Shaw 1999, untagged E. coli DHFR). Every cell is derived here from one
+   basis, total units and total protein, with specific activity = units / protein and fold = specific activity / the crude
+   extract's, so no figure is typed in twice and nothing is rounded before it is divided. #2556: the polish row's units are
+   derived as 4410 * FOLD_REC, the same expression as its mass, because the footnote says the recovery is applied to units
+   and protein alike. The factor therefore cancels and the row holds at 45.94 U/mg, exactly the Q row's. #2564: fmt0 and fmt2
+   round for display only, and the division happens before either, on 4410 * FOLD_REC / (96.0 * FOLD_REC) = 45.9375. The trap
+   is recomputing the row from the figures on screen, and every mix of rounded and unrounded misses the same way: the shown
+   3940 over the shown 85.78 is 45.931, and over the unrounded 85.775148 it is 45.934, so both display as 45.93, not 45.94.
+   #2570: these sit outside tutLab7 so the task call-out at the top of the module can read the same answers and the same
+   tolerance the lab marks with, rather than keeping a second copy of them. */
+const FOLD_TOL = 0.02, FOLD_REC = 1510 / 1690, FOLD_SHAW = 14;  /* +-0.02 counts as right; Table 2's 89.3% recovery; the crude U/mg Shaw printed */
+const FOLD_CRUDE = {nm:'Crude extract', u:4740, mg:350};
+const FOLD_ROWS = [{nm:'Q-Sepharose', aria:'Q-Sepharose', u:4410, mg:96.0}, {nm:'Size-exclusion polish', aria:'size-exclusion polish', u:4410 * FOLD_REC, mg:96.0 * FOLD_REC, note:'†'}];
+const fmt0 = v => String(Math.round(v)), fmt1 = v => v.toFixed(1), fmt2 = v => v.toFixed(2), crudeSa = FOLD_CRUDE.u / FOLD_CRUDE.mg;
+FOLD_ROWS.forEach(r => { r.sa = r.u / r.mg; r.fold = r.sa / crudeSa; });
+const foldKey = i => `fold:7:${i + 1}`;
+const foldGet = i => String((tutState.fold || {})[foldKey(i)] || '').replace(/[^0-9.eE+-]/g, '').slice(0, 12);
+const foldSet = (i, v) => { (tutState.fold = tutState.fold || {})[foldKey(i)] = String(v).slice(0, 12); tutSaveState(); };
+/* both cells within FOLD_TOL of their answer. Read from the saved state, so it is true on the first render of the module
+   after a reload as well, and never from the input elements, which do not exist until the lab is drawn. */
+const tutFoldSolved = () => FOLD_ROWS.every((r, i) => { const v = parseFloat(foldGet(i)); return Number.isFinite(v) && Math.abs(v - r.fold) <= FOLD_TOL; });
+
 function tutLab7(host){
   const g = (w, c, s) => Math.exp(-0.5 * ((w - c) / s) ** 2);
-  /* #2553: the fold exercise on a real published prep (Shaw 1999, untagged E. coli DHFR). Every cell is derived here from one
-     basis, total units and total protein, with specific activity = units / protein and fold = specific activity / the crude
-     extract's, so no figure is typed in twice and nothing is rounded before it is divided. #2556: the polish row's units are
-     derived as 4410 * FOLD_REC, the same expression as its mass, because the footnote says the recovery is applied to units
-     and protein alike. The factor therefore cancels and the row holds at 45.94 U/mg, exactly the Q row's. #2564: fmt0 and fmt2
-     round for display only, and the division happens before either, on 4410 * FOLD_REC / (96.0 * FOLD_REC) = 45.9375. The trap
-     is recomputing the row from the figures on screen, and every mix of rounded and unrounded misses the same way: the shown
-     3940 over the shown 85.78 is 45.931, and over the unrounded 85.775148 it is 45.934, so both display as 45.93, not 45.94. */
-  const FOLD_TOL = 0.02, FOLD_REC = 1510 / 1690, FOLD_SHAW = 14;  /* +-0.02 counts as right; Table 2's 89.3% recovery; the crude U/mg Shaw printed */
-  const FOLD_CRUDE = {nm:'Crude extract', u:4740, mg:350};
-  const FOLD_ROWS = [{nm:'Q-Sepharose', aria:'Q-Sepharose', u:4410, mg:96.0}, {nm:'Size-exclusion polish', aria:'size-exclusion polish', u:4410 * FOLD_REC, mg:96.0 * FOLD_REC, note:'†'}];
-  const fmt0 = v => String(Math.round(v)), fmt1 = v => v.toFixed(1), fmt2 = v => v.toFixed(2), crudeSa = FOLD_CRUDE.u / FOLD_CRUDE.mg;
-  FOLD_ROWS.forEach(r => { r.sa = r.u / r.mg; r.fold = r.sa / crudeSa; });
-  const foldKey = i => `fold:7:${i + 1}`;
-  const foldGet = i => String((tutState.fold || {})[foldKey(i)] || '').replace(/[^0-9.eE+-]/g, '').slice(0, 12);
-  const foldSet = (i, v) => { (tutState.fold = tutState.fold || {})[foldKey(i)] = String(v).slice(0, 12); tutSaveState(); };
   let specMode = 'pure', a280 = 6.80;
   const eps01 = 1.741, volMl = 1.5;
   // Synthetic protein band (A₂₆₀/A₂₈₀ ≈ 0.56, peak 280 nm), nucleic acid band (peak 260 nm) and λ^-1.4 scattering.
@@ -510,7 +516,7 @@ function tutLab7(host){
     </tbody></table></div>
     <p class="tut-lab-prompt">Target (mg) = total protein × purity. *Step yield is worked out on the target only, in moles (mg ÷ kDa): Reverse IMAC takes in 9.80 mg ÷ 64.0 kDa = 153 nmol of fusion and gives 7.24 mg ÷ 50.4 kDa = 144 nmol of cleaved Standin, a <strong>~94% molar recovery</strong>, even though cutting off the 13.5 kDa tag removes <strong>21.1% of each molecule’s mass</strong>. The other steps: lysate → IMAC 11.28 mg ÷ 64.0 kDa = 176 → 153 nmol (~87%), Reverse IMAC → SEC 144 → 5.80 mg ÷ 50.4 kDa = 115 nmol (~80%). Never compute yield from A₂₈₀ total protein across a step that changes purity: the contaminants it removes, and any tag mass cut off, would be counted as lost target.</p>
     <p class="tut-lab-prompt"><strong>Fold purification</strong> = the specific activity (U/mg of total protein) of a step ÷ that of the lysate, so it shows how many times the target was enriched. Synthetic activities assume 130 U/mg for pure Standin and the same activity per molecule with the tag on (130 × 50.4 ÷ 64.0 = 102.4 U/mg of fusion), so specific activity = purity × that value; it also rises after cleavage because each mg then holds more molecules. †Lysate protein by Bradford assay, since nucleic acids in a lysate inflate A₂₈₀.</p>
-    <div class="tut-lab-head"><h4 class="tut-lab-title">Now do it on a real paper: untagged <em>E. coli</em> DHFR</h4><p class="tut-lab-prompt">Units, protein and specific activity are given. Work out the two blank <strong>Fold purification</strong> cells and press Check (within 0.02 counts as right).</p></div>
+    <div class="tut-lab-head tut-task-head" id="tutFoldHead" tabindex="-1"><h4 class="tut-lab-title"><span class="tut-task-tag">Exercise</span>Your turn: do it on a real paper, untagged <em>E. coli</em> DHFR</h4><p class="tut-lab-prompt">Units, protein and specific activity are given. Work out the two blank <strong>Fold purification</strong> cells and press Check (within 0.02 counts as right).</p></div>
     <div class="tut-table-wrap"><table class="tut-table" id="tutFoldTable"><thead><tr><th>Step</th><th>Total units</th><th>Total protein (mg)</th><th>Specific activity (U/mg)</th><th>Fold purification</th></tr></thead><tbody>
       <tr><td>${FOLD_CRUDE.nm}</td><td>${fmt0(FOLD_CRUDE.u)}</td><td>${fmt2(FOLD_CRUDE.mg)}</td><td>${fmt2(crudeSa)}</td><td><input class="tut-num" id="tutFoldRef" type="number" step="0.01" value="1.00" readonly aria-label="Fold purification for the crude extract, fixed at 1.00 by definition"><span class="tut-num-note">fixed</span></td></tr>
       ${FOLD_ROWS.map((r, i) => `<tr><td>${r.nm}${r.note || ''}</td><td>${fmt0(r.u)}</td><td>${fmt2(r.mg)}</td><td>${fmt2(r.sa)}</td><td><input class="tut-num" type="number" step="0.01" inputmode="decimal" data-fold="${i}" value="${foldGet(i)}" aria-label="Fold purification for the ${r.aria} step"></td></tr>`).join('')}
@@ -586,15 +592,60 @@ function tutLab7(host){
     const done = host.querySelector('#tutFoldDone'), bridge = host.querySelector('#tutFoldBridge');
     if (done) { done.innerHTML = allOk ? `<strong>Both right, and two things follow.</strong> First, the fold is <strong>flat across the polish step</strong>: specific activity holds at about ${fmt1(FOLD_ROWS[1].sa)} U/mg, so size exclusion here buys assurance of homogeneity rather than more purification, which is what Shaw reports after a single Q pass. Second, <strong>Shaw’s own table prints ${fmt1(FOLD_ROWS[0].sa / FOLD_SHAW)}, not ${fmt2(FOLD_ROWS[0].fold)}</strong>, because he divides by the crude specific activity he printed, ${FOLD_SHAW}, while ${fmt0(FOLD_CRUDE.u)} ÷ ${FOLD_CRUDE.mg} = ${fmt2(crudeSa)}. Anyone checking the paper will see ${fmt1(FOLD_ROWS[0].sa / FOLD_SHAW)} and now knows why it differs.` : ''; done.hidden = !allOk; }
     if (bridge) bridge.hidden = !allOk;
+    tutTaskSync();  /* #2570: the call-out at the top of the module reads as done once both cells are right */
   };
   const foldBtn = host.querySelector('#tutFoldCheck');
   const foldSay = () => tutSay([...host.querySelectorAll('[id^="tutFoldFb"], #tutFoldDone')].filter(x => !x.hidden).map(x => x.textContent.trim()).filter(Boolean).join(' '));
   if (foldBtn) foldBtn.addEventListener('click', () => { foldCheck(); foldSay(); });
   const foldClear = () => { host.querySelectorAll('input[data-fold]').forEach(x => x.classList.remove('is-right', 'is-wrong'));
     host.querySelectorAll('[id^="tutFoldFb"], #tutFoldDone, #tutFoldBridge').forEach(x => { x.hidden = true; }); };
-  host.addEventListener('input', e => { const el = e.target.closest('input[data-fold]'); if (!el) return; foldSet(+el.dataset.fold, el.value); foldClear(); });
+  host.addEventListener('input', e => { const el = e.target.closest('input[data-fold]'); if (!el) return; foldSet(+el.dataset.fold, el.value); foldClear(); tutTaskSync(true); });
   drawSpec(); drawCalc();
   if (FOLD_ROWS.every((r, i) => foldGet(i) !== '')) foldCheck();
+}
+/* #2570: the fold exercise was the tutorial's only thing to fill in and nothing said it was there: on main it starts
+   1650 px down a 2936 px page at 1500 x 1000, inside the lab behind the spectrum and the ten-column purification table.
+   This descriptor hangs off the lab function that draws it rather than naming a module number, so moving the lab to
+   another module carries the call-out, the nav marker and the jump with it. (The module the code calls 7 is "Module 8 of
+   8" on screen, which is exactly the kind of mismatch a hard-coded index invites.) */
+tutLab7.exercise = {
+  head: 'tutFoldHead',
+  input: '#tutFoldTable input[data-fold]',
+  solved: tutFoldSolved,
+  tag: 'Your task',
+  doneTag: 'Task done',
+  todo: 'This module carries the one exercise in the tutorial you fill in yourself: the two blank <strong>Fold purification</strong> cells on a real published prep, further down the module past the purification table.',
+  done: 'You have already worked out this module’s exercise, the two <strong>Fold purification</strong> cells on the real published prep, and both are right.',
+  go: 'Take me to the exercise →',
+  back: 'Back to the exercise →',
+  say: 'Moved to the fold purification exercise. The first blank cell, fold purification for the Q-Sepharose step, now has keyboard focus.'
+};
+/* keep the call-out in step with the cells while the module is open, without re-rendering the module, which would throw
+   away the lab's own state. demoteOnly is passed while a cell is being typed in: a number that is still being entered goes
+   back to prompting, but only pressing Check promotes the call-out to done, so it never runs ahead of the lab's verdict. */
+function tutTaskSync(demoteOnly){
+  const box = $('#tutTaskCta'), m = TUT_MODS[tutState.idx], ex = m && m.lab && m.lab.exercise;
+  if (!box || !ex) return;
+  const done = !!ex.solved();
+  if (demoteOnly && done) return;
+  const p = box.querySelector('p'), b = box.querySelector('#tutTaskGo');
+  box.classList.toggle('is-done', done);
+  if (p) p.innerHTML = `<span class="tut-task-tag">${done ? ex.doneTag : ex.tag}</span>${done ? ex.done : ex.todo}`;
+  if (b) { b.textContent = done ? ex.back : ex.go; b.classList.toggle('primary', !done); }
+}
+/* the call-out's button takes the student to the exercise for real: the heading scrolls to the top of the viewport and the
+   first editable cell takes keyboard focus, so a keyboard or screen-reader user arrives where a mouse user does. The focus
+   is taken with preventScroll so the browser's own jump to the input does not fight the scroll to the heading above it, and
+   the move is announced through the one live region tutSay() owns (#2562) rather than a second one. smooth() is the app's
+   own prefers-reduced-motion check. */
+function tutGoExercise(){
+  const m = TUT_MODS[tutState.idx], ex = m && m.lab && m.lab.exercise, stage = $('#tutStage');
+  if (!ex || !stage) return;
+  const head = stage.querySelector('#' + ex.head), inp = stage.querySelector(ex.input);
+  if (head) head.scrollIntoView({behavior: smooth(), block: 'start'});
+  if (inp) inp.focus({preventScroll: true});
+  else if (head) head.focus({preventScroll: true});
+  tutSay(ex.say);
 }
 
 const TUT_MODS = [
@@ -868,9 +919,14 @@ function renderTutorial(modIdx){
   const pct = Math.round((doneSet.size / TUT_MODS.length) * 100);
   if ($('#tutProgText')) $('#tutProgText').textContent = `${doneSet.size} / ${TUT_MODS.length} completed`;
   if ($('#tutProgFill')) $('#tutProgFill').style.width = `${pct}%`;
+  /* #2570: which module carries the fill-in exercise is read off the lab that draws it, never written here as a number */
+  const exIdx = TUT_MODS.findIndex(x => x.lab && x.lab.exercise), ex = exIdx === idx ? TUT_MODS[idx].lab.exercise : null;
+  const exDone = !!ex && !!ex.solved();
   const nav = $('#tutList');
   if (nav) {
-    nav.innerHTML = TUT_MODS.map((m, i) => `<li><button type="button" class="tut-nav-btn" data-mod="${i}" aria-current="${i === idx ? 'step' : 'false'}"><span class="tut-nav-num">${i + 1}</span><span>${m.short}</span><span class="tut-nav-chk" aria-label="${doneSet.has(i) ? 'Completed' : ''}">${doneSet.has(i) ? '✓' : ''}</span></button></li>`).join('');
+    /* the exercise marker is its own cell, so the completion tick keeps its column and its meaning: a tick is a finished
+       quiz, the pencil only says this entry has something to fill in */
+    nav.innerHTML = TUT_MODS.map((m, i) => `<li><button type="button" class="tut-nav-btn" data-mod="${i}" aria-current="${i === idx ? 'step' : 'false'}"><span class="tut-nav-num">${i + 1}</span><span>${m.short}</span>${i === exIdx ? '<span class="tut-nav-task" role="img" aria-label="Has an exercise to fill in" title="Has an exercise to fill in">✎</span>' : '<span class="tut-nav-task" aria-hidden="true"></span>'}<span class="tut-nav-chk" aria-label="${doneSet.has(i) ? 'Completed' : ''}">${doneSet.has(i) ? '✓' : ''}</span></button></li>`).join('');
   }
   const m = TUT_MODS[idx], stage = $('#tutStage');
   if (!stage) return;
@@ -889,6 +945,7 @@ function renderTutorial(modIdx){
   stage.innerHTML = `
     <div><p class="tut-mod-kicker">Module ${idx + 1} of ${TUT_MODS.length}</p><h3 class="tut-mod-title">${m.title}</h3></div>
     <div class="tut-tldr"><strong>Main Point</strong>${m.tldr}</div>
+    ${ex ? `<div class="tut-cta tut-task${exDone ? ' is-done' : ''}" id="tutTaskCta"><p><span class="tut-task-tag">${exDone ? ex.doneTag : ex.tag}</span>${exDone ? ex.done : ex.todo}</p><button type="button" class="btn${exDone ? '' : ' primary'}" id="tutTaskGo" data-tut-task="1">${exDone ? ex.back : ex.go}</button></div>` : ''}
     <div class="tut-body">${m.body}</div>
     ${m.deeper ? `<details class="tut-deeper"><summary>Go deeper (optional biochemistry details)</summary>${m.deeper}</details>` : ''}
     <section class="tut-lab" id="tutLabHost" aria-label="Interactive synthetic mini-lab"></section>
@@ -916,6 +973,8 @@ function renderTutorial(modIdx){
   if (stage) stage.addEventListener('click', e => {
     const t = e.target.closest('button.tut-term[data-term]');
     if (t) { tutOpenGlossary(t.dataset.term); return; }
+    const tk = e.target.closest('button[data-tut-task]');
+    if (tk) { tutGoExercise(); return; }
     const ap = e.target.closest('button[data-tut-app]');
     if (ap) { tutOpenInApp(+ap.dataset.tutApp); return; }
     const idx = tutState.idx, rt = e.target.closest('button[data-retry]');
