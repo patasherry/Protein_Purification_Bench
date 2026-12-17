@@ -1356,6 +1356,7 @@ def merge_when_checked(s, n, sha, msg, what):
     if refresh_if_stale(n, sha):
         return False
     gh(f'repos/{REPO}/pulls/{n}/merge', 'PUT', {'merge_method': 'squash', 'sha': sha})  # sha: GitHub refuses if the PR moved since
+    invalidate_open_pr_cache()
     label(n, remove=[HOLD_LABEL])
     if msg:
         post(n, msg)
@@ -1412,6 +1413,7 @@ def waiting_merges(s):
             except Exception:
                 continue
             if now.get('merged'):
+                invalidate_open_pr_cache()
                 label(n, remove=[HOLD_LABEL])
                 continue
             tries = s.setdefault('hold_tries', {})
@@ -1429,6 +1431,7 @@ def waiting_merges(s):
                 s.get('gated', {}).pop(str(n), None)
                 post(n, f'This was ready to merge ({what}), but GitHub refused ({str(e)[:150]}). The gate looks at it again.' + SIGN.format(rv.MODEL))
             continue
+        invalidate_open_pr_cache()
         label(n, remove=[HOLD_LABEL])
         post(n, f'**Merged** ({what}): the Test suite and Automation checks passed on this commit.' + SIGN.format(rv.MODEL))
         log(f'PR #{n} merged after waiting for its checks ({what})')
@@ -1457,6 +1460,7 @@ def owner_merge_replies(s):
         else:
             label(n, remove=['awaiting-owner'])
             gh(f'repos/{REPO}/pulls/{n}', 'PATCH', {'state': 'closed'})
+            invalidate_open_pr_cache()
             m = re.search(r'(?:closes|fixes|resolves)\s+#(\d+)', pr.get('body') or '', re.I)
             if m:
                 inum = int(m.group(1))
@@ -1559,6 +1563,7 @@ def clean_rebuild(pr, fobjs, issue):
                          (f', without {len(stray)} stray file(s): {", ".join(stray[:8])}' if stray else '') + f'.\n\n---\nThe original description:\n\n{(pr.get("body") or "")[:6000]}'})
         post(n, f'**Rebuilt by the local manager** as #{new["number"]}: same app and test changes, on the current main' + (', without the stray files' if stray else '') + '. It goes through the tests and the review gate.' + SIGN.format(rv.MODEL))
         gh(f'repos/{REPO}/pulls/{n}', 'PATCH', {'state': 'closed'})
+        invalidate_open_pr_cache()
         return new['number']
     except Exception as e:
         log(f'PR #{n}: clean rebuild failed: {e}')
@@ -1611,6 +1616,7 @@ def gate(s):
             m0 = re.search(r'(?:closes|fixes|resolves)\s+#(\d+)', pr.get('body') or '', re.I)
             iss = int(m0.group(1)) if m0 else linked_issue(n)
             gh(f'repos/{REPO}/pulls/{n}', 'PATCH', {'state': 'closed'})
+            invalidate_open_pr_cache()
             post(n, 'This pull request changes no files, so it cannot fix anything. Closed without merging, because merging it would close its issue while the bug stays.' + SIGN.format(rv.MODEL))
             if iss:
                 istate = gh(f'repos/{REPO}/issues/{iss}').get('state')
@@ -1701,6 +1707,7 @@ def gate(s):
                 gh(f'repos/{REPO}/issues/{issue}', 'PATCH', {'body': ibody + f'\n\n### Automatic review of PR #{n} (needs the lead)\n\n{notes}'})
                 post(n, '**For the lead:** this PR changes or removes an existing check, which the workers\' gate never allows. Closed and routed to `for-coordinator` instead of retrying:\n\n' + notes + SIGN.format(rv.MODEL))
                 gh(f'repos/{REPO}/pulls/{n}', 'PATCH', {'state': 'closed'})
+                invalidate_open_pr_cache()
                 post(issue, f'**For the lead:** PR #{n} needed to change or remove an existing check, which workers are not allowed to do:\n\n{notes}' + SIGN.format(rv.MODEL))
             label(issue, add=['for-coordinator'], remove=list(ALL_RUNNING | ALL_DONE | ALL_QUEUES | {'needs-coordinator'}))
             log(f'PR #{n}: #{issue} routed to the lead (changes an existing check)')
@@ -1711,6 +1718,7 @@ def gate(s):
                 gh(f'repos/{REPO}/issues/{issue}', 'PATCH', {'body': ibody + f'\n\n### Automatic review of PR #{n} (attempt {k}): fix these, then open a new PR\n\n{notes}\n\nKeep the parts of #{n} that are right. Then commit and open the PR.'})
                 post(n, f'**Sent back to the queue** by the automatic review (no Claude tokens used):\n\n{notes}\n\nThe instructions were added to #{issue}.' + SIGN.format(rv.MODEL))
                 gh(f'repos/{REPO}/pulls/{n}', 'PATCH', {'state': 'closed'})
+                invalidate_open_pr_cache()
             label(issue, add=[QUEUE], remove=list(ALL_RUNNING | ALL_DONE | {'needs-coordinator', 'for-coordinator'}))
             log(f'PR #{n} sent back to the queue on #{issue} ({len(probs)} problems)')
             if not DRY:
@@ -1721,6 +1729,7 @@ def gate(s):
                 gh(f'repos/{REPO}/issues/{issue}', 'PATCH', {'body': ibody + f'\n\n### Automatic review of PR #{n} (out of tries)\n\n{notes}'})
                 post(n, ('**Handed to the retry workers** (Codex, then Claude Code): this retry did not pass either.' if cop else f'**Handed to {"the retry workers (Codex, then Claude Code)" if COPILOT_MODE == "off" else "Copilot, then Claude Code if needed"}**: the job was sent back {MAX_SENDBACKS} times.') + f' Problems:\n\n{notes}' + SIGN.format(rv.MODEL))
                 gh(f'repos/{REPO}/pulls/{n}', 'PATCH', {'state': 'closed'})
+                invalidate_open_pr_cache()
             nxt = 'for-claude-code' if cop or COPILOT_MODE == 'off' else 'for-copilot'
             label(issue, add=[nxt], remove=list(ALL_RUNNING | ALL_DONE | {QUEUE, 'needs-coordinator'}))
             log(f'PR #{n}: #{issue} handed to {"Claude Code" if nxt == "for-claude-code" else "Copilot"}')
@@ -2025,15 +2034,22 @@ def unlink_deps(wt):
 def claude_jobs(s):
     for i in issues('claude-code-running'):
         n2, lab = i['number'], {l['name'] for l in i['labels']}
-        if 'claude-code-done' in lab or has_pr(n2):
+        reason = _requeue_block_reason(n2, 'claude-code-running', i)
+        if 'claude-code-done' in lab or reason:
             label(n2, remove=['claude-code-running'])
         else:
             label(n2, add=['for-claude-code'], remove=['claude-code-running'])
             log(f'#{n2}: Claude Code job lost in a restart, back to for-claude-code')
-    for i in issues(FIRST) + issues('for-claude-code'):
+    candidates = issues(FIRST) + issues('for-claude-code')
+    open_prs = _open_prs_for(candidates)
+    seen_cc = set()
+    for i in candidates:
         n = i['number']
+        if n in seen_cc:
+            continue
+        seen_cc.add(n)
         first = any(l['name'] == FIRST for l in i['labels'])
-        if 'pull_request' in i or rt.is_held(i):
+        if 'pull_request' in i or not rt.is_free(i, open_pr_issues=open_prs):
             continue
         if not use(s, 'claude_jobs'):
             log(f'#{n}: Claude Code job waits for tomorrow (daily cap)')
@@ -2064,17 +2080,24 @@ def claude_jobs(s):
             git('-c', f'http.https://github.com/.extraheader=AUTHORIZATION: basic {auth}', 'push', '-q', '-f', 'origin', f'HEAD:refs/heads/{branch}', cwd=wt, timeout=600)
             pr = gh(f'repos/{REPO}/pulls', 'POST', {'title': f'{i["title"]} (#{n})', 'head': branch, 'base': 'main',
                                                   'body': f'{CC_MARK}\nCloses #{n}. Made by **Claude Code on the owner\'s PC** (started by the local manager) {"as a first try for an audit finding" if first else "after another agent could not finish it"}.\n\n{desc}'})
+            invalidate_open_pr_cache()
+            open_prs.add(int(n))
             label(n, add=['claude-code-done'], remove=['claude-code-running'])
             post(n, f'Claude Code opened #{pr["number"]}. It goes through the Test suite and the automatic review like any PR.' + SIGN.format(rv.MODEL))
             log(f'#{n}: Claude Code opened PR #{pr["number"]}')
         except Exception as e:
-            if first and not rt.changes_existing_check(e):  # a first try that failed: Antigravity gets the next go, unless it requires changing an existing check
+            reason = _requeue_block_reason(n, 'claude-code-running', i)
+            if reason:
+                label(n, remove=['claude-code-running'])
+                log(f'#{n}: Claude Code job failed, not requeued ({reason})')
+            elif first and not rt.changes_existing_check(e):  # a first try that failed: Antigravity gets the next go, unless it requires changing an existing check
                 label(n, add=['for-antigravity'], remove=['claude-code-running'])
                 post(n, f'Claude Code tried this first and did not finish ({str(e)[:300]}). Routed to Antigravity.' + SIGN.format(rv.MODEL))
+                log(f'#{n}: Claude Code job failed: {e}')
             else:
                 label(n, add=['for-coordinator'], remove=['claude-code-running', 'for-antigravity', QUEUE])
                 post(n, f'**For the lead:** the Claude Code job on the owner\'s PC did not finish: {str(e)[:400]}' + SIGN.format(rv.MODEL))
-            log(f'#{n}: Claude Code job failed: {e}')
+                log(f'#{n}: Claude Code job failed: {e}')
         finally:
             try:
                 unlink_deps(wt)
@@ -2117,14 +2140,24 @@ def copilot_cli_job(s, i, retry):
         git('-c', f'http.https://github.com/.extraheader=AUTHORIZATION: basic {auth}', 'push', '-q', '-f', 'origin', f'HEAD:refs/heads/{branch}', cwd=wt, timeout=600)
         pr = gh(f'repos/{REPO}/pulls', 'POST', {'title': f'{i["title"]} (#{n})', 'head': branch, 'base': 'main',
                                               'body': f'{COPILOT_CLI_MARK}\nCloses #{n}. Made by the **GitHub Copilot CLI on the owner\'s PC** (started by the local manager).\n\n{desc}'})
+        invalidate_open_pr_cache()
         label(n, add=['copilot-done'], remove=['copilot-running'])
         post(n, f'The Copilot CLI opened #{pr["number"]}. It goes through the Test suite and the automatic review like any PR.' + SIGN.format(rv.MODEL))
         log(f'#{n}: Copilot CLI opened PR #{pr["number"]}')
     except Exception as e:
+        reason = _requeue_block_reason(n, 'copilot-running', i)
         if re.search(r'authenticat|not logged in|login', str(e), re.I):  # a sign-in problem fails every job at once: pause instead of retrying every pass
             s['copilot_cli_off_until'] = time.time() + 6 * 3600
-            label(n, add=[back], remove=['copilot-running'])
-            log(f'#{n}: Copilot CLI is not signed in ({str(e)[:120]}). Paused for 6 hours: run `copilot` and /login on this PC')
+            if reason:
+                label(n, remove=['copilot-running'])
+                log(f'#{n}: Copilot CLI is not signed in, cleared copilot-running without requeue ({reason})')
+            else:
+                label(n, add=[back], remove=['copilot-running'])
+                log(f'#{n}: Copilot CLI is not signed in ({str(e)[:120]}). Paused for 6 hours: run `copilot` and /login on this PC')
+            return
+        if reason:
+            label(n, remove=['copilot-running'])
+            log(f'#{n}: Copilot CLI job failed, not requeued ({reason})')
             return
         if rt.changes_existing_check(e):
             label(n, add=['for-coordinator'], remove=['copilot-running', 'for-copilot', QUEUE])
@@ -2238,11 +2271,16 @@ def antigravity(s):
             log(f'#{n}: Antigravity status check failed: {str(e)[:200]}')
             if time.time() - job['at'] > 3 * 3600:
                 tried_map = s.setdefault('ag_tried', {})
+                _mark_ag_done(s, job.get('id'))
+                a.pop(n)
+                reason = _requeue_block_reason(int(n), 'antigravity-running')
+                if reason:
+                    label(int(n), remove=['antigravity-running'])
+                    log(f'#{n}: Antigravity job lost, not requeued ({reason})')
+                    continue
                 tried_map[n] = rt.tries(tried_map.get(n)) + 1
                 lost_more = tried_map[n] < AG_MAX_TRIES
                 label(int(n), add=['for-antigravity' if lost_more else QUEUE] + ([] if lost_more else ['ag-returned']), remove=['antigravity-running', 'for-antigravity'])
-                _mark_ag_done(s, job.get('id'))
-                a.pop(n)
                 log(f'#{n}: Antigravity job lost ({e}), back to the queue')
             continue
         st = it.get('status', '')
@@ -2270,12 +2308,17 @@ def antigravity(s):
             post(int(n), f'Antigravity opened #{pr}. It goes through the Test suite and the automatic review like any PR.' + SIGN.format(rv.MODEL))
             log(f'#{n}: Antigravity opened PR #{pr}')
         except Exception as e:
+            tried_map = s.setdefault('ag_tried', {})
+            reason = _requeue_block_reason(int(n), 'antigravity-running')
+            if reason:
+                label(int(n), remove=['antigravity-running'])
+                log(f'#{n}: Antigravity job failed, not requeued ({reason})')
+                continue
             if rt.changes_existing_check(e):
                 label(int(n), add=['for-coordinator'], remove=['antigravity-running', 'for-antigravity', QUEUE])
                 post(int(n), f'**For the lead:** the Antigravity job needed to change or remove an existing check, which workers are not allowed to do ({str(e)[:300]}). Routed to `for-coordinator` instead of retrying.' + SIGN.format(rv.MODEL))
                 log(f'#{n}: Antigravity job hit existing-check gate, routed to the lead')
                 continue
-            tried_map = s.setdefault('ag_tried', {})
             tried_map[n] = rt.tries(tried_map.get(n)) + 1
             more = tried_map[n] < AG_MAX_TRIES
             back = 'for-antigravity' if more else QUEUE
@@ -2285,9 +2328,10 @@ def antigravity(s):
             log(f'#{n}: Antigravity job failed: {e}')
     for i in issues('antigravity-running'):  # labelled, but the manager has no job for it (its memory was lost, or the other copy started it): put it back
         if str(i['number']) not in a:
-            if has_pr(i['number']):  # #1919: finished work is never requeued
+            reason = _requeue_block_reason(i['number'], 'antigravity-running', i)
+            if reason:  # #1919: finished or hand-claimed work is never requeued
                 label(i['number'], remove=['antigravity-running'])
-                log(f'#{i["number"]}: Antigravity label with no job here, but a PR is open, so the label is cleared')
+                log(f'#{i["number"]}: Antigravity label with no job here, cleared without requeue ({reason})')
                 continue
             label(i['number'], add=[QUEUE, 'ag-returned'], remove=['antigravity-running', 'for-antigravity'])
             log(f'#{i["number"]}: Antigravity job not tracked any more, back to the queue')
@@ -2297,16 +2341,28 @@ def antigravity(s):
         return
     # hand out: first jobs that wait for a worker that isn't there (Copilot while it is paused, Claude Code while the PC is off), then the work queue's backlog
     tried = s.get('ag_tried', {})
-    ok = lambda i, m=1: str(i['number']) not in a and rt.eligible(i, tried, m)  # other workers' jobs get one try; the work queue gets AG_MAX_TRIES
     cop_off = COPILOT_MODE == 'off' or max(_copilot['off_until'], s.get('copilot_off_until', 0)) > time.time()
-    mine = lambda i: str(i['number']) not in a and not rt.is_held(i)
-    waiting = [(i, 'for-antigravity') for i in issues('for-antigravity') if mine(i)] + \
-              ([(i, 'for-copilot') for i in issues('for-copilot') if ok(i)] if cop_off else []) + \
-              ([(i, 'for-claude-code') for i in issues('for-claude-code') if ok(i)] + [(i, 'for-codex') for i in issues('for-codex') if ok(i)] if CLOUD else [])
+    for_ag = issues('for-antigravity')
+    for_cop = issues('for-copilot') if cop_off else []
+    for_cc = issues('for-claude-code') if CLOUD else []
+    for_cx = issues('for-codex') if CLOUD else []
+    q_raw = issues_q()
+    open_prs = _open_prs_for(for_ag + for_cop + for_cc + for_cx + q_raw)
+    ok = lambda i, m=1: str(i['number']) not in a and rt.eligible(i, tried, m, open_pr_issues=open_prs)  # other workers' jobs get one try; the work queue gets AG_MAX_TRIES
+    mine = lambda i: str(i['number']) not in a and rt.is_free(i, open_pr_issues=open_prs)
+    raw_waiting = [(i, 'for-antigravity') for i in for_ag if mine(i)] + \
+                  [(i, 'for-copilot') for i in for_cop if ok(i)] + \
+                  [(i, 'for-claude-code') for i in for_cc if ok(i)] + [(i, 'for-codex') for i in for_cx if ok(i)]
+    seen_ag = set()
+    waiting = []
+    for pair in raw_waiting:
+        if pair[0]['number'] not in seen_ag:
+            seen_ag.add(pair[0]['number'])
+            waiting.append(pair)
     # from-patrick (Claude Science findings) is allowed: science_inbox moves a finding from for-claude-first to the work queue only after FIRST_HOURS, so the Claude window has lapsed
-    queue = [i for i in issues_q() if ok(i, AG_MAX_TRIES)]
+    queue = [i for i in q_raw if ok(i, AG_MAX_TRIES)]
     if not waiting and len(queue) >= AG_WHEN_QUEUE:
-        waiting = [(i, QUEUE) for i in rt.pick(queue, tried, AG_PER_PASS, AG_MAX_TRIES)]  # app-changing first
+        waiting = [(i, QUEUE) for i in rt.pick(queue, tried, AG_PER_PASS, AG_MAX_TRIES, open_pr_issues=open_prs)]  # app-changing first
     room = min(AG_PER_PASS, AG_AT_ONCE - len(a))
     if room <= 0 or not waiting or s.get('ag_off_until', 0) > time.time() or DRY:
         return
@@ -2450,18 +2506,135 @@ Then commit, push, and open a pull request whose description says "Closes #{n}",
 The PR goes through the Test suite and the review gate like any other. When it appears, this label clears itself.\n\nTo have it check the queue on its own instead of pasting job by job, use the scheduled prompt in `docs/ANTIGRAVITY.md`.""")
 
 
+_OPEN_PR_CLOSE_RE = re.compile(r'(?:close[sd]?|fix(?:e[sd])?|resolve[sd]?)\s+#(\d+)\b', re.I)
+_OPEN_PR_REF_RE = re.compile(r'issue-(\d+)', re.I)
+_open_pr_cache = {'nums': None, 'gh': None}
+
+
+def invalidate_open_pr_cache():
+    _open_pr_cache['nums'] = None
+
+
+def open_pr_issue_nums(refresh=False):
+    """Pass-cached set of issue numbers targeted by any open PR (via Closes/Fixes/Resolves #N in title/body or issue-N in head.ref)."""
+    if not refresh and _open_pr_cache['nums'] is not None and _open_pr_cache['gh'] is gh:
+        return set(_open_pr_cache['nums'])
+    nums = set()
+    partial = False
+    prs = gh(f'repos/{REPO}/pulls?state=open&per_page=100') or []
+    if isinstance(prs, list):
+        all_prs = list(prs)
+        page = 2
+        while len(prs) == 100 and page <= 10:
+            try:
+                prs = gh(f'repos/{REPO}/pulls?state=open&per_page=100&page={page}') or []
+            except Exception:
+                partial = True
+                break
+            if not isinstance(prs, list):
+                partial = True
+                break
+            if not prs:
+                break
+            all_prs.extend(prs)
+            page += 1
+        for pr in all_prs:
+            if not isinstance(pr, dict):
+                continue
+            ref = ((pr.get('head') or {}).get('ref') or '') if isinstance(pr.get('head'), dict) else ''
+            for m in _OPEN_PR_REF_RE.findall(ref):
+                nums.add(int(m))
+            for text in (pr.get('title') or '', pr.get('body') or ''):
+                for m in _OPEN_PR_CLOSE_RE.findall(text):
+                    nums.add(int(m))
+    if not partial:
+        _open_pr_cache['nums'] = nums
+        _open_pr_cache['gh'] = gh
+    elif refresh:
+        _open_pr_cache['nums'] = None
+    return set(nums)
+
+
 def has_pr(n):
-    """An open pull request for issue n: its branch, or a "Closes #n" in its body."""
-    pat = re.compile(rf'(?:closes|fixes|resolves)\s+#{n}\b', re.I)
-    return any(pr['head']['ref'].endswith(f'/issue-{n}') or pat.search(pr.get('body') or '')
-               for pr in gh(f'repos/{REPO}/pulls?state=open&per_page=100'))
+    """An open pull request for issue n: its branch, or a "Closes/Fixes/Resolves #n" in its title or body."""
+    return int(n) in open_pr_issue_nums()
+
+
+_ORIG_HAS_PR = has_pr
+
+
+def _open_prs_for(issues_iter=()):
+    """Pass-cached open PR issue numbers, also honoring unit-test monkeypatches of `has_pr`."""
+    if has_pr is not _ORIG_HAS_PR:
+        try:
+            nums = open_pr_issue_nums()
+        except Exception:
+            nums = set()
+        for i in issues_iter:
+            num = int(i['number'])
+            if num not in nums and has_pr(num):
+                nums.add(num)
+        return nums
+    return open_pr_issue_nums()
+
+
+def _requeue_block_reason(n, own_running='', fallback_issue=None):
+    """Non-empty reason when failed/stalled issue `n` must NOT be re-queued (open PR, hand-running, another worker, un-returned *-done, closed, or held)."""
+    num = int(n)
+    cached_prs = set(_open_pr_cache['nums']) if (_open_pr_cache['nums'] is not None and _open_pr_cache['gh'] is gh) else None
+    pr_err = False
+    try:
+        if has_pr is not _ORIG_HAS_PR:
+            pr_open = bool(has_pr(num))
+        elif cached_prs is not None and num in cached_prs:
+            pr_open = True
+        else:
+            pr_open = num in open_pr_issue_nums(refresh=True)
+    except Exception:
+        pr_open = bool(cached_prs and num in cached_prs)
+        pr_err = True
+    if pr_open:
+        return 'open PR'
+    iss = None
+    iss_err = False
+    try:
+        fetched = gh(f'repos/{REPO}/issues/{num}')
+        if isinstance(fetched, dict) and ('labels' in fetched or 'state' in fetched):
+            if fetched.get('labels') or 'state' in fetched or not isinstance(fallback_issue, dict):
+                iss = dict(fetched)
+                iss.setdefault('number', num)
+    except Exception:
+        iss = None
+        iss_err = True
+    if iss is None and isinstance(fallback_issue, dict):
+        iss = dict(fallback_issue)
+        iss.setdefault('number', num)
+    if iss is None:
+        return 'GitHub unreachable' if (pr_err and iss_err) else ''
+    if iss.get('state') == 'closed':
+        return 'closed issue'
+    ignore = {own_running} if own_running else set()
+    if rt.is_free(iss, ignore_labels=ignore):
+        return ''
+    if rt.is_held(iss):
+        return 'held'
+    lab = rt.names(iss) - ignore
+    if rt.HAND_LABEL in lab:
+        return rt.HAND_LABEL
+    running = sorted(l for l in lab if l in rt.ALL_RUNNING or l.endswith(rt.RUNNING_SUFFIX))
+    if running:
+        return ', '.join(running)
+    done = sorted(l for l in lab if l in rt.ALL_DONE or l.endswith(rt.DONE_SUFFIX))
+    if done:
+        return ', '.join(done)
+    return 'not free'
 
 
 def ag_app_done(i):
     """True when a job no longer needs Patrick to paste it: another worker holds it, or a pull request already exists.
     Both loops in antigravity_app must agree on this, or they fight over the label pass after pass."""
     lab = {l['name'] for l in i['labels']}
-    return bool(lab & (ALL_RUNNING | {'antigravity-done', 'agy-done'})) or has_pr(i['number'])
+    return bool(lab & (ALL_RUNNING | {'antigravity-done', 'agy-done', rt.HAND_LABEL})) or has_pr(i['number'])
 
 
 def antigravity_app(s):
@@ -2487,9 +2660,11 @@ def antigravity_app(s):
     # ag_app_done here too, or the loop thrashes: the cleanup above drops the label because a PR exists and pops the
     # issue from seen, then this pool picks the same issue again and posts another prompt, every single pass. #1038
     # collected four copies of its prompt that way while PR #1048 was already open.
-    pool = [i for i in issues('for-antigravity')
-            if str(i['number']) not in s.get('antigravity', {}) and str(i['number']) not in seen and not ag_app_done(i)]
-    for i in rt.pick(pool, tried, room, AG_MAX_TRIES):
+    pool_raw = issues('for-antigravity')
+    open_prs = _open_prs_for(pool_raw)
+    pool = [i for i in pool_raw
+            if str(i['number']) not in s.get('antigravity', {}) and str(i['number']) not in seen and not ag_app_done(i) and rt.is_free(i, open_pr_issues=open_prs)]
+    for i in rt.pick(pool, tried, room, AG_MAX_TRIES, open_pr_issues=open_prs):
         n = i['number']
         if DRY:
             log(f'[dry] would ask Patrick to paste #{n}'); continue
@@ -2548,6 +2723,12 @@ def antigravity_stall(s):
         waited = (dt.datetime.now(dt.timezone.utc) - dt.datetime.fromisoformat(i['updated_at'].replace('Z', '+00:00'))).total_seconds() / 60
         if waited < AG_STALL_MIN and not (paused and not cli):
             continue
+        reason = _requeue_block_reason(n, '', i)
+        if reason:
+            if reason != 'held':
+                label(n, remove=['for-antigravity'])
+                log(f'#{n}: cleared stale for-antigravity without requeue ({reason})')
+            continue
         why = (f'the Gemini API is paused and {why_no_cli}' if paused and not cli
                else f'Antigravity has not started it in {int(waited)} minutes')
         label(n, add=[QUEUE, 'ag-returned'], remove=['for-antigravity'])
@@ -2604,7 +2785,9 @@ def apply_agent_diff(n, title, diff, body, branch, who):
         git('-c', 'user.name=PPB local manager', '-c', 'user.email=ppb-manager@users.noreply.github.com', 'commit', '-q', '-m', f'{title} (#{n})\n\nMade by {who}, applied by the local manager.', cwd=wt)
         auth = __import__('base64').b64encode(f'x-access-token:{rv.TOKEN}'.encode()).decode()
         git('-c', f'http.https://github.com/.extraheader=AUTHORIZATION: basic {auth}', 'push', '-q', '-f', 'origin', f'HEAD:refs/heads/{branch}', cwd=wt, timeout=600)
-        return gh(f'repos/{REPO}/pulls', 'POST', {'title': f'{title} (#{n})', 'head': branch, 'base': 'main', 'body': body})['number']
+        pr_num = gh(f'repos/{REPO}/pulls', 'POST', {'title': f'{title} (#{n})', 'head': branch, 'base': 'main', 'body': body})['number']
+        invalidate_open_pr_cache()
+        return pr_num
     finally:
         try:
             git('worktree', 'remove', '--force', str(wt))
@@ -2622,7 +2805,9 @@ def ship_worktree(wt, n, title, desc, branch, who, mark):
     git('-c', 'user.name=PPB local manager', '-c', 'user.email=ppb-manager@users.noreply.github.com', 'commit', '-q', '-m', f'{title} (#{n})\n\nMade by {who}, started by the local manager.', cwd=wt)
     auth = __import__('base64').b64encode(f'x-access-token:{rv.TOKEN}'.encode()).decode()
     git('-c', f'http.https://github.com/.extraheader=AUTHORIZATION: basic {auth}', 'push', '-q', '-f', 'origin', f'HEAD:refs/heads/{branch}', cwd=wt, timeout=600)
-    return gh(f'repos/{REPO}/pulls', 'POST', {'title': f'{title} (#{n})', 'head': branch, 'base': 'main', 'body': f'{mark}\nCloses #{n}. Made by **{who}**, started by the local manager.\n\n{desc}'})['number']
+    pr_num = gh(f'repos/{REPO}/pulls', 'POST', {'title': f'{title} (#{n})', 'head': branch, 'base': 'main', 'body': f'{mark}\nCloses #{n}. Made by **{who}**, started by the local manager.\n\n{desc}'})['number']
+    invalidate_open_pr_cache()
+    return pr_num
 
 
 BG_HOURS = {'openclaw': cfg.get('openclaw_hours', 1.5), 'codex': cfg.get('codex_hours', 1.5), 'agy': cfg.get('agy_hours', 2)}
@@ -2774,6 +2959,12 @@ def bg_worker(s, key):
             log(f'#{n}: {W["name"]} opened PR #{pr} after {int((time.time() - j["t"]) / 60)} min')
             handled.add(n)
         except Exception as e:
+            reason = _requeue_block_reason(n, f'{key}-running')
+            if reason:
+                label(n, remove=[f'{key}-running'])
+                log(f'#{n}: {W["name"]} job failed, not requeued ({reason})')
+                handled.add(n)
+                continue
             if rt.changes_existing_check(e):
                 label(n, add=['for-coordinator'], remove=[f'{key}-running', 'for-antigravity', QUEUE, j['src']])
                 post(n, f'**For the lead:** the {W["name"].removeprefix("the ")} job needed to change or remove an existing check, which workers are not allowed to do ({str(e)[:300]}). Routed to `for-coordinator` instead of retrying.' + SIGN.format(rv.MODEL))
@@ -2807,9 +2998,10 @@ def bg_worker(s, key):
         n2, lab = i['number'], {l['name'] for l in i['labels']}
         if n2 in jobs or n2 in handled:
             continue
-        if f'{key}-done' in lab or has_pr(n2):
+        reason = _requeue_block_reason(n2, f'{key}-running', i)
+        if f'{key}-done' in lab or reason:
             label(n2, remove=[f'{key}-running'])
-            log(f'#{n2}: {W["name"]} job is finished, clearing the stale running label')
+            log(f'#{n2}: {W["name"]} job is finished or owned elsewhere ({reason or f"{key}-done"}), clearing the stale running label')
             continue
         # ag-returned here too: without it the leader routes the job straight back to this worker (see the failure path)
         label(n2, add=[QUEUE] + (['ag-returned'] if W['own'] == 'for-antigravity' else []),
@@ -2821,21 +3013,25 @@ def bg_worker(s, key):
         return
     busy = {n for k in _bg for n in _bg[k]}
     max_t = AG_MAX_TRIES if key == 'agy' else 1
-    ok = lambda i: rt.tries(tried.get(str(i['number']))) < max_t and i['number'] not in busy and not rt.is_held(i)
     cop_off = COPILOT_MODE == 'off' or max(_copilot['off_until'], s.get('copilot_off_until', 0)) > time.time()
-    fresh = lambda i: (key != 'agy' or rt.tries(tried.get(str(i['number']))) < AG_MAX_TRIES) and i['number'] not in busy and not rt.is_held(i)
+    own_iss = issues(W['own'])
+    cc_iss = issues('for-claude-code') if (not W.get('small_only') and W['takes_claude']) else []
+    cop_iss = issues('for-copilot') if (not W.get('small_only') and cop_off) else []
     seen = s.setdefault('q_seen', {}); now = time.time()
     queue = sorted(issues_q(), key=lambda x: -x['number'])
+    open_prs = _open_prs_for(own_iss + cc_iss + cop_iss + queue)
+    ok = lambda i: i['number'] not in busy and rt.eligible(i, tried, max_t, open_pr_issues=open_prs)
+    fresh = lambda i: (key != 'agy' or rt.tries(tried.get(str(i['number']))) < AG_MAX_TRIES) and i['number'] not in busy and rt.is_free(i, open_pr_issues=open_prs)
     for i in queue:
         seen.setdefault(str(i['number']), now)
     if W.get('small_only'):  # OpenClaw: its own label, else small jobs nobody has started after OC_WAIT_MIN
-        waiting = [(i, W['own']) for i in issues(W['own']) if fresh(i)] + \
+        waiting = [(i, W['own']) for i in own_iss if fresh(i)] + \
                   [(i, QUEUE) for i in queue if ok(i) and 'from-patrick' not in {l['name'] for l in i['labels']}
                    and now - seen[str(i['number'])] >= OC_WAIT_MIN * 60 and small_job(s, i)]
     else:
-        waiting = [(i, W['own']) for i in issues(W['own']) if fresh(i)] + \
-                  ([(i, 'for-claude-code') for i in issues('for-claude-code') if ok(i)] if W['takes_claude'] else []) + \
-                  ([(i, 'for-copilot') for i in issues('for-copilot') if ok(i)] if cop_off else []) + \
+        waiting = [(i, W['own']) for i in own_iss if fresh(i)] + \
+                  [(i, 'for-claude-code') for i in cc_iss if ok(i)] + \
+                  [(i, 'for-copilot') for i in cop_iss if ok(i)] + \
                   [(i, QUEUE) for i in queue if ok(i)
                    and now - seen[str(i['number'])] >= OC_WAIT_MIN * 60 and (key != 'agy' or not rt.is_light(i['title']))
                    and (key != 'codex' or CODEX_QUEUE == 'all' or 'ag-returned' in {l['name'] for l in i['labels']})]
@@ -2862,7 +3058,10 @@ def bg_worker(s, key):
         proc = subprocess.Popen([exe] + W['args'](wt, src, retry), cwd=wt, stdout=logf, stderr=subprocess.STDOUT, stdin=subprocess.DEVNULL)
     except Exception as e:
         s['count'][W['cap']] -= 1
-        label(n, add=[src], remove=[f'{key}-running'])  # it never started, so the claim is given back
+        if _requeue_block_reason(n, f'{key}-running', i):
+            label(n, remove=[f'{key}-running'])
+        else:
+            label(n, add=[src], remove=[f'{key}-running'])  # it never started, so the claim is given back
         return log(f'#{n}: {W["name"]} could not start: {e}')
     jobs[n] = {'proc': proc, 'wt': wt, 't': time.time(), 'src': src, 'title': i['title'], 'log': logf}
     if key == 'codex':
@@ -2966,6 +3165,7 @@ def act_on_review(s, pr, issue, who, r):
         post(n, f'{head}: sent back.\n\n{summ}\n\n{notes}' + SIGN.format(rv.MODEL))
         gh(f'repos/{REPO}/issues/{issue}', 'PATCH', {'body': body + f'\n\n### Lead review of PR #{n} by {who}: fix these, then open a new PR\n\n{notes or summ}'})
         gh(f'repos/{REPO}/pulls/{n}', 'PATCH', {'state': 'closed'})
+        invalidate_open_pr_cache()
         label(issue, add=[QUEUE], remove=list(ALL_DONE | ALL_RUNNING | {'for-coordinator', 'needs-coordinator'}))
         log(f'PR #{n} sent back by the lead review ({who})')
     else:
@@ -4512,9 +4712,14 @@ def copilot(s):
                 gh(f'repos/{REPO}/issues/{n}/assignees', 'DELETE', {'assignees': [COPILOT]})
             except Exception:
                 pass
+            s['copilot_off_until'] = time.time() + 24 * 3600  # kept in the state file, so a restart doesn't hand out more jobs it can't start
+            reason = _requeue_block_reason(n, 'copilot-running', i)
+            if reason:
+                label(n, remove=['copilot-running'])
+                log(f'#{n}: Copilot could not start, cleared copilot-running without requeue ({reason}). Copilot paused for 24 hours')
+                continue
             label(n, add=[back], remove=['copilot-running'])
             post(n, f'Copilot could not start ({"out of GitHub AI Credits" if "Credits" in why else "an error on its side"}), so the job goes {"on to Claude Code" if back == "for-claude-code" else "back to the queue"}.' + SIGN.format(rv.MODEL))
-            s['copilot_off_until'] = time.time() + 24 * 3600  # kept in the state file, so a restart doesn't hand out more jobs it can't start
             log(f'#{n}: Copilot could not start ({why[:120]}), back to {back}. Copilot paused for 24 hours')
             continue
         if pr:
@@ -4522,13 +4727,20 @@ def copilot(s):
             post(n, f'Copilot opened #{pr["number"]}. It goes through the Test suite and the review gate like any PR.' + SIGN.format(rv.MODEL))
             log(f'#{n}: Copilot opened PR #{pr["number"]}')
         elif time.time() - c.get(str(n), time.time()) > 8 * 3600:
+            reason = _requeue_block_reason(n, 'copilot-running', i)
+            if reason:
+                label(n, remove=['copilot-running'])
+                log(f'#{n}: Copilot timed out, cleared copilot-running without requeue ({reason})')
+                continue
             back = 'for-claude-code' if c.get(f'{n}_retry') else QUEUE
             label(n, add=[back], remove=['copilot-running'])
             post(n, f'Copilot did not open a PR within 8 hours, so the job goes {"on to Claude Code" if back == "for-claude-code" else "back to the queue"}.' + SIGN.format(rv.MODEL))
             log(f'#{n}: Copilot timed out, back to the queue')
     # hand out overflow: only while the queue has a backlog, at most COPILOT_AT_ONCE at a time
-    queue = [i for i in issues_q() if 'pull_request' not in i and not rt.is_held(i) and 'from-patrick' not in {l['name'] for l in i['labels']}]
-    retry = [i for i in issues('for-copilot') if 'pull_request' not in i and not rt.is_held(i)]  # out of tries on these: Copilot goes first, before Claude Code
+    q_raw, r_raw = issues_q(), issues('for-copilot')
+    open_prs = _open_prs_for(q_raw + r_raw)
+    queue = [i for i in q_raw if 'pull_request' not in i and rt.is_free(i, open_pr_issues=open_prs) and 'from-patrick' not in {l['name'] for l in i['labels']}]
+    retry = [i for i in r_raw if 'pull_request' not in i and rt.is_free(i, open_pr_issues=open_prs)]  # out of tries on these: Copilot goes first, before Claude Code
     off = COPILOT_MODE == 'off' or max(_copilot['off_until'], s.get('copilot_off_until', 0)) > time.time()
     cli = COPILOT_MODE != 'off' and bool(shutil.which('copilot')) and s.get('copilot_cli_off_until', 0) < time.time() and (COPILOT_MODE == 'cli' or (COPILOT_MODE == 'auto' and off))
     off = off and not cli  # the CLI covers for the paused cloud agent
@@ -4734,9 +4946,10 @@ def reclaim_pc_jobs(s, pc_age):
         run_lab = f'{key}-running'
         for i in issues(run_lab):
             n, lab = i['number'], {l['name'] for l in i['labels']}
-            if done_lab in lab or has_pr(n):
+            reason = _requeue_block_reason(n, run_lab, i)
+            if done_lab in lab or reason:
                 label(n, remove=[run_lab])
-                log(f'#{n}: {run_lab} already has a PR or is done, cleared stale label')
+                log(f'#{n}: {run_lab} already has a PR, active owner, or is done ({reason or done_lab}), cleared stale label')
                 continue
             extra = ['ag-returned'] if key == 'agy' else []
             label(n, add=[back_lab] + extra, remove=[run_lab, 'for-antigravity'])
@@ -4745,6 +4958,11 @@ def reclaim_pc_jobs(s, pc_age):
     if s.get('ag_off_until', 0) > time.time() or not GEMINI_KEY:
         for q_lab, target in (('for-codex', 'for-claude-code'), ('for-openclaw', QUEUE)):
             for i in issues(q_lab):
+                reason = _requeue_block_reason(i['number'], '', i)
+                if reason:
+                    if reason != 'held':
+                        label(i['number'], remove=[q_lab])
+                    continue
                 label(i['number'], add=[target], remove=[q_lab])
                 log(f'#{i["number"]}: moved from PC-only {q_lab} to {target} while PC is off')
 
@@ -4778,9 +4996,10 @@ def reclaim_cloud_claude(now=None):
         t = calendar.timegm(time.strptime(ev[-1]['created_at'], '%Y-%m-%dT%H:%M:%SZ'))
         if now - t < 2 * 3600:
             continue
-        if 'claude-cloud-done' in lab or has_pr(n):
+        reason = _requeue_block_reason(n, 'claude-cloud-running', i)
+        if 'claude-cloud-done' in lab or reason:
             label(n, remove=['claude-cloud-running'])
-            log(f'#{n}: claude-cloud-running already has a PR or is done, cleared stale label')
+            log(f'#{n}: claude-cloud-running already has a PR, active owner, or is done ({reason or "claude-cloud-done"}), cleared stale label')
             continue
         label(n, add=['for-claude-code'], remove=['claude-cloud-running'])
         post(n, f'The Claude API worker took this job {int((now - t) / 3600)} hours ago and no worker run is active now, so it has been put back in `for-claude-code`.' + SIGN.format(rv.MODEL))
@@ -4880,6 +5099,7 @@ def heartbeat(s):
 
 
 def one_pass():
+    invalidate_open_pr_cache()
     s = load()
     if not s.get('oc_reset1'):  # one-time: OpenClaw's first jobs failed only because its context was 32k (fixed on the PC), so let them be tried again
         s.pop('oc_tried', None); s['oc_reset1'] = 1

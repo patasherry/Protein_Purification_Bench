@@ -30,6 +30,21 @@ def names(issue):
 
 
 HOLD_LABELS = {'needs-plan', 'parked', 'needs-previous', 'owner-declined'}
+RUNNING_SUFFIX = '-running'
+HAND_LABEL = 'hand-running'
+DONE_SUFFIX = '-done'
+ALL_RUNNING = {
+    'jules-running', 'antigravity-running', 'agy-running', 'codex-running',
+    'openclaw-running', 'copilot-running', 'claude-code-running', 'claude-cloud-running',
+}
+ALL_DONE = {
+    'jules-done', 'antigravity-done', 'agy-done', 'codex-done',
+    'openclaw-done', 'copilot-done', 'claude-code-done', 'claude-cloud-done',
+}
+RETURN_LABELS = {
+    'queued', 'ag-returned', 'for-antigravity',
+    'for-codex', 'for-claude-code', 'for-claude-cloud', 'for-claude-first', 'for-copilot', 'for-openclaw',
+}
 
 
 def is_held(issue):
@@ -40,11 +55,32 @@ def is_held(issue):
     return 'needs-owner' in lab and 'owner-approved' not in lab
 
 
-def eligible(issue, tried, max_tries=MAX_TRIES):
-    """Not tried max_tries times already, and not held (needs-plan, parked, or unapproved needs-owner). from-patrick is allowed."""
+def is_free(issue, open_pr_issues=(), ignore_labels=()):
+    """True when an issue is not held, has no open PR targeting it, and carries no active running or un-returned done label."""
+    if 'pull_request' in issue or is_held(issue):
+        return False
+    open_prs = open_pr_issues if isinstance(open_pr_issues, (set, frozenset, dict)) else set(open_pr_issues or ())
+    num = int(issue['number'])
+    if open_prs and (num in open_prs or str(num) in open_prs):
+        return False
+    if isinstance(ignore_labels, str):
+        ignored = {ignore_labels}
+    else:
+        ignored = ignore_labels if isinstance(ignore_labels, (set, frozenset)) else set(ignore_labels or ())
+    lab = names(issue) - ignored
+    if HAND_LABEL in lab or (lab & ALL_RUNNING) or any(l.endswith(RUNNING_SUFFIX) for l in lab):
+        return False
+    has_done = bool(lab & ALL_DONE) or any(l.endswith(DONE_SUFFIX) for l in lab)
+    if has_done and not (lab & RETURN_LABELS):
+        return False
+    return True
+
+
+def eligible(issue, tried, max_tries=MAX_TRIES, open_pr_issues=()):
+    """Not tried max_tries times already, and free to claim (not held, no open PR, no active worker or un-returned done label). from-patrick is allowed."""
     if tries(tried.get(str(issue['number']))) >= max_tries:
         return False
-    return not is_held(issue)
+    return is_free(issue, open_pr_issues=open_pr_issues)
 
 
 def changes_existing_check(err_or_probs):
@@ -89,9 +125,9 @@ def is_request_spec(text):
     return False
 
 
-def pick(queue, tried, limit, max_tries=MAX_TRIES):
+def pick(queue, tried, limit, max_tries=MAX_TRIES, open_pr_issues=()):
     """Up to `limit` issues to hand over: the newest app-changing ones first. Only if none are app-changing, the newest light ones, so the worker never idles."""
-    ok = [i for i in queue if eligible(i, tried, max_tries)]
+    ok = [i for i in queue if eligible(i, tried, max_tries, open_pr_issues=open_pr_issues)]
     hard = [i for i in ok if not is_light(i.get('title'))]
     pool = hard or ok
     return sorted(pool, key=lambda i: i['number'], reverse=True)[:max(0, limit)]
