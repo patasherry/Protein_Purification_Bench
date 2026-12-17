@@ -85,6 +85,7 @@ function secFit(cal){
   const mx = xs.reduce((a, b) => a + b, 0)/n, my = ys.reduce((a, b) => a + b, 0)/n; let sxx = 0, sxy = 0, syy = 0;
   xs.forEach((x, k) => { sxx += (x - mx)**2; sxy += (x - mx)*(ys[k] - my); syy += (ys[k] - my)**2; }); if (!(sxx > 0)) return {cal, n, useKav, v0, vt, pts};
   const b = sxy/sxx, a = my - b*mx, r2 = syy > 0 ? (sxy*sxy)/(sxx*syy) : 1;
+  if (!(b < 0)) return {cal, n, useKav, v0, vt, a, b, r2, X, xlo: Math.min(...xs), xhi: Math.max(...xs), badSlope: true, pts};
   return {cal, n, useKav, v0, vt, a, b, r2, X, xlo: Math.min(...xs), xhi: Math.max(...xs), mw: ve => Math.pow(10, a + b*X(ve)), pts};
 }
 /* volumes that cannot be right: a standard at or before the void, or at or after the bed volume */
@@ -177,7 +178,7 @@ function secInfo(fit, ve, run){
   if (fit.useKav && ve <= fit.v0*1.02) { out.void = true; out.v0est = !!(fit.cal && fit.cal.v0est); return out; }
   /* a peak this close to V₀ is excluded from the pores: its mass is not measurable, whatever the fit extrapolates to (#2065) */
   if (fit.useKav && out.kav < 0.02) { out.void = true; out.nearVoid = true; out.v0est = !!(fit.cal && fit.cal.v0est); return out; }
-  if (fit.mw) { out.mw = fit.mw(ve); const x = fit.X(ve), eps = 1e-9*Math.max(1, Math.abs(fit.xhi)); out.extrap = x < fit.xlo - eps || x > fit.xhi + eps; /* any point outside the standards themselves is an extrapolation */
+  if (fit.mw && !(fit.b >= 0)) { out.mw = fit.mw(ve); const x = fit.X(ve), eps = 1e-9*Math.max(1, Math.abs(fit.xhi)); out.extrap = x < fit.xlo - eps || x > fit.xhi + eps; /* any point outside the standards themselves is an extrapolation */
     const m = secMonoFor(run); if (m > 0) { out.ratio = out.mw/m; out.olig = out.ratio < 0.75 ? 0 : Math.round(out.ratio); } }
   return out;
 }
