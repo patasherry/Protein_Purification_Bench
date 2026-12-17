@@ -74,10 +74,22 @@ function buildAssayCsvString(list){
   const stHdr = ['Assay','Step','Volume (mL)','Protein (mg/mL)','Protein (mg)','Activity (U/mL)','Activity SD (U/mL)','SI (nkat/mL)','Total activity (U)','Total activity SD (U)','Specific activity (U/mg)','Specific activity SD (U/mg)','Purification fold','Purification fold SD','Activity yield (%)','Activity yield SD (%)','Unadjusted yield (%)','Step yield (%)','Step yield SD (%)','Apparent kcat (s^-1)','n'].join(',');
   const kinHdr = ['Assay','Series','Model','Vmax','Vmax SE','Vmax 95% CI low','Vmax 95% CI high','Rate unit','Km / K0.5','Km SE','Km 95% CI low','Km 95% CI high','[S] unit','Hill n','Hill n SE','Hill n 95% CI low','Hill n 95% CI high','Ki','Ki SE','Ki 95% CI low','Ki 95% CI high','Alpha','alphaKi','IC50','IC50 SE','Top','Bottom','IC50 Hill slope','Cheng-Prusoff Ki','kcat (s^-1)','kcat SE','kcat 95% CI low','kcat 95% CI high','kcat/Km (M^-1 s^-1)','kcat/Km SE','R2','RMSE','AICc','n','df'].join(',');
   const frHdr = ['Assay','Mode','Label','Rate','Rate SD','Unit','Volume (mL)','n'].join(',');
-  const stRows = [], kinRows = [], frRows = [];
+  const stdHdr = ['Assay','Role','Label','Standard Conc','Conc Unit','Dilution','Net Signal','Signal SD','Interpolated Conc','Conc SD','Status','Model','R2','RMSE','n'].join(',');
+  const stRows = [], kinRows = [], frRows = [], stdRows = [];
   src.forEach(a => {
     const mode = a.mode || 'steps', nm = a.name || a.id || 'Assay';
-    if (mode === 'kinetics') {
+    if (mode === 'standard') {
+      const std = assayStandardCalc(a), f = std && std.fit;
+      if (!std) return;
+      std.standards.forEach(r => {
+        if (r.excluded) return;
+        stdRows.push([q(nm), 'Standard', q(r.name), csvNum(r.concStd, 4), q(std.concUnit), '1', csvNum(r.netMean, 4), csvNum(r.netSd, 4), '', '', '', f ? q(f.model) : '', f ? csvNum(f.r2, 5) : '', f ? csvNum(f.rmse, 4) : '', r.n].join(','));
+      });
+      std.samples.forEach(s => {
+        if (s.excluded) return;
+        stdRows.push([q(nm), 'Sample', q(s.name), '', q(std.concUnit), fmtAuto(s.dil), csvNum(s.netMean, 4), csvNum(s.netSd, 4), csvNum(s.conc, 4), csvNum(s.concSd, 4), q(s.rangeStatus || ''), f ? q(f.model) : '', f ? csvNum(f.r2, 5) : '', f ? csvNum(f.rmse, 4) : '', s.n].join(','));
+      });
+    } else if (mode === 'kinetics') {
       const sFits = assaySeriesFits(a), fList = sFits ? sFits.filter(s => s.fit) : (f => f ? [{name: '', fit: f}] : [])(fitAssayKinetics(a));
       fList.forEach(({name: sName, fit: f}) => {
         const df = f.n - f.p, t = tCrit95(df);
@@ -112,6 +124,7 @@ function buildAssayCsvString(list){
   if (stRows.length) blocks.push([stHdr].concat(stRows).join('\r\n'));
   if (kinRows.length) blocks.push([kinHdr].concat(kinRows).join('\r\n'));
   if (frRows.length) blocks.push([frHdr].concat(frRows).join('\r\n'));
+  if (stdRows.length) blocks.push([stdHdr].concat(stdRows).join('\r\n'));
   return blocks.join('\r\n\r\n');
 }
 $('#assayCsvBtn').addEventListener('click', () => {

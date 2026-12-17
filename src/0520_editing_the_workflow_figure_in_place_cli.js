@@ -446,7 +446,7 @@ function assaySummaryInfo(rows, disp){
   if (!ordered.length) return null;
   const hasKcat = ordered.some(s => s.kcat != null);
   const baseRow = ordered.find(s => s.isBaseline) || ordered[0] || null;
-  const srcName = k => ({nd: 'NanoDrop mg', measured: 'NanoDrop mg', btw: 'NanoDrop mg', area: 'A280 area', 'assay entry': 'assay protein entries', manual: 'step protein mg', final: 'final sample mg'})[k] || '';
+  const srcName = k => ({nd: 'NanoDrop mg', measured: 'NanoDrop mg', btw: 'NanoDrop mg', area: 'A280 area', 'assay entry': 'assay protein entries', manual: 'step protein mg', final: 'final sample mg', standard: 'standard curve mg/mL'})[k] || '';
   const srcs = [...new Set(ordered.map(s => srcName(s.protSrc)).filter(Boolean))];
   const splitApplied = ordered.some(s => s.splitFactor != null && s.splitFactor < 1 - 1e-9);
   return {byDispIdx, preRows, postRows, hasKcat, baseLabel: baseRow ? baseRow.label : 'step 1', protSrcLabel: srcs.join(' / '), splitApplied};

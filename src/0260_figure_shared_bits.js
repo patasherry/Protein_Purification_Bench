@@ -301,23 +301,138 @@ function drawAssayGlyph(s, X, Y, r, shape, fill, stroke, sw, cls){
     s.push(`<circle${cAttr} cx="${r2(X)}" cy="${r2(Y)}" r="${r2(r)}" fill="${fill}" stroke="${stroke}" stroke-width="${sw}"/>`);
   }
 }
-function drawAssayPointErr(s, X, Y, q, py, showErr, color, lw, fs, shape){
+function drawAssayPointErr(s, X, Y, q, py, showErr, color, lw, fs, shape, ptCls){
+  const cls = ptCls || 'assay-pt';
   if (showErr === 'points') {
     if (q.pts.length) {
       s.push(`<g class="assay-reps">`);
       q.pts.forEach(v => s.push(`<circle class="assay-rep" cx="${r2(X)}" cy="${r2(py(v))}" r="${r2(Math.max(1.4, fs*0.22))}" fill="${color}" fill-opacity="0.48" stroke="none"/>`));
       s.push(`</g>`);
     }
-    drawAssayGlyph(s, X, Y, Math.max(1.8, fs*0.28), shape, '#ffffff', color, r2(lw), 'assay-pt');
+    drawAssayGlyph(s, X, Y, Math.max(1.8, fs*0.28), shape, '#ffffff', color, r2(lw), cls);
     return;
   }
   if (q.err != null && q.err > 0) {
     const yHi = py(q.y + q.err), yLo = py(q.y - q.err), cap = Math.max(1.8, fs*0.28);
     s.push(`<g class="assay-err" data-err="${esc(showErr)}" stroke="${color}" stroke-width="${r2(Math.max(0.5, lw*0.85))}"><line x1="${r2(X)}" y1="${r2(yHi)}" x2="${r2(X)}" y2="${r2(yLo)}"/><line x1="${r2(X - cap)}" y1="${r2(yHi)}" x2="${r2(X + cap)}" y2="${r2(yHi)}"/><line x1="${r2(X - cap)}" y1="${r2(yLo)}" x2="${r2(X + cap)}" y2="${r2(yLo)}"/></g>`);
   }
-  drawAssayGlyph(s, X, Y, Math.max(1.8, fs*0.3), shape, color, '#ffffff', '0.4', 'assay-pt');
+  drawAssayGlyph(s, X, Y, Math.max(1.8, fs*0.3), shape, color, '#ffffff', '0.4', cls);
+}
+function buildStandardAssaySVG(assay, ov){
+  ov = ov || {};
+  const std = assayStandardCalc(assay);
+  if (!std) return {svg: null, geo: null};
+  const disp = Object.assign({}, ASSAY_DISPLAY_DEF, assay.display || {});
+  const showErr = ['sd', 'sem', 'points'].includes(disp.showErr) ? disp.showErr : 'sd';
+  const S = style(ov), {W, H, fs, lw, aw, cw, tl, tOut} = S, o = opt;
+  const stdColor = o.palette === 'gray' ? '#333333' : safeAssayColor(disp.color, Math.max(0, assays.indexOf(assay)));
+  const smpColor = o.palette === 'gray' ? '#666666' : (stdColor.toUpperCase() === '#0072B2' ? '#009E73' : '#0072B2');
+  const aTitle = !ov.nest && o.runTitle && String(assay.name || '').trim() ? fitPanelTitle(assay.name, Math.max(fs*4, W - fs*0.9), fs, 2, true) : null;
+  const titleH = aTitle ? (aTitle.lines.length > 1 ? fs*2.65 : fs*1.5) : 0;
+  const stdPts = std.standards.filter(r => !r.excluded && r.concStd != null && r.netMean != null).map(r => ({
+    x: r.concStd, y: r.netMean, err: showErr === 'sem' ? r.netSem : showErr === 'sd' ? r.netSd : null, pts: r.netVals, n: r.n
+  }));
+  const fit = std.fit;
+  const maxStdX = stdPts.length ? Math.max(...stdPts.map(q => q.x)) : 1;
+  const smpPts = fit ? std.samples.filter(s => !s.excluded && s.wellConc != null && isFinite(s.wellConc) && s.netMean != null && s.wellConc >= -0.25 * Math.max(1, maxStdX) && s.wellConc <= 1.35 * Math.max(1e-9, maxStdX)).map(s => ({
+    x: s.wellConc, y: s.netMean, err: showErr === 'sem' ? s.netSem : showErr === 'sd' ? s.netSd : null, pts: s.netVals, n: s.n, name: s.name, out: s.outOfRange
+  })) : [];
+  const allPts = stdPts.concat(smpPts);
+  const xlab = `Concentration (${std.concUnit})`, ylab = std.signalLabel || 'Net absorbance';
+  const errNote = assayErrNote(allPts, showErr);
+  const legF = fs*0.72, errF = Math.max(5.2, fs*0.7);
+  const topOverlayPts = (smpPts.length ? 2*legF*1.28 + 2 : 0) + (errNote ? errF*1.28 + 2 : 0);
+  const mT = Math.max(fs*0.75, 5) + titleH, mB = tOut + 3 + fs + 4 + fs*1.25;
+  const T = mT, B = Math.max(T + 24, H - mB), plotH = Math.max(12, B - T);
+  let xlo = 0, xhi = 1;
+  if (allPts.length) {
+    const xs = allPts.map(q => q.x);
+    xlo = Math.min(0, ...xs); xhi = Math.max(...xs);
+    const xPad = (xhi - xlo)*0.06 || 1;
+    if (xlo < 0) xlo -= xPad;
+    xhi += xPad;
+  }
+  const allLow = allPts.length ? allPts.flatMap(q => showErr === 'points' && q.pts.length ? q.pts : [q.y - (q.err || 0)]) : [0];
+  const allHigh = allPts.length ? allPts.flatMap(q => showErr === 'points' && q.pts.length ? q.pts : [q.y + (q.err || 0)]) : [1];
+  const cLo = fit ? Math.min(0, fit.xMin) : xlo, cHi = fit ? fit.xMax : xhi;
+  if (fit && stdPts.length) {
+    for (let j = 0; j <= 80; j++) { const xx = cLo + (cHi - cLo)*j/80, yy = fit.predict(xx); if (isFinite(yy)) { allLow.push(yy); allHigh.push(yy); } }
+  }
+  const yMin0 = Math.min(0, ...allLow), yMax0 = Math.max(0, ...allHigh), ySpan = (yMax0 - yMin0) || 1;
+  const y0 = yMin0 < 0 ? yMin0 - ySpan*0.06 : 0;
+  const headFrac = topOverlayPts > 0 ? Math.min(0.42, (topOverlayPts + 4)/Math.max(24, plotH)) : 0;
+  const y1 = yMax0 + ySpan*Math.max(0.14, headFrac/(1 - headFrac));
+  let yt = ticks(y0, y1, Math.max(3, Math.round(plotH/72*2)));
+  yt = fitTicks(yt, y0, y1, 4, plotH, 0, fs*1.25);
+  const ytl = yt.v.map(v => tkf(v, yt.dec));
+  const ytf = Math.min(fs, Math.max(5.5, (plotH - 4)/Math.max(1, ylab.length*0.6)));
+  const mL = tOut + 3 + Math.max(2, ...ytl.map(t => t.length))*cw + 5 + fs*1.25, mR = Math.max(fs*1.0, 8);
+  const L = mL, R = Math.max(L + 24, W - mR);
+  const px = x => L + (x - xlo)/(xhi - xlo)*(R - L), py = y => B - (y - y0)/(y1 - y0)*(B - T);
+  const s = [S.head];
+  if (o.bg && !ov.nest) s.push(`<rect width="${r2(W)}" height="${r2(H)}" fill="#ffffff"/>`);
+  if (!stdPts.length) {
+    s.push(`<text x="${r2((L + R)/2)}" y="${r2((T + B)/2)}" text-anchor="middle" font-size="${r2(fs*0.85)}" fill="#777777">No standard curve data</text></svg>`);
+    return {svg: s.join(''), geo: {L, R, T, B, W, H, prep: ov.nest ? 'assay' : undefined, assay: true, used: H, fracC: [], nFr: 0}};
+  }
+  const xt = fitTicks(ticks(xlo, xhi, Math.max(3, Math.round((R - L)/72*2))), xlo, xhi, Math.max(3, Math.round((R - L)/72*2)), R - L, cw, fs);
+  s.push(`<g class="assay-panel-plot assay-std-plot" data-assay-id="${esc(assay.id)}">`);
+  if (fit) {
+    let d = '';
+    for (let j = 0; j <= 100; j++) { const xx = cLo + (cHi - cLo)*j/100, yy = fit.predict(xx); d += (j ? 'L' : 'M') + r2(px(xx)) + ' ' + r2(py(yy)); }
+    s.push(`<path class="assay-fit-curve" d="${d}" fill="none" stroke="${stdColor}" stroke-width="${r2(lw*1.15)}" stroke-linejoin="round"/>`);
+  }
+  stdPts.forEach(q => drawAssayPointErr(s, px(q.x), py(q.y), q, py, showErr, stdColor, lw, fs, 'circle', 'assay-pt assay-std-pt'));
+  smpPts.forEach(q => drawAssayPointErr(s, px(q.x), py(q.y), q, py, showErr, smpColor, lw, fs, 'rect', 'assay-pt assay-sample-pt'));
+  if (fit) {
+    const kf = fs*0.74, lines = [stdEqTxt(fit), fit.r2 != null ? `R² = ${fmt(fit.r2, 4)}` : '', fit.rmse != null ? `RMSE = ${stdCoeffTxt(fit.rmse)}` : ''].filter(Boolean);
+    const topY = T + kf + topOverlayPts, botY = Math.max(topY, B - fs*0.4 - (lines.length - 1)*kf*1.2);
+    const bw = Math.max(...lines.map(ln => textW(ln, kf))), pad = Math.max(1.8, fs*0.3) + 1.5;
+    const obs = allPts.map(q => [px(q.x), py(q.y + (q.err || 0)), py(q.y - (q.err || 0))]), crv = [];
+    for (let j = 0; j <= 50; j++) { const xx = cLo + (cHi - cLo)*j/50; crv.push([px(xx), py(fit.predict(xx))]); }
+    const cands = [[R - fs*0.35, botY, 'end'], [L + fs*0.35, topY, 'start'], [R - fs*0.35, topY, 'end'], [L + fs*0.35, botY, 'start']];
+    const cost = ([x, y, a]) => { const x0 = (a === 'end' ? x - bw : x) - pad, x1 = (a === 'end' ? x : x + bw) + pad, y0c = y - kf*0.8 - pad, y1c = y + (lines.length - 1)*kf*1.2 + kf*0.25 + pad;
+      return obs.filter(([ox, oa, ob]) => ox >= x0 && ox <= x1 && Math.min(oa, ob) <= y1c && Math.max(oa, ob) >= y0c).length*100 + crv.filter(([cx, cy]) => cx >= x0 && cx <= x1 && cy >= y0c && cy <= y1c).length; };
+    let best = cands[0], bc = cost(best);
+    cands.slice(1).forEach(c => { const k = cost(c); if (k < bc) { best = c; bc = k; } });
+    lines.forEach((ln, li) => s.push(`<text x="${r2(best[0])}" y="${r2(best[1] + li*kf*1.2)}" text-anchor="${best[2]}" font-size="${r2(kf)}" fill="#333333">${esc(ln)}</text>`));
+  }
+  let curLy = T + legF*0.95;
+  if (smpPts.length) {
+    s.push(`<g class="assay-series-legend">`);
+    [['Standards', stdColor, 'circle', true], ['Samples (in-well)', smpColor, 'rect', false]].forEach(([lbl, col, sh, hasLine]) => {
+      const gx0 = L + fs*0.35, gx1 = L + fs*1.45, gy = curLy - legF*0.32;
+      if (hasLine) s.push(`<line x1="${r2(gx0)}" y1="${r2(gy)}" x2="${r2(gx1)}" y2="${r2(gy)}" stroke="${col}" stroke-width="${r2(lw)}"/>`);
+      drawAssayGlyph(s, (gx0 + gx1)/2, gy, Math.max(1.6, legF*0.34), sh, col, '#ffffff', '0.35', 'assay-leg-pt');
+      s.push(`<text class="assay-legend-item" x="${r2(gx1 + fs*0.35)}" y="${r2(curLy)}" font-size="${r2(legF)}" fill="#222222">${esc(lbl)}</text>`);
+      curLy += legF*1.28;
+    });
+    if (errNote) s.push(`<text class="assay-err-def" x="${r2(L + fs*0.35)}" y="${r2(curLy)}" font-size="${r2(errF)}" fill="#555555">${esc(errNote)}</text>`);
+    s.push(`</g>`);
+  } else if (errNote) {
+    s.push(`<text class="assay-err-def" x="${r2(L + fs*0.35)}" y="${r2(T + errF*0.95)}" font-size="${r2(errF)}" fill="#555555">${esc(errNote)}</text>`);
+  }
+  s.push(`</g>`);
+  const dir = o.ticksOut ? 1 : -1;
+  s.push(`<g stroke="#000000" stroke-width="${r2(aw)}" fill="none" stroke-linecap="square">`);
+  if (o.frame) s.push(`<rect x="${r2(L)}" y="${r2(T)}" width="${r2(R - L)}" height="${r2(B - T)}"/>`);
+  else s.push(`<line x1="${r2(L)}" y1="${r2(B)}" x2="${r2(R)}" y2="${r2(B)}"/><line x1="${r2(L)}" y1="${r2(T)}" x2="${r2(L)}" y2="${r2(B)}"/>`);
+  xt.v.forEach(v => s.push(`<line x1="${r2(px(v))}" y1="${r2(B)}" x2="${r2(px(v))}" y2="${r2(B + dir*tl)}"/>`));
+  yt.v.forEach(v => s.push(`<line x1="${r2(L)}" y1="${r2(py(v))}" x2="${r2(L - dir*tl)}" y2="${r2(py(v))}"/>`));
+  s.push(`</g><g fill="#000000">`);
+  const xly = B + tOut + 3 + fs*0.78;
+  let xLast = -Infinity;
+  xt.v.forEach(v => { const t = tkf(v, xt.dec), hw = t.length*cw/2, x = Math.max(hw + 1, Math.min(W - hw - 1, px(v))); if (x - hw < xLast + 2) return; xLast = x + hw; s.push(`<text x="${r2(x)}" y="${r2(xly)}" text-anchor="middle">${t}</text>`); });
+  s.push(`<text x="${r2((L + R)/2)}" y="${r2(xly + 4 + fs*1.15)}" text-anchor="middle">${esc(xlab)}</text>`);
+  yt.v.forEach((v, i) => s.push(`<text x="${r2(L - tOut - 3)}" y="${r2(py(v) + fs*0.35)}" text-anchor="end">${ytl[i]}</text>`));
+  s.push(`<text transform="translate(${r2(fs*0.88)} ${r2((T + B)/2)}) rotate(-90)" text-anchor="middle" font-size="${r2(ytf)}" fill="${o.palette === 'gray' ? '#333333' : stdColor}">${esc(ylab)}</text>`);
+  if (aTitle) { const mw = Math.max(...aTitle.lines.map(l => textW(l, aTitle.tfs)*1.1)), tx = Math.max(fs*0.4, Math.min(L, W - fs*0.45 - mw)), tfa = aTitle.tfs < fs ? ` font-size="${r2(aTitle.tfs)}"` : '';
+    aTitle.lines.forEach((l, li) => s.push(`<text x="${r2(tx)}" y="${r2(fs*1.05 + li*aTitle.tfs*1.15)}" font-weight="bold"${tfa}>${esc(l)}</text>`)); }
+  s.push(`</g></svg>`);
+  return {svg: s.join(''), geo: {L, R, T, B, W, H, prep: ov.nest ? 'assay' : undefined, assay: true, used: H, fracC: [], nFr: 0}};
 }
 function buildAssaySVG(assay, ov){
+  if (assay && assay.mode === 'standard') return buildStandardAssaySVG(assay, ov);
   ov = ov || {};
   const linkedRun = assay && assay.runId ? runs.find(r => r.id === assay.runId) : null;
   const ser = assaySeriesData(assay, linkedRun);
