@@ -4977,6 +4977,7 @@ function buildOverlaySVG(ov){
   P.forEach(p => { xlo = Math.min(xlo, p.xs[0]); xhi = Math.max(xhi, p.xs[p.xs.length-1]); ylo = Math.min(ylo, arrMin(p.yp)); yhi = Math.max(yhi, arrMax(p.yp)); });
   xlo = numOr(o.xmin, xlo); xhi = numOr(o.xmax, xhi); if (!(xhi > xlo)) xhi = xlo + 1;
   const anyPeaks = o.showPeaks && P.some(p => p.t.peaks.length);
+  if (isFinite(ylo) && isFinite(yhi) && yhi - ylo < 1e-6 * Math.max(1, Math.abs(ylo), Math.abs(yhi))) { const ym = (ylo + yhi)/2, yp = Math.max(1, Math.abs(ym)*0.1); ylo = ym - yp; yhi = ym + yp; }
   const yr = (yhi - ylo) || 1;
   let xLabel = o.xlabel;
   if (xLabel === DEF.xlabel) {
@@ -5230,7 +5231,9 @@ function buildRunPlainSVG(run, ov){
   const labH = effFracFmt === 'none' ? 0 : rot ? maxLabW : pf;
   const band = showFr ? fTick + (effFracFmt === 'none' ? 1 : 2 + labH + 3) : 0;
 
-  const ylo = has260 ? Math.min(arrMin(uv.ys), arrMin(uv260.ys)) : arrMin(uv.ys), yhi = has260 ? Math.max(arrMax(uv.ys), arrMax(uv260.ys)) : arrMax(uv.ys), yr = (yhi - ylo) || 1;
+  let ylo = has260 ? Math.min(arrMin(uv.ys), arrMin(uv260.ys)) : arrMin(uv.ys), yhi = has260 ? Math.max(arrMax(uv.ys), arrMax(uv260.ys)) : arrMax(uv.ys);
+  if (isFinite(ylo) && isFinite(yhi) && yhi - ylo < 1e-6 * Math.max(1, Math.abs(ylo), Math.abs(yhi))) { const ym = (ylo + yhi)/2, yp = Math.max(1, Math.abs(ym)*0.1); ylo = ym - yp; yhi = ym + yp; }
+  const yr = (yhi - ylo) || 1;
   const rTitle = (o.runTitle && !ov.nest) ? fitPanelTitle(run.name, Math.max(fs*4, W - fs*0.9), fs, 2, true) : null;
   const titleH = rTitle ? (rTitle.lines.length > 1 ? fs*2.65 : fs*1.5) : 0;
   /* NanoDrop result for this step, printed just above the pooled fractions */

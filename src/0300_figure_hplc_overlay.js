@@ -16,6 +16,7 @@ function buildOverlaySVG(ov){
   P.forEach(p => { xlo = Math.min(xlo, p.xs[0]); xhi = Math.max(xhi, p.xs[p.xs.length-1]); ylo = Math.min(ylo, arrMin(p.yp)); yhi = Math.max(yhi, arrMax(p.yp)); });
   xlo = numOr(o.xmin, xlo); xhi = numOr(o.xmax, xhi); if (!(xhi > xlo)) xhi = xlo + 1;
   const anyPeaks = o.showPeaks && P.some(p => p.t.peaks.length);
+  if (isFinite(ylo) && isFinite(yhi) && yhi - ylo < 1e-6 * Math.max(1, Math.abs(ylo), Math.abs(yhi))) { const ym = (ylo + yhi)/2, yp = Math.max(1, Math.abs(ym)*0.1); ylo = ym - yp; yhi = ym + yp; }
   const yr = (yhi - ylo) || 1;
   let xLabel = o.xlabel;
   if (xLabel === DEF.xlabel) {
