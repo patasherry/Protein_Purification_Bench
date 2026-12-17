@@ -12060,7 +12060,7 @@ let ndSamples = [], ndUid = 1;
 let assays = [];
 const KAT_PER_U = 1000/60;
 const ASSAY_PROTOCOL_DEF = {substrate: '', substrateConc: '', buffer: '', pH: null, pHTemp: null, tempC: null, wavelengthNm: null, eps_mM: null, pathCm: 1, rxnVolMl: null, enzVolMl: null, protCvPct: null, unitDef: '', readoutKind: 'abs'};
-const ASSAY_FIT_DEF = {model: 'mm', enzConc_uM: null, activeSitesPerMol: 1, weight: 'none'};
+const ASSAY_FIT_DEF = {model: 'mm', enzConc_uM: null, activeSitesPerMol: 1, weight: 'none', inhibUnit: 'mM', cpSubstrate: null, cpKm: null};
 const ASSAY_DISPLAY_DEF = {visible: true, placement: 'track', color: '#D55E00', showErr: 'sd', yUnit: 'U/mL', logX: false};
 const ASSAY_DEF = {
   id: '', name: '', kind: 'continuous', stepId: '', runId: '', stage: 'pool',
@@ -12070,7 +12070,7 @@ const ASSAY_DEF = {
   optics: {wavelength: null, epsilon: null, pathCm: 1, stoichiometry: 1},
   proteinOverride: {conc: null, concSd: null, mass: null, massSd: null, vol: null, volSd: null, unit: 'mg/mL'},
   kinetics: {substrate: '', unit: 'mM', vUnit: '', points: []},
-  fit: {model: 'mm', enzConc_uM: null, activeSitesPerMol: 1, weight: 'none'},
+  fit: {model: 'mm', enzConc_uM: null, activeSitesPerMol: 1, weight: 'none', inhibUnit: 'mM', cpSubstrate: null, cpKm: null},
   conditions: {buffer: '', temp: '', ph: ''},
   notes: '', hide: false, signalDecreases: false
 };
@@ -13212,7 +13212,7 @@ function hanesWoolfInit(pts){
   const maxY = Math.max(1e-30, ...pts.map(p => p.y)), xs = pts.map(p => p.x).filter(x => x > 0).sort((a, b) => a - b);
   return [maxY*1.2, xs.length ? xs[xs.length >> 1] : 1];
 }
-/* Nonlinear kinetics regression via Levenberg-Marquardt (MM, Hill, Substrate Inhibition) with Hanes-Woolf init, SE, R2, RMSE, AICc */
+/* Nonlinear kinetics regression via Levenberg-Marquardt (MM, Hill, substrate and inhibitor models) with Hanes-Woolf init, SE, R2, RMSE, AICc */
 /* why a kinetics fit was refused, shown on the assay card in place of the fit (#2045) */
 const assayFitWhy = new WeakMap();
 function fitAssayKinetics(assayOrPoints, fitOpts){
@@ -13220,17 +13220,17 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
   let pts = [], cfg = Object.assign({}, ASSAY_FIT_DEF, fitOpts || {}), vUnit = String((fitOpts && fitOpts.vUnit) || '').trim(), sUnit = String((fitOpts && (fitOpts.sUnit || fitOpts.concUnit)) || '').trim(), unitMixNote = '';
   if (Array.isArray(assayOrPoints)) {
     pts = assayOrPoints.flatMap(p => {
-      if (Array.isArray(p)) { const x = assayNum(p[0]), y = assayNum(p[1]); return x != null && y != null ? [{x, y, sd: assayNum(p[2])}] : []; }
+      if (Array.isArray(p)) { const x = assayNum(p[0]), y = assayNum(p[1]); return x != null && y != null ? [{x, y, sd: assayNum(p[2]), i: assayNum(p[3])}] : []; }
       if (!p || typeof p !== 'object') return [];
       const x = assayNum(p.conc ?? p.x); if (x == null) return [];
       if (Array.isArray(p.rawVals)) {
         const vs = p.rawVals.map(assayNum).filter(v => v != null), m = vs.length ? vs.reduce((a, b) => a + b, 0)/vs.length : 0;
         const sd = vs.length > 1 ? Math.sqrt(vs.reduce((t, v) => t + (v - m)**2, 0)/(vs.length - 1)) : assayNum(p.sd);
         const df = assayNum(p.dil) > 0 ? +p.dil : 1;
-        return vs.map(v => ({x, y: v*df, sd: sd != null ? sd*df : null, toWell: 1/df, series: p.series || ''}));
+        return vs.map(v => ({x, y: v*df, sd: sd != null ? sd*df : null, toWell: 1/df, series: p.series || '', i: assayNum(p.inhibConc ?? p.i)}));
       }
       const y = assayNum(p.rate ?? p.y ?? p.val);
-      return y != null ? [{x, y, sd: assayNum(p.sd ?? p.rawSd), series: p.series || ''}] : [];
+      return y != null ? [{x, y, sd: assayNum(p.sd ?? p.rawSd), series: p.series || '', i: assayNum(p.inhibConc ?? p.i)}] : [];
     });
   } else if (assayOrPoints && typeof assayOrPoints === 'object') {
     const a = assayOrPoints; cfg = Object.assign({}, ASSAY_FIT_DEF, a.fit || {}, fitOpts || {});
@@ -13242,7 +13242,8 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
     const B = assayBlankStats(a), prot = a.protocol || {}, entryUnits = new Set(), badUnits = new Set();
     const wantY = fitOpts && ['U/mL', 'U/mg', 'nkat/mL'].includes(fitOpts.yUnit) ? fitOpts.yUnit : '';
     const linkedRun = wantY && a.runId && typeof runs !== 'undefined' ? runs.find(r => r.id === a.runId) : null;
-    (a.entries || []).forEach(e => {
+    const iList = String(cfg.inhibConcList || '').split(/[,;\s]+/).map(assayNum);
+    (a.entries || []).forEach((e, ei) => {
       if (!e || e.excluded || (hasSeriesFilter && String(e.series || '').trim() !== seriesFilter)) return;
       const x = assayNum(e.conc ?? e.x); if (x == null || x < 0) return;
       const ru = String(e.rawUnit || prot.readoutUnit || '').trim(), nu = assayNormUnit(ru);
@@ -13298,7 +13299,10 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
       const m = conv.reduce((s, v) => s + v, 0)/conv.length;
       const sdSample = conv.length > 1 ? Math.sqrt(conv.reduce((t, v) => t + (v - m)**2, 0)/(conv.length - 1)) : (assayNum(e.rawSd) != null ? Math.abs(assayNum(e.rawSd))*Math.abs(scale) : null);
       const sd = sdSample != null ? Math.hypot(sdSample, useBlank && B.n > 1 ? B.sd*Math.abs(scale) : 0) : null;
-      conv.forEach(y => pts.push({x, y, sd, toWell: ew}));
+      const iRaw = assayNum(e.inhibConc ?? e.i ?? iList[ei]);
+      const iUnit = assayNormConcUnit(e.inhibUnit || cfg.inhibUnit || sUnit) || assayNormConcUnit(sUnit);
+      const iScale = (ASSAY_CONC_M[iUnit] || 1) / (ASSAY_CONC_M[assayNormConcUnit(sUnit)] || 1);
+      conv.forEach(y => pts.push({x, y, sd, toWell: ew, i: iRaw == null ? null : iRaw*iScale}));
     });
     const uNotes = [];
     if (badUnits.size) uNotes.push(`Unrecognized rate unit: ${[...badUnits].join(', ')}`);
@@ -13309,8 +13313,13 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
   /* plate readers export a falling signal (NADH consumed in a coupled assay) as negative slopes: when most rates are negative, fit their size and say so (#2045) */
   let flipNote = ''; const flipped = !!(cleanPts.length && cleanPts.filter(q => q.y < 0).length > cleanPts.length/2);
   if (flipped) { cleanPts.forEach(q => { q.y = -q.y; }); flipNote = 'Rates are negative (signal falling, e.g. NADH consumed), so |rate| was fitted.'; }
-  const modelName = cfg.model === 'hill' ? 'hill' : cfg.model === 'subInhib' ? 'subInhib' : 'mm';
-  const pDim = modelName === 'mm' ? 2 : 3, n = cleanPts.length;
+  const modelName = ['hill', 'subInhib', 'compInhib', 'noncompInhib', 'mixedInhib', 'ic50'].includes(cfg.model) ? cfg.model : 'mm';
+  const inhibModel = ['compInhib', 'noncompInhib', 'mixedInhib'].includes(modelName), ic50Model = modelName === 'ic50';
+  if (inhibModel && cleanPts.some(q => q.i == null || q.i < 0)) {
+    if (assayOrPoints && typeof assayOrPoints === 'object' && !Array.isArray(assayOrPoints)) assayFitWhy.set(assayOrPoints, 'Enter a non-negative inhibitor concentration for every included row.');
+    return null;
+  }
+  const pDim = ic50Model || modelName === 'mixedInhib' ? 4 : modelName === 'mm' ? 2 : 3, n = cleanPts.length;
   const distinctS = new Set(cleanPts.map(q => q.x)).size;
   if (n < pDim || distinctS < pDim) return null;
   const warn = [n === pDim ? '0 degrees of freedom (exact interpolation; add substrate concentrations or replicates)' : '', flipNote, unitMixNote].filter(Boolean).join(' ');
@@ -13328,31 +13337,45 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
     const s = p.sd > 0 ? p.sd : (sdByX && sdByX.get(String(p.x)) > 0 ? sdByX.get(String(p.x)) : medSd);
     return s > 0 ? 1/(s*s) : 1;
   });
-  const evalF = (q, x) => {
+  const evalF = (q, x, i = 0) => {
     if (modelName === 'mm') { const den = q[1] + x; return den > 0 ? q[0]*x/den : 0; }
     if (modelName === 'hill') { if (x <= 0) return 0; const xh = Math.pow(x, q[2]), kh = Math.pow(q[1], q[2]), den = kh + xh; return den > 0 ? q[0]*xh/den : 0; }
+    if (modelName === 'ic50') { if (x <= 0) return q[0]; const z = Math.pow(x/q[2], q[3]); return q[1] + (q[0] - q[1])/(1 + z); }
+    if (modelName === 'compInhib') { const den = q[1]*(1 + i/q[2]) + x; return den > 0 ? q[0]*x/den : 0; }
+    if (modelName === 'noncompInhib') { const den = (q[1] + x)*(1 + i/q[2]); return den > 0 ? q[0]*x/den : 0; }
+    if (modelName === 'mixedInhib') { const den = q[1]*(1 + i/q[2]) + x*(1 + i/(q[3]*q[2])); return den > 0 ? q[0]*x/den : 0; }
     const den = q[1] + x + (x*x)/q[2]; return den > 0 ? q[0]*x/den : 0;
   };
-  const evalJ = (q, x) => {
+  const evalJ = (q, x, i = 0) => {
     if (modelName === 'mm') { const den = q[1] + x; return [x/den, -q[0]*x/(den*den)]; }
     if (modelName === 'hill') { if (x <= 0) return [0, 0, 0]; const xh = Math.pow(x, q[2]), kh = Math.pow(q[1], q[2]), den = kh + xh, d2 = den*den;
       return [xh/den, -q[0]*xh*q[2]*Math.pow(q[1], q[2] - 1)/d2, q[0]*xh*kh*Math.log(x/q[1])/d2]; }
+    if (modelName === 'ic50') { if (x <= 0) return [1, 0, 0, 0]; const z = Math.pow(x/q[2], q[3]), den = 1 + z, d2 = den*den, span = q[0] - q[1]; return [1/den, z/den, span*q[3]*z/(q[2]*d2), -span*z*Math.log(x/q[2])/d2]; }
+    if (modelName === 'compInhib') { const a = 1 + i/q[2], den = q[1]*a + x, d2 = den*den; return [x/den, -q[0]*x*a/d2, q[0]*x*q[1]*i/(q[2]*q[2]*d2)]; }
+    if (modelName === 'noncompInhib') { const a = 1 + i/q[2], den = (q[1] + x)*a, d2 = den*den; return [x/den, -q[0]*x*a/d2, q[0]*x*(q[1] + x)*i/(q[2]*q[2]*d2)]; }
+    if (modelName === 'mixedInhib') { const a = 1 + i/q[2], ap = 1 + i/(q[3]*q[2]), den = q[1]*a + x*ap, d2 = den*den; return [x/den, -q[0]*x*a/d2, q[0]*x*i*(q[1] + x/q[3])/(q[2]*q[2]*d2), q[0]*x*x*i/(q[3]*q[3]*q[2]*d2)]; }
     const den = q[1] + x + (x*x)/q[2], d2 = den*den;
     return [x/den, -q[0]*x/d2, q[0]*x*x*x/(q[2]*q[2]*d2)];
   };
   const clamp = q => {
-    const out = q.slice(); out[0] = Math.max(1e-30, out[0]); out[1] = Math.max(1e-30, out[1]);
+    const out = q.slice(); out[0] = Math.max(1e-30, out[0]); if (!ic50Model) out[1] = Math.max(1e-30, out[1]);
     if (modelName === 'hill') out[2] = Math.min(20, Math.max(0.05, out[2]));
-    else if (modelName === 'subInhib') out[2] = Math.max(1e-30, out[2]);
+    else if (modelName === 'subInhib' || inhibModel || ic50Model) out[2] = Math.max(1e-30, out[2]);
+    if (modelName === 'mixedInhib') out[3] = Math.max(1e-30, out[3]);
+    if (ic50Model) out[3] = Math.min(20, Math.max(0.05, out[3]));
     return out;
   };
-  const wrss = q => { let s = 0; for (let i = 0; i < n; i++) { const r = cleanPts[i].y - evalF(q, cleanPts[i].x); s += ws[i]*r*r; } return s; };
+  const wrss = q => { let s = 0; for (let i = 0; i < n; i++) { const r = cleanPts[i].y - evalF(q, cleanPts[i].x, cleanPts[i].i || 0); s += ws[i]*r*r; } return s; };
   const sorted = cleanPts.slice().sort((a, b) => a.x - b.x);
   let peakIdx = 0; for (let i = 1; i < sorted.length; i++) if (sorted[i].y > sorted[peakIdx].y) peakIdx = i;
   const rising = modelName === 'subInhib' && peakIdx >= 2 ? sorted.slice(0, peakIdx + 1) : sorted;
   const [v0, k0] = hanesWoolfInit(rising), maxX = Math.max(1e-30, ...cleanPts.map(p => p.x)), maxY = Math.max(1e-30, ...cleanPts.map(p => p.y));
+  const minY = Math.min(...cleanPts.map(p => p.y));
   const starts = modelName === 'mm' ? [[v0, k0], [maxY*1.15, maxX*0.25]]
     : modelName === 'hill' ? [[v0, k0, 1], [maxY*1.15, maxX*0.25, 1.5], [maxY*1.15, maxX*0.25, 0.8]]
+    : ic50Model ? [[maxY, minY, k0, 1], [maxY*1.05, minY, maxX*0.25, 1.5], [maxY, minY, maxX*0.5, 0.8]]
+    : modelName === 'mixedInhib' ? [[v0, k0, maxX, 1], [maxY*1.5, maxX*0.25, maxX, 2], [maxY*1.2, maxX, maxX*0.5, 0.5]]
+    : inhibModel ? [[v0, k0, maxX], [maxY*1.5, maxX*0.25, maxX], [maxY*1.2, maxX, maxX*0.5]]
     : [[v0*1.3, k0, maxX*1.5], [maxY*2, sorted[peakIdx].x*0.5 || maxX*0.2, maxX], [maxY*1.5, maxX*0.1, maxX*3]];
   let bestP = null, bestE = Infinity;
   for (const st of starts) {
@@ -13360,7 +13383,7 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
     for (let it = 0; it < 200; it++) {
       const A = Array.from({length: pDim}, () => new Float64Array(pDim)), g = new Float64Array(pDim);
       for (let i = 0; i < n; i++) {
-        const x = cleanPts[i].x, r = cleanPts[i].y - evalF(q, x), J = evalJ(q, x), w = ws[i];
+        const x = cleanPts[i].x, r = cleanPts[i].y - evalF(q, x, cleanPts[i].i || 0), J = evalJ(q, x, cleanPts[i].i || 0), w = ws[i];
         for (let a = 0; a < pDim; a++) { g[a] += w*J[a]*r; for (let b = a; b < pDim; b++) A[a][b] += w*J[a]*J[b]; }
       }
       for (let a = 0; a < pDim; a++) for (let b = 0; b < a; b++) A[a][b] = A[b][a];
@@ -13380,7 +13403,7 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
   const H = Array.from({length: pDim}, () => new Float64Array(pDim));
   let rss = 0, ssrW = 0, sumW = 0, sumWy = 0;
   for (let i = 0; i < n; i++) {
-    const y = cleanPts[i].y, f = evalF(bestP, cleanPts[i].x), r = y - f, J = evalJ(bestP, cleanPts[i].x), w = ws[i];
+    const y = cleanPts[i].y, f = evalF(bestP, cleanPts[i].x, cleanPts[i].i || 0), r = y - f, J = evalJ(bestP, cleanPts[i].x, cleanPts[i].i || 0), w = ws[i];
     rss += r*r; ssrW += w*r*r; sumW += w; sumWy += w*y;
     for (let a = 0; a < pDim; a++) for (let b = 0; b < pDim; b++) H[a][b] += w*J[a]*J[b];
   }
@@ -13391,7 +13414,7 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
   for (let i = 0; i < n; i++) sstW += ws[i]*(cleanPts[i].y - yBarW)**2;
   const r2 = sstW > 0 ? 1 - ssrW/sstW : null, rmse = n > pDim ? Math.sqrt(rss/(n - pDim)) : null;
   /* a Km far beyond the highest [S], or a fit worse than a flat line, is not a result: refuse it with the reason instead of printing it (#2045) */
-  if (!(bestP[1] <= 1e3*maxX) || (r2 != null && r2 < 0)) {
+  if ((!ic50Model && !(bestP[1] <= 1e3*maxX)) || (r2 != null && r2 < 0)) {
     if (assayOrPoints && typeof assayOrPoints === 'object' && !Array.isArray(assayOrPoints)) assayFitWhy.set(assayOrPoints, `No fit: ${r2 != null && r2 < 0 ? `the curve fits worse than a flat line (R² ${fmt(r2, 2)})` : 'Km runs far beyond the highest substrate concentration'}. Check the sign and units of the rates, and that [S] reaches saturation.`);
     return null;
   }
@@ -13402,11 +13425,11 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
   const enzU = assayNum(cfg.enzConc_uM), sites = assayNum(cfg.activeSitesPerMol) > 0 ? +cfg.activeSitesPerMol : 1, et = enzU > 0 ? enzU*sites : null;
   const mwKda = assayNum(cfg.mwKda) || (!Array.isArray(assayOrPoints) && assayOrPoints ? assayResolveProtein(assayOrPoints).kda : null);
   const tws = cleanPts.map(p => p.toWell).filter(w => w > 0), uniTw = tws.length ? (tws.length === cleanPts.length && tws.every(w => Math.abs(w - tws[0]) <= 1e-9*tws[0]) ? tws[0] : -1) : null;
-  const kcatScale0 = assayKcatScale(vUnit || 'dA/min', et, sites, mwKda), wf = kcatScale0 != null && uniTw === -1 && !(fitOpts && fitOpts._wf) ? _fitAssayKinetics(cleanPts.map(p => ({x: p.x, rate: p.y*(p.toWell > 0 ? p.toWell : 1), sd: p.sd != null ? p.sd*(p.toWell > 0 ? p.toWell : 1) : null})), Object.assign({}, cfg, {vUnit: vUnit || 'dA/min', sUnit: sUnit || 'mM', enzConc_uM: null, _wf: true})) : null;
+  const kcatScale0 = ic50Model ? null : assayKcatScale(vUnit || 'dA/min', et, sites, mwKda), wf = kcatScale0 != null && uniTw === -1 && !(fitOpts && fitOpts._wf) ? _fitAssayKinetics(cleanPts.map(p => ({x: p.x, rate: p.y*(p.toWell > 0 ? p.toWell : 1), sd: p.sd != null ? p.sd*(p.toWell > 0 ? p.toWell : 1) : null, i: p.i})), Object.assign({}, cfg, {vUnit: vUnit || 'dA/min', sUnit: sUnit || 'mM', enzConc_uM: null, _wf: true})) : null;
   const kcatScale = kcatScale0 != null ? (uniTw > 0 ? kcatScale0*uniTw : uniTw === -1 ? null : kcatScale0) : null, kcat = wf ? wf.Vmax*kcatScale0 : (kcatScale != null ? bestP[0]*kcatScale : null), seKcat = wf ? (wf.seVmax != null ? wf.seVmax*kcatScale0 : null) : (kcatScale != null && se[0] != null ? se[0]*kcatScale : null);
   let kcatKm = null, seKcatKm = null;
   const sFactorM = ASSAY_CONC_M[assayNormConcUnit(sUnit || 'mM')] || null, kmForEff = wf ? wf.Km : bestP[1];
-  if (kcat != null && modelName !== 'hill' && sFactorM && kmForEff > 0) {
+  if (kcat != null && modelName !== 'hill' && !inhibModel && !ic50Model && sFactorM && kmForEff > 0) {
     kcatKm = kcat/(kmForEff*sFactorM);
     if (!wf && inv && s2 != null && se[0] != null && se[1] != null && bestP[0] > 0) {
       const relVar = (se[0]/bestP[0])**2 + (se[1]/bestP[1])**2 - 2*(s2*inv[0][1])/(bestP[0]*bestP[1]);
@@ -13415,14 +13438,16 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
   }
   const kiOut = modelName === 'subInhib' && (!(bestP[2] <= 100*maxX) || se[2] == null) /* no inhibition in the range: Ki runs away (#2047) */;
   /* STRENDA: [S] should span about 0.2–5 Km. Say when the design leaves a parameter poorly determined; the values are unchanged (#2237) */
-  const kNm = modelName === 'hill' ? 'K0.5' : 'Km', minX = Math.min(...cleanPts.map(q => q.x).filter(x => x > 0)), poor = [[bestP[0], se[0], 'Vmax'], [bestP[1], se[1], kNm], [modelName === 'hill' ? bestP[2] : null, se[2], 'nH'], [modelName === 'subInhib' && !kiOut ? bestP[2] : null, se[2], 'Ki']].filter(([v, s]) => v != null && s != null && v > 0 && s/v > 0.5).map(q => q[2]);
+  const kNm = modelName === 'hill' ? 'K0.5' : 'Km', minX = Math.min(...cleanPts.map(q => q.x).filter(x => x > 0)), poor = [[bestP[0], se[0], ic50Model ? 'Top' : 'Vmax'], [!ic50Model ? bestP[1] : bestP[2], !ic50Model ? se[1] : se[2], ic50Model ? 'IC50' : kNm], [modelName === 'hill' ? bestP[2] : ic50Model ? bestP[3] : null, modelName === 'hill' ? se[2] : ic50Model ? se[3] : null, modelName === 'hill' ? 'nH' : 'Hill slope'], [(modelName === 'subInhib' || inhibModel) && !kiOut ? bestP[2] : null, se[2], 'Ki']].filter(([v, s]) => v != null && s != null && v > 0 && s/v > 0.5).map(q => q[2]);
   const weighted = !!(cfg.weight === 'sd' && medSd > 0);
   const weightWarn = cfg.weight === 'sd' && !weighted ? '1/SD² weighting needs replicates or row SDs (unweighted fit used).' : '';
-  const designWarn = [bestP[1] > maxX ? `${kNm} is above the highest [S] (Vmax extrapolated): extend [S] to about 5 ${kNm}.` : '', isFinite(minX) && minX > bestP[1] ? `The lowest [S] is above ${kNm}: add [S] down to about 0.2 ${kNm}.` : '',
+  const designWarn = [!ic50Model && bestP[1] > maxX ? `${kNm} is above the highest [S] (Vmax extrapolated): extend [S] to about 5 ${kNm}.` : '', !ic50Model && isFinite(minX) && minX > bestP[1] ? `The lowest [S] is above ${kNm}: add [S] down to about 0.2 ${kNm}.` : '',
     poor.length ? `Poorly determined: relative SE over 50% for ${poor.join(', ')}.` : '', distinctS < 5 ? `Fewer than 5 distinct [S] (${distinctS}).` : '', modelName === 'subInhib' && !kiOut && bestP[2] > 10*maxX ? 'Ki is over 10× the highest [S]: substrate inhibition is barely sampled.' : ''].filter(Boolean).join(' ');
-  return {model: modelName, Vmax: bestP[0], Km: bestP[1], hillN: modelName === 'hill' ? bestP[2] : null, Ki: modelName === 'subInhib' ? bestP[2] : null, kiOut,
-    seVmax: se[0], seKm: se[1], seHillN: modelName === 'hill' ? se[2] : null, seKi: modelName === 'subInhib' ? se[2] : null,
-    kcat, seKcat, kcatKm, seKcatKm, n, p: pDim, rss, wrss: ssrW, r2, rmse, aic, aicc, flipped, weighted, warn: [warn, weightWarn, designWarn].filter(Boolean).join(' '), sUnit: sUnit || 'mM', vUnit: vUnit || null, predict: x => evalF(bestP, x)};
+  const alphaKi = modelName === 'mixedInhib' ? bestP[2]*bestP[3] : null, seAlphaKi = modelName === 'mixedInhib' && inv && s2 != null ? Math.sqrt(Math.max(0, bestP[3]*bestP[3]*s2*inv[2][2] + bestP[2]*bestP[2]*s2*inv[3][3] + 2*bestP[2]*bestP[3]*s2*inv[2][3])) : null;
+  const cpS = assayNum(cfg.cpSubstrate), cpKm = assayNum(cfg.cpKm), cpKi = ic50Model && bestP[2] > 0 && cpS >= 0 && cpKm > 0 ? bestP[2]/(1 + cpS/cpKm) : null;
+  return {model: modelName, Vmax: ic50Model ? null : bestP[0], Km: ic50Model ? null : bestP[1], hillN: modelName === 'hill' ? bestP[2] : null, Ki: modelName === 'subInhib' || inhibModel ? bestP[2] : null, alpha: modelName === 'mixedInhib' ? bestP[3] : null, alphaKi, IC50: ic50Model ? bestP[2] : null, Top: ic50Model ? bestP[0] : null, Bottom: ic50Model ? bestP[1] : null, hillSlope: ic50Model ? bestP[3] : null, chengPrusoffKi: cpKi, kiOut,
+    seVmax: ic50Model ? null : se[0], seKm: ic50Model ? null : se[1], seHillN: modelName === 'hill' ? se[2] : null, seKi: modelName === 'subInhib' || inhibModel ? se[2] : null, seAlpha: modelName === 'mixedInhib' ? se[3] : null, seAlphaKi, seIC50: ic50Model ? se[2] : null, seTop: ic50Model ? se[0] : null, seBottom: ic50Model ? se[1] : null, seHillSlope: ic50Model ? se[3] : null,
+    kcat, seKcat, kcatKm, seKcatKm, n, p: pDim, rss, wrss: ssrW, r2, rmse, aic, aicc, flipped, weighted, warn: [warn, weightWarn, designWarn].filter(Boolean).join(' '), sUnit: sUnit || 'mM', vUnit: vUnit || null, predict: (x, i) => evalF(bestP, x, i == null ? 0 : i)};
 }
 const _fitAssayKinetics = fitAssayKinetics, assayFitCache = new WeakMap();
 fitAssayKinetics = function(assayOrPoints, fitOpts){
@@ -13884,9 +13909,11 @@ function fitSummaryHtml(f, a, fits, sName){
   const df = f.n - f.p, t = tCrit95(df);
   const ciTxt = (v, se, dec) => t != null && v != null && se != null && isFinite(se) ? ` (95% CI ${fmtFit(Math.max(0, v - t*se), dec)}–${fmtFit(v + t*se, dec)})` : '';
   const kcatTxt = v => Math.abs(v) < 0.1 ? String(+(+v).toPrecision(3)) : fmt(v, 2);
+  if (f.model === 'ic50') return `<div class="assay-fit" data-model="ic50"><span class="af-top">Top ${fmtFit(f.Top, 4)}</span> <span class="af-bottom">Bottom ${fmtFit(f.Bottom, 4)}</span> <span class="af-ic50">IC50 ${fmtFit(f.IC50, 6)}${f.seIC50 != null ? ` ± ${fmtFit(f.seIC50, 6)}` : ''}${f.sUnit ? ` ${esc(concUnitTxt(f.sUnit))}` : ''}${ciTxt(f.IC50, f.seIC50, 6)}</span> <span class="af-hill">Hill slope ${fmtFit(f.hillSlope, 4)}</span>` +
+    (f.chengPrusoffKi != null ? ` <span class="af-cpki">Cheng-Prusoff Ki ${fmtFit(f.chengPrusoffKi, 6)}${f.sUnit ? ` ${esc(concUnitTxt(f.sUnit))}` : ''}</span>` : '') + ` <span class="af-r2">R2 ${f.r2 != null ? fmt(f.r2, 5) : 'n.d.'}</span> <span class="af-rmse">RMSE ${f.rmse != null ? fmt(f.rmse, 3) : 'n.d.'}</span>` + (f.warn ? ` <span class="af-warn warnc">${esc(f.warn)}</span>` : '') + `</div>`;
   const kcatCiTxt = t != null && f.kcat != null && f.seKcat != null && isFinite(f.seKcat) ? ` (95% CI ${kcatTxt(Math.max(0, f.kcat - t*f.seKcat))}–${kcatTxt(f.kcat + t*f.seKcat)})` : '';
   let dAiccHtml = '';
-  if (a && f.aicc != null && isFinite(f.aicc)) {
+  if (a && !['compInhib', 'noncompInhib', 'mixedInhib', 'ic50'].includes(f.model) && f.aicc != null && isFinite(f.aicc)) {
     const prevWhy = assayFitWhy.get(a);
     const modOpts = [['mm', 'MM'], ['hill', 'Hill'], ['subInhib', 'Sub-inhib']].map(([m, lbl]) => {
       const mf = m === f.model ? f : fitAssayKinetics(a, sName ? {series: sName, model: m} : {model: m});
@@ -14032,14 +14059,16 @@ function renderAssays(){
       `<button type="button" class="xbtn" data-assay-del="${esc(a.id)}" aria-label="Delete assay">×</button></div>`;
     const exclCell = e => `<td><input type="checkbox" data-ek="excluded"${e.excluded ? ' checked' : ''} title="Exclude row" aria-label="Exclude row"></td>`;
     if (c.mode === 'kinetics') {
-      const fitCtrl = `<div class="row"><label class="f">Model<select data-af="model"><option value="mm"${fCfg.model === 'mm' ? ' selected' : ''}>Michaelis-Menten</option><option value="hill"${fCfg.model === 'hill' ? ' selected' : ''}>Hill</option><option value="subInhib"${fCfg.model === 'subInhib' ? ' selected' : ''}>Substrate inhibition</option></select></label>` +
+      const inhibFit = ['compInhib', 'noncompInhib', 'mixedInhib'].includes(fCfg.model), ic50Fit = fCfg.model === 'ic50';
+      const fitCtrl = `<div class="row"><label class="f">Model<select data-af="model"><option value="mm"${fCfg.model === 'mm' ? ' selected' : ''}>Michaelis-Menten</option><option value="hill"${fCfg.model === 'hill' ? ' selected' : ''}>Hill</option><option value="subInhib"${fCfg.model === 'subInhib' ? ' selected' : ''}>Substrate inhibition</option><option value="compInhib"${fCfg.model === 'compInhib' ? ' selected' : ''}>Competitive inhibition</option><option value="noncompInhib"${fCfg.model === 'noncompInhib' ? ' selected' : ''}>Noncompetitive inhibition</option><option value="mixedInhib"${fCfg.model === 'mixedInhib' ? ' selected' : ''}>Mixed inhibition</option><option value="ic50"${ic50Fit ? ' selected' : ''}>IC50 (four-parameter)</option></select></label>` +
         `<label class="f">[S] unit<select data-sunit="1" aria-label="Substrate concentration unit">${['M', 'mM', 'µM', 'nM', 'pM'].map(u => `<option value="${u}"${assayNormConcUnit(assayConcUnit(a)) === assayNormConcUnit(u) ? ' selected' : ''}>${u}</option>`).join('')}</select></label>` +
         `<label class="f" title="Enzyme concentration in the assay (in the well or cuvette), not in the stock added">[E] in assay (µM)<input type="number" step="any" min="0" data-af="enzConc_uM" value="${esc(fCfg.enzConc_uM ?? '')}"></label><label class="f">Sites<input type="number" step="any" min="1" data-af="activeSitesPerMol" value="${esc(fCfg.activeSitesPerMol ?? 1)}"></label>` +
         `<label class="f">Weight<select data-af="weight"><option value="none"${fCfg.weight !== 'sd' ? ' selected' : ''}>Unweighted</option><option value="sd"${fCfg.weight === 'sd' ? ' selected' : ''}>1/SD²</option></select></label></div>`;
+      const inhibCtrl = inhibFit ? `<div class="row"><label class="f">[I] unit<select data-af="inhibUnit">${['M', 'mM', 'µM', 'nM', 'pM'].map(u => `<option value="${u}"${assayNormConcUnit(fCfg.inhibUnit || assayConcUnit(a)) === assayNormConcUnit(u) ? ' selected' : ''}>${u}</option>`).join('')}</select></label><label class="f" title="One inhibitor concentration per data row, in row order">[I] concentrations<input type="text" data-af="inhibConcList" value="${esc(fCfg.inhibConcList ?? '')}" placeholder="0, 0, 1, 1, ..."></label></div>` : ic50Fit ? `<div class="row"><label class="f" title="Optional; with Km, reports Ki = IC50/(1 + [S]/Km)">[S] for Cheng-Prusoff<input type="number" step="any" min="0" data-af="cpSubstrate" value="${esc(fCfg.cpSubstrate ?? '')}"></label><label class="f" title="Optional; use the same concentration unit as [S]">Km for Cheng-Prusoff<input type="number" step="any" min="0" data-af="cpKm" value="${esc(fCfg.cpKm ?? '')}"></label></div>` : '';
       const tbl = `<div class="tablewrap"><table class="assay-tbl"><tr><th>[S] (${esc(concUnitTxt(assayConcUnit(a)))})</th><th>Replicates</th><th>Unit</th><th>DF</th><th>Series</th><th>Rate</th><th>SD</th><th>Excl.</th><th></th></tr>` +
         c.entries.map(({entry: e, rate: r}, ei) => { const ws = (r && r.warnings) || [], cls = [ws.length ? 'warnc' : '', e.excluded ? 'excluded' : ''].filter(Boolean).join(' ');
           return `<tr data-entry-idx="${ei}"${cls ? ` class="${cls}"` : ''}${ws.length ? ` title="${esc(ws.join('; '))}"` : ''}><td><input type="number" step="any" min="0" data-ek="conc" value="${esc(e.conc ?? '')}" aria-label="Substrate concentration"></td><td><input type="text" data-ek="rawVals" value="${esc(rawStr(e.rawVals))}" aria-label="Replicates"></td><td><input type="text" data-ek="rawUnit" value="${esc(e.rawUnit || 'dA/min')}" aria-label="Raw unit"></td><td><input type="number" step="any" min="0" data-ek="dil" value="${esc(e.dil ?? 1)}" aria-label="Dilution"></td><td><input type="text" data-ek="series" value="${esc(e.series || '')}" aria-label="Series"></td><td class="ar-val">${r ? (r.uPerMl != null ? `${assayRateTxt(r.uPerMl)} U/mL` : `${assayRateTxt(r.rate)} ${esc(r.rawUnit)}`) : 'n.d.'}</td><td class="ar-sd">${r && (r.sdUPerMl ?? r.sdRate) != null ? assayRateTxt(r.sdUPerMl ?? r.sdRate) : ''}</td>${exclCell(e)}<td><button type="button" class="xbtn" data-entry-del="${ei}" aria-label="Remove row">×</button></td></tr>`; }).join('') + `</table></div><div class="assay-warns-wrap">${assayEntryWarnsHtml(a, c.mode, c.entries)}</div>`;
-      return `<div class="assay-card" data-assay-id="${esc(a.id)}" data-assay-mode="kinetics">${headHtml}${dispHtml}${protoHtml}${blanksHtml}${fitCtrl}<div class="assay-fit-wrap">${fitSummaryHtml(c.fit, a, c.fits)}</div>${tbl}<div class="btns"><button type="button" class="btn mini quiet" data-entry-add="${esc(a.id)}">+ Add row</button></div></div>`;
+      return `<div class="assay-card" data-assay-id="${esc(a.id)}" data-assay-mode="kinetics">${headHtml}${dispHtml}${protoHtml}${blanksHtml}${fitCtrl}${inhibCtrl}<div class="assay-fit-wrap">${fitSummaryHtml(c.fit, a, c.fits)}</div>${tbl}<div class="btns"><button type="button" class="btn mini quiet" data-entry-add="${esc(a.id)}">+ Add row</button></div></div>`;
     }
     if (c.mode === 'fractions') {
       const badFracs = [];
@@ -19791,7 +19820,7 @@ function buildAssayCsvString(list){
   const src = (Array.isArray(list) ? list : assays).filter(Boolean); if (!src.length) return '';
   const q = csvQuote, csvNum = (v, d) => v == null || !isFinite(v) ? '' : v !== 0 && Math.abs(v) < Math.pow(10, -d) ? String(+(+v).toPrecision(6)) : fmt(v, d);
   const stHdr = ['Assay','Step','Volume (mL)','Protein (mg/mL)','Protein (mg)','Activity (U/mL)','Activity SD (U/mL)','SI (nkat/mL)','Total activity (U)','Total activity SD (U)','Specific activity (U/mg)','Specific activity SD (U/mg)','Purification fold','Purification fold SD','Activity yield (%)','Activity yield SD (%)','Unadjusted yield (%)','Step yield (%)','Step yield SD (%)','Apparent kcat (s^-1)','n'].join(',');
-  const kinHdr = ['Assay','Series','Model','Vmax','Vmax SE','Vmax 95% CI low','Vmax 95% CI high','Rate unit','Km / K0.5','Km SE','Km 95% CI low','Km 95% CI high','[S] unit','Hill n','Hill n SE','Hill n 95% CI low','Hill n 95% CI high','Ki','Ki SE','Ki 95% CI low','Ki 95% CI high','kcat (s^-1)','kcat SE','kcat 95% CI low','kcat 95% CI high','kcat/Km (M^-1 s^-1)','kcat/Km SE','R2','RMSE','AICc','n','df'].join(',');
+  const kinHdr = ['Assay','Series','Model','Vmax','Vmax SE','Vmax 95% CI low','Vmax 95% CI high','Rate unit','Km / K0.5','Km SE','Km 95% CI low','Km 95% CI high','[S] unit','Hill n','Hill n SE','Hill n 95% CI low','Hill n 95% CI high','Ki','Ki SE','Ki 95% CI low','Ki 95% CI high','Alpha','alphaKi','IC50','IC50 SE','Top','Bottom','IC50 Hill slope','Cheng-Prusoff Ki','kcat (s^-1)','kcat SE','kcat 95% CI low','kcat 95% CI high','kcat/Km (M^-1 s^-1)','kcat/Km SE','R2','RMSE','AICc','n','df'].join(',');
   const frHdr = ['Assay','Mode','Label','Rate','Rate SD','Unit','Volume (mL)','n'].join(',');
   const stRows = [], kinRows = [], frRows = [];
   src.forEach(a => {
@@ -19802,10 +19831,10 @@ function buildAssayCsvString(list){
         const df = f.n - f.p, t = tCrit95(df);
         const ci = (v, se, d) => v != null && se != null && isFinite(se) && t != null && df > 0 ? [csvNum(Math.max(0, v - t*se), d), csvNum(v + t*se, d)] : ['', ''];
         const vmCi = ci(f.Vmax, f.seVmax, 4), kmCi = ci(f.Km, f.seKm, 6), nhCi = ci(f.hillN, f.seHillN, 4), kiVal = !f.kiOut ? f.Ki : null, kiSe = !f.kiOut ? f.seKi : null, kiCi = ci(kiVal, kiSe, 4), kcCi = ci(f.kcat, f.seKcat, 4);
-        const modLbl = f.model === 'hill' ? 'Hill' : f.model === 'subInhib' ? 'Substrate inhibition' : 'Michaelis-Menten';
+        const modLbl = f.model === 'hill' ? 'Hill' : f.model === 'subInhib' ? 'Substrate inhibition' : f.model === 'compInhib' ? 'Competitive inhibition' : f.model === 'noncompInhib' ? 'Noncompetitive inhibition' : f.model === 'mixedInhib' ? 'Mixed inhibition' : f.model === 'ic50' ? 'IC50 (four-parameter)' : 'Michaelis-Menten';
         kinRows.push([q(nm), q(sName || ''), q(modLbl), csvNum(f.Vmax, 4), csvNum(f.seVmax, 4), vmCi[0], vmCi[1], q(f.vUnit ? String(f.vUnit).replace(/^u(?=M)/, 'µ') : ''),
           csvNum(f.Km, 6), csvNum(f.seKm, 6), kmCi[0], kmCi[1], q(f.sUnit ? concUnitTxt(f.sUnit) : ''),
-          csvNum(f.hillN, 4), csvNum(f.seHillN, 4), nhCi[0], nhCi[1], csvNum(kiVal, 4), csvNum(kiSe, 4), kiCi[0], kiCi[1],
+          csvNum(f.hillN, 4), csvNum(f.seHillN, 4), nhCi[0], nhCi[1], csvNum(kiVal, 4), csvNum(kiSe, 4), kiCi[0], kiCi[1], csvNum(f.alpha, 4), csvNum(f.alphaKi, 4), csvNum(f.IC50, 6), csvNum(f.seIC50, 6), csvNum(f.Top, 4), csvNum(f.Bottom, 4), csvNum(f.hillSlope, 4), csvNum(f.chengPrusoffKi, 6),
           csvNum(f.kcat, 4), csvNum(f.seKcat, 4), kcCi[0], kcCi[1], f.kcatKm != null && isFinite(f.kcatKm) ? fmtKcatKm(f.kcatKm) : '', f.seKcatKm != null && isFinite(f.seKcatKm) ? fmtKcatKm(f.seKcatKm) : '',
           csvNum(f.r2, 5), csvNum(f.rmse, 3), csvNum(f.aicc, 2), f.n != null ? f.n : '', df >= 0 ? df : ''].join(','));
       });
