@@ -741,7 +741,7 @@ function assayLegacyUpgrade(a, mutate){
   const epsOpt = assayNum(op.epsilon);
   const eps_mM = assayNum(prot.eps_mM) ?? (epsOpt > 0 ? epsOpt/1000 : null);
   const pathCm = (assayNum(op.pathCm) > 0 && +op.pathCm !== 1 && (prot.pathCm == null || +prot.pathCm === 1)) ? +op.pathCm : (assayNum(prot.pathCm) ?? assayNum(op.pathCm) ?? 1);
-  const stoich = assayNum(prot.stoichiometry) ?? (assayNum(op.stoichiometry) > 0 ? +op.stoichiometry : 1);
+  const stoich = (assayNum(prot.stoichiometry) ?? (assayNum(op.stoichiometry) > 0 ? +op.stoichiometry : 1)) || 1;
   const rxnVolMl = assayNum(prot.rxnVolMl) ?? (assayNum(vl.assay) > 0 ? assayVolToMl(vl.assay, vUnit) : null);
   const enzVolMl = assayNum(prot.enzVolMl) ?? (assayNum(vl.sample) > 0 ? assayVolToMl(vl.sample, vUnit) : null);
   const wl = assayNum(prot.wavelengthNm) ?? assayNum(op.wavelength);
@@ -1099,7 +1099,7 @@ function hanesWoolfInit(pts){
 const assayFitWhy = new WeakMap();
 function fitAssayKinetics(assayOrPoints, fitOpts){
   if (assayOrPoints && typeof assayOrPoints === 'object' && !Array.isArray(assayOrPoints)) assayFitWhy.delete(assayOrPoints);
-  let pts = [], cfg = Object.assign({}, ASSAY_FIT_DEF, fitOpts || {}), vUnit = String((fitOpts && fitOpts.vUnit) || '').trim(), sUnit = String((fitOpts && (fitOpts.sUnit || fitOpts.concUnit)) || '').trim(), unitMixNote = '';
+  let pts = [], cfg = Object.assign({}, ASSAY_FIT_DEF, fitOpts || {}), vUnit = String((fitOpts && fitOpts.vUnit) || '').trim(), sUnit = String((fitOpts && (fitOpts.sUnit || fitOpts.concUnit)) || '').trim(), unitMixNote = '', optWellKcat = false;
   if (Array.isArray(assayOrPoints)) {
     pts = assayOrPoints.flatMap(p => {
       if (Array.isArray(p)) { const x = assayNum(p[0]), y = assayNum(p[1]); return x != null && y != null ? [{x, y, sd: assayNum(p[2]), i: assayNum(p[3])}] : []; }
@@ -1121,8 +1121,9 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
        from no filter, which retains the legacy single-series fit. */
     const seriesCfg = fitOpts && Object.prototype.hasOwnProperty.call(fitOpts, 'series') ? fitOpts : (a.fit && Object.prototype.hasOwnProperty.call(a.fit, 'series') ? a.fit : null);
     const hasSeriesFilter = !!seriesCfg, seriesFilter = hasSeriesFilter ? String(seriesCfg.series || '').trim() : '';
-    const B = assayBlankStats(a), prot = a.protocol || {}, entryUnits = new Set(), badUnits = new Set();
+    const B = assayBlankStats(a), prot = a.protocol || {}, op = (a.optics && typeof a.optics === 'object') ? a.optics : {}, entryUnits = new Set(), badUnits = new Set();
     const wantY = fitOpts && ['U/mL', 'U/mg', 'nkat/mL'].includes(fitOpts.yUnit) ? fitOpts.yUnit : '';
+    const reqY = fitOpts && fitOpts.yUnit ? assayNormUnit(fitOpts.yUnit) : '';
     const linkedRun = wantY && a.runId && typeof runs !== 'undefined' ? runs.find(r => r.id === a.runId) : null;
     const iList = String(cfg.inhibConcList || '').split(/[,;\s]+/).map(assayNum);
     (a.entries || []).forEach((e, ei) => {
@@ -1135,7 +1136,7 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
       const df = assayNum(e.dil) > 0 ? +e.dil : (Array.isArray(a.dilutions) && assayNum(a.dilutions[0]) > 0 ? +a.dilutions[0] : 1);
       const useBlank = B.n > 0 && e.subtractBlank !== false;
       const eps = assayNum(e.eps_mM) ?? assayNum(prot.eps_mM), pathCm = (assayNum(e.pathCm) ?? assayNum(prot.pathCm) ?? 1) || 1;
-      const stoich = (assayNum(e.stoichiometry) ?? assayNum(prot.stoichiometry) ?? 1) || 1;
+      const stoich = (assayNum(e.stoichiometry) ?? assayNum(prot.stoichiometry) ?? (assayNum(op.stoichiometry) > 0 ? +op.stoichiometry : 1)) || 1;
       const rxnV = assayNum(e.rxnVolMl) ?? assayNum(prot.rxnVolMl), enzV = assayNum(e.enzVolMl) ?? assayNum(prot.enzVolMl);
       const volMl = assayNum(e.volMl);
       const isOpt = nu === 'dA/min' || nu === 'dA/s' || nu === 'mAU/min' || nu === 'mAU/s';
@@ -1143,6 +1144,10 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
       const optMul = nu === 'dA/min' ? 1 : nu === 'dA/s' ? 60 : nu === 'mAU/min' ? 1e-3 : 0.06;
       const concMul = nu === 'uM/min' ? 1e-3 : nu === 'uM/s' ? 0.06 : 6e-5;
       const beerConv = isOpt && eps > 0 && pathCm > 0 && rxnV > 0 && enzV > 0 && stoich > 0;
+      const keepOptRaw = !!(reqY && isOpt && reqY === nu);
+      const beerWellConv = !beerConv && !keepOptRaw && isOpt && eps > 0 && pathCm > 0 && stoich > 0;
+      const rawOptWell = !beerConv && keepOptRaw && isOpt && eps > 0 && pathCm > 0 && stoich > 0;
+      if (rawOptWell) optWellKcat = true;
       const concConv = isConcRate && rxnV > 0 && enzV > 0;
       const isVolAct = nu === 'U/mL' || nu === 'mU/mL' || nu === 'nkat/mL' || nu === 'kat/L';
       const isAmtAct = nu === 'umol/min' || nu === 'nmol/min', wellToU = nu === 'nmol/min' ? 1e-3 : 1, isStepU = /^m?I?U$/i.test(ru);
@@ -1158,6 +1163,7 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
         else if (wantY === 'U/mL' && isSa) mul = mgMl > 0 ? mgMl : 1;
       }
       const rawScale = beerConv ? (optMul*rxnV*df)/(eps*pathCm*stoich*enzV)
+        : beerWellConv ? (1000*optMul*df)/(eps*pathCm*stoich)
         : concConv ? (concMul*rxnV*df)/enzV
         : nu === 'U/mL' ? df
         : nu === 'mU/mL' ? 1e-3*df
@@ -1169,12 +1175,13 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
       /* the Beer-Lambert path gives U per mL of undiluted enzyme; [E] is in the assay well, so kcat takes both volumes and DF back to the well (#2044, #2212) */
       const explicitProt = wantY === 'U/mg' && !isSa && (assayNum(e.protMgMl) != null || assayNum(a.proteinOverride) != null || !!e.stepRef);
       const ew = wantY === 'U/mg' && !isSa ? (explicitProt ? 1 : 1/df)
-        : ((beerConv || concConv) ? enzV/(rxnV*df) : (isSa || nu === 's^-1' ? 1 : 1/df));
+        : ((beerConv || concConv) ? enzV/(rxnV*df) : (rawOptWell ? (1000*optMul)/(eps*pathCm*stoich*df) : (isSa || nu === 's^-1' ? 1 : 1/df)));
       const toUPerMl = beerConv || concConv || isVolAct || uVolConv;
-      const baseUnit = toUPerMl ? 'U/mL' : isSa ? 'U/mg' : (nu || ru || 'dA/min');
+      const baseUnit = toUPerMl ? 'U/mL' : beerWellConv ? 'uM/min' : isSa ? 'U/mg' : (nu || ru || 'dA/min');
       const effUnit = wantY && canConv ? wantY : baseUnit;
       if (wantY && canConv) vUnit = wantY;
       else if (toUPerMl) vUnit = 'U/mL';
+      else if (beerWellConv) vUnit = 'uM/min';
       else if (isSa) vUnit = 'U/mg';
       entryUnits.add(effUnit);
       const conv = vs.map(v => (v - (useBlank ? B.mean : 0))*scale*(a.signalDecreases ? -1 : 1));
@@ -1307,7 +1314,8 @@ function fitAssayKinetics(assayOrPoints, fitOpts){
   const enzU = assayNum(cfg.enzConc_uM), sites = assayNum(cfg.activeSitesPerMol) > 0 ? +cfg.activeSitesPerMol : 1, et = enzU > 0 ? enzU*sites : null;
   const mwKda = assayNum(cfg.mwKda) || (!Array.isArray(assayOrPoints) && assayOrPoints ? assayResolveProtein(assayOrPoints).kda : null);
   const tws = cleanPts.map(p => p.toWell).filter(w => w > 0), uniTw = tws.length ? (tws.length === cleanPts.length && tws.every(w => Math.abs(w - tws[0]) <= 1e-9*tws[0]) ? tws[0] : -1) : null;
-  const kcatScale0 = ic50Model ? null : assayKcatScale(vUnit || 'dA/min', et, sites, mwKda), wf = kcatScale0 != null && uniTw === -1 && !(fitOpts && fitOpts._wf) ? _fitAssayKinetics(cleanPts.map(p => ({x: p.x, rate: p.y*(p.toWell > 0 ? p.toWell : 1), sd: p.sd != null ? p.sd*(p.toWell > 0 ? p.toWell : 1) : null, i: p.i})), Object.assign({}, cfg, {vUnit: vUnit || 'dA/min', sUnit: sUnit || 'mM', enzConc_uM: null, _wf: true})) : null;
+  const kcatUnit = optWellKcat ? 'uM/min' : (vUnit || 'dA/min');
+  const kcatScale0 = ic50Model ? null : assayKcatScale(kcatUnit, et, sites, mwKda), wf = kcatScale0 != null && uniTw === -1 && !(fitOpts && fitOpts._wf) ? _fitAssayKinetics(cleanPts.map(p => ({x: p.x, rate: p.y*(p.toWell > 0 ? p.toWell : 1), sd: p.sd != null ? p.sd*(p.toWell > 0 ? p.toWell : 1) : null, i: p.i})), Object.assign({}, cfg, {vUnit: kcatUnit, sUnit: sUnit || 'mM', enzConc_uM: null, _wf: true})) : null;
   const kcatScale = kcatScale0 != null ? (uniTw > 0 ? kcatScale0*uniTw : uniTw === -1 ? null : kcatScale0) : null, kcat = wf ? wf.Vmax*kcatScale0 : (kcatScale != null ? bestP[0]*kcatScale : null), seKcat = wf ? (wf.seVmax != null ? wf.seVmax*kcatScale0 : null) : (kcatScale != null && se[0] != null ? se[0]*kcatScale : null);
   let kcatKm = null, seKcatKm = null;
   const sFactorM = ASSAY_CONC_M[assayNormConcUnit(sUnit || 'mM')] || null, kmForEff = wf ? wf.Km : bestP[1];
@@ -1335,7 +1343,7 @@ const _fitAssayKinetics = fitAssayKinetics, assayFitCache = new WeakMap();
 fitAssayKinetics = function(assayOrPoints, fitOpts){
   if (!assayOrPoints || typeof assayOrPoints !== 'object' || Array.isArray(assayOrPoints)) return _fitAssayKinetics(assayOrPoints, fitOpts);
   const a = assayOrPoints, protKda = assayResolveProtein(a).kda;
-  const sig = JSON.stringify([fitOpts || null, !!a.signalDecreases, a.fit || null, a.protocol || null, a.blanks || null, a.kinetics || null, a.dilutions || null, a.entries || null, protKda]);
+  const sig = JSON.stringify([fitOpts || null, !!a.signalDecreases, a.fit || null, a.protocol || null, a.optics || null, a.blanks || null, a.kinetics || null, a.dilutions || null, a.entries || null, protKda]);
   let m = assayFitCache.get(a);
   if (m && m.has(sig)) { const hit = m.get(sig); if (hit.why) assayFitWhy.set(a, hit.why); else assayFitWhy.delete(a); return hit.res; }
   const res = _fitAssayKinetics(a, fitOpts), why = assayFitWhy.get(a) || '';
@@ -1730,7 +1738,7 @@ function parseAssayPlateGrid(lines, delimOf, modeHint){
       if (kinMap.has(key)) kinMap.get(key).rawVals.push(x.val);
       else { const e = {conc: x.conc, concUnit: x.concUnit, rawVals: [x.val], rawUnit: 'dA/min', dil: 1, series: ''}; kinMap.set(key, e); entries.push(e); }
     });
-    return {mode: 'kinetics', blanks, entries, skipped, sure: true};
+    return {mode: 'kinetics', blanks, entries, skipped, sure: true, plateWells: nRows * nCols};
   }
   const outMode = modeHint || (roleMap.size > 0 && hasSamples ? 'steps' : 'fractions');
   const grpMap = new Map(), entries = [];
@@ -1746,7 +1754,7 @@ function parseAssayPlateGrid(lines, delimOf, modeHint){
     const gRun = ndGuessRun(g.label);
     return {stepRef: gRun.id || (/^lysis|crude/i.test(g.label) ? 'lysis' : /^final/i.test(g.label) ? 'final' : ''), name: g.label, rawVals: g.vals, rawUnit: 'dA/min', dil: 1, volMl: null, protMgMl: null, protTotalMg: null, protSource: 'auto'};
   }).filter(e => outMode !== 'kinetics' || e.conc != null);
-  return {mode: outMode, blanks, entries: mapped, skipped, sure: false};
+  return {mode: outMode, blanks, entries: mapped, skipped, sure: false, plateWells: nRows * nCols};
 }
 function rateUnitFromHeader(h){
   const s = String(h || '').trim();
@@ -2058,12 +2066,23 @@ const ASSAY_EPS_PRESETS = [
   {id: 'abts', label: 'ABTS•⁺ (420 nm, ε = 36.0)', wl: 420, eps: 36.0},
   {id: 'dcip', label: 'DCPIP, pH 7.0 (600 nm, ε = 20.6)', wl: 600, eps: 20.6}
 ];
+const ASSAY_PATH_PRESETS = [
+  {id: 'cuvette', label: '1 cm cuvette (1.0 cm)', path: 1},
+  {id: '96well', label: '96-well plate (200 µL, 0.56 cm)', path: 0.56},
+  {id: '384well', label: '384-well plate (50 µL, 0.45 cm)', path: 0.45}
+];
 const assayEpsPresetId = p => { const wl = p && +p.wavelengthNm, ep = p && p.eps_mM; if (!(wl > 0) || ep == null || ep === '' || !(+ep > 0)) return ''; const m = ASSAY_EPS_PRESETS.find(x => x.wl === wl && Math.abs(+ep - x.eps) < 1e-6); return m ? m.id : ''; };
+const assayPathPresetId = p => { if (!p || p.pathCm === '' || p.pathCm == null) return ''; const v = +p.pathCm; if (!(v > 0)) return ''; const m = ASSAY_PATH_PRESETS.find(x => Math.abs(v - x.path) < 1e-6); return m ? m.id : ''; };
 $('#assayCalcList').addEventListener('input', e => {
-  const t = e.target; if (t.dataset.ap !== 'wavelengthNm' && t.dataset.ap !== 'eps_mM') return;
-  const card = t.closest('.assay-card'), sel = card && card.querySelector('[data-eps-preset]'); if (!sel) return;
-  const wl = (card.querySelector('[data-ap="wavelengthNm"]') || {}).value, ep = (card.querySelector('[data-ap="eps_mM"]') || {}).value;
-  sel.value = assayEpsPresetId({wavelengthNm: wl === '' ? null : +wl, eps_mM: ep === '' ? null : +ep});
+  const t = e.target;
+  if (t.dataset.ap === 'wavelengthNm' || t.dataset.ap === 'eps_mM') {
+    const card = t.closest('.assay-card'), sel = card && card.querySelector('[data-eps-preset]'); if (!sel) return;
+    const wl = (card.querySelector('[data-ap="wavelengthNm"]') || {}).value, ep = (card.querySelector('[data-ap="eps_mM"]') || {}).value;
+    sel.value = assayEpsPresetId({wavelengthNm: wl === '' ? null : +wl, eps_mM: ep === '' ? null : +ep});
+  } else if (t.dataset.ap === 'pathCm') {
+    const card = t.closest('.assay-card'), sel = card && card.querySelector('[data-path-preset]');
+    if (sel) sel.value = assayPathPresetId({pathCm: t.value === '' ? null : +t.value});
+  }
 });
 const assayProtoOpen = new Set(), assayBlankOpen = new Set();
 let activeAssayId = '';
@@ -2106,8 +2125,16 @@ function fitSummaryHtml(f, a, fits, sName){
     (f.warn ? ` <span class="af-warn warnc">${esc(f.warn)}</span>` : '') + `</div>`;
 }
 const assayEntryLabel = (a, mode, e, i) => mode === 'kinetics' ? (e.conc != null ? `[S] ${e.conc} ${concUnitTxt(assayConcUnit(a))}` : `Row ${i + 1}`) : mode === 'fractions' ? (String(e.fracLabel || '').trim() || `Fraction ${i + 1}`) : (String(e.xLabel || '').trim() || `Row ${i + 1}`);
+const assayPlatePathWarn = a => (a && a._plateWells && !a._pathTouched && (!a.protocol || a.protocol.pathCm == null || +a.protocol.pathCm === 1) && !(a.optics && +a.optics.pathCm > 0 && +a.optics.pathCm !== 1))
+  ? `Imported ${a._plateWells}-well plate grid uses default 1 cm path length — select a plate preset or enter the well path length in STRENDA Assay Protocol.` : '';
 const assayEntryWarnsHtml = (a, mode, entries) => {
-  const items = entries.flatMap(({entry: e, rate: r}, i) => (r && r.warnings || []).map(w => `<li class="warnc">${esc(assayEntryLabel(a, mode, e, i))}: ${esc(w)}</li>`));
+  const pw = assayPlatePathWarn(a);
+  const items = (pw ? [`<li class="warnc">${esc(pw)}</li>`] : []).concat(entries.flatMap(({entry: e, rate: r}, i) => (r && r.warnings || []).map(w => `<li class="warnc">${esc(assayEntryLabel(a, mode, e, i))}: ${esc(w)}</li>`)));
+  return items.length ? `<ul class="assay-warns">${items.join('')}</ul>` : '';
+};
+const assayStepWarnsHtml = (a, rows) => {
+  const pw = assayPlatePathWarn(a);
+  const items = (pw ? [`<li class="warnc">${esc(pw)}</li>`] : []).concat(rows.flatMap(r => r.warnings.map(w => `<li class="warnc">${esc(r.label)}: ${esc(w)}</li>`)));
   return items.length ? `<ul class="assay-warns">${items.join('')}</ul>` : '';
 };
 const stdCoeffTxt = v => v == null || !isFinite(v) ? '0' : v === 0 ? '0' : (Math.abs(v) < 1e-3 || Math.abs(v) >= 1e5) ? v.toExponential(3) : String(+(+v).toPrecision(4));
@@ -2286,7 +2313,7 @@ function updateAssayLive(card, a, skipDerived){
     set('.as-kcat', isFinal && r.kcat != null ? fmt(r.kcat, 2) : '', isFinal && r.sdKcat != null ? `${fmt(r.kcat, 2)} ± ${assayRateTxt(r.sdKcat)} s⁻¹` : '');
   });
   const wBox = card.querySelector('.assay-warns-wrap');
-  if (wBox) wBox.innerHTML = rows.some(r => r.warn) ? `<ul class="assay-warns">${rows.flatMap(r => r.warnings.map(w => `<li class="warnc">${esc(r.label)}: ${esc(w)}</li>`)).join('')}</ul>` : '';
+  if (wBox) wBox.innerHTML = assayStepWarnsHtml(a, rows);
 }
 function refreshPaperFig(){
   const f = curFig(); if (f) cur = f.id;
@@ -2325,8 +2352,8 @@ function renderAssays(){
     const protoHtml = `<details class="cardtext assay-proto"${assayProtoOpen.has(a.id) ? ' open' : ''}><summary>STRENDA Assay Protocol</summary>` +
       `<div class="row"><label class="f">Substrate<input type="text" data-ap="substrate" value="${esc(p.substrate ?? '')}"></label><label class="f">Substrate conc.<input type="text" data-ap="substrateConc" value="${esc(p.substrateConc ?? '')}"></label></div>` +
       `<div class="row"><label class="f">Buffer<input type="text" data-ap="buffer" value="${esc(p.buffer ?? '')}"></label><label class="f">pH<input type="number" step="any" data-ap="pH" value="${esc(p.pH ?? '')}"></label><label class="f">Temp (°C)<input type="number" step="any" data-ap="tempC" value="${esc(p.tempC ?? '')}"></label></div>` +
-      `<div class="row"><label class="f">Chromophore<select data-eps-preset="1" aria-label="Extinction coefficient preset"><option value="">Custom</option>${ASSAY_EPS_PRESETS.map(pr => `<option value="${pr.id}"${assayEpsPresetId(p) === pr.id ? ' selected' : ''}>${esc(pr.label)}</option>`).join('')}</select></label><label class="f">Wavelength (nm)<input type="number" step="any" data-ap="wavelengthNm" value="${esc(p.wavelengthNm ?? '')}"></label><label class="f">ε (mM⁻¹cm⁻¹)<input type="number" step="any" min="0" data-ap="eps_mM" value="${esc(p.eps_mM ?? '')}"></label><label class="f">Path (cm)<input type="number" step="any" min="0" data-ap="pathCm" value="${esc(p.pathCm ?? 1)}"></label></div>` +
-      `<div class="row"><label class="f">Rxn vol (mL)<input type="number" step="any" min="0" data-ap="rxnVolMl" value="${esc(p.rxnVolMl ?? '')}"></label><label class="f">Enz vol (mL)<input type="number" step="any" min="0" data-ap="enzVolMl" value="${esc(p.enzVolMl ?? '')}"></label><label class="f" title="Optional relative uncertainty (CV %) of protein concentration when no per-step protein SD is given">Protein CV (%)<input type="number" step="any" min="0" data-ap="protCvPct" value="${esc(p.protCvPct ?? '')}" placeholder="0"></label><label class="f">Unit def.<input type="text" data-ap="unitDef" value="${esc(p.unitDef ?? '')}"></label></div>` +
+      `<div class="row"><label class="f">Chromophore<select data-eps-preset="1" aria-label="Extinction coefficient preset"><option value="">Custom</option>${ASSAY_EPS_PRESETS.map(pr => `<option value="${pr.id}"${assayEpsPresetId(p) === pr.id ? ' selected' : ''}>${esc(pr.label)}</option>`).join('')}</select></label><label class="f">Wavelength (nm)<input type="number" step="any" data-ap="wavelengthNm" value="${esc(p.wavelengthNm ?? '')}"></label><label class="f">ε (mM⁻¹cm⁻¹)<input type="number" step="any" min="0" data-ap="eps_mM" value="${esc(p.eps_mM ?? '')}"></label><label class="f">Well geometry<select data-path-preset="1" aria-label="Path length preset"><option value="">Custom</option>${ASSAY_PATH_PRESETS.map(pr => `<option value="${pr.id}"${assayPathPresetId(p) === pr.id ? ' selected' : ''}>${esc(pr.label)}</option>`).join('')}</select></label><label class="f">Path (cm)<input type="number" step="any" min="0" data-ap="pathCm" value="${esc(p.pathCm ?? 1)}"></label></div>` +
+      `<div class="row"><label class="f" title="Moles of chromophore produced or consumed per mole of reaction">Stoichiometry<input type="number" step="any" min="0" data-ap="stoichiometry" value="${esc(p.stoichiometry ?? (a.optics && a.optics.stoichiometry > 0 ? a.optics.stoichiometry : 1))}"></label><label class="f">Rxn vol (mL)<input type="number" step="any" min="0" data-ap="rxnVolMl" value="${esc(p.rxnVolMl ?? '')}"></label><label class="f">Enz vol (mL)<input type="number" step="any" min="0" data-ap="enzVolMl" value="${esc(p.enzVolMl ?? '')}"></label><label class="f" title="Optional relative uncertainty (CV %) of protein concentration when no per-step protein SD is given">Protein CV (%)<input type="number" step="any" min="0" data-ap="protCvPct" value="${esc(p.protCvPct ?? '')}" placeholder="0"></label><label class="f">Unit def.<input type="text" data-ap="unitDef" value="${esc(p.unitDef ?? '')}"></label></div>` +
       `</details>`;
     const blanksHtml = `<details class="cardtext assay-blanks"${assayBlankOpen.has(a.id) || (a.blanks && a.blanks.length) ? ' open' : ''}><summary>Blanks (${(a.blanks || []).length})</summary><div class="assay-blanks-body">` +
       (a.blanks || []).map((b, bi) => { const bv = b && typeof b === 'object' ? (b.val ?? '') : (b ?? ''), bn = b && typeof b === 'object' ? (b.note ?? '') : '';
@@ -2394,7 +2421,7 @@ function renderAssays(){
         const curU = String(e.rawUnit || 'dA/min').trim() || 'dA/min', uOpts = stepUnits.includes(curU) ? stepUnits : stepUnits.concat([curU]);
         const cls = [r.warn ? 'warnc' : '', e.excluded ? 'excluded' : ''].filter(Boolean).join(' ');
         return `<tr data-entry-idx="${ei}" data-step-ref="${esc(r.stepRef)}"${cls ? ` class="${cls}"` : ''} title="${esc(r.warnings.join('; '))}"><td><input type="text" data-ek="name" value="${esc(e.name ?? r.label)}" aria-label="Step name"></td><td><input type="text" data-ek="rawVals" value="${esc(rawStr(e.rawVals))}" aria-label="Replicates"></td><td><select data-ek="rawUnit" aria-label="Raw unit">${uOpts.map(u => `<option value="${esc(u)}"${curU === u ? ' selected' : ''}>${esc(u)}</option>`).join('')}</select></td><td><input type="number" step="any" min="0" data-ek="dil" value="${esc(e.dil ?? 1)}" aria-label="Dilution"></td><td><input type="number" step="any" min="0" data-ek="volMl" value="${esc(e.volMl ?? '')}" aria-label="Volume mL"></td><td><input type="number" step="any" min="0" data-ek="volSd" value="${esc(e.volSd ?? '')}" aria-label="Volume SD mL"></td><td><input type="number" step="any" min="0" data-ek="protMgMl" value="${esc(e.protMgMl ?? '')}" aria-label="Protein mg/mL"></td><td><input type="number" step="any" min="0" data-ek="protSd" value="${esc(e.protSd ?? '')}" aria-label="Protein SD mg/mL"></td><td class="as-upml"${r.sdUPerMl != null ? ` title="${esc(`${fmt(r.uPerMl, 2)} ± ${assayRateTxt(r.sdUPerMl)} U/mL`)}"` : ''}>${r.uPerMl != null ? fmt(r.uPerMl, 2) : ''}</td><td class="as-upml-sd">${r.sdUPerMl != null ? assayRateTxt(r.sdUPerMl) : ''}</td><td class="as-nkat">${r.nkatPerMl != null ? fmt(r.nkatPerMl, 2) : ''}</td><td class="as-totu"${r.sdTotalU != null ? ` title="${esc(`${fmt(r.totalU, 2)} ± ${assayRateTxt(r.sdTotalU)} U`)}"` : ''}>${r.totalU != null ? fmt(r.totalU, 2) : ''}</td><td class="as-totu-sd">${r.sdTotalU != null ? assayRateTxt(r.sdTotalU) : ''}</td><td class="as-sa"${r.sdSa != null ? ` title="${esc(`${fmt(r.sa, 2)} ± ${assayRateTxt(r.sdSa)} U/mg`)}"` : ''}>${r.sa != null ? fmt(r.sa, 2) : ''}</td><td class="as-sa-sd">${r.sdSa != null ? assayRateTxt(r.sdSa) : ''}</td><td class="as-fold"${r.sdFold != null ? ` title="${esc(`${fmt(r.fold, 2)} ± ${assayRateTxt(r.sdFold)}×`)}"` : ''}>${r.unassayed ? '' : r.fold != null ? fmt(r.fold, 2) + '×' : 'n.d.'}</td><td class="as-fold-sd">${r.sdFold != null ? assayRateTxt(r.sdFold) + '×' : ''}</td><td class="as-yld" data-raw-yield="${r.rawYieldPct != null ? fmt(r.rawYieldPct, 2) : ''}"${r.sdYieldPct != null ? ` title="${esc(`${fmt(r.yieldPct, 2)} ± ${assayRateTxt(r.sdYieldPct)}%`)}"` : ''}>${r.unassayed ? '' : r.yieldPct != null ? fmt(r.yieldPct, 2) + '%' : 'n.d.'}</td><td class="as-yld-sd">${r.sdYieldPct != null ? assayRateTxt(r.sdYieldPct) + '%' : ''}</td><td class="as-stepy"${r.sdStepYieldPct != null ? ` title="${esc(`${fmt(r.stepYieldPct, 2)} ± ${assayRateTxt(r.sdStepYieldPct)}%`)}"` : ''}>${r.stepYieldPct != null ? fmt(r.stepYieldPct, 2) + '%' : ''}</td><td class="as-kcat"${isFinal && r.sdKcat != null ? ` title="${esc(`${fmt(r.kcat, 2)} ± ${assayRateTxt(r.sdKcat)} s⁻¹`)}"` : ''}>${isFinal && r.kcat != null ? fmt(r.kcat, 2) : ''}</td>${exclCell(e)}<td><button type="button" class="xbtn" data-entry-del="${ei}" aria-label="Remove row">×</button></td></tr>`; }).join('') +
-      `</table></div><div class="assay-warns-wrap">${rows.some(r => r.warn) ? `<ul class="assay-warns">${rows.flatMap(r => r.warnings.map(w => `<li class="warnc">${esc(r.label)}: ${esc(w)}</li>`)).join('')}</ul>` : ''}</div>`;
+      `</table></div><div class="assay-warns-wrap">${assayStepWarnsHtml(a, rows)}</div>`;
     return `<div class="assay-card" data-assay-id="${esc(a.id)}" data-assay-mode="steps">${headHtml}${dispHtml}${protoHtml}${blanksHtml}${tbl}<div class="btns"><button type="button" class="btn mini quiet" data-entry-add="${esc(a.id)}">+ Add step</button></div></div>`;
   }).join('');
 }
@@ -2438,6 +2465,7 @@ function applyImportedAssayText(text, fileName){
     if (parsed.standard) target.standard = Object.assign({}, ASSAY_STANDARD_DEF, target.standard || {}, parsed.standard);
     target.display = Object.assign({}, ASSAY_DISPLAY_DEF, target.display || {}, {placement: parsed.mode === 'fractions' ? 'track' : 'panel'});
   }
+  if (parsed.plateWells) target._plateWells = parsed.plateWells;
   if (parsed.blanks.length) target.blanks = (target.blanks || []).concat(parsed.blanks);
   target.entries = (target.entries || []).concat(parsed.entries);
   activeAssayId = target.id;
@@ -2476,6 +2504,7 @@ $('#assayCalcList').addEventListener('input', e => {
   if (t.dataset.ad === 'color') { a.display = Object.assign({}, ASSAY_DISPLAY_DEF, a.display || {}, {color: t.value}); scheduleAssayRefresh(); if (PROJ) queueSave(); return; }
   if (t.dataset.ap) {
     const k = t.dataset.ap;
+    if (k === 'pathCm') a._pathTouched = true;
     a.protocol[k] = t.type === 'number' ? (t.value === '' ? null : +t.value) : t.value;
     updateAssayLive(card, a, true); scheduleAssayRefresh(); if (PROJ) queueSave(); return;
   }
@@ -2518,6 +2547,14 @@ $('#assayCalcList').addEventListener('change', e => {
     a.protocol.wavelengthNm = pr.wl; a.protocol.eps_mM = pr.eps; assayProtoOpen.add(a.id);
     render(); if (PROJ) queueSave(); return;
   }
+  if (t.dataset.pathPreset) {
+    a._pathTouched = true;
+    const pr = ASSAY_PATH_PRESETS.find(x => x.id === t.value);
+    if (!pr) { updateAssayLive(card, a, true); return; }
+    if (!a.protocol || typeof a.protocol !== 'object') a.protocol = Object.assign({}, ASSAY_PROTOCOL_DEF);
+    a.protocol.pathCm = pr.path; assayProtoOpen.add(a.id);
+    render(); if (PROJ) queueSave(); return;
+  }
   if (t.dataset.ad) {
     a.display = Object.assign({}, ASSAY_DISPLAY_DEF, a.display || {});
     a.display[t.dataset.ad] = t.type === 'checkbox' ? t.checked : t.value;
@@ -2536,7 +2573,7 @@ $('#assayCalcList').addEventListener('change', e => {
 });
 const snapAssayState = () => ({list: JSON.stringify(assays), act: activeAssayId, step: PROJ ? curStep : '', fig: cur, pOpen: [...assayProtoOpen], bOpen: [...assayBlankOpen]});
 const applyAssaySnap = s => {
-  assays = JSON.parse(s.list).map(x => { const o = makeAssay(x); if (x && x._modeTouched) o._modeTouched = true; return o; }).filter(Boolean);
+  assays = JSON.parse(s.list).map(x => { const o = makeAssay(x); if (x && x._modeTouched) o._modeTouched = true; if (x && x._plateWells) o._plateWells = x._plateWells; if (x && x._pathTouched) o._pathTouched = true; return o; }).filter(Boolean);
   activeAssayId = s.act && assays.some(x => x.id === s.act) ? s.act : (assays[assays.length - 1] ? assays[assays.length - 1].id : '');
   assayProtoOpen.clear(); s.pOpen.forEach(x => { if (assays.some(a => a.id === x)) assayProtoOpen.add(x); });
   assayBlankOpen.clear(); s.bOpen.forEach(x => { if (assays.some(a => a.id === x)) assayBlankOpen.add(x); });
