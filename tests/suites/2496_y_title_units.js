@@ -66,13 +66,22 @@ const {open, H, suite} = require('../lib/harness');
       const joined = b.texts.map(t => t.t.trim()).join(' ');
       T.check('long/y-title-present', /UV 280/.test(joined) && /\(mAU\)/.test(joined), `texts: ${joined}`);
       T.check('long/no-clipped-text', b.clipped.length === 0, `clipped: ${JSON.stringify(b.clipped)}`);
+      const svgHits = [];
+      for (let i = 0; i < b.texts.length; i++) {
+        for (let j = i + 1; j < b.texts.length; j++) {
+          const a = b.texts[i], c = b.texts[j];
+          const w = Math.min(a.right, c.right) - Math.max(a.x, c.x), hgt = Math.min(a.bottom, c.bottom) - Math.max(a.y, c.y);
+          if (w > 0.5 && hgt > 0.5) svgHits.push(`${a.t} × ${c.t}`);
+        }
+      }
+      T.check('long/no-exported-svg-overlaps', svgHits.length === 0, `svg overlaps: ${svgHits.join(', ')}`);
       const ov = await h.overlaps();
       T.check('long/no-overlaps', ov.length === 0, `overlaps: ${ov.join(', ')}`);
       T.check('long/no-page-errors', !errs.length, errs.join(' | '));
     } finally { await close(); }
   });
 
-  await T.t('non_uv_mixed_units', async () => {
+  await T.t('non_uv_and_unitless_mixed', async () => {
     const {p, errs, close} = await open(), h = H(p);
     p.setDefaultTimeout(10000);
     try {
@@ -88,6 +97,51 @@ const {open, H, suite} = require('../lib/harness');
       T.check('non_uv/signal-both-units', txts.some(t => /^Signal\b/.test(t) && /\bmV\b/.test(t) && /\bV\b/.test(t)), `texts: ${txts.join(' | ')}`);
       T.check('non_uv/no-page-errors', !errs.length, errs.join(' | '));
     } finally { await close(); }
+
+    const q1 = await open(), h1 = H(q1.p);
+    q1.p.setDefaultTimeout(10000);
+    try {
+      await q1.p.click('#homeQuick');
+      await h1.wait(400);
+      await q1.p.setInputFiles('#file', [
+        {name: 'uv_mau.csv', mimeType: 'text/csv', buffer: Buffer.from(mkCsv('UV 280 (mAU)', 90, 5.5))},
+        {name: 'raw_sig.csv', mimeType: 'text/csv', buffer: Buffer.from(mkCsv('Signal', 12, 8.5))}
+      ]);
+      await h1.wait(500);
+      const svg1 = await h1.exportSvg(), b1 = await h1.svgBoxes(svg1);
+      const tx1 = b1.texts.map(t => t.t.trim());
+      T.check('unitless/mau-then-signal', tx1.some(t => /\bmAU\b.*\bunlabelled\b/.test(t)) && !tx1.includes('UV 280 (mAU)'), `texts: ${tx1.join(' | ')}`);
+      T.check('unitless/no-page-errors-1', !q1.errs.length, q1.errs.join(' | '));
+    } finally { await q1.close(); }
+
+    const q2 = await open(), h2 = H(q2.p);
+    q2.p.setDefaultTimeout(10000);
+    try {
+      await q2.p.click('#homeQuick');
+      await h2.wait(400);
+      await q2.p.setInputFiles('#file', [
+        {name: 'raw_sig.csv', mimeType: 'text/csv', buffer: Buffer.from(mkCsv('Signal', 12, 5.5))},
+        {name: 'uv_mau.csv', mimeType: 'text/csv', buffer: Buffer.from(mkCsv('UV 280 (mAU)', 90, 8.5))}
+      ]);
+      await h2.wait(500);
+      const svg2 = await h2.exportSvg(), b2 = await h2.svgBoxes(svg2);
+      const tx2 = b2.texts.map(t => t.t.trim());
+      T.check('unitless/signal-then-mau', tx2.some(t => /\bunlabelled\b.*\bmAU\b/.test(t)) && !tx2.includes('Signal'), `texts: ${tx2.join(' | ')}`);
+
+      await q2.p.reload();
+      await h2.wait(400);
+      await q2.p.click('#homeQuick');
+      await h2.wait(400);
+      await q2.p.setInputFiles('#file', [
+        {name: 'bare_mau.csv', mimeType: 'text/csv', buffer: Buffer.from(mkCsv('UV 280 mAU', 70, 5.5))},
+        {name: 'brace_au.csv', mimeType: 'text/csv', buffer: Buffer.from(mkCsv('UV 280 {AU}', 0.7, 8.5))}
+      ]);
+      await h2.wait(500);
+      const svg3 = await h2.exportSvg(), b3 = await h2.svgBoxes(svg3);
+      const tx3 = b3.texts.map(t => t.t.trim());
+      T.check('unparen_and_brace/both-units', tx3.some(t => /^Absorbance\b/.test(t) && /\bmAU\b/.test(t) && /\bAU\b/.test(t)), `texts: ${tx3.join(' | ')}`);
+      T.check('unitless/no-page-errors-2', !q2.errs.length, q2.errs.join(' | '));
+    } finally { await q2.close(); }
   });
 
   T.done();
