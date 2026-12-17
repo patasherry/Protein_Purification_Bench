@@ -62,6 +62,15 @@ const {open, suite, APP, ROOT, RES, path, fs} = require('../lib/harness');
       !/^## Import and SEC calibration$/m.test(readme) && !/^## Storage and Backups$/m.test(readme) &&
       !/^## External Libraries and Network Dependencies$/m.test(readme) && !/^## Repository Layout$/m.test(readme),
       'README.md must link to docs/METHODS.md and docs/DEVELOPERS.md without inline duplication');
+    T.check('readme-no-dom-id-selectors',
+      !/`#(?!quick\b|tutorial\b)[\w-]+`/.test(readme) && !/`details\.more`/.test(readme),
+      'README.md must not expose raw DOM #id or details.more selectors');
+    T.check('readme-no-latex-math',
+      !/\$[^$\n]+\$/.test(readme),
+      'README.md must use plain Unicode rather than $...$ LaTeX math');
+    T.check('readme-quickstart-browsers-backup',
+      /Chrome,\s*Edge,\s*Firefox,?\s*or\s*Safari/i.test(readme) && /^## Quick start$/m.test(readme) && /^>\s*\*\*Important/m.test(readme),
+      'README.md must open with supported browsers, an Important backup callout, and a ## Quick start section');
   });
 
   T.check('no-page-errors', !errs.length, errs.join(' | '));
