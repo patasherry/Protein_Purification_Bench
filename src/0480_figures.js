@@ -184,7 +184,7 @@ function figures(){
     if (!a) return; const onStep = !!PROJ && curStep === 'assay:' + a.id;  /* its own step always has its plot, even when the workflow figure leaves it out or draws it on a chromatogram */
     if (!onStep && a.display && a.display.visible === false) return;
     const pl = (a.display && a.display.placement) || '';
-    if (onStep || pl === 'panel' || a.mode === 'kinetics' || a.mode === 'profile' || !a.runId) f.push({kind: 'assay', id: 'assay:' + a.id, name: a.name || 'Activity assay', assay: a});
+    if (onStep || pl === 'panel' || a.mode === 'kinetics' || a.mode === 'profile' || a.mode === 'standard' || !a.runId) f.push({kind: 'assay', id: 'assay:' + a.id, name: a.name || 'Activity assay', assay: a});
   });
   if (growthValidReadings().length) f.push({kind: 'growth', id: 'growth', name: 'OD600 growth curve'});
   return f;

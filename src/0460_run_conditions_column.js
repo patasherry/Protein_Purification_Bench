@@ -278,6 +278,18 @@ function assayMethodsParts(lc, v){
     if (!a || typeof a !== 'object') return;
     const p = a.protocol || {}, nm = v(a.name), mode = a.mode || 'steps', B = assayBlankStats(a);
     const entries = Array.isArray(a.entries) ? a.entries : [];
+    if (mode === 'standard') {
+      const std = assayStandardCalc(a);
+      if (std && std.fit) {
+        const f = std.fit, blankTxt = `${B.n > 1 ? `reagent blanks (n = ${B.n})` : 'a reagent blank'}`;
+        P.push(`Standard-curve assay${nm ? ` (${nm})` : ''}: sample concentrations were interpolated from a ${f.model === 'quadratic' ? 'quadratic' : 'linear'} calibration curve (${fmtAuto(f.xMin)}–${fmtAuto(f.xMax)} ${std.concUnit}, ${f.nStd} standards, R² = ${fmt(f.r2, 4)})${B.n > 0 ? ` after subtracting ${blankTxt}` : ''}.`);
+        const smps = std.samples.filter(s => !s.excluded && s.conc != null && isFinite(s.conc));
+        if (smps.length) {
+          R.push(`Standard-curve concentrations${nm ? ` (${nm})` : ''}: ${smps.map(s => `${s.name} = ${assayRateTxt(s.conc)}${s.concSd != null ? ` ± ${assayRateTxt(s.concSd)}` : ''} ${std.concUnit}${s.dil > 1 ? ` (DF ${fmtAuto(s.dil)})` : ''}${s.outOfRange ? ' [out of standard range]' : ''}`).join('; ')}.`);
+        }
+      }
+      return;
+    }
     const maxRep = Math.max(0, ...(entries.length ? entries.map(e => Array.isArray(e && e.rawVals) ? e.rawVals.length : 0) : [Array.isArray(a.replicates) ? a.replicates.length : 0]));
     const usesDa = entries.length ? entries.some(e => (e && e.rawUnit || 'dA/min') === 'dA/min') : (Array.isArray(a.replicates) && a.replicates.length && (!a.rawUnit || a.rawUnit === 'dA/min'));
     const cUnit = concUnitTxt(assayConcUnit(a));
