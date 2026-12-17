@@ -26,3 +26,11 @@
 *   `tests/`: Automated Playwright browser test suite and synthetic test datasets.
 
 **A note on the name.** The app was called HPLC Figure Bench until November 2026. Exported project files still write `"app": "HPLC Figure Bench"` (while the importer accepts both `"HPLC Figure Bench"` and `"Protein Purification Bench"`), and the browser still stores settings under `hplc-fig-opt` and projects under `hfb-projects`, so everything you saved under the old name keeps working and a file you save today still opens in an older copy of the app.
+
+## UI Controls Reference
+
+Key interface controls and DOM element IDs verified by the documentation label suite (`tests/suites/51_readme_labels.js`):
+
+*   **Shell, side panel, and navigation:** **Search settings/data/files** (`#panelSearch`), **Collapse side menu** (`#panelToggle`), **Resize side menu** (`#panelResize`), collapsed per-section **More options** folds (`details.more`), front-page home view (`#home`, reachable via `#homeBtn`), **Explorer** (`#openDirBtn`, with `#projDirCrumbs` breadcrumbs), and the pinned **Target protein structure** (`#projTitleCard`) preview card.
+*   **Zoom and workflow figure options:** **"Zoom mode: drag on figure to select window"**, **"Show Inset View: whole run, with the X window magnified"**, **"Full uncropped gel in the workflow"** (`#o-wfGelFull`), **"Full chromatogram in the workflow"** (`#o-wfFull`), **"Margin under text panels (pt)"** (`#o-wfPad`), **Final yield under the figure** (`#o-wfYield`), **3D structure panel in workflow** (`#wf-structPanel`), **QC Passport figure mode** (`#o-qcPassport`), and **Export QC Passport** (`#savePassportSvg`).
+*   **Step, construct, and growth controls:** **Comes from** (`#ssFrom`), **Protease added as** (`#pr-protBy`), **Final sample panel** (`#pr-finPanel`, alongside `#pr-transform` on transformation), **Show 3D structure in workflow figure** (`#pr-structPanel`), **Structure panel position** (`#pr-structPos`), tag preset selector (`#o-tagPreset2`), **OD₆₀₀ growth monitoring** (`#odGrowthSec`), **"Raw readings include the blank (plate reader)"** (`#odSubBlank`), and **Show in figure** (`#odFigBtn`).
