@@ -80,7 +80,11 @@ function cleanDirectory(d){
   };
 }
 
-function packDirGel(g){ return ENTITY_CODECS.Gel.toJSON(g, true); }
+function packDirGel(g, forFile){
+  const o = ENTITY_CODECS.Gel.toJSON(g, true);
+  if (!forFile && g) { if (g.imageId) o.imageId = g.imageId; if (g.image16Id) o.image16Id = g.image16Id; }
+  return o;
+}
 
 function cleanDirectoryForExport(dir, forFileExport){
   if (!dir) return null;
@@ -99,7 +103,7 @@ function cleanDirectoryForExport(dir, forFileExport){
           schemaVersion: SCHEMA_VERSION,
           runs: (d.runs || []).map(r => ENTITY_CODECS.Run.toJSON(r, forFileExport)),
           traces: (d.traces || []).filter(t => !t.ex).map(t => ENTITY_CODECS.Trace.toJSON(t, forFileExport)),
-          gels: (d.gels || []).map(packDirGel),
+          gels: (d.gels || []).map(g => packDirGel(g, forFileExport)),
           struct: d.struct ? (forFileExport ? noId(d.struct, 'blobId') : plain(d.struct)) : null,
           ndSamples: (d.ndSamples || d.nanodrop || []).map(n => ENTITY_CODECS.NanoDrop.toJSON(n, forFileExport)),
           assays: (d.assays || []).map(assayClone),
@@ -210,14 +214,20 @@ async function switchActivePrep(prepId){
     for (const sg of d.gels) {
       if (sg && sg.src) {
         const g = Object.assign(makeGel(sg.name || 'Gel', sg.src, sg.id), sg);
+        delete g.image16;
         g._prepA = null; g._auto = null; ng.push(g);
       } else if (sg && sg.image) {
         try {
           const img = new Image();
           await new Promise((res, rej) => { img.onload = res; img.onerror = rej; img.src = sg.image; });
           const c = document.createElement('canvas'); c.width = img.naturalWidth; c.height = img.naturalHeight; c.getContext('2d').drawImage(img, 0, 0);
+          if (typeof sg.image16 === 'string' && sg.image16) {
+            const r16 = await decodeImage16(sg.image16, c.width, c.height);
+            if (r16) { c._raw16 = r16.raw16; c._ceil16 = r16.ceil16; c._image16 = sg.image16.trim(); }
+            else delete sg.image16Id;
+          }
           const pngCache = typeof sg.image === 'string' && sg.image.startsWith('data:image/png') ? sg.image : '';
-          const g = Object.assign(makeGel(sg.name || 'Gel', c, sg.id), sg); delete g.image; if (pngCache) g._img = pngCache;
+          const g = Object.assign(makeGel(sg.name || 'Gel', c, sg.id), sg); delete g.image; delete g.image16; if (pngCache) g._img = pngCache;
           processGel(g); g._prepA = null; g._auto = null; ng.push(g);
         } catch (e) {}
       }
@@ -379,7 +389,7 @@ function duplicatePrep(prepId){
   const copyData = {
     runs: JSON.parse(JSON.stringify((srcD.runs || []).map(r => noId(r, 'blobId')))),
     traces: JSON.parse(JSON.stringify((srcD.traces || []).filter(t => !t.ex).map(t => noId(t, 'blobId')))),
-    gels: JSON.parse(JSON.stringify((srcD.gels || []).map(packDirGel))),
+    gels: JSON.parse(JSON.stringify((srcD.gels || []).map(g => packDirGel(g, true)))),
     struct: srcD.struct ? JSON.parse(JSON.stringify(noId(srcD.struct, 'blobId'))) : null,
     ndSamples: JSON.parse(JSON.stringify((srcD.ndSamples || []).map(n => noId(n, 'specId')))),
     assays: (srcD.assays || []).map(assayClone),

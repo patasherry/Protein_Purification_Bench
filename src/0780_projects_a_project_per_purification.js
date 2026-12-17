@@ -68,6 +68,12 @@ async function upPNG(canvas){
   }
   const b = await new Promise(res => canvas.toBlob(res, 'image/png')); return (await STORE.assets.upload(b, {type: 'image/png'})).id;
 }
+async function upImage16(b64){
+  const b = new Blob([b64ToBytes(b64)], {type: 'application/octet-stream'});
+  if (STORE.mode === 'local') { const id = 'img16-' + newBlobId(); await putLocalBlob(id, b); return id; }
+  return (await STORE.assets.upload(b, {type: 'application/octet-stream'})).id;
+}
+const blob16ToB64 = async b => typeof b === 'string' ? b : bytesToB64(new Uint8Array(b instanceof Blob ? await b.arrayBuffer() : b));
 /* each saved project carries its own upload list, revision and anything that failed to load, so saves never mix projects */
 const mkProj = (id, name, created) => ({id, name: String(name || '').trim() || 'Untitled project', created: created || Date.now(), refs: [], rev: 0, sig: '', blocked: '', directory: null, lost: {runs: [], traces: [], gels: [], struct: null, nd: []}});
 const lostCount = P => P.lost.runs.length + P.lost.traces.length + P.lost.gels.length + P.lost.nd.length + (P.lost.struct ? 1 : 0);
@@ -90,7 +96,14 @@ async function packCloud(S, P){
   const st = {app: 'HPLC Figure Bench', version: 2, appVersion: APP_VERSION, schemaVersion: SCHEMA_VERSION, cur: S.cur || cur, opt: S.opt, prep: S.prep, step: S.step, srcDiag: S.srcDiag || {}, directory: S.directory || null, runs: [], traces: [], gels: [], struct: null, nanodrop: [], assays: Array.isArray(S.assays) ? S.assays : [], rawFiles: []}, refs = [];
   for (const {obj: r, o} of S.runs) { if (!r.blobId) { const h = {}; RUN_HEAVY.forEach(k => { if (k in r) h[k] = r[k]; }); r.blobId = await upJSON(h); } const c = Object.assign({}, o, {blobId: r.blobId}); RUN_HEAVY.forEach(k => delete c[k]); st.runs.push(c); refs.push(r.blobId); }
   for (const {obj: t, o} of S.traces) { if (!t.blobId) t.blobId = await upJSON({rows: t.rows}); const c = Object.assign({}, o, {blobId: t.blobId}); delete c.rows; st.traces.push(c); refs.push(t.blobId); }
-  for (const {obj: g, o} of S.gels) { if (!g.imageId) g.imageId = await upPNG(g.src); const c = Object.assign({}, o, {imageId: g.imageId}); ['src', 'thumb', 'out', 'pix', 'hist', 'crop', 'cropPrev', 'bandHist', 'image'].forEach(k => delete c[k]); st.gels.push(c); refs.push(g.imageId); }
+  for (const {obj: g, o} of S.gels) {
+    if (!g.imageId) g.imageId = await upPNG(g.src);
+    const b16 = typeof (g._image16 || g.image16) === 'string' ? (g._image16 || g.image16) : '';
+    if (b16 && !g.image16Id) g.image16Id = await upImage16(b16);
+    const c = Object.assign({}, o, {imageId: g.imageId}, g.image16Id ? {image16Id: g.image16Id} : {});
+    ['src', 'thumb', 'out', 'pix', 'hist', 'crop', 'cropPrev', 'bandHist', 'image', 'image16'].forEach(k => delete c[k]);
+    st.gels.push(c); refs.push(g.imageId); if (g.image16Id) refs.push(g.image16Id);
+  }
   if (S.struct) { const x = S.struct; if (!x.blobId) { const c = Object.assign({}, x); delete c.blobId; x.blobId = await upJSON(c); } st.struct = {blobId: x.blobId, ent: x.ent, code: x.code}; refs.push(x.blobId); }
   for (const {obj: n, o} of S.nd) { if (n.spec) { if (!n.specId) n.specId = await upJSON(n.spec); o.specId = n.specId; delete o.spec; refs.push(n.specId); } st.nanodrop.push(o); }
   /* the files exactly as uploaded (ÄKTA, HPLC, NanoDrop exports) go to the same store as the curves: the project keeps only name, size, time and a reference */
@@ -134,10 +147,21 @@ async function packCloud(S, P){
         if (!d || typeof d !== 'object') continue;
         if (Array.isArray(d.runs)) d.runs.forEach(r => { if (r) keepRef(r.blobId); });
         if (Array.isArray(d.traces)) d.traces.forEach(t => { if (t) keepRef(t.blobId); });
-        if (Array.isArray(d.gels)) d.gels.forEach(g => { if (g) keepRef(g.imageId); });
+        if (Array.isArray(d.gels)) d.gels.forEach(g => { if (g) { keepRef(g.imageId); keepRef(g.image16Id); } });
         if (d.struct) keepRef(d.struct.blobId);
         if (Array.isArray(d.ndSamples)) d.ndSamples.forEach(n => { if (n) keepRef(n.specId); });
         if (Array.isArray(d.nanodrop)) d.nanodrop.forEach(n => { if (n) keepRef(n.specId); });
+      }
+      if (Array.isArray(ip.data.gels)) {
+        for (const ig of ip.data.gels) {
+          if (!ig) continue;
+          const lg = lp && lp.data && (lp.data.gels || []).find(x => x && x.id === ig.id);
+          const b64 = (typeof ig.image16 === 'string' && ig.image16) || (lg && typeof (lg._image16 || lg.image16) === 'string' ? (lg._image16 || lg.image16) : '');
+          if (!ig.image16Id && lg && lg.image16Id) ig.image16Id = lg.image16Id;
+          if (b64 && !ig.image16Id) { ig.image16Id = await upImage16(b64); if (lg) lg.image16Id = ig.image16Id; }
+          delete ig.image16;
+          if (ig.image16Id) refs.push(ig.image16Id);
+        }
       }
       if (Array.isArray(ip.data.rawFiles)) {
         const outR = [];
@@ -168,7 +192,7 @@ async function packCloud(S, P){
   }
   /* items that did not load this time are kept as they were, so a brief network error never deletes them */
   const L = P.lost; L.runs.forEach(o => { st.runs.push(o); refs.push(o.blobId); }); L.traces.forEach(o => { st.traces.push(o); refs.push(o.blobId); });
-  L.gels.forEach(o => { st.gels.push(o); if (o.imageId) refs.push(o.imageId); }); L.nd.forEach(o => { st.nanodrop.push(o); refs.push(o.specId); });
+  L.gels.forEach(o => { st.gels.push(o); if (o.imageId) refs.push(o.imageId); if (o.image16Id) refs.push(o.image16Id); }); L.nd.forEach(o => { st.nanodrop.push(o); refs.push(o.specId); });
   if (L.struct && !st.struct) { st.struct = L.struct; refs.push(L.struct.blobId); }
   return {st, refs: [...new Set(refs.filter(Boolean))]};
 }
@@ -188,12 +212,17 @@ async function unpackLocal(st){
     return Object.assign({}, o, b, {blobId: o.blobId});
   })))).filter(Boolean);
   const gels2 = (await Promise.all((st.gels || []).map(o => one(o, 'gels', async () => {
-    if (!o.imageId) return o;
-    const img = await getLocalBlob(o.imageId);
-    if (!img) throw new Error('missing gel image');
-    /* older records hold a data URL string (some JPEG); newer ones hold the PNG Blob itself */
-    const url = await blobToDataUrl(img);
-    return Object.assign({}, o, {image: url, imageId: o.imageId});
+    if (!o.imageId && !o.image16Id) return o;
+    const c = Object.assign({}, o);
+    if (o.imageId) {
+      const img = await getLocalBlob(o.imageId);
+      if (!img) throw new Error('missing gel image');
+      /* older records hold a data URL string (some JPEG); newer ones hold the PNG Blob itself */
+      c.image = await blobToDataUrl(img);
+      c.imageId = o.imageId;
+    }
+    if (!c.image16 && o.image16Id) { try { const b16 = await getLocalBlob(o.image16Id); if (b16) c.image16 = await blob16ToB64(b16); } catch (e) {} }
+    return c;
   })))).filter(Boolean);
   const s2 = st.struct && st.struct.blobId ? await one(st.struct, 'struct', async () => {
     const b = await getLocalBlob(st.struct.blobId);
@@ -216,7 +245,11 @@ async function unpackLocal(st){
       if (fl && fl.blobId && !fl.dataUrl && (fl.size || 0) <= 5242880) { try { const b = await getLocalBlob(fl.blobId); if (b) fl.dataUrl = await blobToDataUrl(b); } catch (e) {} }
     }));
     if (Array.isArray(st.directory.preparations)) await Promise.all(st.directory.preparations.map(async ip => {
-      if (ip && ip.data && ip.data.prep && ip.data.prep.cloning && Array.isArray(ip.data.prep.cloning.stages)) await unpackAgStages(ip.data.prep.cloning.stages);
+      if (!ip || !ip.data) return;
+      if (ip.data.prep && ip.data.prep.cloning && Array.isArray(ip.data.prep.cloning.stages)) await unpackAgStages(ip.data.prep.cloning.stages);
+      if (Array.isArray(ip.data.gels)) await Promise.all(ip.data.gels.map(async ig => {
+        if (ig && !ig.image16 && ig.image16Id) { try { const b16 = await getLocalBlob(ig.image16Id); if (b16) ig.image16 = await blob16ToB64(b16); } catch (e) {} }
+      }));
     }));
   }
   if (names.length) toast(`Could not load ${names.slice(0, 3).join(', ')}${names.length > 3 ? ' and more' : ''}. They are kept and will load next time.`);
@@ -224,10 +257,15 @@ async function unpackLocal(st){
 }
 async function unpackCloud(st){
   const get = id => fetch('/_blob/' + id).then(r => { if (!r.ok) throw new Error('missing'); return r.json(); }), names = [], lost = {runs: [], traces: [], gels: [], struct: null, nd: []};
+  const load16 = id => fetch('/_blob/' + id).then(r => { if (!r.ok) throw new Error('missing'); return r.arrayBuffer(); }).then(ab => bytesToB64(new Uint8Array(ab)));
   const one = async (o, kind, f) => { try { return await f(); } catch (e) { names.push(o.name || o.code || 'an item'); if (kind === 'struct') lost.struct = o; else lost[kind].push(o); return null; } };
   const runs2 = (await Promise.all((st.runs || []).map(o => one(o, 'runs', async () => o.blobId ? Object.assign({}, o, await get(o.blobId)) : o)))).filter(Boolean);
   const tr2 = (await Promise.all((st.traces || []).map(o => one(o, 'traces', async () => o.blobId ? Object.assign({}, o, await get(o.blobId)) : o)))).filter(Boolean);
-  const gels2 = (st.gels || []).map(o => o.imageId ? Object.assign({}, o, {image: '/_blob/' + o.imageId}) : o);
+  const gels2 = await Promise.all((st.gels || []).map(async o => {
+    const c = o.imageId ? Object.assign({}, o, {image: '/_blob/' + o.imageId}) : Object.assign({}, o);
+    if (!c.image16 && o.image16Id) { try { c.image16 = await load16(o.image16Id); } catch (e) {} }
+    return c;
+  }));
   const s2 = st.struct && st.struct.blobId ? await one(st.struct, 'struct', async () => Object.assign(await get(st.struct.blobId), {ent: st.struct.ent, blobId: st.struct.blobId})) : st.struct;
   const nd2 = (await Promise.all((st.nanodrop || []).map(async o => o.specId ? await one(o, 'nd', async () => Object.assign({}, o, {spec: await get(o.specId)})) : o))).filter(Boolean);
   const loadImg = id => fetch('/_blob/' + id).then(r => { if (!r.ok) throw new Error('missing'); return r.blob(); }).then(blobToDataUrl);
@@ -242,7 +280,11 @@ async function unpackCloud(st){
       if (fl && fl.blobId && !fl.dataUrl && (fl.size || 0) <= 5242880) { try { fl.dataUrl = await loadImg(fl.blobId); } catch (e) {} }
     }));
     if (Array.isArray(st.directory.preparations)) await Promise.all(st.directory.preparations.map(async ip => {
-      if (ip && ip.data && ip.data.prep && ip.data.prep.cloning && Array.isArray(ip.data.prep.cloning.stages)) await unpackAgStagesCloud(ip.data.prep.cloning.stages);
+      if (!ip || !ip.data) return;
+      if (ip.data.prep && ip.data.prep.cloning && Array.isArray(ip.data.prep.cloning.stages)) await unpackAgStagesCloud(ip.data.prep.cloning.stages);
+      if (Array.isArray(ip.data.gels)) await Promise.all(ip.data.gels.map(async ig => {
+        if (ig && !ig.image16 && ig.image16Id) { try { ig.image16 = await load16(ig.image16Id); } catch (e) {} }
+      }));
     }));
   }
   if (names.length) toast(`Could not load ${names.slice(0, 3).join(', ')}${names.length > 3 ? ' and more' : ''}. They are kept and will load next time.`);
@@ -257,7 +299,7 @@ const PEND = id => 'hfb-pending-' + id, isDirty = P => !!P && (P.editSeq || 0) >
 function savedTo(P, seq){ P.savedSeq = Math.max(P.savedSeq || 0, seq || 0); if (!isDirty(P)) { try { localStorage.removeItem(PEND(P.id)); } catch (e) {} } }
 function writePending(){ if (!PROJ || !isDirty(PROJ) || PROJ.blocked) return; const light = r => { const o = plain(r); RUN_HEAVY.forEach(k => delete o[k]); delete o.rows; return o; };
   const pLight = JSON.parse(JSON.stringify(prep)); if (pLight && pLight.cloning && Array.isArray(pLight.cloning.stages)) pLight.cloning.stages.forEach(s => { if (s && s.gel) { s.gel.image = ''; s.gel.origImage = ''; delete s.gel.adjImage; } });
-  try { localStorage.setItem(PEND(PROJ.id), JSON.stringify({t: Date.now(), rev: PROJ.rev, name: PROJ.name, prep: pLight, o: Object.fromEntries(QKEYS.concat(['tagPreset', 'tagPos']).map(k => [k, opt[k]])), runIds: runs.map(r => r.id), gelIds: gels.map(g => g.id), runNames: runs.map(r => r.name), runs: runs.map(light), gels: gels.map(g => { const o = plain(g); ['src', 'thumb', 'out', 'pix', 'hist', 'crop', 'cropPrev', 'bandHist', 'image'].forEach(k => delete o[k]); return o; }), assays: assays.map(assayClone)})); } catch (e) {} }
+  try { localStorage.setItem(PEND(PROJ.id), JSON.stringify({t: Date.now(), rev: PROJ.rev, name: PROJ.name, prep: pLight, o: Object.fromEntries(QKEYS.concat(['tagPreset', 'tagPos']).map(k => [k, opt[k]])), runIds: runs.map(r => r.id), gelIds: gels.map(g => g.id), runNames: runs.map(r => r.name), runs: runs.map(light), gels: gels.map(g => { const o = plain(g); ['src', 'thumb', 'out', 'pix', 'hist', 'crop', 'cropPrev', 'bandHist', 'image', 'image16'].forEach(k => delete o[k]); return o; }), assays: assays.map(assayClone)})); } catch (e) {} }
 function applyPending(P, meta){ let pd = null; try { pd = JSON.parse(localStorage.getItem(PEND(P.id)) || 'null'); } catch (e) {} if (!pd) return false;
   if ((pd.rev || 0) < (P.rev || 0) || pd.t < (meta.updated || 0)) { try { localStorage.removeItem(PEND(P.id)); } catch (e) {} return false; }
   P.name = pd.name || P.name; if (pd.prep && typeof pd.prep === 'object') {
@@ -418,8 +460,8 @@ async function storeRenameProject(id, newName){
   return true;
 }
 /* upload ids belong to the project they were uploaded for: a file or quick work uploads again */
-function stripBlobIds(){ runs.forEach(r => delete r.blobId); traces.forEach(t => delete t.blobId); gels.forEach(g => delete g.imageId); if (struct) delete struct.blobId; ndSamples.forEach(n => delete n.specId); if (prep && prep.cloning && Array.isArray(prep.cloning.stages)) prep.cloning.stages.forEach(s => { if (s && s.gel) { delete s.gel.imageId; delete s.gel.origImageId; } }); }
-function stripDirBlobIds(dir){ if (!dir || typeof dir !== 'object') return; (dir.files || []).forEach(f => { if (f) delete f.blobId; }); (dir.preparations || []).forEach(p => { const d = p && p.data; if (!d) return; (d.runs || []).forEach(r => { if (r) delete r.blobId; }); (d.traces || []).forEach(t => { if (t) delete t.blobId; }); (d.gels || []).forEach(g => { if (g) delete g.imageId; }); if (d.struct) delete d.struct.blobId; (d.ndSamples || []).forEach(n => { if (n) delete n.specId; }); if (d.prep && d.prep.cloning && Array.isArray(d.prep.cloning.stages)) d.prep.cloning.stages.forEach(s => { if (s && s.gel) { delete s.gel.imageId; delete s.gel.origImageId; } }); }); }
+function stripBlobIds(){ runs.forEach(r => delete r.blobId); traces.forEach(t => delete t.blobId); gels.forEach(g => { delete g.imageId; delete g.image16Id; }); if (struct) delete struct.blobId; ndSamples.forEach(n => delete n.specId); if (prep && prep.cloning && Array.isArray(prep.cloning.stages)) prep.cloning.stages.forEach(s => { if (s && s.gel) { delete s.gel.imageId; delete s.gel.origImageId; } }); }
+function stripDirBlobIds(dir){ if (!dir || typeof dir !== 'object') return; (dir.files || []).forEach(f => { if (f) delete f.blobId; }); (dir.preparations || []).forEach(p => { const d = p && p.data; if (!d) return; (d.runs || []).forEach(r => { if (r) delete r.blobId; }); (d.traces || []).forEach(t => { if (t) delete t.blobId; }); (d.gels || []).forEach(g => { if (g) { delete g.imageId; delete g.image16Id; } }); if (d.struct) delete d.struct.blobId; (d.ndSamples || []).forEach(n => { if (n) delete n.specId; }); if (d.prep && d.prep.cloning && Array.isArray(d.prep.cloning.stages)) d.prep.cloning.stages.forEach(s => { if (s && s.gel) { delete s.gel.imageId; delete s.gel.origImageId; } }); }); }
 
 /* the raw files uploaded into this project: kept in the browser database (or the page's asset store), listed here, and downloadable as they were */
 function keepRaw(fs){

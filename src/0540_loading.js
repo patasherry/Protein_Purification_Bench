@@ -26,6 +26,38 @@ function toCanvas(src, w, h, raw16, ceil16){
   }
   return c;
 }
+function b64ToBytes(b64){ const s = atob(b64), a = new Uint8Array(s.length); for (let i = 0; i < s.length; i++) a[i] = s.charCodeAt(i); return a; }
+function bytesToB64(u8){ let s = ''; for (let i = 0; i < u8.length; i += 32768) s += String.fromCharCode.apply(null, u8.subarray(i, i + 32768)); return btoa(s); }
+async function encodeImage16(w, h, raw16, ceil16){
+  if (!(w > 0 && h > 0 && raw16 && raw16.length === w * h) || typeof CompressionStream === 'undefined') return '';
+  try {
+    const n = w * h, buf = new ArrayBuffer(12 + n * 2), dv = new DataView(buf), u8 = new Uint8Array(buf);
+    dv.setUint32(0, w >>> 0, true); dv.setUint32(4, h >>> 0, true); dv.setUint32(8, (ceil16 || 65535) >>> 0, true);
+    for (let i = 0, o = 12; i < n; i++, o += 2) { const v = raw16[i]; u8[o] = v & 255; u8[o + 1] = v >>> 8; }
+    const comp = new Uint8Array(await new Response(new Blob([buf]).stream().pipeThrough(new CompressionStream('deflate'))).arrayBuffer());
+    return bytesToB64(comp);
+  } catch (e) { return ''; }
+}
+async function decodeImage16(b64, expW, expH){
+  if (!b64 || typeof b64 !== 'string' || typeof DecompressionStream === 'undefined') return null;
+  try {
+    const comp = b64ToBytes(b64.trim());
+    if (comp.length < 2) return null;
+    const ab = await new Response(new Blob([comp]).stream().pipeThrough(new DecompressionStream('deflate'))).arrayBuffer();
+    if (ab.byteLength < 14) return null;
+    const dv = new DataView(ab), u8 = new Uint8Array(ab);
+    const w = dv.getUint32(0, true), h = dv.getUint32(4, true), c0 = dv.getUint32(8, true), n = w * h;
+    if (!(w > 0 && h > 0) || !Number.isSafeInteger(n) || (expW > 0 && w !== expW) || (expH > 0 && h !== expH) || ab.byteLength !== 12 + n * 2) return null;
+    const raw16 = new Uint16Array(n); let mx = 0;
+    for (let i = 0, o = 12; i < n; i++, o += 2) { const v = u8[o] | (u8[o + 1] << 8); raw16[i] = v; if (v > mx) mx = v; }
+    const ceil16 = c0 > 0 && c0 <= 65535 && c0 >= mx ? c0 : (mx <= 4095 ? 4095 : mx <= 16383 ? 16383 : 65535);
+    return {raw16, ceil16};
+  } catch (e) { return null; }
+}
+async function attachImage16(c){
+  if (c && c._raw16 instanceof Uint16Array && c._raw16.length === c.width * c.height) c._image16 = await encodeImage16(c.width, c.height, c._raw16, c._ceil16);
+  return c;
+}
 function scaleGray16ToRgba(readU16, n, intp, maxSample){
   const raw16 = new Uint16Array(n); let mx = 0;
   for (let i = 0; i < n; i++) { const v = readU16(i); raw16[i] = v; if (v > mx) mx = v; }
@@ -173,7 +205,7 @@ async function imageToCanvas(file){
       const c0 = document.createElement('canvas'); c0.width = basic.w; c0.height = basic.h;
       c0.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(basic.rgba.buffer, basic.rgba.byteOffset, basic.w * basic.h * 4), basic.w, basic.h), 0, 0);
       if (basic.raw16) { c0._raw16 = basic.raw16; c0._ceil16 = basic.ceil16; }
-      const c = toCanvas(c0, basic.w, basic.h, basic.raw16, basic.ceil16); c._rawHiClip = basic.rawHiClip; c._rawLoClip = basic.rawLoClip; return c;
+      const c = toCanvas(c0, basic.w, basic.h, basic.raw16, basic.ceil16); c._rawHiClip = basic.rawHiClip; c._rawLoClip = basic.rawLoClip; return attachImage16(c);
     }
     try { await tiffLib(); } catch (e) { const err = new Error('tiff-lib-offline'); err.lzwOffline = !!(basic && basic.comp === 5); throw err; }
     const ifds = window.UTIF.decode(buf), ifd = ifds && ifds[0]; if (!ifd) throw new Error('bad-tiff');
@@ -232,7 +264,7 @@ async function imageToCanvas(file){
     } else rgba = window.UTIF.toRGBA8(ifd);
     const c0 = document.createElement('canvas'); c0.width = w; c0.height = h; c0.getContext('2d').putImageData(new ImageData(new Uint8ClampedArray(rgba.buffer, rgba.byteOffset, w*h*4), w, h), 0, 0);
     if (raw16) { c0._raw16 = raw16; c0._ceil16 = ceil16; }
-    const c = toCanvas(c0, w, h, raw16, ceil16); c._rawHiClip = rawHiClip; c._rawLoClip = rawLoClip; return c;
+    const c = toCanvas(c0, w, h, raw16, ceil16); c._rawHiClip = rawHiClip; c._rawLoClip = rawLoClip; return attachImage16(c);
   }
   const url = URL.createObjectURL(file);
   try { const img = await new Promise((res, rej) => { const im = new Image(); im.onload = () => res(im); im.onerror = rej; im.src = url; }); return toCanvas(img, img.naturalWidth, img.naturalHeight); }

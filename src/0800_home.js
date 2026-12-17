@@ -719,7 +719,7 @@ async function openStoredProject(id){
     resetWorkspace(); await openProject(data, meta.name, true); if (my !== opening) return;
     const P = mkProj(id, meta.name, meta.created); P.refs = (meta.refs || []).slice(); P.rev = meta.rev || 0;
     if (data._lost) Object.assign(P.lost, data._lost);
-    if (failedGels.length) P.lost.gels = failedGels.map(g => { const c = Object.assign({}, g); if (c.imageId) delete c.image; return c; });
+    if (failedGels.length) P.lost.gels = failedGels.map(g => { const c = Object.assign({}, g); if (c.imageId) delete c.image; if (c.image16Id) delete c.image16; return c; });
     PROJ = P; prep.on = true; MODE = 'proj'; enterApp(); applyProjUI(); renderList();
     initProjectDirectory(PROJ, data.directory);
     const ks = stepList().map(s => s.k); selectStep(ks.includes(data.step) ? data.step : (stepList().find(s => !s.done && !s.add && s.k !== 'figure') || {k: 'figure'}).k);

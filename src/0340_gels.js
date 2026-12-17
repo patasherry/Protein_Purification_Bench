@@ -180,7 +180,7 @@ function makeGel(name, canvas, existingId){
     preset: LADDERS[opt.ladder] ? opt.ladder : 'biorad', ladder: (LADDERS[opt.ladder] || LADDERS.biorad).v, marks: [], tags: [], edits: {added: [], removed: []},
     stain: 'other', sigMode: '', srgbLin: false, prepDef: {}, lanePrep: {}, out: null, hist: null, crop: {l:0, r:1, t:0, b:1},
     rawHiClip: !(canvas && canvas._rawHiClip === false), rawLoClip: !(canvas && canvas._rawLoClip === false)});
-  Object.defineProperties(g, {_raw16: {value: (canvas && canvas._raw16) || null, writable: true, configurable: true}, _ceil16: {value: (canvas && canvas._ceil16) || 0, writable: true, configurable: true}});
+  Object.defineProperties(g, {_raw16: {value: (canvas && canvas._raw16) || null, writable: true, configurable: true}, _ceil16: {value: (canvas && canvas._ceil16) || 0, writable: true, configurable: true}, _image16: {value: (canvas && canvas._image16) || '', writable: true, configurable: true}});
   return g;
 }
 function processGel(g){
