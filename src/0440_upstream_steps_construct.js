@@ -152,7 +152,7 @@ function finObj(){ const o = prepObj.final || (prepObj.final = {id: 'final', pre
   const nm = hasTxt((prep.titles || {}).final) ? prep.titles.final.trim() : PREP_NAME.final;
   return Object.assign(o, {name: nm, stepName: nm, inWf: true, shade: '', note: '', wfW: numOr((prep.wfW || {}).final, 0.9), gelZ: 1}, wfPos('final')); }
 const assayHasRows = a => !!(a && ((Array.isArray(a.entries) && a.entries.length) || (Array.isArray(a.replicates) && a.replicates.length) || (Array.isArray(a.kinetics && a.kinetics.points) && a.kinetics.points.length)));
-const isWfAssayPanel = (a, hasSteps) => !!(a && (!a.display || a.display.visible !== false) && (hasSteps ? (a.display && a.display.placement === 'panel') : (PROJ && assayHasRows(a) && ((a.display && a.display.placement === 'panel') || a.mode === 'kinetics' || a.mode === 'profile' || !a.runId || !runs.some(r => r.id === a.runId)))));
+const isWfAssayPanel = (a, hasSteps) => !!(a && (!a.display || a.display.visible !== false) && (hasSteps ? (a.display && a.display.placement === 'panel') : (PROJ && assayHasRows(a) && ((a.display && a.display.placement === 'panel') || a.mode === 'kinetics' || a.mode === 'profile' || a.mode === 'standard' || !a.runId || !runs.some(r => r.id === a.runId)))));
 /* the workflow figure's panels: the steps, plus a Concentrated and NanoDrop panel after each column that has one */
 function wfFigListRaw(){ const L = wfList(), out = [];
   L.forEach(x => { out.push(x); if (prep.on && prep.btw && !x.prep && prep.btw[x.id]) out.push(ncObj(x)); });

@@ -3,6 +3,7 @@ let assays = [];
 const KAT_PER_U = 1000/60;
 const ASSAY_PROTOCOL_DEF = {substrate: '', substrateConc: '', buffer: '', pH: null, pHTemp: null, tempC: null, wavelengthNm: null, eps_mM: null, pathCm: 1, stoichiometry: null, rxnVolMl: null, enzVolMl: null, protCvPct: null, unitDef: '', readoutKind: 'abs'};
 const ASSAY_FIT_DEF = {model: 'mm', enzConc_uM: null, activeSitesPerMol: 1, weight: 'none', inhibUnit: 'mM', cpSubstrate: null, cpKm: null};
+const ASSAY_STANDARD_DEF = {model: 'linear', concUnit: 'mg/mL', signalLabel: ''};
 const ASSAY_DISPLAY_DEF = {visible: true, placement: 'track', color: '#D55E00', showErr: 'sd', yUnit: 'U/mL', logX: false};
 const ASSAY_DEF = {
   id: '', name: '', kind: 'continuous', stepId: '', runId: '', stage: 'pool',
@@ -50,7 +51,8 @@ function makeAssay(obj, noAlloc){
   out.fit = sub(ASSAY_DEF.fit, s.fit || (s.kinetics && s.kinetics.fit));
   out.conditions = sub(ASSAY_DEF.conditions, s.conditions);
   const e0 = Array.isArray(s.entries) && s.entries[0] && typeof s.entries[0] === 'object' ? s.entries[0] : null;
-  out.mode = ['fractions', 'steps', 'kinetics', 'profile'].includes(s.mode) ? s.mode : e0 ? ('conc' in e0 ? 'kinetics' : 'fracLabel' in e0 ? 'fractions' : ('group' in e0 || 'xLabel' in e0) ? 'profile' : 'steps') : (Array.isArray(out.kinetics && out.kinetics.points) && out.kinetics.points.length ? 'kinetics' : 'steps');
+  out.mode = ['fractions', 'steps', 'kinetics', 'profile', 'standard'].includes(s.mode) ? s.mode : e0 ? ('role' in e0 ? 'standard' : 'conc' in e0 ? 'kinetics' : 'fracLabel' in e0 ? 'fractions' : ('group' in e0 || 'xLabel' in e0) ? 'profile' : 'steps') : (Array.isArray(out.kinetics && out.kinetics.points) && out.kinetics.points.length ? 'kinetics' : 'steps');
+  out.standard = sub(ASSAY_STANDARD_DEF, s.standard);
   out.protocol = sub(ASSAY_PROTOCOL_DEF, s.protocol);
   out.entries = list(s.entries).filter(e => e && typeof e === 'object').map(e => Object.assign({}, e, Array.isArray(e.rawVals) ? {rawVals: e.rawVals.slice()} : {}));
   out.display = sub(ASSAY_DISPLAY_DEF, s.display);
