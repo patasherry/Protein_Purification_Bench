@@ -478,6 +478,14 @@ function gelPart(g, ix, y, iw, maxH, laneIdx, extraW, view){
   const fy = f => iy + (f - wa)/span*ih;
   const pos = {}, gx = []; let cx = x0;
   groups.forEach(gr => { gx.push({x: cx, gr}); gr.forEach((i, k) => { pos[i] = cx + (k + 0.5)*laneW; }); cx += gr.length*laneW + gap; });
+  const LL = laneLinks(), bars = opt.laneColors && idx.some(i => LL.has(g.id + ':' + i)), barH = Math.max(1.2, fs*0.2), lb = bars ? barH + 1.6 : 0;
+  const pMemo = {}, sMemo = new Map(), pooled = i => pMemo[i] !== undefined ? pMemo[i] : (pMemo[i] = (() => {
+    const r = runs.find(x => x.id === laneAssign(g, i)); if (!r) return false; const l = (labs[i] || '').trim();
+    if (/^pool|\bpool(ed)?\b/i.test(l)) return true; const parts = l.split(RANGE_SPLIT_RE);
+    let sset = sMemo.get(r); if (!sset) { sset = shadeSet(r); sMemo.set(r, sset); }
+    if (parts.length === 2) { let a = fracIdx(r, parts[0], null, sset), b = a < 0 ? -1 : fracIdx(r, parts[1], a); if (a < 0 || b < 0) return false; if (a > b) [a, b] = [b, a]; for (let k = a; k <= b; k++) if (!/WASTE/i.test(r.fracs[k].label) && !sset.has(k)) return false; return true; }
+    const fi = fracIdx(r, l, null, sset); return fi >= 0 && sset.has(fi); })());
+  const labW = (i, f) => textW(laneShow(labs[i] || ''), f)*(LL.has(g.id + ':' + i) || pooled(i) ? 1.1 : 1);
   const maxLabW = idx.reduce((m, i) => Math.max(m, textW(laneShow(labs[i]), lf)), lcw);
   /* labels sit flat when they fit, at 45° when lanes allow, else upright at 90° (shrunk if the lanes are very narrow) */
   let fits = maxLabW <= laneW*0.95, vert = !fits && laneW*0.707 < lf*1.22, vf = vert ? Math.max(5/0.75, Math.min(lf, laneW*0.78)) : Math.max(5/0.75, lf);
@@ -489,15 +497,10 @@ function gelPart(g, ix, y, iw, maxH, laneIdx, extraW, view){
   const mode0 = fits ? 0 : vert ? 2 : 1;
   if (view && view.labMode != null && view.labMode > mode0) { fits = false; vert = view.labMode === 2; if (vert) vf = Math.max(5/0.75, Math.min(lf, laneW*0.78)); }
   if (view && view.vf && vert) vf = Math.min(vf, view.vf);
-  const maxVertW = vert ? idx.reduce((m, i) => Math.max(m, textW(laneShow(labs[i]), vf)), vf*0.56) : 0;
-  const diagOver = !fits && !vert ? Math.max(0, ...idx.map(i => (pos[i] - lf*0.2 + textW(laneShow(labs[i] || ''), lf)*0.74) - (x0 + totW))) : 0;
-  const LL = laneLinks(), bars = opt.laneColors && idx.some(i => LL.has(g.id + ':' + i)), barH = Math.max(1.2, fs*0.2), lb = bars ? barH + 1.6 : 0;
-  const labH = Math.max(view && view.labH || 0, lb + (fits ? lf*1.3 : vert ? maxVertW + lf*0.55 : maxLabW*0.74 + lf*0.95)), iy = y + labH;
-  const pooled = i => { const r = runs.find(x => x.id === laneAssign(g, i)); if (!r) return false; const l = (labs[i] || '').trim();
-    if (/^pool|\bpool(ed)?\b/i.test(l)) return true; const ps = poolLabelSet(r), parts = l.split(RANGE_SPLIT_RE);
-    const sset = shadeSet(r);
-    if (parts.length === 2) { let a = fracIdx(r, parts[0], null, sset), b = a < 0 ? -1 : fracIdx(r, parts[1], a); if (a < 0 || b < 0) return false; if (a > b) [a, b] = [b, a]; for (let k = a; k <= b; k++) if (!/WASTE/i.test(r.fracs[k].label) && !sset.has(k)) return false; return true; }
-    const fi = fracIdx(r, l, null, sset); return fi >= 0 && sset.has(fi); };
+  const maxVertW = vert ? idx.reduce((m, i) => Math.max(m, labW(i, vf)*1.05), vf*0.56) : 0;
+  const diagOver = !fits && !vert ? Math.max(0, ...idx.map(i => (pos[i] - lf*0.2 + labW(i, lf)*0.76) - (x0 + totW))) : 0;
+  const maxDiagW = !fits && !vert ? idx.reduce((m, i) => Math.max(m, labW(i, lf)), lcw) : maxLabW;
+  const labH = Math.max(view && view.labH || 0, lb + (fits ? lf*1.3 : vert ? maxVertW + lf*0.55 : maxDiagW*0.75 + lf*0.95)), iy = y + labH;
   const imgId = 'gi-' + g.id;
   const defs = `<image id="${imgId}" width="${g.out.w}" height="${g.out.h}" preserveAspectRatio="none" href="${g.out.url}" xlink:href="${g.out.url}"/>`;
   const s = [];
@@ -611,9 +614,28 @@ function buildGelSVG(g){
   const marks = (g.marks || []).filter(m => m && m.kda != null && (!g.crop || !(m.y < g.crop.t || m.y > g.crop.b)));
   let mwW = (marks.length || (g.marks && g.marks.length) || (FIG_SCREEN && marking && marking.gelId === g.id)) ? Math.max(textW('250', fs), textW('kDa', fs*0.9), ...marks.map(m => textW(String(m.kda), fs))) + 8 : 0;
   if (opt.purRow) mwW = Math.max(mwW, opt.purBase === 'tagged' ? pf*8.2 + 6 : Math.max(pf*2.4 + 5, textW('Purity', pf) + 5));
-  const ix = pad + mwW, iw = Math.max(fs*2, W - ix - pad); W = Math.max(W, ix + iw + pad);
-  const pre = gelPart(g, ix, pad, iw, Infinity, null, true), rOver = Math.max(opt.purRow ? Math.max(0, pf*1.4 - pre.laneW/2) : 0, pre.diagOver || 0), grow = Math.max(0, pre.ix + pre.iw + Math.max(pre.arrowW, rOver) - (ix + iw)); W += grow;
-  const p = grow ? gelPart(g, ix, pad, iw, Infinity, null, true) : pre, H = p.h + pad*2;
+  const ix = pad + mwW, availW = Math.max(fs*2, W - ix - pad); W = Math.max(W, ix + availW + pad);
+  const rOverOf = q => Math.max(q.arrowW, opt.purRow ? Math.max(0, pf*1.4 - q.laneW/2) : 0, q.diagOver || 0), overOf = q => Math.max(0, q.ix + q.iw + rOverOf(q) - (W - pad));
+  let iw = availW, view = null, p = gelPart(g, ix, pad, iw, Infinity, null, true, view);
+  if (p.arrowW > Math.min(availW*0.55, Math.max(0, availW - fs*2))) {
+    view = {taMode: 1}; p = gelPart(g, ix, pad, iw, Infinity, null, true, view);
+    if (p.arrowW > Math.min(availW*0.72, Math.max(0, availW - fs*2))) { view = {taMode: 2}; p = gelPart(g, ix, pad, iw, Infinity, null, true, view); }
+  }
+  const minDiagIw = Math.max(fs*2, Math.min(availW*0.35, fs*6));
+  for (let it = 0; it < 8; it++) {
+    const ex = overOf(p); if (ex <= 0.05) break;
+    const iw2 = Math.max(fs*2, iw - ex);
+    if (iw2 >= iw - 0.02) {
+      if (!(view && view.labMode === 2) && p.labMode === 1 && (p.diagOver || 0) > 0.05) { view = Object.assign({}, view, {labMode: 2}); iw = availW; p = gelPart(g, ix, pad, iw, Infinity, null, true, view); continue; }
+      break;
+    }
+    iw = iw2; p = gelPart(g, ix, pad, iw, Infinity, null, true, view);
+    if (!(view && view.labMode === 2) && (p.labMode === 2 || (p.labMode === 1 && (iw < minDiagIw || (iw <= fs*2 + 0.05 && (p.diagOver || 0) > 0.05))))) {
+      view = Object.assign({}, view, {labMode: 2}); iw = availW; p = gelPart(g, ix, pad, iw, Infinity, null, true, view);
+    }
+  }
+  W += overOf(p);
+  const H = p.h + pad*2;
   const s = [svgHead(W, H), `<defs>${p.defs}</defs>`];
   if (opt.bg) s.push(`<rect width="${r2(W)}" height="${r2(H)}" fill="#ffffff"/>`);
   s.push(p.s);
