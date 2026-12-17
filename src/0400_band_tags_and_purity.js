@@ -243,20 +243,8 @@ function calcFractionYield(run, fracIndex, laneTarget){
   const purity = laneIntensityPurity(hit.g, hit.lane);
   if (purity == null || !isFinite(purity) || !(purity > 0)) return null;
   const purityFrac = purity / 100;
-  const ovRegs = (run.integ || []).map(r => ({a: Math.min(r.a, r.b), b: Math.max(r.a, r.b)})).filter(r => Math.min(seg.b, r.b) - Math.max(seg.a, r.a) > 1e-9);
-  let area = 0;
-  if (ovRegs.length) {
-    ovRegs.forEach(r => {
-      const rc = clipXY(uv.xs, uv.ys, r.a, r.b); if (rc.xs.length < 2) return;
-      const base = intBaseOf(rc.xs, rc.ys, opt.intBase), fc = clipXY(uv.xs, uv.ys, Math.max(seg.a, r.a), Math.min(seg.b, r.b));
-      if (fc.xs.length >= 2) area += trapArea(fc.xs, fc.ys, base);
-    });
-  } else {
-    const base = intBaseOf(uv.xs, uv.ys, opt.intBase), fc = clipXY(uv.xs, uv.ys, seg.a, seg.b);
-    if (fc.xs.length < 2) return null;
-    area = trapArea(fc.xs, fc.ys, base);
-  }
-  if (!isFinite(area) || !(area > 0)) return null;
+  const area = fracSpanArea(run, seg.a, seg.b);
+  if (area == null || !isFinite(area) || !(area > 0)) return null;
   const areaMl = xUnit(run) === 'min' ? (uvFlow(run) > 0 ? area * uvFlow(run) : null) : volMl(area, run);
   const inPool = sset.has(fi), pr = run.shade ? poolRows(run) : null, mUv = massOf(area, run);
   let totalMg = mUv;
@@ -271,8 +259,12 @@ function calcFractionYield(run, fracIndex, laneTarget){
     else if (sr.length && row && sr[0] !== row && sr.mgOf) { const idx = sr.indexOf(row); if (idx > 0) loadMg = sr.kept(sr[idx - 1]) || sr.mgOf(sr[idx - 1]); }
   }
   const iRows = integRows(run), totRegArea = iRows.reduce((s, r) => s + Math.max(0, r.area || 0), 0);
-  const fullBase = intBaseOf(uv.xs, uv.ys, opt.intBase), totTraceArea = Math.max(0, trapArea(uv.xs, uv.ys, fullBase));
-  const refArea = totRegArea > 0 ? Math.max(totRegArea, area) : Math.max(totTraceArea, area);
+  const refArea = totRegArea > 0 ? Math.max(totRegArea, area) : (() => {
+    const loc = localSpanInfo(uv.xs, uv.ys, seg.a, seg.b, opt.intBase), cc = clipXY(uv.xs, uv.ys, uv.xs[loc.il], uv.xs[loc.ir]);
+    const clusArea = cc.xs.length >= 2 ? Math.max(0, trapArea(cc.xs, cc.ys, loc.base)) : 0;
+    const fracTot = fracSegments(run, uv.xs[uv.xs.length - 1]).reduce((s, q) => s + (!q.waste && q.b > q.a ? Math.max(0, fracSpanArea(run, q.a, q.b) || 0) : 0), 0);
+    return Math.max(clusArea, fracTot, area);
+  })();
   let refMg = loadMg > 0 ? loadMg : null;
   if (!(refMg > 0) && targetMg != null) {
     const iMg = iRows.reduce((s, r) => s + (r.mg > 0 ? r.mg : 0), 0);
