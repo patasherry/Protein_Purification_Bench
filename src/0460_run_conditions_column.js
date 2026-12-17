@@ -249,6 +249,9 @@ function methodsText(){
       if (exprSaid && lanesFor(g, 'expr').includes(ln.i)) return true;
       if (laneIntensityPurity(g, ln.i) != null) return true;
       if (laneLoadInfo(g, ln.i).vEff != null) return true;
+      /* belt and braces: laneFracYield reaches calcFractionYield, which returns null for this same lane unless
+         laneIntensityPurity is non-null, so the line above already decided it. Kept so the set of paths reads
+         complete, and so it still holds if either function's own guard changes. */
       return !!laneFracYield(g, ln.i); };
     const gs = gels.filter(g => g && g.pix && gelBands(g).some(ln => quantified(g, ln))); if (gs.length) {
     const g0 = gs[0], stNames = [...new Set(gs.map(g => g.stain && g.stain !== 'other' && STAIN_CFG[g.stain] ? STAIN_CFG[g.stain].name : '').filter(Boolean))];
