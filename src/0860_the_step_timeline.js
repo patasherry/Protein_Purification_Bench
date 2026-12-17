@@ -46,7 +46,7 @@ function stepList(){
   L.push({k: 'add', g: first ? 'Purification' : '', add: true, t: '', s: ''});
   /* activity assays are a branch of their own after the purification, not part of a column's step */
   { const as = assays.filter(Boolean); as.forEach((a, i) => { const lr = (a.mode === 'fractions' || a.mode === 'steps') && a.runId ? runs.find(r => r.id === a.runId) : null, md = a.mode || 'steps';
-      L.push({k: 'assay:' + a.id, g: i ? '' : 'Enzyme activity', t: a.name || 'Activity assay', done: !!(a.entries && a.entries.length), s: `${md[0].toUpperCase() + md.slice(1)} plot${lr ? `, ${stepTitle(lr)}` : ''}`}); });
+      L.push({k: 'assay:' + a.id, g: i ? '' : 'Enzyme activity', t: a.name || 'Activity assay', done: !!(a.entries && a.entries.length), s: md === 'standard' ? 'Standard curve' : `${md[0].toUpperCase() + md.slice(1)} plot${lr ? `, ${stepTitle(lr)}` : ''}`}); });
     if (!as.length) L.push({k: 'addassay', g: 'Enzyme activity', add: 'assay', t: '', s: ''}); }
   const ys = finalYields(), y = ys[0] || finalYield(), fin = FIN_KEYS.some(v) || ndSamples.some(n => n.stage === 'final') || !!m('final').date;
   const fw = !fin || !y ? '' : y.meas && y.loaded && y.mg != null && y.mg > y.loaded.mg*1.05 ? `${sig2(y.mg)} mg is more than was loaded, check` : y.purTyped ? 'Purity typed, add a gel of the last pool' : '';

@@ -90,6 +90,64 @@ const openFolds = loc =>
         m3
       );
     });
+
+    /* #2572: the manual step kind "Dialysis or buffer exchange" covers two different operations. A buffer exchange
+       run on a desalting column must not be written up as dialysis, while a membrane device still must be. */
+    await T.t('dialysis_kind_follows_the_device_recorded', async () => {
+      await p.click('#homeBtn');
+      await p.waitForSelector('#npName', {state: 'visible'});
+      await h.newProject('Buffer exchange device');
+      await h.addRun(src('his'));
+      await h.pool('T1-T6');
+
+      await p.click('#tl [data-addmenu]');
+      await p.click('#tl [data-addstep="man:dialysis"]');
+      await p.waitForSelector('#man-resin', {state: 'visible', timeout: 10000});
+      const manKey = (await h.timeline()).find(x => /^man:/.test(x.k)).k;
+
+      const setDevice = async dev => {
+        await h.step(manKey);
+        await p.fill('#man-resin', dev);
+        await p.dispatchEvent('#man-resin', 'change');
+        await p.fill('#man-buffer', '50 mM Tris-HCl pH 8.0, 150 mM NaCl');
+        await p.dispatchEvent('#man-buffer', 'change');
+        await h.wait(300);
+        await h.step('figure');
+        await h.wait(300);
+        return h.methods();
+      };
+
+      /* the clause after the panel head: the step's own default title is still "Dialysis" (MAN_NAME.dialysis),
+         which is a separate job, so assert on what the sentence says was done, not on the step name */
+      const clause = (s, dev) => { const sent = (s.match(new RegExp('[^.]*' + dev.replace(/[.*+?^${}()|[\]\\]/g, '\\$&') + '[^.]*\\.')) || [''])[0];
+        const i = sent.indexOf(': '); return (i < 0 ? sent : sent.slice(i + 2)).trim() || '(no sentence naming the device)'; };
+
+      const col = await setDevice('Sephadex G-25');
+      const colSent = clause(col, 'Sephadex G-25');
+      T.check(
+        'desalting_column_is_not_called_dialysis',
+        !/dialy/i.test(colSent) && /buffer exchanged on Sephadex G-25 column/.test(colSent),
+        colSent
+      );
+
+      /* the device text may already name its format, in any of several shapes: no noun is appended after it */
+      for (const dev of ['PD-10 desalting columns', 'HiTrap Desalting column (5 mL)', 'Zeba spin desalting plate']) {
+        const s = clause(await setDevice(dev), dev);
+        T.check(
+          'no_duplicate_format_noun.' + dev.replace(/[^a-z0-9]+/gi, '_'),
+          !/\b(columns?|plates?) column\b/i.test(s) && !/dialy/i.test(s),
+          s
+        );
+      }
+
+      const mem = await setDevice('10 kDa MWCO dialysis cassette');
+      const memSent = clause(mem, '10 kDa MWCO dialysis cassette');
+      T.check(
+        'membrane_device_still_says_dialyzed',
+        /dialyzed/i.test(memSent) && /10 kDa MWCO dialysis cassette/.test(memSent),
+        memSent
+      );
+    });
     T.check('no_page_errors', !errs.length, errs.join(' | '));
   } finally {
     await close();
