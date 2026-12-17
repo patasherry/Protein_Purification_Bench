@@ -72,7 +72,7 @@ function buildAssayCsvString(list){
   const src = (Array.isArray(list) ? list : assays).filter(Boolean); if (!src.length) return '';
   const q = csvQuote, csvNum = (v, d) => v == null || !isFinite(v) ? '' : v !== 0 && Math.abs(v) < Math.pow(10, -d) ? String(+(+v).toPrecision(6)) : fmt(v, d);
   const stHdr = ['Assay','Step','Volume (mL)','Protein (mg/mL)','Protein (mg)','Activity (U/mL)','Activity SD (U/mL)','SI (nkat/mL)','Total activity (U)','Total activity SD (U)','Specific activity (U/mg)','Specific activity SD (U/mg)','Purification fold','Purification fold SD','Activity yield (%)','Activity yield SD (%)','Unadjusted yield (%)','Step yield (%)','Step yield SD (%)','Apparent kcat (s^-1)','n'].join(',');
-  const kinHdr = ['Assay','Series','Model','Vmax','Vmax SE','Vmax 95% CI low','Vmax 95% CI high','Rate unit','Km / K0.5','Km SE','Km 95% CI low','Km 95% CI high','[S] unit','Hill n','Hill n SE','Hill n 95% CI low','Hill n 95% CI high','Ki','Ki SE','Ki 95% CI low','Ki 95% CI high','kcat (s^-1)','kcat SE','kcat 95% CI low','kcat 95% CI high','kcat/Km (M^-1 s^-1)','kcat/Km SE','R2','RMSE','AICc','n','df'].join(',');
+  const kinHdr = ['Assay','Series','Model','Vmax','Vmax SE','Vmax 95% CI low','Vmax 95% CI high','Rate unit','Km / K0.5','Km SE','Km 95% CI low','Km 95% CI high','[S] unit','Hill n','Hill n SE','Hill n 95% CI low','Hill n 95% CI high','Ki','Ki SE','Ki 95% CI low','Ki 95% CI high','Alpha','alphaKi','IC50','IC50 SE','Top','Bottom','IC50 Hill slope','Cheng-Prusoff Ki','kcat (s^-1)','kcat SE','kcat 95% CI low','kcat 95% CI high','kcat/Km (M^-1 s^-1)','kcat/Km SE','R2','RMSE','AICc','n','df'].join(',');
   const frHdr = ['Assay','Mode','Label','Rate','Rate SD','Unit','Volume (mL)','n'].join(',');
   const stRows = [], kinRows = [], frRows = [];
   src.forEach(a => {
@@ -83,10 +83,10 @@ function buildAssayCsvString(list){
         const df = f.n - f.p, t = tCrit95(df);
         const ci = (v, se, d) => v != null && se != null && isFinite(se) && t != null && df > 0 ? [csvNum(Math.max(0, v - t*se), d), csvNum(v + t*se, d)] : ['', ''];
         const vmCi = ci(f.Vmax, f.seVmax, 4), kmCi = ci(f.Km, f.seKm, 6), nhCi = ci(f.hillN, f.seHillN, 4), kiVal = !f.kiOut ? f.Ki : null, kiSe = !f.kiOut ? f.seKi : null, kiCi = ci(kiVal, kiSe, 4), kcCi = ci(f.kcat, f.seKcat, 4);
-        const modLbl = f.model === 'hill' ? 'Hill' : f.model === 'subInhib' ? 'Substrate inhibition' : 'Michaelis-Menten';
+        const modLbl = f.model === 'hill' ? 'Hill' : f.model === 'subInhib' ? 'Substrate inhibition' : f.model === 'compInhib' ? 'Competitive inhibition' : f.model === 'noncompInhib' ? 'Noncompetitive inhibition' : f.model === 'mixedInhib' ? 'Mixed inhibition' : f.model === 'ic50' ? 'IC50 (four-parameter)' : 'Michaelis-Menten';
         kinRows.push([q(nm), q(sName || ''), q(modLbl), csvNum(f.Vmax, 4), csvNum(f.seVmax, 4), vmCi[0], vmCi[1], q(f.vUnit ? String(f.vUnit).replace(/^u(?=M)/, 'µ') : ''),
           csvNum(f.Km, 6), csvNum(f.seKm, 6), kmCi[0], kmCi[1], q(f.sUnit ? concUnitTxt(f.sUnit) : ''),
-          csvNum(f.hillN, 4), csvNum(f.seHillN, 4), nhCi[0], nhCi[1], csvNum(kiVal, 4), csvNum(kiSe, 4), kiCi[0], kiCi[1],
+          csvNum(f.hillN, 4), csvNum(f.seHillN, 4), nhCi[0], nhCi[1], csvNum(kiVal, 4), csvNum(kiSe, 4), kiCi[0], kiCi[1], csvNum(f.alpha, 4), csvNum(f.alphaKi, 4), csvNum(f.IC50, 6), csvNum(f.seIC50, 6), csvNum(f.Top, 4), csvNum(f.Bottom, 4), csvNum(f.hillSlope, 4), csvNum(f.chengPrusoffKi, 6),
           csvNum(f.kcat, 4), csvNum(f.seKcat, 4), kcCi[0], kcCi[1], f.kcatKm != null && isFinite(f.kcatKm) ? fmtKcatKm(f.kcatKm) : '', f.seKcatKm != null && isFinite(f.seKcatKm) ? fmtKcatKm(f.seKcatKm) : '',
           csvNum(f.r2, 5), csvNum(f.rmse, 3), csvNum(f.aicc, 2), f.n != null ? f.n : '', df >= 0 ? df : ''].join(','));
       });
