@@ -36,11 +36,22 @@ function renderPracticeHistory(){
     parent.append(button, children);
   }
   add(-1, 'Start', tree);
+  const visited = new Set();
+  const attempts = new Map([[-1,1]]);
+  let count = 1;
   nodes.forEach((node, i) => {
     const item = document.createElement('li');
     parents.get(node.parent).append(item);
-    add(i, (i+1) + ' · ' + node.op, item);
+    const attempt = visited.has(node.parent) ? ++count : attempts.get(node.parent);
+    visited.add(node.parent);
+    attempts.set(i,attempt);
+    const parallel = node.conditions?.input && node.conditions.input !== nodes[node.parent]?.output && node.parent >= 0;
+    const label = parallel ? ' ∥ ' : ' → ';
+    add(i, 'Attempt ' + attempt + label + node.op, item);
   });
+  const legend = document.createElement('small');
+  legend.textContent = '∥ Shared inventory and clock · Revisit a step and act again to fork a new attempt.';
+  tree.append(legend);
   $('#practiceResult').textContent = nodes[practiceIndex]?.summary || 'Choose an action to begin.';
 }
 $('#practiceTree').onclick = e => {

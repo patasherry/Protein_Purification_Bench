@@ -44,6 +44,8 @@ Drop any chromatogram or paste two columns from Excel onto the home screen (or a
 
 *   Practice produces a synthetic UV trace and four collections. Peak heights describe mixture absorbance.
 
+*   Choose an output to inspect it for free. Use the inventory to work on another collection, or revisit an earlier decision to fork the attempt.
+
 ### Example project and interactive tutorial
 
 *   **Full synthetic example project:** Click **"Open an example project"** on the home screen to explore an editable end-to-end prep featuring PCR/Gibson cloning with a calibrated agarose gel, a His6-SUMO construct and 3D Cα model,

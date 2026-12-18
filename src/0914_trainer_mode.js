@@ -19,6 +19,7 @@ $('#practiceHome').addEventListener('click', () => {
 
 function renderPractice(){
   renderPracticeHistory();
+  renderPracticeInventory();
   renderPracticeSample();
   renderPracticePalette();
   renderPracticeOutputs();

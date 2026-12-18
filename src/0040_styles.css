@@ -1045,6 +1045,8 @@ button,input,select,textarea{font-family:inherit}
 #practiceGrid dl{display:grid;grid-template-columns:auto 1fr;gap:9px;margin-bottom:18px}
 #practiceGrid dd{margin:0;text-align:right}
 #practiceGrid small{color:var(--muted);display:block}
+#practiceInput{display:block;width:100%;padding:7px;margin:6px 0 18px;background:var(--field);color:var(--ink);border:1px solid var(--line2);border-radius:6px}
+#practiceGrid p{margin:10px 0}
 
 #practiceGrid [data-status=Known]{color:var(--t-known)}
 #practiceGrid [data-status=Measured]{color:var(--t-ok)}
