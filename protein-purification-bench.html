@@ -21952,7 +21952,7 @@ function parsePractice(text){
   s.nodes.forEach((node, i) => {
     if (!Number.isInteger(node.parent) || node.parent < -1 || node.parent >= i ||
         typeof node.summary !== 'string' || typeof node.output !== 'string' ||
-        !(s.scenario === 'demo' ? ['step','observe'] : ['preview','column','A280','gel','cleave']).includes(node.op)) throw new Error('Invalid history');
+        !(s.scenario === 'demo' ? ['step','observe'] : ['preview','column','A280','gel','cleave','activity']).includes(node.op)) throw new Error('Invalid history');
   });
   if (s.scenario === 'standin') {
     const ids = new Set();
@@ -22054,8 +22054,8 @@ const standinCase = {
   masses:{fusion:64, target:50.4, tag:13.5, enzyme:27},
   goal:'Compare two attempts and explain where the target went using gel evidence.',
   minutes:480,
-  costs:{column:{minutes:45,volume:0}, cleave:{minutes:60,volume:0}, A280:{minutes:2,volume:2}, gel:{minutes:120,volume:20}},
-  measurements:{A280:'A280', gel:'SDS-PAGE'},
+  costs:{column:{minutes:45,volume:0}, cleave:{minutes:60,volume:0}, A280:{minutes:2,volume:2}, gel:{minutes:120,volume:20}, activity:{minutes:60,volume:50}},
+  measurements:{A280:'A280', gel:'SDS-PAGE', activity:'Activity'},
   // Normalized teaching weights in collection order, not resin measurements.
   fractions:['Flow-through','Wash','Pool','Strip'],
   profiles:{bound:[0,0.03,0.92,0.05], free:[0.97,0.03,0,0], background:[0.3,0.4,0.2,0.1]},
@@ -22170,8 +22170,7 @@ function renderPracticeSample(){
   ] : [
     ['Volume','Known',sample.volume + ' µL'], ['Buffer','Known',sample.buffer],
     ['Elapsed','Known',(standinCase.minutes - practiceState.minutes) + ' min'],
-    ['Remaining','Known',practiceState.minutes + ' min'], ...practiceMeasurements(sample,path),
-    ['Activity','Unmeasured']
+    ['Remaining','Known',practiceState.minutes + ' min'], ...practiceMeasurements(sample,path)
   ];
   const observation = path.findLast(n => n.op === 'observe');
   if (demo && observation) rows.push(['Reading','Measured',observation.summary]);
@@ -22364,6 +22363,11 @@ function measurePractice(kind){
     return;
   }
   const noise = practiceReading(practiceSession,sample,kind,ordinal);
+  if (kind === 'activity') {
+    const units = practiceRecovery(sample) * (0.99 + 0.02*noise);
+    recordPractice(kind, units.toFixed(1) + ' U', input, conditions);
+    return;
+  }
   const value = practiceSignal(sample) * 60 / sample.volume * (0.99 + 0.02*noise);
   recordPractice(kind, value.toFixed(3) + ' AU', input, conditions);
 }

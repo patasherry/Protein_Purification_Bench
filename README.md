@@ -52,6 +52,8 @@ Drop any chromatogram or paste two columns from Excel onto the home screen (or a
 
 *   For the Standin exercise, compare a direct run with a branch using Cleave tag. Inspect the same collection in each attempt using the gel.
 
+*   The activity readout reports simulated units. Each paid observation updates the selected sample and shared time budget.
+
 ### Example project and interactive tutorial
 
 *   **Full synthetic example project:** Click **"Open an example project"** on the home screen to explore an editable end-to-end prep featuring PCR/Gibson cloning with a calibrated agarose gel, a His6-SUMO construct and 3D Cα model,
