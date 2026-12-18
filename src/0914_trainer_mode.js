@@ -18,10 +18,12 @@ $('#practiceHome').addEventListener('click', () => {
 });
 
 function renderPractice(){
+  renderPracticeHistory();
   const s = practiceSession;
   $('#practiceIdentity').textContent = 'Session ' + s.id + ' · Seed ' + s.seed + ' · ' + s.scenario;
 }
 function savePractice(s){
+  practiceIndex = s.nodes.length - 1;
   practiceSession = s;
   $('#practiceNotice').textContent = '';
   try {

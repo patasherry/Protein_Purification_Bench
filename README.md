@@ -32,6 +32,8 @@ Drop any chromatogram or paste two columns from Excel onto the home screen (or a
 
 *   Practice saves a separate session locally. Download the session to move it between browsers, then choose Open session.
 
+*   Select an earlier Practice step and act again to keep both attempts in your downloaded history.
+
 ### Example project and interactive tutorial
 
 *   **Full synthetic example project:** Click **"Open an example project"** on the home screen to explore an editable end-to-end prep featuring PCR/Gibson cloning with a calibrated agarose gel, a His6-SUMO construct and 3D Cα model,
