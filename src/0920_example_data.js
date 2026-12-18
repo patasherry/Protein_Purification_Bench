@@ -400,7 +400,8 @@ exampleTraces();
 syncControls();
 renderList();
 render();
-if (location.hash === '#tutorial') showTutorial();
+if (location.hash === '#trainer') showPractice();
+else if (location.hash === '#tutorial') showTutorial();
 else if (!/quick|selftest/.test(location.hash)) showHome();
 else { MODE = 'quick'; applyProjUI(); }
 storeInit();

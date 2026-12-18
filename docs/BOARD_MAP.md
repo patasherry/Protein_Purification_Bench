@@ -87,3 +87,10 @@ Edit this page freely. A domain is a `## ` heading. The `Code:` line names secti
 - Tests: 60_perf, 30_robust, 10_data_truth
 - Worth exploring: downsampling vs exact data fidelity on very dense chromatograms, memory footprint with multiple 16-bit gel images in one project, and graceful recovery from malformed or truncated exports.
 - Outside knowledge that helps: browser performance practice for large SVGs and canvases.
+
+## Virtual Bench Trainer
+- Covers: the simulated purification trainer mode, sessions and reproducible observations, scenarios, sample cards, Guided operation palette, IMAC and cleavage steps, decision history and measurements.
+- Code: `trainer: mode and shell`
+- Tests: test_0914_trainer_entry
+- Worth exploring: molar recovery and tag retention invariants across alternative attempts, non-colour status accessibility, budget accounting, and replay compatibility across model versions.
+- Outside knowledge that helps: Cytiva affinity chromatography handbooks, biochemistry teaching lab literature, WCAG guidance for interactive simulations.
