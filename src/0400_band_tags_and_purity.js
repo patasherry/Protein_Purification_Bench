@@ -200,7 +200,7 @@ function recoveryMatrixRows(g){
 function renderRecoveryMatrix(g){
   const box = $('#recoveryMatrix'), table = $('#recoveryMatrixTable'); if (!box || !table) return;
   const rows = g && g.pix ? recoveryMatrixRows(g) : []; box.hidden = !rows.length;
-  table.innerHTML = rows.length ? '<tr><th>Peak Name</th><th>Estimated Mass (mg)</th><th>Gel Purity (%)</th><th>Recovered Pure Mass (mg)</th></tr>' + rows.map(r => `<tr><td>${esc(r.name)}</td><td>${r.mg == null ? '–' : fmt(r.mg, 2)}</td><td>${r.saturated ? 'saturated' : r.purity == null ? '–' : fmt(r.purity, 1) + '%'}</td><td>${r.recovered == null ? '–' : fmt(r.recovered, 2)}</td></tr>`).join('') : '';
+  table.innerHTML = rows.length ? '<tr><th>Peak Name</th><th>Estimated Mass (mg)</th><th>Gel Purity (%)</th><th title="Estimated pure target in this peak (peak mass multiplied by target share of all lane stain), not whole-step recovery vs total loaded/chromatogram protein">Recovered Pure Mass (mg)</th></tr>' + rows.map(r => `<tr><td>${esc(r.name)}</td><td>${r.mg == null ? '–' : fmt(r.mg, 2)}</td><td>${r.saturated ? 'saturated' : r.purity == null ? '–' : fmt(r.purity, 1) + '%'}</td><td>${r.recovered == null ? '–' : fmt(r.recovered, 2)}</td></tr>`).join('') : '';
 }
 /* Cross-reference a run fraction with its assigned SDS-PAGE gel lane to compute target protein mass (mg) and specific recovery yield (%):
    targetMass = (purityPct / 100) * totalFractionMass; yieldPct = (targetMass / refMass) * 100 (#1678). Returns null when required data are missing. */
