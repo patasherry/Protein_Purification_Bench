@@ -28,6 +28,8 @@ Drop any chromatogram or paste two columns from Excel onto the home screen (or a
 *   **Undo, search, shortcuts, and dark mode:** Undo or redo edits with the arrows below the figure (`Ctrl+Z` / `Ctrl+Y`, or `Cmd+Z` / `Shift+Cmd+Z` on macOS), search controls from the top of the side panel or expand **More options** folds, and press `?` for keyboard shortcuts.
     The application shell adapts automatically to system dark mode while figure previews and SVG/PNG exports always retain white-background publication styling (Arial, 600 dpi, and Okabe-Ito colorblind-safe palettes by default).
 
+*   Open **Practice** on Home to enter the Virtual Bench Trainer. Choose Home to return to your projects.
+
 ### Example project and interactive tutorial
 
 *   **Full synthetic example project:** Click **"Open an example project"** on the home screen to explore an editable end-to-end prep featuring PCR/Gibson cloning with a calibrated agarose gel, a His6-SUMO construct and 3D Cα model,
