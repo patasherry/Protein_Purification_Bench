@@ -402,8 +402,8 @@ function tutLab5(host){
   draw();
 }
 
-function tutLab6(host){
-  const lanes = [
+function tutorialGelLanes(){
+  return [
     {nm:'M', step:'MW Ladder', bands:[[250,.5],[150,.55],[100,.6],[75,.9],[50,.65],[37,.7],[25,.6],[20,.55],[15,.5],[10,.45]], note:'Molecular weight standards (kDa) used to read the size of every band.'},
     {nm:'Lysate', step:'Clarified Lysate', bands:[[150,.3],[110,.28],[85,.4],[70,.45],[64,.5],[55,.32],[45,.5],[40,.4],[33,.45],[28,.32],[24,.36],[19,.3],[15,.26]], note:'Thousands of E. coli proteins plus our overexpressed 64.0 kDa His6-SUMO-Standin band.'},
     {nm:'FT2', step:'IMAC Flow-Through', bands:[[150,.3],[110,.28],[85,.4],[70,.42],[64,.07],[55,.32],[45,.48],[40,.38],[33,.42],[28,.3],[24,.34],[19,.28],[15,.25]], note:'All host proteins passed through, while the 64.0 kDa target band is strongly depleted (it stuck to the Ni²⁺ column!).'},
@@ -417,6 +417,9 @@ function tutLab6(host){
     {nm:'C12', step:'SEC Peak C12', bands:[[50.4,1]], note:'Center of the SEC monomer peak: single clean 50.4 kDa band (>98% pure).'},
     {nm:'D2', step:'SEC Tail D2', bands:[[50.4,.45]], note:'Trailing edge of SEC peak: pure 50.4 kDa target.'}
   ];
+}
+function tutLab6(host){
+  const lanes = tutorialGelLanes();
   let sel = 6, spot = '';
   host.innerHTML = `<div class="tut-lab-head"><h4 class="tut-lab-title">Interactive Synthetic Coomassie SDS-PAGE Gel (12 Lanes)</h4><p class="tut-lab-prompt">Click (or Tab to and press Enter on) any lane to inspect its bands, or try the quick challenge: <strong>click the lane where cleavage first appears</strong>.</p></div>
     <div class="tut-svg-wrap" id="tut6Svg"></div>

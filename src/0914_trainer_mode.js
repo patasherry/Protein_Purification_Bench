@@ -23,6 +23,7 @@ function renderPractice(){
   renderPracticeSample();
   renderPracticePalette();
   renderPracticeOutputs();
+  renderPracticeGel();
   const s = practiceSession;
   const demo = s.scenario === 'demo';
   $('#practiceDemoActions').hidden = !demo;

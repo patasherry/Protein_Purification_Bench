@@ -6,8 +6,8 @@ const standinCase = {
   masses:{fusion:64, target:50.4, tag:13.5, enzyme:27},
   goal:'Compare two attempts and explain where the target went using gel evidence.',
   minutes:480,
-  costs:{column:{minutes:45,volume:0}, A280:{minutes:2,volume:2}},
-  measurements:{A280:'A280'},
+  costs:{column:{minutes:45,volume:0}, A280:{minutes:2,volume:2}, gel:{minutes:120,volume:20}},
+  measurements:{A280:'A280', gel:'SDS-PAGE'},
   // Normalized teaching weights in collection order, not resin measurements.
   fractions:['Flow-through','Wash','Pool','Strip'],
   profiles:{bound:[0,0.03,0.92,0.05], free:[0.97,0.03,0,0], background:[0.3,0.4,0.2,0.1]},
@@ -16,3 +16,14 @@ const standinCase = {
     parts:{fusion:100, background:15}
   }
 };
+
+// Authored lane templates keyed by the visible component set of this exercise.
+function practiceLane(sample){
+  const {fusion,target,tag,enzyme} = sample.parts;
+  if (target && fusion && tag && enzyme) return 'Cleaved';
+  if (target && !fusion && !tag && !enzyme) return 'B3';
+  if (fusion && tag && enzyme && !target) return 'B9';
+  if (fusion && !target && !tag && !enzyme) return 'A10';
+  if (!fusion && !target && !tag && !enzyme) return 'blank';
+  return null;
+}
