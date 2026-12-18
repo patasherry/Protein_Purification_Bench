@@ -1029,3 +1029,6 @@ button,input,select,textarea{font-family:inherit}
 .practiceHead h2{flex:1;font-size:22px}
 .practiceHead strong{color:var(--accent);letter-spacing:.08em;font-size:12px}
 #trainer :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
+.practiceBar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:16px 0}
+#practiceIdentity,#practiceStorage{font-size:13px;color:var(--muted)}
+#practiceNotice{color:var(--warn)}

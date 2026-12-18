@@ -30,6 +30,8 @@ Drop any chromatogram or paste two columns from Excel onto the home screen (or a
 
 *   Open **Practice** on Home to enter the Virtual Bench Trainer. Choose Home to return to your projects.
 
+*   Practice saves a separate session locally. Download the session to move it between browsers, then choose Open session.
+
 ### Example project and interactive tutorial
 
 *   **Full synthetic example project:** Click **"Open an example project"** on the home screen to explore an editable end-to-end prep featuring PCR/Gibson cloning with a calibrated agarose gel, a His6-SUMO construct and 3D Cα model,
