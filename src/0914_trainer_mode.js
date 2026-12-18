@@ -20,6 +20,7 @@ $('#practiceHome').addEventListener('click', () => {
 function renderPractice(){
   renderPracticeHistory();
   renderPracticeSample();
+  renderPracticePalette();
   const s = practiceSession;
   const demo = s.scenario === 'demo';
   $('#practiceDemoActions').hidden = !demo;

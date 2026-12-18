@@ -63,10 +63,10 @@ Reserve sections `0911`–`0919` for Virtual Bench Trainer between tutorial and 
 | 20934–21928 | `tutorial: interactive protein purification guide` | `src/0910_tutorial.js` ·  |
 | 21929–21968 | `trainer: session and state` | `src/0911_trainer_engine_core.js` · Session model, state, the three PRNG streams |
 | 21969–21982 | `trainer: scenarios` | `src/0913_trainer_scenarios.js` · Scenario data and teaching fixtures |
-| 21983–22053 | `trainer: mode and shell` | `src/0914_trainer_mode.js` · Mode, routing, shell and header |
-| 22054–22080 | `trainer: panels` | `src/0915_trainer_panels.js` · Sample card, palette, conditions |
-| 22081–22145 | `trainer: history` | `src/0916_trainer_history.js` · History, branching, comparison |
-| 22146–22553 | `example data` | `src/0920_example_data.js` · Built-in demo chromatogram curves and gel images for instant testing |
+| 21983–22054 | `trainer: mode and shell` | `src/0914_trainer_mode.js` · Mode, routing, shell and header |
+| 22055–22090 | `trainer: panels` | `src/0915_trainer_panels.js` · Sample card, palette, conditions |
+| 22091–22155 | `trainer: history` | `src/0916_trainer_history.js` · History, branching, comparison |
+| 22156–22563 | `example data` | `src/0920_example_data.js` · Built-in demo chromatogram curves and gel images for instant testing |
 
 ---
 

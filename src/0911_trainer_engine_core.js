@@ -19,7 +19,7 @@ function parsePractice(text){
   s.nodes.forEach((node, i) => {
     if (!Number.isInteger(node.parent) || node.parent < -1 || node.parent >= i ||
         typeof node.summary !== 'string' || typeof node.output !== 'string' ||
-        !['step','observe'].includes(node.op)) throw new Error('Invalid history');
+        !['step','observe','preview'].includes(node.op)) throw new Error('Invalid history');
   });
   return s;
 }

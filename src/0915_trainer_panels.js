@@ -25,3 +25,12 @@ function renderPracticeSample(){
   $('#practiceSample').innerHTML = '<h3>' + (demo ? 'Demo sample' : esc(sample.name)) +
     '</h3>' + practiceFields(rows);
 }
+
+function renderPracticePalette(){
+  const palette = $('#practicePalette');
+  palette.hidden = practiceSession.scenario === 'demo';
+  palette.innerHTML = '<h3>What next?</h3><button class="btn" id="practicePreview" aria-describedby="practiceHint">Try a practice action</button>' +
+    '<p id="practiceHint">Poor fit · Sample has no recorded measurements.</p>' +
+    '<small>Guided default · One step so you can inspect its result.</small>';
+  $('#practicePreview').onclick = () => recordPractice('preview', 'Practice action recorded.');
+}
