@@ -19,7 +19,22 @@ function parsePractice(text){
   s.nodes.forEach((node, i) => {
     if (!Number.isInteger(node.parent) || node.parent < -1 || node.parent >= i ||
         typeof node.summary !== 'string' || typeof node.output !== 'string' ||
-        !['step'].includes(node.op)) throw new Error('Invalid history');
+        !['step','observe'].includes(node.op)) throw new Error('Invalid history');
   });
   return s;
+}
+
+// Independent, keyed draws keep UI redraws and branch depth out of observations.
+function practiceDraw(s, stream, ...keys){
+  let hash = 2166136261;
+  for (const c of JSON.stringify([s.seed,s.scenario,s.scenarioVersion,stream,...keys])) {
+    hash = Math.imul(hash ^ c.charCodeAt(0), 16777619);
+  }
+  hash = Math.imul(hash ^ (hash >>> 16), 0x7feb352d);
+  hash = Math.imul(hash ^ (hash >>> 15), 0x846ca68b);
+  return ((hash ^ (hash >>> 16)) >>> 0) / 4294967296;
+}
+function practiceReading(s, sample, kind, ordinal){
+  const key = sample.comparisonKey || sample.sampleId;
+  return practiceDraw(s, 'measurement', key, kind, ordinal);
 }

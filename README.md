@@ -34,6 +34,8 @@ Drop any chromatogram or paste two columns from Excel onto the home screen (or a
 
 *   Select an earlier Practice step and act again to keep both attempts in your downloaded history.
 
+*   Practice observations are repeatable. Each repeat has its own number.
+
 ### Example project and interactive tutorial
 
 *   **Full synthetic example project:** Click **"Open an example project"** on the home screen to explore an editable end-to-end prep featuring PCR/Gibson cloning with a calibrated agarose gel, a His6-SUMO construct and 3D Cα model,

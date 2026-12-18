@@ -1219,7 +1219,7 @@ button,input,select,textarea{font-family:inherit}
   <p id="practiceIdentity"></p>
   <div id="practiceGrid">
     <section><h3>Attempts</h3><div id="practiceTree"></div></section>
-    <section id="practiceActions"><button class="btn" id="practiceStep">Step</button></section>
+    <section id="practiceActions"><button class="btn" id="practiceStep">Step</button><button class="btn" id="practiceObserve">Observe</button></section>
     <section><h3>Result</h3><div id="practiceResult"></div></section>
   </div>
   <p id="practiceNotice" role="status"></p>
@@ -21937,9 +21937,24 @@ function parsePractice(text){
   s.nodes.forEach((node, i) => {
     if (!Number.isInteger(node.parent) || node.parent < -1 || node.parent >= i ||
         typeof node.summary !== 'string' || typeof node.output !== 'string' ||
-        !['step'].includes(node.op)) throw new Error('Invalid history');
+        !['step','observe'].includes(node.op)) throw new Error('Invalid history');
   });
   return s;
+}
+
+// Independent, keyed draws keep UI redraws and branch depth out of observations.
+function practiceDraw(s, stream, ...keys){
+  let hash = 2166136261;
+  for (const c of JSON.stringify([s.seed,s.scenario,s.scenarioVersion,stream,...keys])) {
+    hash = Math.imul(hash ^ c.charCodeAt(0), 16777619);
+  }
+  hash = Math.imul(hash ^ (hash >>> 16), 0x7feb352d);
+  hash = Math.imul(hash ^ (hash >>> 15), 0x846ca68b);
+  return ((hash ^ (hash >>> 16)) >>> 0) / 4294967296;
+}
+function practiceReading(s, sample, kind, ordinal){
+  const key = sample.comparisonKey || sample.sampleId;
+  return practiceDraw(s, 'measurement', key, kind, ordinal);
 }
 /* ---------- trainer: mode and shell ---------- */
 function showPractice(){
@@ -22032,6 +22047,10 @@ function renderPracticeHistory(){
   function add(index, label, parent){
     const button = document.createElement('button');
     button.textContent = label;
+    if (index >= 0) {
+      const hue = Math.floor(practiceDraw(practiceSession, 'cosmetic', index) * 360);
+      button.style.borderLeft = '3px solid hsl(' + hue + ',45%,55%)';
+    }
     button.dataset.index = index;
     button.setAttribute('aria-current', String(index === practiceIndex));
     const children = document.createElement('ul');
@@ -22056,6 +22075,15 @@ $('#practiceTree').onclick = e => {
 $('#practiceStep').onclick = () => {
   const depth = practicePath(practiceSession, practiceIndex).length + 1;
   recordPractice('step', 'Practice step ' + depth);
+};
+
+$('#practiceObserve').onclick = () => {
+  const s = practiceSession;
+  const sample = {sampleId:s.id + '-root', comparisonKey:'demo'};
+  const ordinal = practicePath(s, practiceIndex).filter(n => n.op === 'observe').length + 1;
+  const value = 10 * practiceDraw(s, 'scenario') + practiceReading(s, sample, 'demo', ordinal);
+  recordPractice('observe', 'Observation ' + ordinal + ' · ' + value.toFixed(2), sample.sampleId,
+    {...sample, ordinal, measurementId:crypto.randomUUID()});
 };
 /* ---------- example data ---------- */
 function exampleTraces(){

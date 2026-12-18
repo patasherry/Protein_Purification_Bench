@@ -25,6 +25,10 @@ function renderPracticeHistory(){
   function add(index, label, parent){
     const button = document.createElement('button');
     button.textContent = label;
+    if (index >= 0) {
+      const hue = Math.floor(practiceDraw(practiceSession, 'cosmetic', index) * 360);
+      button.style.borderLeft = '3px solid hsl(' + hue + ',45%,55%)';
+    }
     button.dataset.index = index;
     button.setAttribute('aria-current', String(index === practiceIndex));
     const children = document.createElement('ul');
@@ -49,4 +53,13 @@ $('#practiceTree').onclick = e => {
 $('#practiceStep').onclick = () => {
   const depth = practicePath(practiceSession, practiceIndex).length + 1;
   recordPractice('step', 'Practice step ' + depth);
+};
+
+$('#practiceObserve').onclick = () => {
+  const s = practiceSession;
+  const sample = {sampleId:s.id + '-root', comparisonKey:'demo'};
+  const ordinal = practicePath(s, practiceIndex).filter(n => n.op === 'observe').length + 1;
+  const value = 10 * practiceDraw(s, 'scenario') + practiceReading(s, sample, 'demo', ordinal);
+  recordPractice('observe', 'Observation ' + ordinal + ' · ' + value.toFixed(2), sample.sampleId,
+    {...sample, ordinal, measurementId:crypto.randomUUID()});
 };

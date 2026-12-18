@@ -61,10 +61,10 @@ Reserve sections `0911`–`0919` for Virtual Bench Trainer between tutorial and 
 | 20374–20700 | `quick fill: standard biochemistry procedures, one click per step; every field stays editable` | `src/0880_quick_fill_standard_biochemistry_procedu.js` · Preset procedures that fill a step's fields in one click |
 | 20701–20923 | `export` | `src/0900_export.js` · Exporting figures to High-DPI PNG, SVG, and bundled ZIP archives |
 | 20924–21918 | `tutorial: interactive protein purification guide` | `src/0910_tutorial.js` ·  |
-| 21919–21943 | `trainer: session and state` | `src/0911_trainer_engine_core.js` · Session model, state, the three PRNG streams |
-| 21944–22007 | `trainer: mode and shell` | `src/0914_trainer_mode.js` · Mode, routing, shell and header |
-| 22008–22059 | `trainer: history` | `src/0916_trainer_history.js` · History, branching, comparison |
-| 22060–22467 | `example data` | `src/0920_example_data.js` · Built-in demo chromatogram curves and gel images for instant testing |
+| 21919–21958 | `trainer: session and state` | `src/0911_trainer_engine_core.js` · Session model, state, the three PRNG streams |
+| 21959–22022 | `trainer: mode and shell` | `src/0914_trainer_mode.js` · Mode, routing, shell and header |
+| 22023–22087 | `trainer: history` | `src/0916_trainer_history.js` · History, branching, comparison |
+| 22088–22495 | `example data` | `src/0920_example_data.js` · Built-in demo chromatogram curves and gel images for instant testing |
 
 ---
 
