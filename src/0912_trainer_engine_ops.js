@@ -1,0 +1,43 @@
+/* ---------- trainer: operations ---------- */
+function practiceColumn(sample, id){
+  const {fractions,profiles} = standinCase;
+  return fractions.map((name,i) => {
+    const parts = {};
+    for (const [part, amount] of Object.entries(sample.parts)) {
+      const profile = part === 'background' ? profiles.background : part === 'target' ? profiles.free : profiles.bound;
+      parts[part] = amount * profile[i];
+    }
+    return {sampleId:id + '-' + i, name, buffer:'Collection buffer', volume:3000, parts};
+  });
+}
+function practiceSignal(sample){
+  return Object.values(sample.parts).reduce((sum, amount) => sum + amount, 0);
+}
+function practiceTrace(outputs){
+  // Four synthetic peaks, 3 mL each at 0.05 mL intervals.
+  return outputs.flatMap((sample,i) => {
+    const height = practiceSignal(sample);
+    return Array.from({length:60}, (_,j) => ({
+      x:i*3+j/20, y:height*Math.exp(-0.5*((j-30)/9)**2)
+    }));
+  });
+}
+function practiceInventory(s, index){
+  const root = standinCase.start;
+  const samples = new Map([[root.sampleId,root]]);
+  let minutes = standinCase.minutes;
+  let outputs = [];
+  for (const node of practicePath(s,index)) {
+    if (node.op === 'preview') continue;
+    const {input,id} = node.conditions;
+    const sample = samples.get(input);
+    const cost = standinCase.costs[node.op];
+    if (!sample || !cost || minutes < cost.minutes || sample.volume < cost.volume)
+      throw new Error('Insufficient time or material.');
+    minutes -= cost.minutes;
+    samples.delete(input);
+    outputs = practiceColumn(sample,id);
+    for (const output of outputs) samples.set(output.sampleId,output);
+  }
+  return {samples,minutes,outputs};
+}
