@@ -20,6 +20,11 @@ $('#practiceHome').addEventListener('click', () => {
 function renderPractice(){
   renderPracticeHistory();
   const s = practiceSession;
+  const demo = s.scenario === 'demo';
+  $('#practiceDemoActions').hidden = !demo;
+  $('#practiceTitle').textContent = demo ? 'Practice demo' : standinCase.name + ' · Guided';
+  $('#practiceGoal').textContent = demo ? 'Try a step, then revisit it.' :
+    standinCase.goal + ' Starting budget · ' + standinCase.minutes + ' simulated minutes';
   $('#practiceIdentity').textContent = 'Session ' + s.id + ' · Seed ' + s.seed + ' · ' + s.scenario;
 }
 function savePractice(s){
@@ -62,3 +67,4 @@ $('#practiceFile').onchange = async e => {
     $('#practiceNotice').textContent = 'Cannot open this file. Choose a supported trainer session.';
   }
 };
+$('#practiceDemo').onclick = () => savePractice(freshPractice('demo'));
