@@ -43,8 +43,23 @@ function practiceInventory(s, index){
       continue;
     }
     samples.delete(input);
-    outputs = practiceColumn(sample,id);
+    outputs = node.op === 'cleave' ? [practiceCleavage(sample,id)] : practiceColumn(sample,id);
     for (const output of outputs) samples.set(output.sampleId,output);
   }
   return {samples,minutes,outputs};
+}
+
+// Toy conversion on the tutorial's normalized target-equivalent scale.
+function practiceCleavage(sample,id){
+  const parts = {...sample.parts};
+  const converted = (parts.fusion || 0) * 0.9;
+  parts.fusion -= converted;
+  parts.target = (parts.target || 0) + converted;
+  parts.tag = (parts.tag || 0) + converted;
+  parts.enzyme = (parts.enzyme || 0) + 5;
+  return {...sample, sampleId:id, name:'Cleavage mixture', parts};
+}
+function practiceRecovery(sample){
+  const {fusion,target} = sample.parts;
+  return 100 * ((fusion || 0) + (target || 0)) / standinCase.start.parts.fusion;
 }

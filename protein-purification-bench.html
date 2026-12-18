@@ -21952,7 +21952,7 @@ function parsePractice(text){
   s.nodes.forEach((node, i) => {
     if (!Number.isInteger(node.parent) || node.parent < -1 || node.parent >= i ||
         typeof node.summary !== 'string' || typeof node.output !== 'string' ||
-        !(s.scenario === 'demo' ? ['step','observe'] : ['preview','column','A280','gel']).includes(node.op)) throw new Error('Invalid history');
+        !(s.scenario === 'demo' ? ['step','observe'] : ['preview','column','A280','gel','cleave']).includes(node.op)) throw new Error('Invalid history');
   });
   if (s.scenario === 'standin') {
     const ids = new Set();
@@ -22026,10 +22026,25 @@ function practiceInventory(s, index){
       continue;
     }
     samples.delete(input);
-    outputs = practiceColumn(sample,id);
+    outputs = node.op === 'cleave' ? [practiceCleavage(sample,id)] : practiceColumn(sample,id);
     for (const output of outputs) samples.set(output.sampleId,output);
   }
   return {samples,minutes,outputs};
+}
+
+// Toy conversion on the tutorial's normalized target-equivalent scale.
+function practiceCleavage(sample,id){
+  const parts = {...sample.parts};
+  const converted = (parts.fusion || 0) * 0.9;
+  parts.fusion -= converted;
+  parts.target = (parts.target || 0) + converted;
+  parts.tag = (parts.tag || 0) + converted;
+  parts.enzyme = (parts.enzyme || 0) + 5;
+  return {...sample, sampleId:id, name:'Cleavage mixture', parts};
+}
+function practiceRecovery(sample){
+  const {fusion,target} = sample.parts;
+  return 100 * ((fusion || 0) + (target || 0)) / standinCase.start.parts.fusion;
 }
 /* ---------- trainer: scenarios ---------- */
 // Construct labels and nominal masses from the synthetic tutorial in 0910.
@@ -22039,7 +22054,7 @@ const standinCase = {
   masses:{fusion:64, target:50.4, tag:13.5, enzyme:27},
   goal:'Compare two attempts and explain where the target went using gel evidence.',
   minutes:480,
-  costs:{column:{minutes:45,volume:0}, A280:{minutes:2,volume:2}, gel:{minutes:120,volume:20}},
+  costs:{column:{minutes:45,volume:0}, cleave:{minutes:60,volume:0}, A280:{minutes:2,volume:2}, gel:{minutes:120,volume:20}},
   measurements:{A280:'A280', gel:'SDS-PAGE'},
   // Normalized teaching weights in collection order, not resin measurements.
   fractions:['Flow-through','Wash','Pool','Strip'],
@@ -22170,17 +22185,22 @@ function renderPracticePalette(){
   palette.innerHTML = '<h3>What next?</h3><button class="btn" id="practiceColumn" aria-describedby="practiceHint">Run nickel column</button>' +
     '<p id="practiceHint">Affinity depends on the tag. Which output will you inspect?</p>' +
     '<small>Guided default · Collect all four outputs for comparison. ' + standinCase.costs.column.minutes + ' simulated minutes.</small>';
-  if (!palette.hidden) renderPracticeMeasures(palette);
-  $('#practiceColumn').onclick = () => {
-    const {minutes} = practiceState;
-    if (!selectedPracticeSample().volume || minutes < standinCase.costs.column.minutes) {
-      $('#practiceNotice').textContent = 'Insufficient time or material. Revisit an earlier step.';
-      return;
-    }
-    const input = selectedPracticeSample().sampleId;
-    const id = crypto.randomUUID();
-    recordPractice('column', 'Nickel column · four collections', id + '-0', {input,id});
-  };
+  if (palette.hidden) return;
+  palette.insertAdjacentHTML('beforeend','<button class="btn" id="practiceCleave">Cleave tag · ' + standinCase.costs.cleave.minutes + ' min</button><small>Guided default · Use the scenario’s fixed cleavage model. Check whether the sample still contains tagged material.</small>');
+  renderPracticeMeasures(palette);
+  $('#practiceColumn').onclick = () => processPractice('column');
+  $('#practiceCleave').onclick = () => processPractice('cleave');
+}
+function processPractice(op){
+  const sample = selectedPracticeSample();
+  if (!sample.volume || practiceState.minutes < standinCase.costs[op].minutes) {
+    $('#practiceNotice').textContent = 'Insufficient time or material. Revisit an earlier step.';
+    return;
+  }
+  const input = sample.sampleId;
+  const id = crypto.randomUUID();
+  if (op === 'column') recordPractice(op, 'Nickel column · four collections', id + '-0', {input,id});
+  else recordPractice(op, 'Cleavage step completed. Inspect the mixture.', id, {input,id});
 }
 function renderPracticeOutputs(){
   if (practiceSession.nodes[practiceIndex]?.op !== 'column') return;

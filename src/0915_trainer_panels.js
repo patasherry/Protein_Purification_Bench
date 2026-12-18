@@ -33,17 +33,22 @@ function renderPracticePalette(){
   palette.innerHTML = '<h3>What next?</h3><button class="btn" id="practiceColumn" aria-describedby="practiceHint">Run nickel column</button>' +
     '<p id="practiceHint">Affinity depends on the tag. Which output will you inspect?</p>' +
     '<small>Guided default · Collect all four outputs for comparison. ' + standinCase.costs.column.minutes + ' simulated minutes.</small>';
-  if (!palette.hidden) renderPracticeMeasures(palette);
-  $('#practiceColumn').onclick = () => {
-    const {minutes} = practiceState;
-    if (!selectedPracticeSample().volume || minutes < standinCase.costs.column.minutes) {
-      $('#practiceNotice').textContent = 'Insufficient time or material. Revisit an earlier step.';
-      return;
-    }
-    const input = selectedPracticeSample().sampleId;
-    const id = crypto.randomUUID();
-    recordPractice('column', 'Nickel column · four collections', id + '-0', {input,id});
-  };
+  if (palette.hidden) return;
+  palette.insertAdjacentHTML('beforeend','<button class="btn" id="practiceCleave">Cleave tag · ' + standinCase.costs.cleave.minutes + ' min</button><small>Guided default · Use the scenario’s fixed cleavage model. Check whether the sample still contains tagged material.</small>');
+  renderPracticeMeasures(palette);
+  $('#practiceColumn').onclick = () => processPractice('column');
+  $('#practiceCleave').onclick = () => processPractice('cleave');
+}
+function processPractice(op){
+  const sample = selectedPracticeSample();
+  if (!sample.volume || practiceState.minutes < standinCase.costs[op].minutes) {
+    $('#practiceNotice').textContent = 'Insufficient time or material. Revisit an earlier step.';
+    return;
+  }
+  const input = sample.sampleId;
+  const id = crypto.randomUUID();
+  if (op === 'column') recordPractice(op, 'Nickel column · four collections', id + '-0', {input,id});
+  else recordPractice(op, 'Cleavage step completed. Inspect the mixture.', id, {input,id});
 }
 function renderPracticeOutputs(){
   if (practiceSession.nodes[practiceIndex]?.op !== 'column') return;

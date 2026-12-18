@@ -50,6 +50,8 @@ Drop any chromatogram or paste two columns from Excel onto the home screen (or a
 
 *   SDS-PAGE in Practice uses authored teaching lanes from the tutorial. Interpret the band positions before checking another attempt.
 
+*   For the Standin exercise, compare a direct run with a branch using Cleave tag. Inspect the same collection in each attempt using the gel.
+
 ### Example project and interactive tutorial
 
 *   **Full synthetic example project:** Click **"Open an example project"** on the home screen to explore an editable end-to-end prep featuring PCR/Gibson cloning with a calibrated agarose gel, a His6-SUMO construct and 3D Cα model,
