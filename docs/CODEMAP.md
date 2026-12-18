@@ -4,6 +4,8 @@
 
 ---
 
+Reserve sections `0911`–`0919` for Virtual Bench Trainer between tutorial and example data.
+
 ## Sections
 
 | Lines | Section | Purpose |
