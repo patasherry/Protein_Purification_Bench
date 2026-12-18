@@ -4,6 +4,12 @@ This file is generated daily by `tools/changelog.js` from merged pull requests. 
 
 ## Reported numbers changed
 
+- **2026-12-17** · PR #2596 — Gels & fractions: use local baseline for fraction mass, yield, and gel-lane load (#2507)
+- **2026-12-17** · PR #2593 — Protein & Methods: print A280 (1 mg/mL) < 0.1 to 3 significant figures (#2509)
+- **2026-12-17** · PR #2592 — SEC: reject calibration fits with non-negative slope and warn clearly (#2508)
+- **2026-12-17** · PR #2583 — Methods: cite gel densitometry only when a lane quantity is reported
+- **2026-12-17** · PR #2582 — Assays: add standard-curve calibration mode for Bradford, BCA and endpoint product curves (#2401)
+- **2026-12-17** · PR #2581 (`APP_VERSION 2026.12.17`) — Assays: Beer-Lambert kcat without dummy volumes, stoichiometry scaling, and plate pathlength presets (#2400)
 - **2026-12-17** · PR #2565 — Module 8: fit all ten purification-table columns at desktop width, and three fixes from the re-grade
 - **2026-12-16** · PR #2563 — Module 8: split the DNA and RNA crossing points, and scale the turbid A340 with the sample
 - **2026-12-16** · PR #2557 (`APP_VERSION 2026.12.16`) — Module 7: derive the polish row's units from one basis, and move the quiz onto the table's prep
@@ -47,6 +53,23 @@ This file is generated daily by `tools/changelog.js` from merged pull requests. 
 
 ### Week of 2026-12-14
 
+- 2026-12-18 · #2598 — Gels: clarify fraction target-share column header and tooltip so it is not read as step recovery (S01.9) (#2587) [science]
+- 2026-12-17 · #2597 — Gels: fit standalone gel figures with diagonal lane labels inside journal width (#2493) [code]
+- 2026-12-17 · #2595 — HPLC overlay: disclose mixed y-axis units and wrap long automatic titles (#2496) [code]
+- 2026-12-17 · #2596 — Gels & fractions: use local baseline for fraction mass, yield, and gel-lane load (#2507) [science]
+- 2026-12-17 · #2594 — Workflow figure: enforce >=5 pt printed font floor on step schematics (#2491) [tests/ci]
+- 2026-12-17 · #2593 — Protein & Methods: print A280 (1 mg/mL) < 0.1 to 3 significant figures (#2509) [science]
+- 2026-12-17 · #2592 — SEC: reject calibration fits with non-negative slope and warn clearly (#2508) [science]
+- 2026-12-17 · #2591 — Figures: pad near-zero y-axis range on flat traces (#2495) [code]
+- 2026-12-17 · #2583 — Methods: cite gel densitometry only when a lane quantity is reported [science]
+- 2026-12-17 · #2580 — Automation: single routing.is_free rule and open-PR guards on failure/stall re-queues (#1919, steps 1–2) [tests/ci]
+- 2026-12-17 · #2577 — Generate CHANGELOG.md daily with a Reported numbers changed section (#1805) [ux/docs]
+- 2026-12-17 · #2576 — Assays: auto-split conflicting unit imports on populated cards and add compact column toggle on Steps tables (#2402) [ux/docs]
+- 2026-12-17 · #2578 — Persist deflate-compressed 16-bit TIFF gel plane across projects and storage (#1816, step 2 of 3) [code]
+- 2026-12-17 · #2579 — Methods: a desalting column is a buffer exchange, not dialysis [code]
+- 2026-12-17 · #2582 — Assays: add standard-curve calibration mode for Bradford, BCA and endpoint product curves (#2401) [science]
+- 2026-12-17 · #2581 — Assays: Beer-Lambert kcat without dummy volumes, stoichiometry scaling, and plate pathlength presets (#2400) [science]
+- 2026-12-17 · #2575 — Restructure README.md around tasks, browser support, and backup guidance (#1807) [ux/docs]
 - 2026-12-17 · #2571 — Tutorial: make the fold exercise reachable from the top of its module [ux/docs]
 - 2026-12-17 · #2565 — Module 8: fit all ten purification-table columns at desktop width, and three fixes from the re-grade [science]
 - 2026-12-17 · #2569 — Assays: inhibition models and IC50 (#2259) [code]
