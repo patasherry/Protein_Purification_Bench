@@ -1032,3 +1032,13 @@ button,input,select,textarea{font-family:inherit}
 .practiceBar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:16px 0}
 #practiceIdentity,#practiceStorage{font-size:13px;color:var(--muted)}
 #practiceNotice{color:var(--warn)}
+
+#practiceGrid{display:grid;grid-template-columns:1fr 1.3fr 1.4fr;gap:14px;margin-top:20px}
+#practiceGrid>section{min-width:0;background:var(--panel);padding:18px;border:1px solid var(--line);border-radius:var(--r)}
+#practiceGrid h3{margin:0 0 12px;font-size:17px}
+#practiceGrid button{white-space:normal;margin:3px 0;text-align:left}
+#practiceTree{max-height:60vh;overflow:auto}
+#practiceTree ul{list-style:none;margin:0;padding-left:10px;border-left:1px solid var(--line)}
+#practiceTree button{border:0;background:transparent;color:var(--ink);padding:6px;cursor:pointer}
+#practiceTree [aria-current=true]{background:var(--accent-soft);font-weight:bold}
+@media(max-width:850px){#practiceGrid{grid-template-columns:1fr}}

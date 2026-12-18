@@ -13,8 +13,13 @@ function parsePractice(text){
   if (s?.kind !== PRACTICE_KEY || s.schemaVersion !== 1 || typeof s.id !== 'string' ||
       !/^[a-z0-9-]{1,64}$/i.test(s.id) || !Number.isInteger(s.seed) ||
       s.scenario !== 'demo' || s.modelVersion !== '1' || s.scenarioVersion !== '1' ||
-      typeof s.appVersion !== 'string' || !Array.isArray(s.nodes) || s.nodes.length) {
+      typeof s.appVersion !== 'string' || !Array.isArray(s.nodes) || s.nodes.length > 2000) {
     throw new Error('Unsupported session');
   }
+  s.nodes.forEach((node, i) => {
+    if (!Number.isInteger(node.parent) || node.parent < -1 || node.parent >= i ||
+        typeof node.summary !== 'string' || typeof node.output !== 'string' ||
+        !['step'].includes(node.op)) throw new Error('Invalid history');
+  });
   return s;
 }
