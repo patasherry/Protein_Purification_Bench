@@ -18,7 +18,7 @@ function renderPracticeSample(){
   ] : [
     ['Volume','Known',sample.volume + ' µL'], ['Buffer','Known',sample.buffer],
     ['Elapsed','Known',(standinCase.minutes - practiceState.minutes) + ' min'],
-    ['Remaining','Known',practiceState.minutes + ' min'], ['Concentration','Unmeasured'],
+    ['Remaining','Known',practiceState.minutes + ' min'], ...practiceMeasurements(sample,path),
     ['Gel','Unmeasured'], ['Activity','Unmeasured']
   ];
   const observation = path.findLast(n => n.op === 'observe');
@@ -33,10 +33,11 @@ function renderPracticePalette(){
   palette.innerHTML = '<h3>What next?</h3><button class="btn" id="practiceColumn" aria-describedby="practiceHint">Run nickel column</button>' +
     '<p id="practiceHint">Affinity depends on the tag. Which output will you inspect?</p>' +
     '<small>Guided default · Collect all four outputs for comparison. ' + standinCase.costs.column.minutes + ' simulated minutes.</small>';
+  if (!palette.hidden) renderPracticeMeasures(palette);
   $('#practiceColumn').onclick = () => {
     const {minutes} = practiceState;
-    if (minutes < standinCase.costs.column.minutes) {
-      $('#practiceNotice').textContent = 'Insufficient time. Revisit an earlier step.';
+    if (!selectedPracticeSample().volume || minutes < standinCase.costs.column.minutes) {
+      $('#practiceNotice').textContent = 'Insufficient time or material. Revisit an earlier step.';
       return;
     }
     const input = selectedPracticeSample().sampleId;

@@ -21949,7 +21949,7 @@ function parsePractice(text){
   s.nodes.forEach((node, i) => {
     if (!Number.isInteger(node.parent) || node.parent < -1 || node.parent >= i ||
         typeof node.summary !== 'string' || typeof node.output !== 'string' ||
-        !(s.scenario === 'demo' ? ['step','observe'] : ['preview','column']).includes(node.op)) throw new Error('Invalid history');
+        !(s.scenario === 'demo' ? ['step','observe'] : ['preview','column','A280']).includes(node.op)) throw new Error('Invalid history');
   });
   if (s.scenario === 'standin') {
     const ids = new Set();
@@ -22012,9 +22012,16 @@ function practiceInventory(s, index){
     const {input,id} = node.conditions;
     const sample = samples.get(input);
     const cost = standinCase.costs[node.op];
-    if (!sample || !cost || minutes < cost.minutes || sample.volume < cost.volume)
+    if (!sample?.volume || !cost || minutes < cost.minutes || sample.volume < cost.volume)
       throw new Error('Insufficient time or material.');
     minutes -= cost.minutes;
+    if (standinCase.measurements[node.op]) {
+      const volume = sample.volume - cost.volume;
+      const parts = {};
+      for (const [key,amount] of Object.entries(sample.parts)) parts[key] = amount * volume / sample.volume;
+      samples.set(input, {...sample,volume,parts});
+      continue;
+    }
     samples.delete(input);
     outputs = practiceColumn(sample,id);
     for (const output of outputs) samples.set(output.sampleId,output);
@@ -22029,7 +22036,8 @@ const standinCase = {
   masses:{fusion:64, target:50.4, tag:13.5, enzyme:27},
   goal:'Compare two attempts and explain where the target went using gel evidence.',
   minutes:480,
-  costs:{column:{minutes:45,volume:0}},
+  costs:{column:{minutes:45,volume:0}, A280:{minutes:2,volume:2}},
+  measurements:{A280:'A280'},
   // Normalized teaching weights in collection order, not resin measurements.
   fractions:['Flow-through','Wash','Pool','Strip'],
   profiles:{bound:[0,0.03,0.92,0.05], free:[0.97,0.03,0,0], background:[0.3,0.4,0.2,0.1]},
@@ -22132,7 +22140,7 @@ function renderPracticeSample(){
   ] : [
     ['Volume','Known',sample.volume + ' µL'], ['Buffer','Known',sample.buffer],
     ['Elapsed','Known',(standinCase.minutes - practiceState.minutes) + ' min'],
-    ['Remaining','Known',practiceState.minutes + ' min'], ['Concentration','Unmeasured'],
+    ['Remaining','Known',practiceState.minutes + ' min'], ...practiceMeasurements(sample,path),
     ['Gel','Unmeasured'], ['Activity','Unmeasured']
   ];
   const observation = path.findLast(n => n.op === 'observe');
@@ -22147,10 +22155,11 @@ function renderPracticePalette(){
   palette.innerHTML = '<h3>What next?</h3><button class="btn" id="practiceColumn" aria-describedby="practiceHint">Run nickel column</button>' +
     '<p id="practiceHint">Affinity depends on the tag. Which output will you inspect?</p>' +
     '<small>Guided default · Collect all four outputs for comparison. ' + standinCase.costs.column.minutes + ' simulated minutes.</small>';
+  if (!palette.hidden) renderPracticeMeasures(palette);
   $('#practiceColumn').onclick = () => {
     const {minutes} = practiceState;
-    if (minutes < standinCase.costs.column.minutes) {
-      $('#practiceNotice').textContent = 'Insufficient time. Revisit an earlier step.';
+    if (!selectedPracticeSample().volume || minutes < standinCase.costs.column.minutes) {
+      $('#practiceNotice').textContent = 'Insufficient time or material. Revisit an earlier step.';
       return;
     }
     const input = selectedPracticeSample().sampleId;
@@ -22277,6 +22286,43 @@ $('#practiceObserve').onclick = () => {
   recordPractice('observe', 'Observation ' + ordinal + ' · ' + value.toFixed(2), sample.sampleId,
     {...sample, ordinal, measurementId:crypto.randomUUID()});
 };
+/* ---------- trainer: measurements ---------- */
+function practiceMeasurements(sample,path){
+  return Object.entries(standinCase.measurements).map(([kind,name]) => {
+    const last = path.findLast(n => n.op === kind && n.conditions.input === sample.sampleId);
+    return last ? [name,'Measured',last.summary] : [name,'Unmeasured'];
+  });
+}
+function renderPracticeMeasures(palette){
+  const title = document.createElement('h3');
+  title.textContent = 'Measure';
+  palette.append(title);
+  for (const [kind,label] of Object.entries(standinCase.measurements)) {
+    const cost = standinCase.costs[kind];
+    const button = document.createElement('button');
+    button.className = 'btn';
+    button.dataset.measure = kind;
+    button.textContent = label + ' · ' + cost.volume + ' µL · ' + cost.minutes + ' min';
+    button.onclick = () => measurePractice(kind);
+    palette.append(button);
+  }
+}
+function measurePractice(kind){
+  const sample = selectedPracticeSample();
+  const cost = standinCase.costs[kind];
+  if (sample.volume < cost.volume || practiceState.minutes < cost.minutes) {
+    $('#practiceNotice').textContent = 'Insufficient time or material.';
+    return;
+  }
+  const input = sample.sampleId;
+  const path = practicePath(practiceSession,practiceIndex);
+  const ordinal = 1 + path.filter(n => n.op === kind && n.conditions.input === input).length;
+  const id = crypto.randomUUID();
+  const conditions = {input, id, measurementId:id, ordinal};
+  const noise = practiceReading(practiceSession,sample,kind,ordinal);
+  const value = practiceSignal(sample) * 60 / sample.volume * (0.99 + 0.02*noise);
+  recordPractice(kind, value.toFixed(3) + ' AU', input, conditions);
+}
 /* ---------- example data ---------- */
 function exampleTraces(){
   let seed = 11; const rnd = () => (seed = (seed*16807) % 2147483647) / 2147483647;
