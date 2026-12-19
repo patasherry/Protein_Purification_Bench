@@ -44,6 +44,10 @@ function processPractice(op){
     $('#practiceNotice').textContent = 'Insufficient time or material. Revisit an earlier step.';
     return;
   }
+  if (op === 'cleave' && !(sample.parts.fusion > 0)) {
+    $('#practiceNotice').textContent = 'No fusion substrate remains in this sample for the protease to cut.';
+    return;
+  }
   const input = sample.sampleId;
   const id = crypto.randomUUID();
   if (op === 'column') recordPractice(op, 'Nickel column · four collections', id + '-0', {input,id});

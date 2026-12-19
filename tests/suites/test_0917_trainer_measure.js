@@ -26,6 +26,89 @@ const {open, suite, H, src} = require('../lib/harness');
     T.check('budget', final.includes('298 min') && final.includes('5928 µL'));
     T.check('all observations', final.match(/Measured/g)?.length === 3);
   });
+  await T.t('cleave flow-through', async () => {
+    await p.click('#practiceNew');
+    await p.click('#practiceColumn');
+    await p.click('[data-output$="-0"]');
+    const beforeBudget = await p.innerText('#practiceSample');
+    T.check('column cost applied', beforeBudget.includes('435 min'));
+    await p.click('#practiceCleave');
+    const noticeAfterCleave = (await p.innerText('#practiceNotice')).trim();
+    const afterCleaveBudget = await p.innerText('#practiceSample');
+    const cleaveRefused = noticeAfterCleave.length > 0 && /fusion|substrate|nothing|no .*cut/i.test(noticeAfterCleave) && afterCleaveBudget.includes('435 min');
+    await p.click('[data-measure=gel]');
+    const noticeAfterGel = (await p.innerText('#practiceNotice')).trim();
+    const gelText = await p.innerText('#practiceResult');
+    const hasPanel = (await p.isVisible('#practiceResult svg[aria-label="Teaching gel"]')) && gelText.includes('Authored teaching material');
+    T.check('no missing panel dead end', !noticeAfterGel.includes('No teaching panel available for this sample.'), noticeAfterGel);
+    T.check('refused cleavage or rendered panel', cleaveRefused || hasPanel, 'notice=' + noticeAfterCleave + ' gelNotice=' + noticeAfterGel);
+  });
+  await T.t('two-operation reachable compositions', async () => {
+    const startFresh = async () => {
+      await p.click('#practiceNew');
+    };
+    const checkSampleGel = async (label) => {
+      await p.click('[data-measure=gel]');
+      const notice = (await p.innerText('#practiceNotice')).trim();
+      const gelText = await p.innerText('#practiceResult');
+      const hasPanel = (await p.isVisible('#practiceResult svg[aria-label="Teaching gel"]')) && gelText.includes('Authored teaching material');
+      T.check(label + ' has panel', hasPanel && !notice.includes('No teaching panel available for this sample.'), 'notice=' + notice);
+    };
+    // Path family A: column -> each of the 4 fractions -> cleave (panel or refusal explanation) -> gel
+    for (let f = 0; f < 4; f++) {
+      await startFresh();
+      await p.click('#practiceColumn');
+      await p.click(`[data-output$="-${f}"]`);
+      await p.click('#practiceCleave');
+      const cleaveNotice = (await p.innerText('#practiceNotice')).trim();
+      const refused = cleaveNotice.length > 0 && /fusion|substrate|nothing|no .*cut/i.test(cleaveNotice);
+      if (refused) {
+        T.check(`col->frac${f}->cleave explained`, true);
+        await checkSampleGel(`col->frac${f} (after refused cleave)`);
+      } else {
+        await checkSampleGel(`col->frac${f}->cleave`);
+      }
+    }
+    // Path family B: column -> each of the 4 fractions -> column -> each output fraction -> gel
+    for (let f = 0; f < 4; f++) {
+      await startFresh();
+      await p.click('#practiceColumn');
+      await p.click(`[data-output$="-${f}"]`);
+      await p.click('#practiceColumn');
+      const colNodeIdx = await p.$eval('#practiceTree button[aria-current="true"]', el => el.dataset.index);
+      for (let g = 0; g < 4; g++) {
+        if (g > 0) await p.click(`#practiceTree button[data-index="${colNodeIdx}"]`);
+        await p.click(`[data-output$="-${g}"]`);
+        await checkSampleGel(`col->frac${f}->col->frac${g}`);
+      }
+    }
+    // Path family C: cleave -> column -> each of the 4 fractions -> gel
+    for (let f = 0; f < 4; f++) {
+      await startFresh();
+      await p.click('#practiceCleave');
+      await p.click('#practiceColumn');
+      await p.click(`[data-output$="-${f}"]`);
+      await checkSampleGel(`cleave->col->frac${f}`);
+    }
+    // Path family D: cleave -> cleave -> gel
+    await startFresh();
+    await p.click('#practiceCleave');
+    await p.click('#practiceCleave');
+    await checkSampleGel('cleave->cleave');
+  });
+  await T.t('repeated cleavage caps protease', async () => {
+    await p.click('#practiceNew');
+    await p.click('#practiceCleave');
+    await p.click('#practiceCleave');
+    await p.click('#practiceCleave');
+    await p.click('[data-measure=A280]');
+    const text = await p.innerText('#practiceResult');
+    const m = text.match(/([\d.]+)\s*AU/);
+    const au = m ? Number(m[1]) : NaN;
+    // fusion=0.1, target=99.9, tag=99.9, bg=15, enzyme capped at 5 => signal=219.9 => 2.199 AU (±1%)
+    // uncapped enzyme=15 => signal=229.9 => 2.299 AU (±1%)
+    T.check('capped A280 after 3 cleaves', au >= 2.15 && au <= 2.25, text);
+  });
   T.check('no page errors', !errs.length, errs.join(' | '));
   await close();
   T.done();
