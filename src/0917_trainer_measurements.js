@@ -56,10 +56,19 @@ function renderPracticeGel(){
   const sample = practiceState.samples.get(node.conditions.input);
   const lanes = tutorialGelLanes();
   const bands = lanes.find(l => l.nm === practiceLane(sample))?.bands || [];
-  function drawLane(list,x){
+  const base = standinCase.start.parts.fusion;
+  const partByMass = new Map(Object.entries(standinCase.masses).map(([part,mass]) => [mass,part]));
+  function bandOpacity(mass,fallback){
+    const part = partByMass.get(mass);
+    if (!part) return fallback;
+    const ratio = Math.max(0, sample.parts[part] || 0) / base;
+    return Math.min(0.95, 0.1 + 0.85 * Math.min(1, ratio));
+  }
+  function drawLane(list,x,scale){
     return list.map(([mass,opacity]) => {
       const y = 30 + Math.log(250/mass) * 51;
-      return '<rect x="' + x + '" y="' + y + '" width="65" height="5" fill="#173d89" opacity="' + opacity + '"/>';
+      const alpha = scale ? scale(mass,opacity) : opacity;
+      return '<rect x="' + x + '" y="' + y + '" width="65" height="5" fill="#173d89" opacity="' + Number(alpha).toFixed(3) + '"/>';
     }).join('');
   }
   const description = bands.length ? 'Visible bands (kDa) · ' + bands.map(b => b[0]).join(', ') : 'No visible bands';
@@ -68,5 +77,5 @@ function renderPracticeGel(){
     '<svg role="img" aria-label="Teaching gel" width="100%" viewBox="0 0 265 215">' +
     '<rect width="265" height="215" fill="#e1ebfc"/>' +
     '<text x="52" y="20">Ladder</text><text x="156" y="20">Sample</text>' +
-    drawLane(lanes[0].bands,48) + drawLane(bands,155) + '</svg><p>' + esc(description) + '</p>');
+    drawLane(lanes[0].bands,48) + drawLane(bands,155,bandOpacity) + '</svg><p>' + esc(description) + '</p>');
 }
