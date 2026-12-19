@@ -10,6 +10,7 @@ const standinCase = {
   measurements:{A280:'A280', gel:'SDS-PAGE', activity:'Activity'},
   // Normalized teaching weights in collection order, not resin measurements.
   fractions:['Flow-through','Wash','Pool','Strip'],
+  volumeFactors:[0.5,0.5,0.5,0.5],
   profiles:{bound:[0,0.03,0.92,0.05], free:[0.97,0.03,0,0], background:[0.3,0.4,0.2,0.1]},
   start:{
     sampleId:'root', name:'Capture eluate', buffer:'Capture buffer', volume:6000,
