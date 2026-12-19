@@ -32,9 +32,16 @@ function practiceInventory(s, index){
     const {input,id} = node.conditions;
     const sample = samples.get(input);
     const cost = standinCase.costs[node.op];
-    if (!sample || !cost || minutes < cost.minutes || sample.volume < cost.volume)
+    if (!sample?.volume || !cost || minutes < cost.minutes || sample.volume < cost.volume)
       throw new Error('Insufficient time or material.');
     minutes -= cost.minutes;
+    if (standinCase.measurements[node.op]) {
+      const volume = sample.volume - cost.volume;
+      const parts = {};
+      for (const [key,amount] of Object.entries(sample.parts)) parts[key] = amount * volume / sample.volume;
+      samples.set(input, {...sample,volume,parts});
+      continue;
+    }
     samples.delete(input);
     outputs = practiceColumn(sample,id);
     for (const output of outputs) samples.set(output.sampleId,output);
