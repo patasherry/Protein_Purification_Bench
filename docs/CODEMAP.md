@@ -64,11 +64,11 @@ Reserve sections `0911`–`0919` for Virtual Bench Trainer between tutorial and 
 | 21934–21983 | `trainer: session and state` | `src/0911_trainer_engine_core.js` · Session model, state, the three PRNG streams |
 | 21984–22051 | `trainer: operations` | `src/0912_trainer_engine_ops.js` · Operation descriptors and the partition model |
 | 22052–22082 | `trainer: scenarios` | `src/0913_trainer_scenarios.js` · Scenario data and teaching fixtures |
-| 22083–22157 | `trainer: mode and shell` | `src/0914_trainer_mode.js` · Mode, routing, shell and header |
-| 22158–22255 | `trainer: panels` | `src/0915_trainer_panels.js` · Sample card, palette, conditions |
-| 22256–22331 | `trainer: history` | `src/0916_trainer_history.js` · History, branching, comparison |
-| 22332–22414 | `trainer: measurements` | `src/0917_trainer_measurements.js` · Measurements and evidence |
-| 22415–22822 | `example data` | `src/0920_example_data.js` · Built-in demo chromatogram curves and gel images for instant testing |
+| 22083–22189 | `trainer: mode and shell` | `src/0914_trainer_mode.js` · Mode, routing, shell and header |
+| 22190–22287 | `trainer: panels` | `src/0915_trainer_panels.js` · Sample card, palette, conditions |
+| 22288–22363 | `trainer: history` | `src/0916_trainer_history.js` · History, branching, comparison |
+| 22364–22446 | `trainer: measurements` | `src/0917_trainer_measurements.js` · Measurements and evidence |
+| 22447–22854 | `example data` | `src/0920_example_data.js` · Built-in demo chromatogram curves and gel images for instant testing |
 
 ---
 
