@@ -65,10 +65,10 @@ Reserve sections `0911`–`0919` for Virtual Bench Trainer between tutorial and 
 | 21984–22048 | `trainer: operations` | `src/0912_trainer_engine_ops.js` · Operation descriptors and the partition model |
 | 22049–22077 | `trainer: scenarios` | `src/0913_trainer_scenarios.js` · Scenario data and teaching fixtures |
 | 22078–22152 | `trainer: mode and shell` | `src/0914_trainer_mode.js` · Mode, routing, shell and header |
-| 22153–22247 | `trainer: panels` | `src/0915_trainer_panels.js` · Sample card, palette, conditions |
-| 22248–22323 | `trainer: history` | `src/0916_trainer_history.js` · History, branching, comparison |
-| 22324–22390 | `trainer: measurements` | `src/0917_trainer_measurements.js` · Measurements and evidence |
-| 22391–22798 | `example data` | `src/0920_example_data.js` · Built-in demo chromatogram curves and gel images for instant testing |
+| 22153–22246 | `trainer: panels` | `src/0915_trainer_panels.js` · Sample card, palette, conditions |
+| 22247–22322 | `trainer: history` | `src/0916_trainer_history.js` · History, branching, comparison |
+| 22323–22394 | `trainer: measurements` | `src/0917_trainer_measurements.js` · Measurements and evidence |
+| 22395–22802 | `example data` | `src/0920_example_data.js` · Built-in demo chromatogram curves and gel images for instant testing |
 
 ---
 

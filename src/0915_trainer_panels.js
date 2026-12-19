@@ -18,8 +18,7 @@ function renderPracticeSample(){
   ] : [
     ['Volume','Known',sample.volume + ' µL'], ['Buffer','Known',sample.buffer],
     ['Elapsed','Known',(standinCase.minutes - practiceState.minutes) + ' min'],
-    ['Remaining','Known',practiceState.minutes + ' min'], ...practiceMeasurements(sample,path),
-    ['Activity','Unmeasured']
+    ['Remaining','Known',practiceState.minutes + ' min'], ...practiceMeasurements(sample,path)
   ];
   const observation = path.findLast(n => n.op === 'observe');
   if (demo && observation) rows.push(['Reading','Measured',observation.summary]);

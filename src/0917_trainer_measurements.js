@@ -41,6 +41,11 @@ function measurePractice(kind){
     return;
   }
   const noise = practiceReading(practiceSession,sample,kind,ordinal);
+  if (kind === 'activity') {
+    const units = practiceRecovery(sample) * (0.99 + 0.02*noise);
+    recordPractice(kind, units.toFixed(1) + ' U', input, conditions);
+    return;
+  }
   const value = practiceSignal(sample) * 60 / sample.volume * (0.99 + 0.02*noise);
   recordPractice(kind, value.toFixed(3) + ' AU', input, conditions);
 }

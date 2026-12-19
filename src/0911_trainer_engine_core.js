@@ -19,7 +19,7 @@ function parsePractice(text){
   s.nodes.forEach((node, i) => {
     if (!Number.isInteger(node.parent) || node.parent < -1 || node.parent >= i ||
         typeof node.summary !== 'string' || typeof node.output !== 'string' ||
-        !(s.scenario === 'demo' ? ['step','observe'] : ['preview','column','A280','gel','cleave']).includes(node.op)) throw new Error('Invalid history');
+        !(s.scenario === 'demo' ? ['step','observe'] : ['preview','column','A280','gel','cleave','activity']).includes(node.op)) throw new Error('Invalid history');
   });
   if (s.scenario === 'standin') {
     const ids = new Set();
