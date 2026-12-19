@@ -6,7 +6,7 @@ const standinCase = {
   masses:{fusion:64, target:50.4, tag:13.5, enzyme:27},
   goal:'Compare two attempts and explain where the target went using gel evidence.',
   minutes:480,
-  costs:{column:{minutes:45,volume:0}, A280:{minutes:2,volume:2}, gel:{minutes:120,volume:20}},
+  costs:{column:{minutes:45,volume:0}, cleave:{minutes:60,volume:0}, A280:{minutes:2,volume:2}, gel:{minutes:120,volume:20}},
   measurements:{A280:'A280', gel:'SDS-PAGE'},
   // Normalized teaching weights in collection order, not resin measurements.
   fractions:['Flow-through','Wash','Pool','Strip'],
