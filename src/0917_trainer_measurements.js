@@ -55,7 +55,9 @@ function renderPracticeGel(){
   if (node?.op !== 'gel') return;
   const sample = practiceState.samples.get(node.conditions.input);
   const lanes = tutorialGelLanes();
-  const bands = lanes.find(l => l.nm === practiceLane(sample))?.bands || [];
+  const laneName = practiceLane(sample);
+  const extraLanes = {enzyme:[[27,0.3]], target_enzyme:[[50.4,0.9],[27,0.3]]};
+  const bands = lanes.find(l => l.nm === laneName)?.bands || extraLanes[laneName] || [];
   const base = standinCase.start.parts.fusion;
   const partByMass = new Map(Object.entries(standinCase.masses).map(([part,mass]) => [mass,part]));
   function bandOpacity(mass,fallback){
