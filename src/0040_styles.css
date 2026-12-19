@@ -1042,3 +1042,11 @@ button,input,select,textarea{font-family:inherit}
 #practiceTree button{border:0;background:transparent;color:var(--ink);padding:6px;cursor:pointer}
 #practiceTree [aria-current=true]{background:var(--accent-soft);font-weight:bold}
 @media(max-width:850px){#practiceGrid{grid-template-columns:1fr}}
+#practiceGrid dl{display:grid;grid-template-columns:auto 1fr;gap:9px;margin-bottom:18px}
+#practiceGrid dd{margin:0;text-align:right}
+#practiceGrid small{color:var(--muted);display:block}
+
+#practiceGrid [data-status=Known]{color:var(--t-known)}
+#practiceGrid [data-status=Measured]{color:var(--t-ok)}
+#practiceGrid [data-status=Estimated]{color:var(--t-tag)}
+#practiceGrid [data-status=Unavailable]{color:var(--t-con)}

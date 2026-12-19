@@ -1052,6 +1052,14 @@ button,input,select,textarea{font-family:inherit}
 #practiceTree button{border:0;background:transparent;color:var(--ink);padding:6px;cursor:pointer}
 #practiceTree [aria-current=true]{background:var(--accent-soft);font-weight:bold}
 @media(max-width:850px){#practiceGrid{grid-template-columns:1fr}}
+#practiceGrid dl{display:grid;grid-template-columns:auto 1fr;gap:9px;margin-bottom:18px}
+#practiceGrid dd{margin:0;text-align:right}
+#practiceGrid small{color:var(--muted);display:block}
+
+#practiceGrid [data-status=Known]{color:var(--t-known)}
+#practiceGrid [data-status=Measured]{color:var(--t-ok)}
+#practiceGrid [data-status=Estimated]{color:var(--t-tag)}
+#practiceGrid [data-status=Unavailable]{color:var(--t-con)}
 </style>
 </head>
 <body>
@@ -1221,7 +1229,7 @@ button,input,select,textarea{font-family:inherit}
   <p id="practiceIdentity"></p>
   <div id="practiceGrid">
     <section><h3>Attempts</h3><div id="practiceTree"></div></section>
-    <section id="practiceActions"><span id="practiceDemoActions"><button class="btn" id="practiceStep">Step</button><button class="btn" id="practiceObserve">Observe</button></span></section>
+    <section id="practiceActions"><div id="practiceSample"></div><span id="practiceDemoActions"><button class="btn" id="practiceStep">Step</button><button class="btn" id="practiceObserve">Observe</button></span></section>
     <section><h3>Result</h3><div id="practiceResult"></div></section>
   </div>
   <p id="practiceNotice" role="status"></p>
@@ -21993,6 +22001,7 @@ $('#practiceHome').addEventListener('click', () => {
 
 function renderPractice(){
   renderPracticeHistory();
+  renderPracticeSample();
   const s = practiceSession;
   const demo = s.scenario === 'demo';
   $('#practiceDemoActions').hidden = !demo;
@@ -22042,6 +22051,33 @@ $('#practiceFile').onchange = async e => {
   }
 };
 $('#practiceDemo').onclick = () => savePractice(freshPractice('demo'));
+/* ---------- trainer: panels ---------- */
+function practiceFields(rows){
+  const icons = {Known:'✓', Measured:'●', Estimated:'≈', Unmeasured:'?', Unavailable:'–'};
+  return '<dl>' + rows.map(([name, status, value]) => {
+    const visible = status === 'Unavailable' || status === 'Unmeasured' ? '' : esc(value);
+    return '<dt>' + esc(name) + '</dt><dd>' + visible + ' <small data-status="' + status + '">' +
+      icons[status] + ' ' + status + '</small></dd>';
+  }).join('') + '</dl>';
+}
+function renderPracticeSample(){
+  const demo = practiceSession.scenario === 'demo';
+  const path = practicePath(practiceSession, practiceIndex);
+  const sample = standinCase.start;
+  const rows = demo ? [
+    ['Exercise','Known','Demo'], ['Steps','Known',path.length],
+    ['Time per step','Estimated','1 minute'], ['Concentration','Unmeasured'],
+    ['Structure','Unavailable']
+  ] : [
+    ['Volume','Known',sample.volume + ' µL'], ['Buffer','Known',sample.buffer],
+    ['Elapsed','Known','0 min'], ['Concentration','Unmeasured'],
+    ['Gel','Unmeasured'], ['Activity','Unmeasured']
+  ];
+  const observation = path.findLast(n => n.op === 'observe');
+  if (demo && observation) rows.push(['Reading','Measured',observation.summary]);
+  $('#practiceSample').innerHTML = '<h3>' + (demo ? 'Demo sample' : esc(sample.name)) +
+    '</h3>' + practiceFields(rows);
+}
 /* ---------- trainer: history ---------- */
 let practiceIndex = -1;
 function practicePath(s, index){
