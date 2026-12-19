@@ -56,6 +56,7 @@ function renderPractice(){
   renderPracticePalette();
   renderPracticeOutputs();
   renderPracticeGel();
+  renderPracticeNotes();
   const s = practiceSession;
   const demo = s.scenario === 'demo';
   $('#practiceDemoActions').hidden = !demo;
@@ -65,16 +66,20 @@ function renderPractice(){
   $('#practiceIdentity').textContent = 'Session ' + s.id + ' · Seed ' + s.seed + ' · ' + s.scenario;
 }
 function savePractice(s){
-  practiceIndex = s.nodes.length - 1;
+  practiceIndex = s.scenario === 'standin' && s.selectedDecisionId !== undefined ?
+    s.nodes.findIndex(n => n.decisionId === s.selectedDecisionId) : s.nodes.length - 1;
   practiceSession = s;
+  persistPractice();
+  renderPractice();
+}
+function persistPractice(){
   $('#practiceNotice').textContent = '';
   try {
-    localStorage.setItem(PRACTICE_KEY, JSON.stringify(s));
+    localStorage.setItem(PRACTICE_KEY, JSON.stringify(practiceSession));
     $('#practiceStorage').textContent = 'Saved locally';
   } catch {
     $('#practiceStorage').textContent = 'Storage unavailable · Download to save';
   }
-  renderPractice();
 }
 function resumePractice(){
   if (practiceSession) return renderPractice();

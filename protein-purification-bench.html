@@ -1062,6 +1062,15 @@ button,input,select,textarea{font-family:inherit}
 #practiceGrid [data-status=Measured]{color:var(--t-ok)}
 #practiceGrid [data-status=Estimated]{color:var(--t-tag)}
 #practiceGrid [data-status=Unavailable]{color:var(--t-con)}
+
+#practiceNotebook{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:18px;margin:14px 0}
+#practiceNotebook h3,#practiceNoteContext{margin:0 0 10px}
+#practiceNoteForm{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,250px),1fr));align-items:end;gap:12px}
+#practiceNoteForm label{font-weight:600}
+#practiceNoteForm textarea{display:block;box-sizing:border-box;width:100%;margin-top:6px;padding:9px;resize:vertical;border:1px solid var(--line2);border-radius:6px;background:var(--field);color:var(--ink);font:inherit;font-weight:400}
+#practiceNoteForm button{grid-column:1/-1;justify-self:start}
+#practiceEntries article{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
+#practiceEntries p{white-space:pre-wrap;margin:6px 0}
 </style>
 </head>
 <body>
@@ -1234,6 +1243,18 @@ button,input,select,textarea{font-family:inherit}
     <section id="practiceActions"><label id="practicePick">Current sample <select id="practiceInput"></select></label><div id="practiceSample"></div><div id="practicePalette"></div><span id="practiceDemoActions"><button class="btn" id="practiceStep">Step</button><button class="btn" id="practiceObserve">Observe</button></span></section>
     <section><h3>Result</h3><div id="practiceResult"></div></section>
   </div>
+  <section id="practiceNotebook" hidden aria-labelledby="practiceNotesTitle">
+    <h3 id="practiceNotesTitle">Notebook</h3>
+    <p id="practiceNoteContext"></p>
+    <form id="practiceNoteForm">
+      <label>Observation<textarea name="observation" rows="3" required></textarea></label>
+      <label>Interpretation<textarea name="interpretation" rows="3" required></textarea></label>
+      <label>Confidence<textarea name="confidence" rows="3" required></textarea></label>
+      <button class="btn primary" type="submit">Save entry</button>
+    </form>
+    <p id="practiceNoteStatus" role="status"></p>
+    <div id="practiceEntries"></div>
+  </section>
   <p id="practiceNotice" role="status"></p>
 </section>
 <section class="tutorial" id="tutorial" hidden aria-labelledby="tutTitle">
@@ -21964,6 +21985,7 @@ function parsePractice(text){
       practiceInventory(s,i);
     });
   }
+  if (s.scenario === 'standin') restorePracticeDecisions(s);
   return s;
 }
 
@@ -21980,6 +22002,36 @@ function practiceDraw(s, stream, ...keys){
 function practiceReading(s, sample, kind, ordinal){
   const key = sample.comparisonKey || sample.sampleId;
   return practiceDraw(s, 'measurement', key, kind, ordinal);
+}
+
+// Decision metadata is nested, so a shared ancestor owns just one set of notes.
+// Batch 1 operations already carry a persistent action UUID. Preview nodes
+// predate those IDs and get one on first import, then retain it on export.
+function restorePracticeDecisions(s){
+  const decisions = new Set(), attempts = new Set(), continued = new Set();
+  for (const node of s.nodes) {
+    const parent = s.nodes[node.parent];
+    const newBranch = !parent || continued.has(parent);
+    continued.add(parent);
+    if (node.decisionId === undefined) node.decisionId = 'decision-' +
+      (node.op === 'preview' ? crypto.randomUUID() : node.conditions.id);
+    if (node.attemptId === undefined) node.attemptId = newBranch ?
+      'attempt-' + node.decisionId : parent.attemptId;
+    const valid = id => typeof id === 'string' && /^[a-z0-9-]{1,100}$/i.test(id);
+    if (!valid(node.decisionId) || !valid(node.attemptId) ||
+        decisions.has(node.decisionId) || decisions.has(node.attemptId) ||
+        attempts.has(node.decisionId) || node.decisionId === node.attemptId ||
+        (newBranch ? attempts.has(node.attemptId) : node.attemptId !== parent.attemptId))
+      throw new Error('Invalid decision or attempt');
+    decisions.add(node.decisionId);
+    attempts.add(node.attemptId);
+    if (node.notes === undefined) node.notes = [];
+    if (!Array.isArray(node.notes) || node.notes.some(note =>
+      !note || !['observation','interpretation','confidence'].every(k => typeof note[k] === 'string')))
+      throw new Error('Invalid notebook entry');
+  }
+  if (s.selectedDecisionId !== undefined && !decisions.has(s.selectedDecisionId))
+    throw new Error('Invalid selected decision');
 }
 /* ---------- trainer: operations ---------- */
 function practiceColumn(sample, id){
@@ -22138,6 +22190,7 @@ function renderPractice(){
   renderPracticePalette();
   renderPracticeOutputs();
   renderPracticeGel();
+  renderPracticeNotes();
   const s = practiceSession;
   const demo = s.scenario === 'demo';
   $('#practiceDemoActions').hidden = !demo;
@@ -22147,16 +22200,20 @@ function renderPractice(){
   $('#practiceIdentity').textContent = 'Session ' + s.id + ' · Seed ' + s.seed + ' · ' + s.scenario;
 }
 function savePractice(s){
-  practiceIndex = s.nodes.length - 1;
+  practiceIndex = s.scenario === 'standin' && s.selectedDecisionId !== undefined ?
+    s.nodes.findIndex(n => n.decisionId === s.selectedDecisionId) : s.nodes.length - 1;
   practiceSession = s;
+  persistPractice();
+  renderPractice();
+}
+function persistPractice(){
   $('#practiceNotice').textContent = '';
   try {
-    localStorage.setItem(PRACTICE_KEY, JSON.stringify(s));
+    localStorage.setItem(PRACTICE_KEY, JSON.stringify(practiceSession));
     $('#practiceStorage').textContent = 'Saved locally';
   } catch {
     $('#practiceStorage').textContent = 'Storage unavailable · Download to save';
   }
-  renderPractice();
 }
 function resumePractice(){
   if (practiceSession) return renderPractice();
@@ -22285,6 +22342,45 @@ $('#practiceResult').onclick = e => {
   $('#practiceInput').value = e.target.dataset.output;
   $('#practiceInput').onchange();
 };
+
+function renderPracticeNotes(){
+  const node = practiceSession.nodes[practiceIndex];
+  const panel = $('#practiceNotebook');
+  panel.hidden = !node || practiceSession.scenario !== 'standin';
+  const entries = $('#practiceEntries');
+  entries.replaceChildren();
+  $('#practiceNoteStatus').textContent = '';
+  $('#practiceNoteForm').reset();
+  if (panel.hidden) return;
+  const path = practicePath(practiceSession,practiceIndex);
+  $('#practiceNoteContext').textContent = 'Adding to step ' + path.length + ' · ' + node.summary;
+  path.forEach((decision,i) => {
+    for (const note of decision.notes) {
+      const article = document.createElement('article');
+      const heading = document.createElement('strong');
+      heading.textContent = 'Step ' + (i+1) + ' · ' + decision.summary;
+      article.append(heading);
+      for (const field of ['Observation','Interpretation','Confidence']) {
+        const line = document.createElement('p');
+        const label = document.createElement('b');
+        label.textContent = field + ' · ';
+        line.append(label, note[field.toLowerCase()]);
+        article.append(line);
+      }
+      entries.append(article);
+    }
+  });
+}
+$('#practiceNoteForm').onsubmit = e => {
+  e.preventDefault();
+  const note = Object.fromEntries(new FormData(e.currentTarget));
+  if (Object.values(note).some(value => !value.trim())) {
+    $('#practiceNoteStatus').textContent = 'Complete all three fields before saving.';
+    return;
+  }
+  appendPracticeNote(note);
+  $('#practiceNoteStatus').textContent = 'Entry added to this step. ' + $('#practiceStorage').textContent;
+};
 /* ---------- trainer: history ---------- */
 let practiceIndex = -1;
 function practicePath(s, index){
@@ -22302,7 +22398,16 @@ function recordPractice(op, summary, output = 'start', conditions = {}){
     return;
   }
   const node = {parent:practiceIndex, op, summary, output, conditions};
-  savePractice({...practiceSession, nodes:[...practiceSession.nodes, node]});
+  const session = {...practiceSession, nodes:[...practiceSession.nodes, node]};
+  if (session.scenario === 'standin') {
+    const parent = practiceSession.nodes[practiceIndex];
+    const fork = practiceSession.nodes.some(n => n.parent === practiceIndex);
+    node.decisionId = crypto.randomUUID();
+    node.attemptId = parent && !fork ? parent.attemptId : crypto.randomUUID();
+    node.notes = [];
+    session.selectedDecisionId = node.decisionId;
+  }
+  savePractice(session);
 }
 function renderPracticeHistory(){
   const {nodes} = practiceSession;
@@ -22361,6 +22466,17 @@ $('#practiceObserve').onclick = () => {
   recordPractice('observe', 'Observation ' + ordinal + ' · ' + value.toFixed(2), sample.sampleId,
     {...sample, ordinal, measurementId:crypto.randomUUID()});
 };
+
+function appendPracticeNote(note){
+  const current = practiceSession.nodes[practiceIndex];
+  if (practiceSession.scenario !== 'standin' || !current) return;
+  const nodes = practiceSession.nodes.slice();
+  nodes[practiceIndex] = {...current, notes:[...current.notes, note]};
+  practiceSession = {...practiceSession, nodes, selectedDecisionId:current.decisionId};
+  persistPractice();
+  // Preserve the current decision, inspected output and any other in-progress controls.
+  renderPracticeNotes();
+}
 /* ---------- trainer: measurements ---------- */
 function practiceMeasurements(sample,path){
   return Object.entries(standinCase.measurements).map(([kind,name]) => {

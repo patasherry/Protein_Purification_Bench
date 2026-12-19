@@ -31,6 +31,7 @@ function parsePractice(text){
       practiceInventory(s,i);
     });
   }
+  if (s.scenario === 'standin') restorePracticeDecisions(s);
   return s;
 }
 
@@ -47,4 +48,34 @@ function practiceDraw(s, stream, ...keys){
 function practiceReading(s, sample, kind, ordinal){
   const key = sample.comparisonKey || sample.sampleId;
   return practiceDraw(s, 'measurement', key, kind, ordinal);
+}
+
+// Decision metadata is nested, so a shared ancestor owns just one set of notes.
+// Batch 1 operations already carry a persistent action UUID. Preview nodes
+// predate those IDs and get one on first import, then retain it on export.
+function restorePracticeDecisions(s){
+  const decisions = new Set(), attempts = new Set(), continued = new Set();
+  for (const node of s.nodes) {
+    const parent = s.nodes[node.parent];
+    const newBranch = !parent || continued.has(parent);
+    continued.add(parent);
+    if (node.decisionId === undefined) node.decisionId = 'decision-' +
+      (node.op === 'preview' ? crypto.randomUUID() : node.conditions.id);
+    if (node.attemptId === undefined) node.attemptId = newBranch ?
+      'attempt-' + node.decisionId : parent.attemptId;
+    const valid = id => typeof id === 'string' && /^[a-z0-9-]{1,100}$/i.test(id);
+    if (!valid(node.decisionId) || !valid(node.attemptId) ||
+        decisions.has(node.decisionId) || decisions.has(node.attemptId) ||
+        attempts.has(node.decisionId) || node.decisionId === node.attemptId ||
+        (newBranch ? attempts.has(node.attemptId) : node.attemptId !== parent.attemptId))
+      throw new Error('Invalid decision or attempt');
+    decisions.add(node.decisionId);
+    attempts.add(node.attemptId);
+    if (node.notes === undefined) node.notes = [];
+    if (!Array.isArray(node.notes) || node.notes.some(note =>
+      !note || !['observation','interpretation','confidence'].every(k => typeof note[k] === 'string')))
+      throw new Error('Invalid notebook entry');
+  }
+  if (s.selectedDecisionId !== undefined && !decisions.has(s.selectedDecisionId))
+    throw new Error('Invalid selected decision');
 }
