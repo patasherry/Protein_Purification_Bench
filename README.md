@@ -40,6 +40,8 @@ Drop any chromatogram or paste two columns from Excel onto the home screen (or a
 
 *   The sample card distinguishes known, estimated, measured, unmeasured and unavailable information.
 
+*   Guided actions show a fit hint and explain their defaults. Use Tab and Enter to choose an action.
+
 ### Example project and interactive tutorial
 
 *   **Full synthetic example project:** Click **"Open an example project"** on the home screen to explore an editable end-to-end prep featuring PCR/Gibson cloning with a calibrated agarose gel, a His6-SUMO construct and 3D Cα model,

@@ -1229,7 +1229,7 @@ button,input,select,textarea{font-family:inherit}
   <p id="practiceIdentity"></p>
   <div id="practiceGrid">
     <section><h3>Attempts</h3><div id="practiceTree"></div></section>
-    <section id="practiceActions"><div id="practiceSample"></div><span id="practiceDemoActions"><button class="btn" id="practiceStep">Step</button><button class="btn" id="practiceObserve">Observe</button></span></section>
+    <section id="practiceActions"><div id="practiceSample"></div><div id="practicePalette"></div><span id="practiceDemoActions"><button class="btn" id="practiceStep">Step</button><button class="btn" id="practiceObserve">Observe</button></span></section>
     <section><h3>Result</h3><div id="practiceResult"></div></section>
   </div>
   <p id="practiceNotice" role="status"></p>
@@ -21947,7 +21947,7 @@ function parsePractice(text){
   s.nodes.forEach((node, i) => {
     if (!Number.isInteger(node.parent) || node.parent < -1 || node.parent >= i ||
         typeof node.summary !== 'string' || typeof node.output !== 'string' ||
-        !['step','observe'].includes(node.op)) throw new Error('Invalid history');
+        !['step','observe','preview'].includes(node.op)) throw new Error('Invalid history');
   });
   return s;
 }
@@ -22002,6 +22002,7 @@ $('#practiceHome').addEventListener('click', () => {
 function renderPractice(){
   renderPracticeHistory();
   renderPracticeSample();
+  renderPracticePalette();
   const s = practiceSession;
   const demo = s.scenario === 'demo';
   $('#practiceDemoActions').hidden = !demo;
@@ -22077,6 +22078,15 @@ function renderPracticeSample(){
   if (demo && observation) rows.push(['Reading','Measured',observation.summary]);
   $('#practiceSample').innerHTML = '<h3>' + (demo ? 'Demo sample' : esc(sample.name)) +
     '</h3>' + practiceFields(rows);
+}
+
+function renderPracticePalette(){
+  const palette = $('#practicePalette');
+  palette.hidden = practiceSession.scenario === 'demo';
+  palette.innerHTML = '<h3>What next?</h3><button class="btn" id="practicePreview" aria-describedby="practiceHint">Try a practice action</button>' +
+    '<p id="practiceHint">Poor fit · Sample has no recorded measurements.</p>' +
+    '<small>Guided default · One step so you can inspect its result.</small>';
+  $('#practicePreview').onclick = () => recordPractice('preview', 'Practice action recorded.');
 }
 /* ---------- trainer: history ---------- */
 let practiceIndex = -1;
