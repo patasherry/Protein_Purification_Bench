@@ -91,6 +91,64 @@ const {open, suite, fs} = require('../lib/harness');
     await p.waitForSelector('#practiceNotice:not(:empty)');
     T.check('bad reference preserves active session',(await download()).id === data.id);
   });
+  await T.t('Standin predictions', async () => {
+    await p.click('#practiceNew');
+    const start = await download();
+    T.check('prediction scenario',start.scenario === 'standin');
+    await p.click('#practiceColumn');
+    const fixture = await download();
+    fixture.nodes[0].prediction = {choice:'loss',reason:'I expect fewer peaks <b>here</b>'};
+    await reopen(fixture);
+    const imported = await text();
+    if (!T.check('recorded expectation and reason accompany the column result',
+      imported.includes('Expect a loss') && imported.includes(fixture.nodes[0].prediction.reason) &&
+      imported.includes('Peak height'))) return;
+    const prediction = () => p.innerText('#practicePrediction');
+    const trace = async () => {
+      const points = await p.getAttribute('#practiceResult polyline','points');
+      return points.trim().split(/[ ,]+/).map(Number);
+    };
+    await reopen(start);
+    const balance = await p.innerText('#practiceSample');
+    await p.selectOption('#practiceExpectation','loss');
+    await p.fill('#practiceReason','The second peak could be smaller.');
+    T.check('no resource charge for predicting',balance === await p.innerText('#practiceSample'));
+    await p.click('#practiceColumn');
+    const firstTrace = await trace();
+    const expected = await prediction();
+    T.check('loss and explanation',expected.includes('Expect a loss') && expected.includes('second peak'));
+    const column = await download();
+    await reopen(column);
+    T.check('prediction survives round trip',await prediction() === expected);
+    await reopen(start);
+    await p.click('#practiceColumn');
+    const skipped = await download();
+    const secondTrace = await trace();
+    T.check('skipped action completes without inheritance',skipped.nodes.length === 1 &&
+      skipped.nodes[0].prediction === null && (await prediction()).includes('No prediction'));
+    T.check('complete numeric trace unchanged',firstTrace.length > 2 && firstTrace.every(Number.isFinite) &&
+      firstTrace.length === secondTrace.length && firstTrace.every((v,i) => v === secondTrace[i]));
+    const noPrediction = await measure();
+    await reopen(skipped);
+    await p.selectOption('#practiceExpectation','unsure');
+    const unsure = await measure();
+    T.check('matched observation unchanged',/^\d+\.\d+ AU$/.test(unsure) && unsure === noPrediction);
+    await reopen(await download());
+    T.check('explicit Unsure survives', (await prediction()).includes('Unsure'));
+    await p.selectOption('#practiceExpectation','little');
+    await p.fill('#practiceReason','Only this branch');
+    await select(0);
+    T.check('branch change clears pending response and restores skip',
+      !await p.inputValue('#practiceExpectation') && !await p.inputValue('#practiceReason') &&
+      (await prediction()).includes('No prediction'));
+    await p.selectOption('#practiceExpectation','improvement');
+    const before = await download();
+    await p.click('#practiceCleave');
+    T.check('rejected action commits no response', (await p.innerText('#practiceNotice')).length > 0 &&
+      JSON.stringify((await download()).nodes) === JSON.stringify(before.nodes));
+    await p.click('#practiceNew');
+    T.check('session change clears pending response',!await p.inputValue('#practiceExpectation'));
+  });
   T.check('no page errors',!errs.length,errs.join(' | '));
   await close();
   T.done();

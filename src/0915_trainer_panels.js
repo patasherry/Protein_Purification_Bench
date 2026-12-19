@@ -26,7 +26,31 @@ function renderPracticeSample(){
     '</h3>' + practiceFields(rows);
 }
 
+function readPracticePrediction(){
+  const choice = $('#practiceExpectation').value;
+  return choice ? {choice, reason:$('#practiceReason').value} : null;
+}
+function renderPracticePrediction(){
+  const demo = practiceSession.scenario === 'demo';
+  const choices = $('#practiceExpectation');
+  const result = $('#practicePrediction');
+  const node = practiceSession.nodes[practiceIndex];
+  $('#practiceForecast').hidden = demo;
+  choices.value = '';
+  $('#practiceReason').value = '';
+  result.hidden = demo || !node;
+  result.textContent = '';
+  if (result.hidden) return;
+  if (!node.prediction) {
+    result.textContent = 'No prediction recorded';
+    return;
+  }
+  const {choice, reason} = node.prediction;
+  const option = Array.from(choices.options).find(o => o.value === choice);
+  result.textContent = 'Prediction · ' + option.text + (reason ? '\n' + reason : '');
+}
 function renderPracticePalette(){
+  renderPracticePrediction();
   const palette = $('#practicePalette');
   palette.hidden = practiceSession.scenario === 'demo';
   palette.innerHTML = '<h3>What next?</h3><button class="btn" id="practiceColumn" aria-describedby="practiceHint">Run nickel column</button>' +

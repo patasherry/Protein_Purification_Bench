@@ -22,6 +22,7 @@ function recordPractice(op, summary, output = 'start', conditions = {}){
     node.decisionId = crypto.randomUUID();
     node.attemptId = parent && !fork ? parent.attemptId : crypto.randomUUID();
     node.notes = [];
+    node.prediction = readPracticePrediction();
     session.selectedDecisionId = node.decisionId;
   }
   savePractice(session);
