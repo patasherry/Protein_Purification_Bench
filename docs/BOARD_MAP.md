@@ -90,7 +90,7 @@ Edit this page freely. A domain is a `## ` heading. The `Code:` line names secti
 
 ## Virtual Bench Trainer
 - Covers: the simulated purification trainer mode, sessions and reproducible observations, scenarios, sample cards, Guided operation palette, IMAC and cleavage steps, decision history and measurements.
-- Code: `trainer: session and state`, `trainer: mode and shell`, `trainer: history`
-- Tests: test_0911_trainer_session, test_0914_trainer_entry, test_0916_trainer_history
+- Code: `trainer: session and state`, `trainer: scenarios`, `trainer: mode and shell`, `trainer: history`
+- Tests: test_0911_trainer_session, test_0913_trainer_scenario, test_0914_trainer_entry, test_0916_trainer_history
 - Worth exploring: molar recovery and tag retention invariants across alternative attempts, non-colour status accessibility, budget accounting, and replay compatibility across model versions.
 - Outside knowledge that helps: Cytiva affinity chromatography handbooks, biochemistry teaching lab literature, WCAG guidance for interactive simulations.

@@ -8,6 +8,7 @@ const {open, suite, H, src} = require('../lib/harness');
   await T.t('practice', async () => {
     if (!T.check('#practice available', await p.isVisible('#practice'))) return;
     await p.click('#practice');
+    if (await p.isVisible('#practiceDemo')) await p.click('#practiceDemo');
     await ctx.setOffline(true);
     await p.reload();
     if (!T.check('#practiceStep available', await p.isVisible('#practiceStep'))) return;
