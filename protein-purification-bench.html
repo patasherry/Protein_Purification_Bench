@@ -21337,8 +21337,8 @@ function tutLab5(host){
   draw();
 }
 
-function tutLab6(host){
-  const lanes = [
+function tutorialGelLanes(){
+  return [
     {nm:'M', step:'MW Ladder', bands:[[250,.5],[150,.55],[100,.6],[75,.9],[50,.65],[37,.7],[25,.6],[20,.55],[15,.5],[10,.45]], note:'Molecular weight standards (kDa) used to read the size of every band.'},
     {nm:'Lysate', step:'Clarified Lysate', bands:[[150,.3],[110,.28],[85,.4],[70,.45],[64,.5],[55,.32],[45,.5],[40,.4],[33,.45],[28,.32],[24,.36],[19,.3],[15,.26]], note:'Thousands of E. coli proteins plus our overexpressed 64.0 kDa His6-SUMO-Standin band.'},
     {nm:'FT2', step:'IMAC Flow-Through', bands:[[150,.3],[110,.28],[85,.4],[70,.42],[64,.07],[55,.32],[45,.48],[40,.38],[33,.42],[28,.3],[24,.34],[19,.28],[15,.25]], note:'All host proteins passed through, while the 64.0 kDa target band is strongly depleted (it stuck to the Ni²⁺ column!).'},
@@ -21352,6 +21352,9 @@ function tutLab6(host){
     {nm:'C12', step:'SEC Peak C12', bands:[[50.4,1]], note:'Center of the SEC monomer peak: single clean 50.4 kDa band (>98% pure).'},
     {nm:'D2', step:'SEC Tail D2', bands:[[50.4,.45]], note:'Trailing edge of SEC peak: pure 50.4 kDa target.'}
   ];
+}
+function tutLab6(host){
+  const lanes = tutorialGelLanes();
   let sel = 6, spot = '';
   host.innerHTML = `<div class="tut-lab-head"><h4 class="tut-lab-title">Interactive Synthetic Coomassie SDS-PAGE Gel (12 Lanes)</h4><p class="tut-lab-prompt">Click (or Tab to and press Enter on) any lane to inspect its bands, or try the quick challenge: <strong>click the lane where cleavage first appears</strong>.</p></div>
     <div class="tut-svg-wrap" id="tut6Svg"></div>
@@ -21949,7 +21952,7 @@ function parsePractice(text){
   s.nodes.forEach((node, i) => {
     if (!Number.isInteger(node.parent) || node.parent < -1 || node.parent >= i ||
         typeof node.summary !== 'string' || typeof node.output !== 'string' ||
-        !(s.scenario === 'demo' ? ['step','observe'] : ['preview','column','A280']).includes(node.op)) throw new Error('Invalid history');
+        !(s.scenario === 'demo' ? ['step','observe'] : ['preview','column','A280','gel']).includes(node.op)) throw new Error('Invalid history');
   });
   if (s.scenario === 'standin') {
     const ids = new Set();
@@ -22036,8 +22039,8 @@ const standinCase = {
   masses:{fusion:64, target:50.4, tag:13.5, enzyme:27},
   goal:'Compare two attempts and explain where the target went using gel evidence.',
   minutes:480,
-  costs:{column:{minutes:45,volume:0}, A280:{minutes:2,volume:2}},
-  measurements:{A280:'A280'},
+  costs:{column:{minutes:45,volume:0}, A280:{minutes:2,volume:2}, gel:{minutes:120,volume:20}},
+  measurements:{A280:'A280', gel:'SDS-PAGE'},
   // Normalized teaching weights in collection order, not resin measurements.
   fractions:['Flow-through','Wash','Pool','Strip'],
   profiles:{bound:[0,0.03,0.92,0.05], free:[0.97,0.03,0,0], background:[0.3,0.4,0.2,0.1]},
@@ -22046,6 +22049,17 @@ const standinCase = {
     parts:{fusion:100, background:15}
   }
 };
+
+// Authored lane templates keyed by the visible component set of this exercise.
+function practiceLane(sample){
+  const {fusion,target,tag,enzyme} = sample.parts;
+  if (target && fusion && tag && enzyme) return 'Cleaved';
+  if (target && !fusion && !tag && !enzyme) return 'B3';
+  if (fusion && tag && enzyme && !target) return 'B9';
+  if (fusion && !target && !tag && !enzyme) return 'A10';
+  if (!fusion && !target && !tag && !enzyme) return 'blank';
+  return null;
+}
 /* ---------- trainer: mode and shell ---------- */
 function showPractice(){
   leaveWorkspace();
@@ -22071,6 +22085,7 @@ function renderPractice(){
   renderPracticeSample();
   renderPracticePalette();
   renderPracticeOutputs();
+  renderPracticeGel();
   const s = practiceSession;
   const demo = s.scenario === 'demo';
   $('#practiceDemoActions').hidden = !demo;
@@ -22141,7 +22156,7 @@ function renderPracticeSample(){
     ['Volume','Known',sample.volume + ' µL'], ['Buffer','Known',sample.buffer],
     ['Elapsed','Known',(standinCase.minutes - practiceState.minutes) + ' min'],
     ['Remaining','Known',practiceState.minutes + ' min'], ...practiceMeasurements(sample,path),
-    ['Gel','Unmeasured'], ['Activity','Unmeasured']
+    ['Activity','Unmeasured']
   ];
   const observation = path.findLast(n => n.op === 'observe');
   if (demo && observation) rows.push(['Reading','Measured',observation.summary]);
@@ -22319,9 +22334,39 @@ function measurePractice(kind){
   const ordinal = 1 + path.filter(n => n.op === kind && n.conditions.input === input).length;
   const id = crypto.randomUUID();
   const conditions = {input, id, measurementId:id, ordinal};
+  if (kind === 'gel') {
+    const lane = practiceLane(sample);
+    if (!lane) {
+      $('#practiceNotice').textContent = 'No teaching panel available for this sample.';
+      return;
+    }
+    recordPractice(kind, 'SDS-PAGE · ' + sample.name, input, conditions);
+    return;
+  }
   const noise = practiceReading(practiceSession,sample,kind,ordinal);
   const value = practiceSignal(sample) * 60 / sample.volume * (0.99 + 0.02*noise);
   recordPractice(kind, value.toFixed(3) + ' AU', input, conditions);
+}
+
+function renderPracticeGel(){
+  const node = practiceSession.nodes[practiceIndex];
+  if (node?.op !== 'gel') return;
+  const sample = practiceState.samples.get(node.conditions.input);
+  const lanes = tutorialGelLanes();
+  const bands = lanes.find(l => l.nm === practiceLane(sample))?.bands || [];
+  function drawLane(list,x){
+    return list.map(([mass,opacity]) => {
+      const y = 30 + Math.log(250/mass) * 51;
+      return '<rect x="' + x + '" y="' + y + '" width="65" height="5" fill="#173d89" opacity="' + opacity + '"/>';
+    }).join('');
+  }
+  const description = bands.length ? 'Visible bands (kDa) · ' + bands.map(b => b[0]).join(', ') : 'No visible bands';
+  $('#practiceResult').insertAdjacentHTML('beforeend',
+    '<p>Authored teaching material · SDS-PAGE</p>' +
+    '<svg role="img" aria-label="Teaching gel" width="100%" viewBox="0 0 265 215">' +
+    '<rect width="265" height="215" fill="#e1ebfc"/>' +
+    '<text x="52" y="20">Ladder</text><text x="156" y="20">Sample</text>' +
+    drawLane(lanes[0].bands,48) + drawLane(bands,155) + '</svg><p>' + esc(description) + '</p>');
 }
 /* ---------- example data ---------- */
 function exampleTraces(){
