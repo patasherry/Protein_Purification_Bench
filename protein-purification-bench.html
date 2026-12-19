@@ -22035,11 +22035,14 @@ function practiceInventory(s, index){
 // Toy conversion on the tutorial's normalized target-equivalent scale.
 function practiceCleavage(sample,id){
   const parts = {...sample.parts};
-  const converted = (parts.fusion || 0) * 0.9;
-  parts.fusion -= converted;
-  parts.target = (parts.target || 0) + converted;
-  parts.tag = (parts.tag || 0) + converted;
-  parts.enzyme = (parts.enzyme || 0) + 5;
+  const fusion = parts.fusion || 0;
+  if (fusion > 0) {
+    const converted = fusion * 0.9;
+    parts.fusion = fusion - converted;
+    parts.target = (parts.target || 0) + converted;
+    parts.tag = (parts.tag || 0) + converted;
+    parts.enzyme = Math.min(5, (parts.enzyme || 0) + 5);
+  }
   return {...sample, sampleId:id, name:'Cleavage mixture', parts};
 }
 function practiceRecovery(sample){
@@ -22072,6 +22075,8 @@ function practiceLane(sample){
   if (target && !fusion && !tag && !enzyme) return 'B3';
   if (fusion && tag && enzyme && !target) return 'B9';
   if (fusion && !target && !tag && !enzyme) return 'A10';
+  if (target && enzyme && !fusion && !tag) return 'target_enzyme';
+  if (enzyme && !fusion && !target && !tag) return 'enzyme';
   if (!fusion && !target && !tag && !enzyme) return 'blank';
   return null;
 }
@@ -22194,6 +22199,10 @@ function processPractice(op){
   const sample = selectedPracticeSample();
   if (!sample.volume || practiceState.minutes < standinCase.costs[op].minutes) {
     $('#practiceNotice').textContent = 'Insufficient time or material. Revisit an earlier step.';
+    return;
+  }
+  if (op === 'cleave' && !(sample.parts.fusion > 0)) {
+    $('#practiceNotice').textContent = 'No fusion substrate remains in this sample for the protease to cut.';
     return;
   }
   const input = sample.sampleId;
@@ -22377,7 +22386,9 @@ function renderPracticeGel(){
   if (node?.op !== 'gel') return;
   const sample = practiceState.samples.get(node.conditions.input);
   const lanes = tutorialGelLanes();
-  const bands = lanes.find(l => l.nm === practiceLane(sample))?.bands || [];
+  const laneName = practiceLane(sample);
+  const extraLanes = {enzyme:[[27,0.3]], target_enzyme:[[50.4,0.9],[27,0.3]]};
+  const bands = lanes.find(l => l.nm === laneName)?.bands || extraLanes[laneName] || [];
   const base = standinCase.start.parts.fusion;
   const partByMass = new Map(Object.entries(standinCase.masses).map(([part,mass]) => [mass,part]));
   function bandOpacity(mass,fallback){
