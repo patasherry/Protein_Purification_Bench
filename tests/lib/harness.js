@@ -57,15 +57,25 @@ async function open(opts = {}){ await ready; const cloud = !!opts.cloud, own = !
   const b = own ? await launchBrowser() : await getSharedBrowser();
   const ctx = await b.newContext({viewport: {width: opts.width || 1500, height: opts.height || 1000}, deviceScaleFactor: 1, acceptDownloads: true, ...(opts.hasTouch ? {hasTouch: true} : {}), ...(opts.isMobile ? {isMobile: true} : {})});
   await ctx.route('https://fonts.googleapis.com/**', r => r.fulfill({contentType: 'text/css', body: ''}));
+  const docCalls = []; let holdSetDoc = null;
+  const deferSetDoc = () => {
+    let release, startedRes, path = null;
+    const promise = new Promise(r => { release = r; });
+    const started = new Promise(r => { startedRes = r; });
+    const gate = {promise, started: p => { if (path == null) { path = p; startedRes(p); } }};
+    holdSetDoc = gate;
+    return {started, release: () => { if (holdSetDoc === gate) holdSetDoc = null; release(); }, get path() { return path; }};
+  };
   if (cloud) { await ctx.exposeFunction('__putBlob', (id, b64, type) => { blobs.set(id, {buf: Buffer.from(b64, 'base64'), type}); }); await ctx.exposeFunction('__delBlob', id => { blobs.delete(id); });
-    await ctx.exposeFunction('__setDoc', (p, js) => { docs.set(p, JSON.parse(js)); }); await ctx.exposeFunction('__getDoc', p => docs.get(p) || null); await ctx.exposeFunction('__delDoc', p => { docs.delete(p); });
+    await ctx.exposeFunction('__setDoc', async (p, js) => { docCalls.push(p); if (holdSetDoc) { const gate = holdSetDoc; gate.started(p); await gate.promise; } docs.set(p, JSON.parse(js)); }); await ctx.exposeFunction('__getDoc', p => docs.get(p) || null); await ctx.exposeFunction('__delDoc', p => { docs.delete(p); });
     await ctx.exposeFunction('__listDocs', p => JSON.stringify([...docs].filter(([k]) => k.startsWith(p + '/') && k.split('/').length === p.split('/').length + 1).map(([k, d]) => ({id: k.split('/').pop(), d})))); await ctx.addInitScript(MOCK); }
   const p = await ctx.newPage(); const errs = [];
   p.on('pageerror', e => errs.push(e.message)); p.on('console', m => { if (m.type() === 'error' && !/font|ERR_|404|favicon/.test(m.text())) errs.push('console: ' + m.text()); });
   await p.goto(cloud ? `http://localhost:${serverPort}/` : 'file://' + APP);
   await until(p, () => { const w = document.getElementById('homeWhere'), l = document.getElementById('projList');
     return !!(w && w.textContent.trim() && l && l.children.length > 0 && !/Loading projects/.test(l.textContent)); }, null, 900);
-  return {b, ctx, p, errs, close: async () => { try { if (own) await b.close(); else await ctx.close(); } catch (_) {} }};
+  const storage = cloud ? {deferSetDoc, get docCalls() { return docCalls.length; }} : null;
+  return {b, ctx, p, errs, storage, close: async () => { if (holdSetDoc) { const g = holdSetDoc; holdSetDoc = null; } try { if (own) await b.close(); else await ctx.close(); } catch (_) {} }};
 }
 /* ---------- UI helpers. Selectors live here only, so a renamed id is fixed in one place ---------- */
 /* #1833: wait for something the page shows instead of a fixed sleep. The cap is the sleep it replaces, so a helper never waits
