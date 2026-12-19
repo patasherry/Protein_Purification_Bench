@@ -6,7 +6,10 @@ const standinCase = {
   masses:{fusion:64, target:50.4, tag:13.5, enzyme:27},
   goal:'Compare two attempts and explain where the target went using gel evidence.',
   minutes:480,
-  costs:{},
+  costs:{column:{minutes:45,volume:0}},
+  // Normalized teaching weights in collection order, not resin measurements.
+  fractions:['Flow-through','Wash','Pool','Strip'],
+  profiles:{bound:[0,0.03,0.92,0.05], free:[0.97,0.03,0,0], background:[0.3,0.4,0.2,0.1]},
   start:{
     sampleId:'root', name:'Capture eluate', buffer:'Capture buffer', volume:6000,
     parts:{fusion:100, background:15}

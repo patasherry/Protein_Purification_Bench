@@ -29,8 +29,33 @@ function renderPracticeSample(){
 function renderPracticePalette(){
   const palette = $('#practicePalette');
   palette.hidden = practiceSession.scenario === 'demo';
-  palette.innerHTML = '<h3>What next?</h3><button class="btn" id="practicePreview" aria-describedby="practiceHint">Try a practice action</button>' +
-    '<p id="practiceHint">Poor fit · Sample has no recorded measurements.</p>' +
-    '<small>Guided default · One step so you can inspect its result.</small>';
-  $('#practicePreview').onclick = () => recordPractice('preview', 'Practice action recorded.');
+  palette.innerHTML = '<h3>What next?</h3><button class="btn" id="practiceColumn" aria-describedby="practiceHint">Run nickel column</button>' +
+    '<p id="practiceHint">Affinity depends on the tag. Which output will you inspect?</p>' +
+    '<small>Guided default · Collect all four outputs for comparison. ' + standinCase.costs.column.minutes + ' simulated minutes.</small>';
+  $('#practiceColumn').onclick = () => {
+    const {samples,minutes} = practiceInventory(practiceSession,practiceIndex);
+    if (minutes < standinCase.costs.column.minutes) {
+      $('#practiceNotice').textContent = 'Insufficient time. Revisit an earlier step.';
+      return;
+    }
+    const input = samples.keys().next().value;
+    const id = crypto.randomUUID();
+    recordPractice('column', 'Nickel column · four collections', id + '-0', {input,id});
+  };
+}
+function renderPracticeOutputs(){
+  if (practiceSession.nodes[practiceIndex]?.op !== 'column') return;
+  const {outputs} = practiceInventory(practiceSession,practiceIndex);
+  const trace = practiceTrace(outputs);
+  const max = Math.max(1,...trace.map(point => point.y));
+  const points = trace.map(point => (34+point.x*26).toFixed(1) + ',' + (160-point.y*130/max).toFixed(1));
+  const description = outputs.map(o => o.name + ' ' + practiceSignal(o).toFixed(1)).join(', ');
+  $('#practiceResult').insertAdjacentHTML('beforeend',
+    '<svg viewBox="0 0 360 200" role="img" aria-label="Simulated UV chromatogram" width="100%">' +
+    '<path d="M30 25 V160 H350" fill="none" stroke="currentColor"/>' +
+    '<polyline fill="none" stroke="var(--accent)" stroke-width="2" points="' + points.join(' ') + '"/>' +
+    '<g fill="currentColor" font-size="12"><text x="5" y="15">UV (mAU)</text><text x="27" y="175">0</text>' +
+    '<text x="327" y="175">12</text><text x="136" y="191">Volume (mL)</text></g></svg>' +
+    '<p>Peak height (mAU) · ' + esc(description) + '</p>' +
+    outputs.map(o => '<p data-output="' + esc(o.sampleId) + '">' + esc(o.name) + '</p>').join(''));
 }

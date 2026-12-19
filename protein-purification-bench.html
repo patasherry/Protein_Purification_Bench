@@ -21947,8 +21947,18 @@ function parsePractice(text){
   s.nodes.forEach((node, i) => {
     if (!Number.isInteger(node.parent) || node.parent < -1 || node.parent >= i ||
         typeof node.summary !== 'string' || typeof node.output !== 'string' ||
-        !['step','observe','preview'].includes(node.op)) throw new Error('Invalid history');
+        !(s.scenario === 'demo' ? ['step','observe'] : ['preview','column']).includes(node.op)) throw new Error('Invalid history');
   });
+  if (s.scenario === 'standin') {
+    const ids = new Set();
+    s.nodes.forEach((node,i) => {
+      if (node.op === 'preview') return;
+      const id = node.conditions.id;
+      if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/.test(id) || ids.has(id)) throw new Error('Invalid action');
+      ids.add(id);
+      practiceInventory(s,i);
+    });
+  }
   return s;
 }
 
@@ -21966,6 +21976,49 @@ function practiceReading(s, sample, kind, ordinal){
   const key = sample.comparisonKey || sample.sampleId;
   return practiceDraw(s, 'measurement', key, kind, ordinal);
 }
+/* ---------- trainer: operations ---------- */
+function practiceColumn(sample, id){
+  const {fractions,profiles} = standinCase;
+  return fractions.map((name,i) => {
+    const parts = {};
+    for (const [part, amount] of Object.entries(sample.parts)) {
+      const profile = part === 'background' ? profiles.background : part === 'target' ? profiles.free : profiles.bound;
+      parts[part] = amount * profile[i];
+    }
+    return {sampleId:id + '-' + i, name, buffer:'Collection buffer', volume:3000, parts};
+  });
+}
+function practiceSignal(sample){
+  return Object.values(sample.parts).reduce((sum, amount) => sum + amount, 0);
+}
+function practiceTrace(outputs){
+  // Four synthetic peaks, 3 mL each at 0.05 mL intervals.
+  return outputs.flatMap((sample,i) => {
+    const height = practiceSignal(sample);
+    return Array.from({length:60}, (_,j) => ({
+      x:i*3+j/20, y:height*Math.exp(-0.5*((j-30)/9)**2)
+    }));
+  });
+}
+function practiceInventory(s, index){
+  const root = standinCase.start;
+  const samples = new Map([[root.sampleId,root]]);
+  let minutes = standinCase.minutes;
+  let outputs = [];
+  for (const node of practicePath(s,index)) {
+    if (node.op === 'preview') continue;
+    const {input,id} = node.conditions;
+    const sample = samples.get(input);
+    const cost = standinCase.costs[node.op];
+    if (!sample || !cost || minutes < cost.minutes || sample.volume < cost.volume)
+      throw new Error('Insufficient time or material.');
+    minutes -= cost.minutes;
+    samples.delete(input);
+    outputs = practiceColumn(sample,id);
+    for (const output of outputs) samples.set(output.sampleId,output);
+  }
+  return {samples,minutes,outputs};
+}
 /* ---------- trainer: scenarios ---------- */
 // Construct labels and nominal masses from the synthetic tutorial in 0910.
 // Volumes, budget, normalized quantities and cost schedule are exercise assumptions.
@@ -21974,7 +22027,10 @@ const standinCase = {
   masses:{fusion:64, target:50.4, tag:13.5, enzyme:27},
   goal:'Compare two attempts and explain where the target went using gel evidence.',
   minutes:480,
-  costs:{},
+  costs:{column:{minutes:45,volume:0}},
+  // Normalized teaching weights in collection order, not resin measurements.
+  fractions:['Flow-through','Wash','Pool','Strip'],
+  profiles:{bound:[0,0.03,0.92,0.05], free:[0.97,0.03,0,0], background:[0.3,0.4,0.2,0.1]},
   start:{
     sampleId:'root', name:'Capture eluate', buffer:'Capture buffer', volume:6000,
     parts:{fusion:100, background:15}
@@ -22003,6 +22059,7 @@ function renderPractice(){
   renderPracticeHistory();
   renderPracticeSample();
   renderPracticePalette();
+  renderPracticeOutputs();
   const s = practiceSession;
   const demo = s.scenario === 'demo';
   $('#practiceDemoActions').hidden = !demo;
@@ -22083,10 +22140,35 @@ function renderPracticeSample(){
 function renderPracticePalette(){
   const palette = $('#practicePalette');
   palette.hidden = practiceSession.scenario === 'demo';
-  palette.innerHTML = '<h3>What next?</h3><button class="btn" id="practicePreview" aria-describedby="practiceHint">Try a practice action</button>' +
-    '<p id="practiceHint">Poor fit · Sample has no recorded measurements.</p>' +
-    '<small>Guided default · One step so you can inspect its result.</small>';
-  $('#practicePreview').onclick = () => recordPractice('preview', 'Practice action recorded.');
+  palette.innerHTML = '<h3>What next?</h3><button class="btn" id="practiceColumn" aria-describedby="practiceHint">Run nickel column</button>' +
+    '<p id="practiceHint">Affinity depends on the tag. Which output will you inspect?</p>' +
+    '<small>Guided default · Collect all four outputs for comparison. ' + standinCase.costs.column.minutes + ' simulated minutes.</small>';
+  $('#practiceColumn').onclick = () => {
+    const {samples,minutes} = practiceInventory(practiceSession,practiceIndex);
+    if (minutes < standinCase.costs.column.minutes) {
+      $('#practiceNotice').textContent = 'Insufficient time. Revisit an earlier step.';
+      return;
+    }
+    const input = samples.keys().next().value;
+    const id = crypto.randomUUID();
+    recordPractice('column', 'Nickel column · four collections', id + '-0', {input,id});
+  };
+}
+function renderPracticeOutputs(){
+  if (practiceSession.nodes[practiceIndex]?.op !== 'column') return;
+  const {outputs} = practiceInventory(practiceSession,practiceIndex);
+  const trace = practiceTrace(outputs);
+  const max = Math.max(1,...trace.map(point => point.y));
+  const points = trace.map(point => (34+point.x*26).toFixed(1) + ',' + (160-point.y*130/max).toFixed(1));
+  const description = outputs.map(o => o.name + ' ' + practiceSignal(o).toFixed(1)).join(', ');
+  $('#practiceResult').insertAdjacentHTML('beforeend',
+    '<svg viewBox="0 0 360 200" role="img" aria-label="Simulated UV chromatogram" width="100%">' +
+    '<path d="M30 25 V160 H350" fill="none" stroke="currentColor"/>' +
+    '<polyline fill="none" stroke="var(--accent)" stroke-width="2" points="' + points.join(' ') + '"/>' +
+    '<g fill="currentColor" font-size="12"><text x="5" y="15">UV (mAU)</text><text x="27" y="175">0</text>' +
+    '<text x="327" y="175">12</text><text x="136" y="191">Volume (mL)</text></g></svg>' +
+    '<p>Peak height (mAU) · ' + esc(description) + '</p>' +
+    outputs.map(o => '<p data-output="' + esc(o.sampleId) + '">' + esc(o.name) + '</p>').join(''));
 }
 /* ---------- trainer: history ---------- */
 let practiceIndex = -1;
