@@ -62,13 +62,13 @@ Reserve sections `0911`–`0919` for Virtual Bench Trainer between tutorial and 
 | 20713–20935 | `export` | `src/0900_export.js` · Exporting figures to High-DPI PNG, SVG, and bundled ZIP archives |
 | 20936–21933 | `tutorial: interactive protein purification guide` | `src/0910_tutorial.js` ·  |
 | 21934–21983 | `trainer: session and state` | `src/0911_trainer_engine_core.js` · Session model, state, the three PRNG streams |
-| 21984–22048 | `trainer: operations` | `src/0912_trainer_engine_ops.js` · Operation descriptors and the partition model |
-| 22049–22077 | `trainer: scenarios` | `src/0913_trainer_scenarios.js` · Scenario data and teaching fixtures |
-| 22078–22152 | `trainer: mode and shell` | `src/0914_trainer_mode.js` · Mode, routing, shell and header |
-| 22153–22246 | `trainer: panels` | `src/0915_trainer_panels.js` · Sample card, palette, conditions |
-| 22247–22322 | `trainer: history` | `src/0916_trainer_history.js` · History, branching, comparison |
-| 22323–22403 | `trainer: measurements` | `src/0917_trainer_measurements.js` · Measurements and evidence |
-| 22404–22811 | `example data` | `src/0920_example_data.js` · Built-in demo chromatogram curves and gel images for instant testing |
+| 21984–22051 | `trainer: operations` | `src/0912_trainer_engine_ops.js` · Operation descriptors and the partition model |
+| 22052–22082 | `trainer: scenarios` | `src/0913_trainer_scenarios.js` · Scenario data and teaching fixtures |
+| 22083–22157 | `trainer: mode and shell` | `src/0914_trainer_mode.js` · Mode, routing, shell and header |
+| 22158–22255 | `trainer: panels` | `src/0915_trainer_panels.js` · Sample card, palette, conditions |
+| 22256–22331 | `trainer: history` | `src/0916_trainer_history.js` · History, branching, comparison |
+| 22332–22414 | `trainer: measurements` | `src/0917_trainer_measurements.js` · Measurements and evidence |
+| 22415–22822 | `example data` | `src/0920_example_data.js` · Built-in demo chromatogram curves and gel images for instant testing |
 
 ---
 
