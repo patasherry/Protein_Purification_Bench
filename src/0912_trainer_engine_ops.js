@@ -1,13 +1,13 @@
 /* ---------- trainer: operations ---------- */
 function practiceColumn(sample, id){
-  const {fractions,profiles} = standinCase;
+  const {fractions,volumeFactors,profiles} = standinCase;
   return fractions.map((name,i) => {
     const parts = {};
     for (const [part, amount] of Object.entries(sample.parts)) {
       const profile = part === 'background' ? profiles.background : part === 'target' ? profiles.free : profiles.bound;
       parts[part] = amount * profile[i];
     }
-    return {sampleId:id + '-' + i, name, buffer:'Collection buffer', volume:3000, parts};
+    return {sampleId:id + '-' + i, name, buffer:'Collection buffer', volume:Math.floor(sample.volume * volumeFactors[i]), parts};
   });
 }
 function practiceSignal(sample){
