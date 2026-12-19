@@ -1055,6 +1055,8 @@ button,input,select,textarea{font-family:inherit}
 #practiceGrid dl{display:grid;grid-template-columns:auto 1fr;gap:9px;margin-bottom:18px}
 #practiceGrid dd{margin:0;text-align:right}
 #practiceGrid small{color:var(--muted);display:block}
+#practiceInput{display:block;width:100%;padding:7px;margin:6px 0 18px;background:var(--field);color:var(--ink);border:1px solid var(--line2);border-radius:6px}
+#practiceGrid p{margin:10px 0}
 
 #practiceGrid [data-status=Known]{color:var(--t-known)}
 #practiceGrid [data-status=Measured]{color:var(--t-ok)}
@@ -1229,7 +1231,7 @@ button,input,select,textarea{font-family:inherit}
   <p id="practiceIdentity"></p>
   <div id="practiceGrid">
     <section><h3>Attempts</h3><div id="practiceTree"></div></section>
-    <section id="practiceActions"><div id="practiceSample"></div><div id="practicePalette"></div><span id="practiceDemoActions"><button class="btn" id="practiceStep">Step</button><button class="btn" id="practiceObserve">Observe</button></span></section>
+    <section id="practiceActions"><label id="practicePick">Current sample <select id="practiceInput"></select></label><div id="practiceSample"></div><div id="practicePalette"></div><span id="practiceDemoActions"><button class="btn" id="practiceStep">Step</button><button class="btn" id="practiceObserve">Observe</button></span></section>
     <section><h3>Result</h3><div id="practiceResult"></div></section>
   </div>
   <p id="practiceNotice" role="status"></p>
@@ -22057,6 +22059,7 @@ $('#practiceHome').addEventListener('click', () => {
 
 function renderPractice(){
   renderPracticeHistory();
+  renderPracticeInventory();
   renderPracticeSample();
   renderPracticePalette();
   renderPracticeOutputs();
@@ -22121,14 +22124,15 @@ function practiceFields(rows){
 function renderPracticeSample(){
   const demo = practiceSession.scenario === 'demo';
   const path = practicePath(practiceSession, practiceIndex);
-  const sample = standinCase.start;
+  const sample = demo ? null : selectedPracticeSample();
   const rows = demo ? [
     ['Exercise','Known','Demo'], ['Steps','Known',path.length],
     ['Time per step','Estimated','1 minute'], ['Concentration','Unmeasured'],
     ['Structure','Unavailable']
   ] : [
     ['Volume','Known',sample.volume + ' µL'], ['Buffer','Known',sample.buffer],
-    ['Elapsed','Known','0 min'], ['Concentration','Unmeasured'],
+    ['Elapsed','Known',(standinCase.minutes - practiceState.minutes) + ' min'],
+    ['Remaining','Known',practiceState.minutes + ' min'], ['Concentration','Unmeasured'],
     ['Gel','Unmeasured'], ['Activity','Unmeasured']
   ];
   const observation = path.findLast(n => n.op === 'observe');
@@ -22144,12 +22148,12 @@ function renderPracticePalette(){
     '<p id="practiceHint">Affinity depends on the tag. Which output will you inspect?</p>' +
     '<small>Guided default · Collect all four outputs for comparison. ' + standinCase.costs.column.minutes + ' simulated minutes.</small>';
   $('#practiceColumn').onclick = () => {
-    const {samples,minutes} = practiceInventory(practiceSession,practiceIndex);
+    const {minutes} = practiceState;
     if (minutes < standinCase.costs.column.minutes) {
       $('#practiceNotice').textContent = 'Insufficient time. Revisit an earlier step.';
       return;
     }
-    const input = samples.keys().next().value;
+    const input = selectedPracticeSample().sampleId;
     const id = crypto.randomUUID();
     recordPractice('column', 'Nickel column · four collections', id + '-0', {input,id});
   };
@@ -22168,8 +22172,35 @@ function renderPracticeOutputs(){
     '<g fill="currentColor" font-size="12"><text x="5" y="15">UV (mAU)</text><text x="27" y="175">0</text>' +
     '<text x="327" y="175">12</text><text x="136" y="191">Volume (mL)</text></g></svg>' +
     '<p>Peak height (mAU) · ' + esc(description) + '</p>' +
-    outputs.map(o => '<p data-output="' + esc(o.sampleId) + '">' + esc(o.name) + '</p>').join(''));
+    outputs.map(o => '<button class="btn" data-output="' + esc(o.sampleId) + '">' + esc(o.name) + '</button>').join(''));
 }
+
+let practiceState;
+function selectedPracticeSample(){
+  return practiceState.samples.get($('#practiceInput').value);
+}
+function renderPracticeInventory(){
+  const demo = practiceSession.scenario === 'demo';
+  $('#practicePick').hidden = demo;
+  if (demo) return;
+  practiceState = practiceInventory(practiceSession,practiceIndex);
+  const select = $('#practiceInput');
+  select.replaceChildren();
+  for (const sample of practiceState.samples.values()) {
+    select.add(new Option(sample.name + ' · ' + sample.sampleId.slice(0,6), sample.sampleId));
+  }
+  const output = practiceSession.nodes[practiceIndex]?.output;
+  if (practiceState.samples.has(output)) select.value = output;
+}
+$('#practiceInput').onchange = () => {
+  renderPracticeSample();
+  renderPracticePalette();
+};
+$('#practiceResult').onclick = e => {
+  if (!e.target.dataset.output) return;
+  $('#practiceInput').value = e.target.dataset.output;
+  $('#practiceInput').onchange();
+};
 /* ---------- trainer: history ---------- */
 let practiceIndex = -1;
 function practicePath(s, index){
@@ -22208,11 +22239,22 @@ function renderPracticeHistory(){
     parent.append(button, children);
   }
   add(-1, 'Start', tree);
+  const visited = new Set();
+  const attempts = new Map([[-1,1]]);
+  let count = 1;
   nodes.forEach((node, i) => {
     const item = document.createElement('li');
     parents.get(node.parent).append(item);
-    add(i, (i+1) + ' · ' + node.op, item);
+    const attempt = visited.has(node.parent) ? ++count : attempts.get(node.parent);
+    visited.add(node.parent);
+    attempts.set(i,attempt);
+    const parallel = node.conditions?.input && node.conditions.input !== nodes[node.parent]?.output && node.parent >= 0;
+    const label = parallel ? ' ∥ ' : ' → ';
+    add(i, 'Attempt ' + attempt + label + node.op, item);
   });
+  const legend = document.createElement('small');
+  legend.textContent = '∥ Shared inventory and clock · Revisit a step and act again to fork a new attempt.';
+  tree.append(legend);
   $('#practiceResult').textContent = nodes[practiceIndex]?.summary || 'Choose an action to begin.';
 }
 $('#practiceTree').onclick = e => {

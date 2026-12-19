@@ -10,14 +10,15 @@ function practiceFields(rows){
 function renderPracticeSample(){
   const demo = practiceSession.scenario === 'demo';
   const path = practicePath(practiceSession, practiceIndex);
-  const sample = standinCase.start;
+  const sample = demo ? null : selectedPracticeSample();
   const rows = demo ? [
     ['Exercise','Known','Demo'], ['Steps','Known',path.length],
     ['Time per step','Estimated','1 minute'], ['Concentration','Unmeasured'],
     ['Structure','Unavailable']
   ] : [
     ['Volume','Known',sample.volume + ' µL'], ['Buffer','Known',sample.buffer],
-    ['Elapsed','Known','0 min'], ['Concentration','Unmeasured'],
+    ['Elapsed','Known',(standinCase.minutes - practiceState.minutes) + ' min'],
+    ['Remaining','Known',practiceState.minutes + ' min'], ['Concentration','Unmeasured'],
     ['Gel','Unmeasured'], ['Activity','Unmeasured']
   ];
   const observation = path.findLast(n => n.op === 'observe');
@@ -33,12 +34,12 @@ function renderPracticePalette(){
     '<p id="practiceHint">Affinity depends on the tag. Which output will you inspect?</p>' +
     '<small>Guided default · Collect all four outputs for comparison. ' + standinCase.costs.column.minutes + ' simulated minutes.</small>';
   $('#practiceColumn').onclick = () => {
-    const {samples,minutes} = practiceInventory(practiceSession,practiceIndex);
+    const {minutes} = practiceState;
     if (minutes < standinCase.costs.column.minutes) {
       $('#practiceNotice').textContent = 'Insufficient time. Revisit an earlier step.';
       return;
     }
-    const input = samples.keys().next().value;
+    const input = selectedPracticeSample().sampleId;
     const id = crypto.randomUUID();
     recordPractice('column', 'Nickel column · four collections', id + '-0', {input,id});
   };
@@ -57,5 +58,32 @@ function renderPracticeOutputs(){
     '<g fill="currentColor" font-size="12"><text x="5" y="15">UV (mAU)</text><text x="27" y="175">0</text>' +
     '<text x="327" y="175">12</text><text x="136" y="191">Volume (mL)</text></g></svg>' +
     '<p>Peak height (mAU) · ' + esc(description) + '</p>' +
-    outputs.map(o => '<p data-output="' + esc(o.sampleId) + '">' + esc(o.name) + '</p>').join(''));
+    outputs.map(o => '<button class="btn" data-output="' + esc(o.sampleId) + '">' + esc(o.name) + '</button>').join(''));
 }
+
+let practiceState;
+function selectedPracticeSample(){
+  return practiceState.samples.get($('#practiceInput').value);
+}
+function renderPracticeInventory(){
+  const demo = practiceSession.scenario === 'demo';
+  $('#practicePick').hidden = demo;
+  if (demo) return;
+  practiceState = practiceInventory(practiceSession,practiceIndex);
+  const select = $('#practiceInput');
+  select.replaceChildren();
+  for (const sample of practiceState.samples.values()) {
+    select.add(new Option(sample.name + ' · ' + sample.sampleId.slice(0,6), sample.sampleId));
+  }
+  const output = practiceSession.nodes[practiceIndex]?.output;
+  if (practiceState.samples.has(output)) select.value = output;
+}
+$('#practiceInput').onchange = () => {
+  renderPracticeSample();
+  renderPracticePalette();
+};
+$('#practiceResult').onclick = e => {
+  if (!e.target.dataset.output) return;
+  $('#practiceInput').value = e.target.dataset.output;
+  $('#practiceInput').onchange();
+};
