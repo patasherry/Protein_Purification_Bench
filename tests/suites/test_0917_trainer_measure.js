@@ -112,6 +112,83 @@ const {open, suite, H, src} = require('../lib/harness');
     // uncapped enzyme=15 => signal=229.9 => 2.299 AU (±1%)
     T.check('capped A280 after 3 cleaves', au >= 2.15 && au <= 2.25, text);
   });
+  await T.t('source identification and zero-cost chromatogram return', async () => {
+    const fs = require('fs');
+    const downloadSession = async () => {
+      const dl = p.waitForEvent('download');
+      await p.click('#practiceSave');
+      return JSON.parse(fs.readFileSync(await (await dl).path(), 'utf8'));
+    };
+    await p.click('#practiceNew');
+    if (await p.isVisible('#practiceConfirmYes')) await p.click('#practiceConfirmYes');
+
+    await p.click('#practiceColumn');
+    const colPoints = await p.getAttribute('#practiceResult svg polyline', 'points');
+    const poolOpt = (await p.locator('#practiceInput option').evaluateAll(opts =>
+      opts.map(o => ({value:o.value, text:o.textContent.trim()}))
+    )).find(o => o.text.startsWith('Pool · '));
+    await p.getByRole('button', {name:'Pool', exact:true}).click();
+    await p.click('[data-measure=A280]');
+
+    const afterA280Text = await p.innerText('#practiceResult');
+    const poolAu = afterA280Text.match(/\b\d+\.\d+ AU\b/)?.[0] || '';
+    const beforeCard = await p.innerText('#practiceSample');
+    const beforeSession = await downloadSession();
+    const beforeLi = await p.locator('#practiceTree li').count();
+
+    T.check('Pool A280 result explicitly identifies Pool sample and step context',
+      Boolean(poolOpt && poolAu) &&
+      afterA280Text.includes(poolOpt.text) &&
+      /Step 2\b/.test(afterA280Text) &&
+      afterA280Text.includes('A280') &&
+      afterA280Text.trim().endsWith(poolAu),
+      `pool=${poolOpt?.text} text=${afterA280Text}`);
+
+    let traceRestored = false, traceZeroCost = false, evidenceRestored = false;
+    if (await p.isVisible('#practiceTraceToggle')) {
+      await p.click('#practiceTraceToggle');
+      const svgCount = await p.locator('#practiceResult svg').count();
+      const polyCount = await p.locator('#practiceResult svg polyline').count();
+      const restoredPoints = polyCount === 1 ? await p.getAttribute('#practiceResult svg polyline', 'points') : '';
+      const outBtns = await p.locator('#practiceResult [data-output]').count();
+      const midSession = await downloadSession();
+      const midCard = await p.innerText('#practiceSample');
+      const midLi = await p.locator('#practiceTree li').count();
+      traceRestored = svgCount === 1 && polyCount === 1 && restoredPoints === colPoints && outBtns === 4;
+      traceZeroCost = midLi === beforeLi &&
+        beforeSession.nodes.length === 2 &&
+        JSON.stringify(midSession.nodes) === JSON.stringify(beforeSession.nodes) &&
+        midCard === beforeCard &&
+        midCard.includes('2998 µL') &&
+        midCard.includes('433 min');
+
+      if (await p.isVisible('#practiceTraceToggle')) {
+        await p.click('#practiceTraceToggle');
+        const backText = await p.innerText('#practiceResult');
+        const endSession = await downloadSession();
+        const endCard = await p.innerText('#practiceSample');
+        evidenceRestored = backText.includes(poolOpt.text) &&
+          backText.includes(poolAu) &&
+          JSON.stringify(endSession.nodes) === JSON.stringify(beforeSession.nodes) &&
+          endCard === beforeCard;
+      }
+    }
+    T.check('zero-cost chromatogram return after Pool A280 preserves trace, history, and budget',
+      traceRestored && traceZeroCost && evidenceRestored,
+      `trace=${traceRestored} zeroCost=${traceZeroCost} back=${evidenceRestored}`);
+
+    await p.click('[data-measure=gel]');
+    const gelCount = await p.locator('#practiceResult svg[aria-label="Teaching gel"]').count();
+    const laneLabels = gelCount === 1 ? await p.locator('#practiceResult svg[aria-label="Teaching gel"] text').allTextContents() : [];
+    const gelResultText = await p.innerText('#practiceResult');
+    T.check('Pool gel lane header and caption identify Pool sample and step instead of generic Sample alone',
+      gelCount === 1 &&
+      gelResultText.includes(poolOpt.text) &&
+      /Step 3\b/.test(gelResultText) &&
+      laneLabels.some(t => t.includes(poolOpt.text)) &&
+      !laneLabels.some(t => t.trim() === 'Sample'),
+      `lanes=${JSON.stringify(laneLabels)} text=${gelResultText}`);
+  });
   T.check('no page errors', !errs.length, errs.join(' | '));
   await close();
   T.done();

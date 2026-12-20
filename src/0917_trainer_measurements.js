@@ -1,7 +1,7 @@
 /* ---------- trainer: measurements ---------- */
 function practiceMeasurements(sample,path){
   return Object.entries(standinCase.measurements).map(([kind,name]) => {
-    const last = path.findLast(n => n.op === kind && n.conditions.input === sample.sampleId);
+    const last = path.findLast(n => n.op === kind && n.conditions?.input === sample.sampleId);
     return last ? [name,'Measured',last.summary] : [name,'Unmeasured'];
   });
 }
@@ -28,7 +28,7 @@ function measurePractice(kind){
   }
   const input = sample.sampleId;
   const path = practicePath(practiceSession,practiceIndex);
-  const ordinal = 1 + path.filter(n => n.op === kind && n.conditions.input === input).length;
+  const ordinal = 1 + path.filter(n => n.op === kind && n.conditions?.input === input).length;
   const id = crypto.randomUUID();
   const conditions = {input, id, measurementId:id, ordinal};
   if (kind === 'gel') {
@@ -50,10 +50,9 @@ function measurePractice(kind){
   recordPractice(kind, value.toFixed(3) + ' AU', input, conditions);
 }
 
-function renderPracticeGel(){
-  const node = practiceSession.nodes[practiceIndex];
-  if (node?.op !== 'gel') return;
-  const sample = practiceState.samples.get(node.conditions.input);
+function renderPracticeGel(sample, step){
+  if (!sample) return;
+  const label = practiceSampleLabel(sample);
   const lanes = tutorialGelLanes();
   const laneName = practiceLane(sample);
   const extraLanes = {enzyme:[[27,0.3]], target_enzyme:[[50.4,0.9],[27,0.3]]};
@@ -75,9 +74,11 @@ function renderPracticeGel(){
   }
   const description = bands.length ? 'Visible bands (kDa) · ' + bands.map(b => b[0]).join(', ') : 'No visible bands';
   $('#practiceResult').insertAdjacentHTML('beforeend',
-    '<p>Authored teaching material · SDS-PAGE</p>' +
+    '<p>' + esc(label + ' · Step ' + step + ' · SDS-PAGE') + '</p>' +
+    '<p>Authored teaching material · SDS-PAGE · ' + esc(label) + '</p>' +
     '<svg role="img" aria-label="Teaching gel" width="100%" viewBox="0 0 265 215">' +
     '<rect width="265" height="215" fill="#e1ebfc"/>' +
-    '<text x="52" y="20">Ladder</text><text x="156" y="20">Sample</text>' +
+    '<text x="80" y="20" text-anchor="middle" font-size="11">Ladder</text>' +
+    '<text x="188" y="20" text-anchor="middle" font-size="11">' + esc(label) + '</text>' +
     drawLane(lanes[0].bands,48) + drawLane(bands,155,bandOpacity) + '</svg><p>' + esc(description) + '</p>');
 }

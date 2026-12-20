@@ -93,7 +93,7 @@ const {open, suite, H, src, fs} = require('../lib/harness');
     await p.click('[data-measure=A280]');
     const toggledA280 = (await p.innerText('#practiceResult')).trim();
     T.check('A280 after collapse and re-expand matches untouched session with same seed',
-      /^\d+\.\d+ AU$/.test(untouchedA280) && toggledA280 === untouchedA280,
+      /\b\d+\.\d+ AU$/.test(untouchedA280) && toggledA280 === untouchedA280,
       `untouched=${untouchedA280} toggled=${toggledA280}`);
 
     await p.click('#practiceConstruct > summary');
