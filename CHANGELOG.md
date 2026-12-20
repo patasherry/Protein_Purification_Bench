@@ -53,6 +53,16 @@ This file is generated daily by `tools/changelog.js` from merged pull requests. 
 
 ### Week of 2026-12-14
 
+- 2026-12-20 · #2684 — Trainer: bind displayed evidence strictly to selected sample identity and active attempt ancestry [code]
+- 2026-12-20 · #2683 — Trainer: scope predictions to process operations and hide empty banner on measurements (#2662) [code]
+- 2026-12-20 · #2658 — Trainer: record optional predictions before revealing Guided Standin results [code]
+- 2026-12-20 · #2657 — Trainer: attach a persistent three-field notebook to Standin decisions [code]
+- 2026-12-20 · #2682 — Trainer: persist selectedDecisionId including root selection when navigating the decision tree (#2661) [code]
+- 2026-12-20 · #2677 — Trainer: confirm destructive session resets and tuck away the internal demo fixture [code]
+- 2026-12-20 · #2676 — Trainer: show construct and molecular weight reference context in Guided Standin (#2659) [code]
+- 2026-12-19 · #2656 — Trainer: wait for the pending workspace save before entering Practice (#2641) [code]
+- 2026-12-19 · #2655 — Trainer: add the batch 2 shared requirements document (#2640) [ux/docs]
+- 2026-12-19 · #2639 — Trainer: cleaving a sample with no fusion leaves a reachable sample with no gel evidence (#2636) [code]
 - 2026-12-19 · #2638 — Trainer: scale authored gel band intensity with component amount (#2628) [code]
 - 2026-12-19 · #2626 — Remaining readouts (#2612) [code]
 - 2026-12-19 · #2625 — The reverse-IMAC lesson (#2611) [code]
