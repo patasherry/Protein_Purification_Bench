@@ -80,6 +80,7 @@ function restorePracticeDecisions(s){
       !note || !['observation','interpretation','confidence'].every(k => typeof note[k] === 'string')))
       throw new Error('Invalid notebook entry');
   }
-  if (s.selectedDecisionId !== undefined && !decisions.has(s.selectedDecisionId))
+  if (s.selectedDecisionId !== undefined && s.selectedDecisionId !== null &&
+      (typeof s.selectedDecisionId !== 'string' || !decisions.has(s.selectedDecisionId)))
     throw new Error('Invalid selected decision');
 }

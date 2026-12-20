@@ -68,6 +68,10 @@ $('#practiceTree').onclick = e => {
   const button = e.target.closest('button');
   if (!button) return;
   practiceIndex = Number(button.dataset.index);
+  if (practiceSession.scenario === 'standin') {
+    practiceSession = {...practiceSession, selectedDecisionId:practiceIndex < 0 ? null : practiceSession.nodes[practiceIndex].decisionId};
+    persistPractice();
+  }
   renderPractice();
   $('#practiceTree [aria-current=true]').focus();
 };
