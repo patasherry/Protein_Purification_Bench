@@ -60,6 +60,24 @@ function renderPractice(){
   const s = practiceSession;
   const demo = s.scenario === 'demo';
   $('#practiceDemoActions').hidden = !demo;
+  const construct = $('#practiceConstruct');
+  construct.hidden = demo;
+  if (demo) {
+    $('#practiceConstructMeta').textContent = '';
+    $('#practiceConstructRows').replaceChildren();
+  } else {
+    $('#practiceConstructMeta').textContent = 'Recombinant target construct (' + standinCase.name +
+      ') · Expression host: ' + standinCase.host + ' · Cleavage site: ' + standinCase.site;
+    $('#practiceConstructRows').replaceChildren(...standinCase.components.map(c => {
+      const tr = document.createElement('tr');
+      for (const v of [c.label, standinCase.masses[c.part].toFixed(c.decimals) + ' kDa', c.tag]) {
+        const td = document.createElement('td');
+        td.textContent = v;
+        tr.append(td);
+      }
+      return tr;
+    }));
+  }
   $('#practiceTitle').textContent = demo ? 'Practice demo' : standinCase.name + ' · Guided';
   $('#practiceGoal').textContent = demo ? 'Try a step, then revisit it.' :
     standinCase.goal + ' Starting budget · ' + standinCase.minutes + ' simulated minutes';
