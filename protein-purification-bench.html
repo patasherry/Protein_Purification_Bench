@@ -22035,14 +22035,14 @@ function restorePracticeDecisions(s){
 }
 /* ---------- trainer: operations ---------- */
 function practiceColumn(sample, id){
-  const {fractions,profiles} = standinCase;
+  const {fractions,volumeFactors,profiles} = standinCase;
   return fractions.map((name,i) => {
     const parts = {};
     for (const [part, amount] of Object.entries(sample.parts)) {
       const profile = part === 'background' ? profiles.background : part === 'target' ? profiles.free : profiles.bound;
       parts[part] = amount * profile[i];
     }
-    return {sampleId:id + '-' + i, name, buffer:'Collection buffer', volume:3000, parts};
+    return {sampleId:id + '-' + i, name, buffer:'Collection buffer', volume:Math.floor(sample.volume * volumeFactors[i]), parts};
   });
 }
 function practiceSignal(sample){
@@ -22113,6 +22113,7 @@ const standinCase = {
   measurements:{A280:'A280', gel:'SDS-PAGE', activity:'Activity'},
   // Normalized teaching weights in collection order, not resin measurements.
   fractions:['Flow-through','Wash','Pool','Strip'],
+  volumeFactors:[0.5,0.5,0.5,0.5],
   profiles:{bound:[0,0.03,0.92,0.05], free:[0.97,0.03,0,0], background:[0.3,0.4,0.2,0.1]},
   start:{
     sampleId:'root', name:'Capture eluate', buffer:'Capture buffer', volume:6000,
