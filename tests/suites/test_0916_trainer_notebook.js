@@ -1,4 +1,5 @@
 // quick: ^trainer: history$
+// quick: ^trainer: mode and shell$
 // quick: ^trainer: panels$
 // quick: ^trainer: session and state$
 const {open, suite, fs} = require('../lib/harness');
@@ -151,6 +152,74 @@ const {open, suite, fs} = require('../lib/harness');
     await p.click('#practiceNew');
     if (await p.isVisible('#practiceConfirmYes')) await p.click('#practiceConfirmYes');
     T.check('session change clears pending response',!await p.inputValue('#practiceExpectation'));
+  });
+  await T.t('Standin tree selection persistence', async () => {
+    await p.click('#practiceNew');
+    if (await p.isVisible('#practiceConfirmYes')) await p.click('#practiceConfirmYes');
+    await p.click('#practiceColumn');
+    const oneNode = await download();
+    const sampleAt0 = await p.innerText('#practiceSample');
+    const firstA280 = await measure();
+
+    await select(0);
+    const exportedAt0 = await download();
+    await p.reload();
+    await p.waitForSelector('#trainer:not([hidden])');
+    const currentIndex = () => p.getAttribute('#practiceTree [aria-current="true"]', 'data-index');
+    const hasChromatogram = async () => await p.locator('#practiceResult svg polyline').count() === 1 &&
+      (await p.innerText('#practiceResult')).includes('Peak height (mAU)');
+    T.check('reload keeps selected earlier decision and chromatogram',
+      await currentIndex() === '0' && await hasChromatogram());
+    await reopen(exportedAt0);
+    T.check('export and re-import reopens on selected earlier decision',
+      exportedAt0.selectedDecisionId === exportedAt0.nodes[0].decisionId &&
+      await currentIndex() === '0' && await hasChromatogram());
+
+    await select(-1);
+    const exportedAtRoot = await download();
+    await p.reload();
+    await p.waitForSelector('#trainer:not([hidden])');
+    const atRootView = async () => await currentIndex() === '-1' &&
+      (await p.innerText('#practiceSample')).includes('Capture eluate') &&
+      await p.inputValue('#practiceInput') === 'root' &&
+      !(await p.isVisible('#practiceNotebook'));
+    T.check('reload keeps Start selected with Capture eluate and hidden notebook', await atRootView());
+    await reopen(exportedAtRoot);
+    T.check('export and re-import reopens on Start with selectedDecisionId null',
+      exportedAtRoot.selectedDecisionId === null && await atRootView());
+
+    const legacyBatch1 = structuredClone(exportedAt0);
+    delete legacyBatch1.selectedDecisionId;
+    for (const node of legacyBatch1.nodes) {
+      for (const k of ['decisionId','attemptId','notes','prediction']) delete node[k];
+    }
+    await reopen(legacyBatch1);
+    T.check('legacy Batch 1 session without selectedDecisionId resumes on final node',
+      await currentIndex() === String(legacyBatch1.nodes.length - 1) &&
+      await p.innerText('#practiceResult') === firstA280);
+
+    const active = await download();
+    const activeSample = await p.innerText('#practiceSample');
+    const activeIdx = await currentIndex();
+    await upload({...active, id:'malformed-selected', selectedDecisionId:'unknown-id'});
+    await p.waitForSelector('#practiceNotice:not(:empty)');
+    T.check('unknown selectedDecisionId atomically rejected with notice',
+      (await p.innerText('#practiceNotice')).includes('Cannot open this file') &&
+      (await download()).id === active.id &&
+      await currentIndex() === activeIdx &&
+      await p.innerText('#practiceSample') === activeSample);
+
+    await reopen(oneNode);
+    await select(-1);
+    await select(0);
+    await select(-1);
+    await select(0);
+    const afterNav = await download();
+    const sampleAfterNav = await p.innerText('#practiceSample');
+    const navA280 = await measure();
+    T.check('tree navigation adds zero nodes, spends zero budget, and preserves A280 draw',
+      afterNav.nodes.length === 1 && sampleAfterNav === sampleAt0 &&
+      /^\d+\.\d+ AU$/.test(firstA280) && navA280 === firstA280);
   });
   T.check('no page errors',!errs.length,errs.join(' | '));
   await close();

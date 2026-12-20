@@ -22072,7 +22072,8 @@ function restorePracticeDecisions(s){
       !note || !['observation','interpretation','confidence'].every(k => typeof note[k] === 'string')))
       throw new Error('Invalid notebook entry');
   }
-  if (s.selectedDecisionId !== undefined && !decisions.has(s.selectedDecisionId))
+  if (s.selectedDecisionId !== undefined && s.selectedDecisionId !== null &&
+      (typeof s.selectedDecisionId !== 'string' || !decisions.has(s.selectedDecisionId)))
     throw new Error('Invalid selected decision');
 }
 /* ---------- trainer: operations ---------- */
@@ -22307,8 +22308,8 @@ function renderPractice(){
   $('#practiceIdentity').textContent = 'Session ' + s.id + ' · Seed ' + s.seed + ' · ' + s.scenario;
 }
 function savePractice(s){
-  practiceIndex = s.scenario === 'standin' && s.selectedDecisionId !== undefined ?
-    s.nodes.findIndex(n => n.decisionId === s.selectedDecisionId) : s.nodes.length - 1;
+  practiceIndex = s.scenario !== 'standin' || s.selectedDecisionId === undefined ? s.nodes.length - 1 :
+    s.selectedDecisionId === null ? -1 : s.nodes.findIndex(n => n.decisionId === s.selectedDecisionId);
   practiceSession = s;
   persistPractice();
   renderPractice();
@@ -22604,6 +22605,10 @@ $('#practiceTree').onclick = e => {
   const button = e.target.closest('button');
   if (!button) return;
   practiceIndex = Number(button.dataset.index);
+  if (practiceSession.scenario === 'standin') {
+    practiceSession = {...practiceSession, selectedDecisionId:practiceIndex < 0 ? null : practiceSession.nodes[practiceIndex].decisionId};
+    persistPractice();
+  }
   renderPractice();
   $('#practiceTree [aria-current=true]').focus();
 };
