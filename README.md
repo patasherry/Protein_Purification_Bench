@@ -40,7 +40,7 @@ Drop any chromatogram or paste two columns from Excel onto the home screen (or a
 
 *   Practice observations are repeatable. Each repeat has its own number.
 
-*   New session opens the Guided Standin exercise at the capture eluate. New demo opens the short history exercise.
+*   New session starts a fresh Guided Standin exercise, asking for confirmation first whenever the current session has recorded work.
 
 *   The sample card distinguishes known, estimated, measured, unmeasured and unavailable information.
 

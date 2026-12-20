@@ -10,12 +10,14 @@ const {open, suite, H, src} = require('../lib/harness');
     if (!T.check('#practiceSample available', await p.isVisible('#practiceSample'))) return;
     const card = p.locator('#practiceSample');
     T.check('neutral', !/fusion|background/i.test(await card.evaluate(el => el.outerHTML)));
-    await p.click('#practiceDemo');
+    if (await p.isVisible('#practiceDemo')) await p.click('#practiceDemo');
+    else await p.goto(p.url().split('#')[0] + '#trainer-demo');
     await p.click('#practiceObserve');
     const download = p.waitForEvent('download');
     await p.click('#practiceSave');
     const path = await (await download).path();
     await p.click('#practiceNew');
+    if (await p.isVisible('#practiceConfirmYes')) await p.click('#practiceConfirmYes');
     await p.setInputFiles('#practiceFile',path);
     await p.waitForSelector('#practiceObserve');
     for (const state of ['Known','Measured','Estimated','Unmeasured','Unavailable']) {

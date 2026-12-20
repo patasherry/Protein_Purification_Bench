@@ -16,6 +16,7 @@ const {open, suite, fs} = require('../lib/harness');
   });
   const reopen = async data => {
     await p.click('#practiceNew');
+    if (await p.isVisible('#practiceConfirmYes')) await p.click('#practiceConfirmYes');
     await upload(data);
     await p.getByText(data.id,{exact:false}).first().waitFor();
   };
@@ -93,6 +94,7 @@ const {open, suite, fs} = require('../lib/harness');
   });
   await T.t('Standin predictions', async () => {
     await p.click('#practiceNew');
+    if (await p.isVisible('#practiceConfirmYes')) await p.click('#practiceConfirmYes');
     const start = await download();
     T.check('prediction scenario',start.scenario === 'standin');
     await p.click('#practiceColumn');
@@ -147,6 +149,7 @@ const {open, suite, fs} = require('../lib/harness');
     T.check('rejected action commits no response', (await p.innerText('#practiceNotice')).length > 0 &&
       JSON.stringify((await download()).nodes) === JSON.stringify(before.nodes));
     await p.click('#practiceNew');
+    if (await p.isVisible('#practiceConfirmYes')) await p.click('#practiceConfirmYes');
     T.check('session change clears pending response',!await p.inputValue('#practiceExpectation'));
   });
   T.check('no page errors',!errs.length,errs.join(' | '));
