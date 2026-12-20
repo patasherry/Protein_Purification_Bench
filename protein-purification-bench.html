@@ -603,6 +603,9 @@ label.f.condmissing>input{border-color:var(--warn)}
 .lrow{display:grid;grid-template-columns:1.6em minmax(0,1fr) minmax(0,1.4fr);gap:6px;align-items:center}
 .lrow span{font-size:12px;color:var(--faint);text-align:right}
 .lrow.amb select{border-color:var(--warn);box-shadow:inset 3px 0 0 var(--warn)}
+.lrow .lmatch{grid-column:2/-1;display:flex;align-items:center;gap:6px;margin-top:-3px;text-align:left;font-size:11.5px;color:var(--muted)} .lrow .lmatch:empty{display:none} .lrow .lmatch b{font-weight:600}
+.lrow .lm-suggested,.lrow .lm-unmatched,.lrow .lm-amb{color:var(--warn)} .lrow .lmatch .mini{padding:1px 8px;font-size:11.5px} @media (pointer:coarse){.lrow .lmatch .mini{min-height:28px}}
+.lrow.sug{background:color-mix(in srgb,var(--warn) 12%,transparent);border-radius:var(--r-s);box-shadow:0 0 0 3px color-mix(in srgb,var(--warn) 12%,transparent)}
 .lrow input,.lrow select{padding:4px 6px;font-size:12.5px;min-height:28px}
 .lrow select{padding-right:24px}
 .lprow{display:grid;grid-template-columns:1.6em minmax(0,1.1fr) minmax(0,1fr) minmax(0,.85fr) minmax(0,.75fr);gap:5px;align-items:center;font-size:12px}
@@ -5750,7 +5753,8 @@ function autoAssign(g){
   const labs = gelLabels(g), dflt = labs[0] && /^m$/i.test(labs[0]) && labs.slice(1).every((t, k) => t === String(k + 1));
   const key = labs.join('|') + '#' + g.runId + '#' + runs.map(r => r.id + ':' + (r.shade || '') + ':' + r.fracs.length + ':' + (r.stepName || '') + ':' + r.name).join(',');
   if (g._auto && g._auto.key === key) return g._auto.map;
-  const map = labs.map(() => null), amb = {};
+  /* why[i] records how lane i got its run (name, frac, tie, nb, ctx, none, amb) and cand[i] the runs a tie was settled among, for laneMatch (#2678). Neither changes map */
+  const map = labs.map(() => null), amb = {}, why = labs.map(() => ''), cand = {};
   if (!dflt && runs.length) {
     const fr = runs.map(r => ({r, all: new Set(r.fracs.map(f => String(f.label || '').toUpperCase())), pool: poolLabelSet(r)}));
     /* a lane that names its step ("Q pool", "SEC load") belongs to that step, and pulls the gel's other lanes toward it */
@@ -5773,20 +5777,38 @@ function autoAssign(g){
       const toks = String(l).toUpperCase().split(/\s*[-–]\s*|[\s_,;:/+]+/).map(t => parseFracTok(t).base).filter(Boolean); if (!toks.length) return null;
       let best = 0, who = [];
       fr.forEach(f => { let sc = 0; toks.forEach(t => { if (f.pool.has(t)) sc = Math.max(sc, 3); else if (f.all.has(t)) sc = Math.max(sc, 1); }); if (sc && f.r.id === gelRun) sc += 2.5; if (sc > best) { best = sc; who = [f.r.id]; } else if (sc && sc === best) who.push(f.r.id); });
-      if (!best) return toks.some(t => FRAC_NAME_RE.test(t)) ? 'none' : null; if (who.length === 1) return who[0]; if (who.includes(g.runId)) return g.runId; amb[i] = who; return 'amb'; });
-    labs.forEach((l, i) => { if (known[i] && known[i] !== 'amb' && known[i] !== 'none') map[i] = known[i]; });
+      if (!best) return toks.some(t => FRAC_NAME_RE.test(t)) ? 'none' : null; if (who.length === 1) return who[0]; if (who.includes(g.runId)) { why[i] = 'tie'; cand[i] = who; return g.runId; } amb[i] = who; return 'amb'; });
+    labs.forEach((l, i) => { if (known[i] && known[i] !== 'amb' && known[i] !== 'none') { map[i] = known[i]; if (!why[i]) why[i] = named[i] ? 'name' : 'frac'; } else if (known[i]) why[i] = known[i]; });
     const near = (i, dir) => { for (let j = i + dir; j >= 0 && j < labs.length; j += dir) { if (MARKER_RE.test(labs[j])) continue; if (map[j]) return map[j]; } return null; };
     /* a fraction found in more than one run goes with a neighbour only when the neighbour's run is one of them, else it stays unassigned and is flagged */
     for (let pass = 0, ch = true; ch && pass < labs.length; pass++) { ch = false;
-      labs.forEach((l, i) => { if (known[i] !== 'amb' || map[i]) return; const c = [near(i, -1), near(i, 1)].find(x => x && amb[i].includes(x)); if (c) { map[i] = c; ch = true; } }); }
+      labs.forEach((l, i) => { if (known[i] !== 'amb' || map[i]) return; const c = [near(i, -1), near(i, 1)].find(x => x && amb[i].includes(x)); if (c) { map[i] = c; why[i] = 'nb'; cand[i] = amb[i]; ch = true; } }); }
     /* context lanes (Lysate, FT, Pool ...) take a neighbour's run. A fraction name that no run collected stays unassigned */
     labs.forEach((l, i) => { if (map[i] || known[i] || MARKER_RE.test(l)) return; const left = /^(pool|pooled|conc|concentrated|final|dialy|after|post)|\bpool(ed)?\b/i.test(String(l).trim());
-      map[i] = left ? (near(i, -1) || near(i, 1)) : (near(i, 1) || near(i, -1)); });
+      map[i] = left ? (near(i, -1) || near(i, 1)) : (near(i, 1) || near(i, -1)); if (map[i]) why[i] = 'ctx'; });
     labs.forEach((l, i) => { if (map[i] || known[i] !== 'amb') delete amb[i]; });
   }
-  g._auto = {key, map, amb}; return map;
+  g._auto = {key, map, amb, why, cand}; return map;
 }
 function lanesFor(g, id){ return gelLabels(g).map((_, i) => i).filter(i => laneAssign(g, i) === id); }
+/* how lane i got its run, shown in the lane table (#2678): confirmed (the user chose it), off (the user chose "Not shown with a run"),
+   matched (a unique strongest match), suggested (the app picked among several), unmatched (a fraction no run collected), amb (no pick).
+   Worked out each time from laneAssign and autoAssign's notes, never saved, and it never changes what laneAssign returns */
+function laneMatch(g, i){
+  const a = laneAssign(g, i), u = g.assign && g.assign[i];
+  if (a === 'marker') return {st: ''};
+  if (u !== undefined && u !== null) return {st: a === '' ? 'off' : 'confirmed'};
+  if (prepAuto(g)[i]) return {st: 'matched', why: 'prep'};
+  autoAssign(g); const au = g._auto || {}, why = (au.why || [])[i] || '', cand = (au.cand || {})[i] || (au.amb || {})[i];
+  if (why === 'none') return {st: 'unmatched', why};
+  if (why === 'amb') return a === '' ? {st: 'amb', why, cand} : {st: 'suggested', why, cand};
+  if (!a) return {st: ''};
+  if (why === 'name' || why === 'frac') return {st: 'matched', why};
+  if (why === 'tie' || why === 'nb') return {st: 'suggested', why, cand};
+  /* a context lane, or the gel's own run: unique only when one run or step could be picked */
+  const nOpt = runs.length + manSteps().length + (prep.on ? 2 : 0) + (prep.cleave ? 1 : 0);
+  return nOpt === 1 ? {st: 'matched', why: why || 'gel'} : {st: 'suggested', why: why || 'gel', cand: runs.map(r => r.id)};
+}
 function poolLabelSet(r){ return new Set([...shadeSet(r)].map(i => ((r.fracs[i] || {}).label || '').toUpperCase())); }
 const poolDark = () => opt.palette === 'gray' ? '#333333' : lerpHex(/^#[0-9a-f]{6}$/i.test(opt.poolColor) ? opt.poolColor : '#E69F00', '#000000', 0.35);
 const STAIN_CFG = {
@@ -9264,9 +9286,20 @@ function renderLaneTable(){
   const g = curGel(), el = $('#laneTable'); if (!g) { el.innerHTML = ''; renderLanePrepTable(); return; }
   const labs = gelLabels(g), short = t => t.length > 24 ? t.slice(0, 23) + '…' : t;
   el.innerHTML = labs.map((l, i) => { const a = laneAssign(g, i);
-    const am = !(g.assign || [])[i] && a === '' && g._auto && g._auto.amb && g._auto.amb[i];
-    return `<div class="lrow${am ? ' amb' : ''}"${am ? ` title="${esc(l)} is a fraction in ${am.length} runs. Pick the run it came from, or set the runs' pooled fractions."` : ''}><span>${i + 1}</span><input type="text" id="ln${i}" data-lane="${i}" data-lk="label" value="${esc(l)}" aria-label="Lane ${i + 1} label"><select id="la${i}" data-lane="${i}" data-lk="assign" aria-label="Lane ${i + 1} belongs to"${(() => { const rk = runs.findIndex(r => r.id === a); if (rk >= 0) return ` title="${esc(runs[rk].name)}"`; if (a === 'marker') return ' title="Ladder"'; if (a === '') return ' title="Not shown with a run"'; const m = (typeof a === 'string' && /^m\d+$/.test(a) && manSteps().some(mx => mx.id === a)) ? manSteps().find(x => x.id === a) : null; return ` title="${esc(PREP_NAME[a] || (m ? m.name || MAN_NAME[m.kind] || 'Other step' : a))}"`; })()}><option value="marker" ${a === 'marker' ? 'selected' : ''}>Ladder</option><option value="" ${a === '' ? 'selected' : ''}>Not shown with a run</option>${PREP_OPT().replace(`value="${esc(a)}"`, `value="${esc(a)}" selected`)}${runs.map((r, k) => `<option value="${esc(r.id)}" title="${esc(r.name)}" ${a === r.id ? 'selected' : ''}>${k + 1}. ${esc(short(shortRunName(r)))}</option>`).join('')}</select></div>`; }).join('');
+    const am = !(g.assign || [])[i] && a === '' && g._auto && g._auto.amb && g._auto.amb[i], lm = laneMatchHtml(g, i);
+    return `<div class="lrow${am ? ' amb' : ''}${lm.st === 'suggested' ? ' sug' : ''}"${am ? ` title="${esc(l)} is a fraction in ${am.length} runs. Pick the run it came from, or set the runs' pooled fractions."` : ''}><span>${i + 1}</span><input type="text" id="ln${i}" data-lane="${i}" data-lk="label" value="${esc(l)}" aria-label="Lane ${i + 1} label"><select id="la${i}" data-lane="${i}" data-lk="assign" aria-label="Lane ${i + 1} belongs to"${(() => { const rk = runs.findIndex(r => r.id === a); if (rk >= 0) return ` title="${esc(runs[rk].name)}"`; if (a === 'marker') return ' title="Ladder"'; if (a === '') return ' title="Not shown with a run"'; const m = (typeof a === 'string' && /^m\d+$/.test(a) && manSteps().some(mx => mx.id === a)) ? manSteps().find(x => x.id === a) : null; return ` title="${esc(PREP_NAME[a] || (m ? m.name || MAN_NAME[m.kind] || 'Other step' : a))}"`; })()}><option value="marker" ${a === 'marker' ? 'selected' : ''}>Ladder</option><option value="" ${a === '' ? 'selected' : ''}>Not shown with a run</option>${PREP_OPT().replace(`value="${esc(a)}"`, `value="${esc(a)}" selected`)}${runs.map((r, k) => `<option value="${esc(r.id)}" title="${esc(r.name)}" ${a === r.id ? 'selected' : ''}>${k + 1}. ${esc(short(shortRunName(r)))}</option>`).join('')}</select>${lm.html}</div>`; }).join('');
   renderLanePrepTable();
+}
+/* the lane's match state (#2678) in its own span, #lm<i>, so the row can be updated in place: a word, a tooltip, and Confirm on a suggested lane */
+const LM_TXT = {confirmed: 'Confirmed', off: 'Not shown with a run', matched: 'Matched', suggested: 'Suggested', unmatched: 'Unmatched', amb: 'Pick a run'};
+function laneMatchHtml(g, i){
+  const m = laneMatch(g, i), l = String(gelLabels(g)[i] || '').trim() || 'Lane ' + (i + 1), a = laneAssign(g, i);
+  const nm = id => { const r = runs.find(x => x.id === id); if (r) return r.name; const s = isManId(id) ? manSteps().find(x => x.id === id) : null; return PREP_NAME[id] || (s ? manObj(s).name : String(id)); };
+  const cands = (m.cand || []).map(nm).join(', ');
+  const tip = {confirmed: `You chose ${nm(a)} for ${l}.`, off: `You chose not to show ${l} with a run.`, matched: `${l} goes with ${nm(a)}, the only match.`,
+    suggested: `The app picked ${nm(a)} for ${l}${m.why === 'ctx' || m.why === 'gel' ? ` from ${cands}` : `, which could come from ${cands}`}. Confirm keeps it, or pick another run.`,
+    unmatched: `${l} looks like a fraction, but no run collected it.`, amb: `${l} is a fraction in ${cands}. Pick the run it came from.`}[m.st];
+  return {st: m.st, html: `<span class="lmatch${m.st ? ' lm-' + m.st : ''}" id="lm${i}"${tip ? ` title="${esc(tip)}"` : ''}>${m.st ? `<b>${esc(LM_TXT[m.st])}</b>` : ''}${m.st === 'suggested' ? `<button type="button" class="mini lconf" data-lconf="${i}" aria-label="Confirm ${esc(nm(a))} for lane ${i + 1}">Confirm</button>` : ''}</span>`};
 }
 function renderLanePrepTable(){
   const g = curGel(), el = $('#lanePrepTable'); if (!el) return;
@@ -9316,15 +9349,22 @@ function syncGelLoadStatus(g){
 /* ---------- UI: gel lanes, panel layout and gel controls ---------- */
 function onLane(el){
   const g = curGel(); if (!g) return; const i = +el.dataset.lane;
-  const laTitle = v => { const r = runs.find(x => x.id === v); if (r) return r.name; const m = isManId(v) ? manSteps().find(x => x.id === v) : null; return PREP_NAME[v] || (m ? m.name || MAN_NAME[m.kind] || 'Other step' : (v === 'marker' ? 'Ladder' : 'Not shown with a run')); };
   if (el.dataset.lk === 'label') { const labs = gelLabels(g); labs[i] = el.value.replace(/,/g, ' '); g.labels = labs.join(', '); $('#g-labels').value = g.labels; }
   else { g.assign = g.assign || []; g.assign[i] = el.value; }
+  laneRowsSync(g); renderLanePrepTable(); renderList(); render();
+}
+/* every lane row in place, without rebuilding the table (focus stays where it is): the dropdown, the ambiguous flag, and the match state (#2678) */
+function laneRowsSync(g){
+  const laTitle = v => { const r = runs.find(x => x.id === v); if (r) return r.name; const m = isManId(v) ? manSteps().find(x => x.id === v) : null; return PREP_NAME[v] || (m ? m.name || MAN_NAME[m.kind] || 'Other step' : (v === 'marker' ? 'Ladder' : 'Not shown with a run')); };
   autoAssign(g);
   gelLabels(g).forEach((l, j) => { const a = laneAssign(g, j), sel = document.getElementById('la' + j), row = sel && sel.closest('.lrow'), am = !(g.assign || [])[j] && a === '' && g._auto && g._auto.amb && g._auto.amb[j];
     if (sel) { if (sel.value !== a) sel.value = a; sel.title = laTitle(a); }
-    if (row) { row.classList.toggle('amb', !!am); if (am) row.title = `${l} is a fraction in ${am.length} runs. Pick the run it came from, or set the runs' pooled fractions.`; else row.removeAttribute('title'); } });
-  renderLanePrepTable(); renderList(); render();
+    if (row) { row.classList.toggle('amb', !!am); if (am) row.title = `${l} is a fraction in ${am.length} runs. Pick the run it came from, or set the runs' pooled fractions.`; else row.removeAttribute('title');
+      const lm = laneMatchHtml(g, j), b = document.getElementById('lm' + j); row.classList.toggle('sug', lm.st === 'suggested'); if (b) b.outerHTML = lm.html; else row.insertAdjacentHTML('beforeend', lm.html); } });
 }
+/* Confirm on a suggested lane stores the run it already shows, since picking that run in the dropdown fires no change event */
+$('#laneTable').addEventListener('click', e => { const b = e.target.closest('[data-lconf]'); if (!b) return; const g = curGel(); if (!g) return; const i = +b.dataset.lconf, a = laneAssign(g, i); if (!a || a === 'marker') return;
+  g.assign = g.assign || []; g.assign[i] = a; laneRowsSync(g); renderLanePrepTable(); renderList(); render(); const s = document.getElementById('la' + i); if (s) s.focus(); });
 const runFolds = new WeakMap(), traceFolds = new WeakMap(), MORE_COND_KEYS = ['mCV', 'mFrac', 'mPh', 'mTemp', 'mLoad', 'mWash', 'mInst', 'mOther'], hasMoreCond = r => MORE_COND_KEYS.some(k => (k !== 'mWash' || !isSec(r)) && hasTxt(r[k])) || (r.mPh == null && hasTxt(r.mPH)); function renderList(){
   if (!document.body.classList.contains('searching')) {
     list.querySelectorAll('.trace.run').forEach(card => { const r = runs.find(x => x.id === card.dataset.id), st = r && runFolds.get(r); if (st && st.proj === !!PROJ) card.querySelectorAll('details[data-fold]').forEach(d => { st.open[d.dataset.fold] = d.open; }); });
@@ -15770,8 +15810,10 @@ function nextStep(){
   const gOrder = gels.slice().sort((a, b) => (b.id === cur) - (a.id === cur));
   for (const g of gOrder) { if (fk === 'run' && isSec(f0.run)) break; if (fk === 'gel' && g.id !== cur) continue; const labs = gelLabels(g), dflt = labs[0] === 'M' && labs.slice(1).every((t, i) => t === String(i + 1));
     if (dflt) { const _n = {k: 'labels:' + g.id, t: `Select lane labels in the sidebar for ${g.name}, one per lane.`, go: 'Go to lanes', act: () => { selectFig(g.id); const d = document.querySelector('details[data-sub="glanes"]'); openGrp(d); if (d) d.open = true; const el = $('#g-labels'); openGrp(el); if (el) { el.scrollIntoView({behavior: smooth(), block: 'center'}); setTimeout(() => el.focus(), 300); } }}; if (!nextHidden.has(_n.k) && nextHere(_n.k)) return _n; }
-    gelLabels(g).forEach((_, i) => laneAssign(g, i)); const amb = Object.keys((g._auto && g._auto.amb) || {}).filter(i => !(g.assign || [])[i]).length;
-    if (amb) { const _n = {k: 'amb:' + g.id + ':' + amb, t: `${amb} lane${amb === 1 ? '' : 's'} on ${g.name} name${amb === 1 ? 's a fraction' : ' fractions'} found in more than one run. Pick the run for ${amb === 1 ? 'it' : 'them'}, or set each run's pooled fractions.`, go: 'Go to lanes', act: () => { selectFig(g.id); const d = document.querySelector('details[data-sub="glanes"]'); if (d) { openGrp(d); d.open = true; const x = document.querySelector('.lrow.amb select') || $('#laneTable'); if (x) { x.scrollIntoView({behavior: smooth(), block: 'center'}); if (x.focus) setTimeout(() => x.focus(), 250); } } }}; if (!nextHidden.has(_n.k) && nextHere(_n.k)) return _n; }
+    gelLabels(g).forEach((_, i) => laneAssign(g, i)); const ambS = new Set(Object.keys((g._auto && g._auto.amb) || {}).filter(i => !(g.assign || [])[i]).map(Number));
+    /* a lane named like a fraction whose run the app picked among several (Suggested, #2678) counts as ambiguous too. Suggested context lanes (Lys, FT) do not */
+    labs.forEach((l, i) => { if (ambS.has(i)) return; const m = laneMatch(g, i), parts = String(l).trim().toUpperCase().split(RANGE_SPLIT_RE).filter(Boolean); if (m.st === 'suggested' && m.why !== 'gel' && parts.length && parts.every(t => FRAC_NAME_RE.test(t))) ambS.add(i); }); const amb = ambS.size;
+    if (amb) { const _n = {k: 'amb:' + g.id + ':' + amb, t: `${amb} lane${amb === 1 ? '' : 's'} on ${g.name} name${amb === 1 ? 's a fraction' : ' fractions'} found in more than one run. Pick the run for ${amb === 1 ? 'it' : 'them'}, or set each run's pooled fractions.`, go: 'Go to lanes', act: () => { selectFig(g.id); const d = document.querySelector('details[data-sub="glanes"]'); if (d) { openGrp(d); d.open = true; const x = document.getElementById('la' + Math.min(...ambS)) || $('#laneTable'); if (x) { x.scrollIntoView({behavior: smooth(), block: 'center'}); if (x.focus) setTimeout(() => x.focus(), 250); } } }}; if (!nextHidden.has(_n.k) && nextHere(_n.k)) return _n; }
     if (lanesFor(g, 'marker').length && g.marks.length < 2) { const _n = {k: 'ladder:' + g.id, t: `Ladder not found on ${g.name}.`, go: 'Go to ladder', act: () => { selectFig(g.id); const d = document.querySelector('details[data-sub="gladder"]'); if (d) { openGrp(d); d.open = true; d.scrollIntoView({behavior: smooth(), block: 'center'}); } }}; if (!nextHidden.has(_n.k) && nextHere(_n.k)) return _n; }
     /* lanes that name a fraction the run never collected, and lanes out of elution order (their connectors cross) */
     { const labsG = gelLabels(g), go = () => { selectFig(g.id); const d = document.querySelector('details[data-sub="glanes"]'); if (d) { openGrp(d); d.open = true; $('#g-labels').scrollIntoView({behavior: smooth(), block: 'center'}); } };

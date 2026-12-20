@@ -109,6 +109,7 @@ Drop an 8- or 16-bit TIFF, PNG, or JPEG SDS-PAGE image to quantify band sizes, l
 *   **Lane profiles:** Open **Lane profiles** below the bands table to inspect background-subtracted densitometry curves by eye, overlay multiple lanes, and save the profile plot as SVG.
 *   **Fraction-to-lane linking and stain guardrails:** Lanes named after fractions or pools (`T3`, `Pool`, `Lysate`, `-Ulp1`/`+Ulp1`) link automatically to chromatography steps with optional connector lines,
     while optional sample-prep loading inputs and stain modes (Coomassie/Silver optical density vs. SYPRO Ruby/Stain-Free linear fluorescence) compute neat-equivalent µL loaded, check linear dynamic-range guardrails, and scale band areas to total fraction recovery.
+    Each lane in the **Lanes** table says how its run was chosen: **Confirmed** or **Not shown with a run** (your choice), **Matched** (the only match), **Suggested** (the app picked one of several runs; tinted, with a **Confirm** button and a tooltip naming every candidate), or **Unmatched** (a fraction name no run collected). The state is a warning only and never changes the run a lane uses.
 
 ## Size-exclusion (SEC) calibration and activity assays
 

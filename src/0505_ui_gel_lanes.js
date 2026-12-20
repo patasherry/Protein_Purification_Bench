@@ -1,15 +1,22 @@
 /* ---------- UI: gel lanes, panel layout and gel controls ---------- */
 function onLane(el){
   const g = curGel(); if (!g) return; const i = +el.dataset.lane;
-  const laTitle = v => { const r = runs.find(x => x.id === v); if (r) return r.name; const m = isManId(v) ? manSteps().find(x => x.id === v) : null; return PREP_NAME[v] || (m ? m.name || MAN_NAME[m.kind] || 'Other step' : (v === 'marker' ? 'Ladder' : 'Not shown with a run')); };
   if (el.dataset.lk === 'label') { const labs = gelLabels(g); labs[i] = el.value.replace(/,/g, ' '); g.labels = labs.join(', '); $('#g-labels').value = g.labels; }
   else { g.assign = g.assign || []; g.assign[i] = el.value; }
+  laneRowsSync(g); renderLanePrepTable(); renderList(); render();
+}
+/* every lane row in place, without rebuilding the table (focus stays where it is): the dropdown, the ambiguous flag, and the match state (#2678) */
+function laneRowsSync(g){
+  const laTitle = v => { const r = runs.find(x => x.id === v); if (r) return r.name; const m = isManId(v) ? manSteps().find(x => x.id === v) : null; return PREP_NAME[v] || (m ? m.name || MAN_NAME[m.kind] || 'Other step' : (v === 'marker' ? 'Ladder' : 'Not shown with a run')); };
   autoAssign(g);
   gelLabels(g).forEach((l, j) => { const a = laneAssign(g, j), sel = document.getElementById('la' + j), row = sel && sel.closest('.lrow'), am = !(g.assign || [])[j] && a === '' && g._auto && g._auto.amb && g._auto.amb[j];
     if (sel) { if (sel.value !== a) sel.value = a; sel.title = laTitle(a); }
-    if (row) { row.classList.toggle('amb', !!am); if (am) row.title = `${l} is a fraction in ${am.length} runs. Pick the run it came from, or set the runs' pooled fractions.`; else row.removeAttribute('title'); } });
-  renderLanePrepTable(); renderList(); render();
+    if (row) { row.classList.toggle('amb', !!am); if (am) row.title = `${l} is a fraction in ${am.length} runs. Pick the run it came from, or set the runs' pooled fractions.`; else row.removeAttribute('title');
+      const lm = laneMatchHtml(g, j), b = document.getElementById('lm' + j); row.classList.toggle('sug', lm.st === 'suggested'); if (b) b.outerHTML = lm.html; else row.insertAdjacentHTML('beforeend', lm.html); } });
 }
+/* Confirm on a suggested lane stores the run it already shows, since picking that run in the dropdown fires no change event */
+$('#laneTable').addEventListener('click', e => { const b = e.target.closest('[data-lconf]'); if (!b) return; const g = curGel(); if (!g) return; const i = +b.dataset.lconf, a = laneAssign(g, i); if (!a || a === 'marker') return;
+  g.assign = g.assign || []; g.assign[i] = a; laneRowsSync(g); renderLanePrepTable(); renderList(); render(); const s = document.getElementById('la' + i); if (s) s.focus(); });
 const runFolds = new WeakMap(), traceFolds = new WeakMap(), MORE_COND_KEYS = ['mCV', 'mFrac', 'mPh', 'mTemp', 'mLoad', 'mWash', 'mInst', 'mOther'], hasMoreCond = r => MORE_COND_KEYS.some(k => (k !== 'mWash' || !isSec(r)) && hasTxt(r[k])) || (r.mPh == null && hasTxt(r.mPH)); function renderList(){
   if (!document.body.classList.contains('searching')) {
     list.querySelectorAll('.trace.run').forEach(card => { const r = runs.find(x => x.id === card.dataset.id), st = r && runFolds.get(r); if (st && st.proj === !!PROJ) card.querySelectorAll('details[data-fold]').forEach(d => { st.open[d.dataset.fold] = d.open; }); });

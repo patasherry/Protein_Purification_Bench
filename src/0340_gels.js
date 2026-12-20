@@ -21,7 +21,8 @@ function autoAssign(g){
   const labs = gelLabels(g), dflt = labs[0] && /^m$/i.test(labs[0]) && labs.slice(1).every((t, k) => t === String(k + 1));
   const key = labs.join('|') + '#' + g.runId + '#' + runs.map(r => r.id + ':' + (r.shade || '') + ':' + r.fracs.length + ':' + (r.stepName || '') + ':' + r.name).join(',');
   if (g._auto && g._auto.key === key) return g._auto.map;
-  const map = labs.map(() => null), amb = {};
+  /* why[i] records how lane i got its run (name, frac, tie, nb, ctx, none, amb) and cand[i] the runs a tie was settled among, for laneMatch (#2678). Neither changes map */
+  const map = labs.map(() => null), amb = {}, why = labs.map(() => ''), cand = {};
   if (!dflt && runs.length) {
     const fr = runs.map(r => ({r, all: new Set(r.fracs.map(f => String(f.label || '').toUpperCase())), pool: poolLabelSet(r)}));
     /* a lane that names its step ("Q pool", "SEC load") belongs to that step, and pulls the gel's other lanes toward it */
@@ -44,20 +45,38 @@ function autoAssign(g){
       const toks = String(l).toUpperCase().split(/\s*[-–]\s*|[\s_,;:/+]+/).map(t => parseFracTok(t).base).filter(Boolean); if (!toks.length) return null;
       let best = 0, who = [];
       fr.forEach(f => { let sc = 0; toks.forEach(t => { if (f.pool.has(t)) sc = Math.max(sc, 3); else if (f.all.has(t)) sc = Math.max(sc, 1); }); if (sc && f.r.id === gelRun) sc += 2.5; if (sc > best) { best = sc; who = [f.r.id]; } else if (sc && sc === best) who.push(f.r.id); });
-      if (!best) return toks.some(t => FRAC_NAME_RE.test(t)) ? 'none' : null; if (who.length === 1) return who[0]; if (who.includes(g.runId)) return g.runId; amb[i] = who; return 'amb'; });
-    labs.forEach((l, i) => { if (known[i] && known[i] !== 'amb' && known[i] !== 'none') map[i] = known[i]; });
+      if (!best) return toks.some(t => FRAC_NAME_RE.test(t)) ? 'none' : null; if (who.length === 1) return who[0]; if (who.includes(g.runId)) { why[i] = 'tie'; cand[i] = who; return g.runId; } amb[i] = who; return 'amb'; });
+    labs.forEach((l, i) => { if (known[i] && known[i] !== 'amb' && known[i] !== 'none') { map[i] = known[i]; if (!why[i]) why[i] = named[i] ? 'name' : 'frac'; } else if (known[i]) why[i] = known[i]; });
     const near = (i, dir) => { for (let j = i + dir; j >= 0 && j < labs.length; j += dir) { if (MARKER_RE.test(labs[j])) continue; if (map[j]) return map[j]; } return null; };
     /* a fraction found in more than one run goes with a neighbour only when the neighbour's run is one of them, else it stays unassigned and is flagged */
     for (let pass = 0, ch = true; ch && pass < labs.length; pass++) { ch = false;
-      labs.forEach((l, i) => { if (known[i] !== 'amb' || map[i]) return; const c = [near(i, -1), near(i, 1)].find(x => x && amb[i].includes(x)); if (c) { map[i] = c; ch = true; } }); }
+      labs.forEach((l, i) => { if (known[i] !== 'amb' || map[i]) return; const c = [near(i, -1), near(i, 1)].find(x => x && amb[i].includes(x)); if (c) { map[i] = c; why[i] = 'nb'; cand[i] = amb[i]; ch = true; } }); }
     /* context lanes (Lysate, FT, Pool ...) take a neighbour's run. A fraction name that no run collected stays unassigned */
     labs.forEach((l, i) => { if (map[i] || known[i] || MARKER_RE.test(l)) return; const left = /^(pool|pooled|conc|concentrated|final|dialy|after|post)|\bpool(ed)?\b/i.test(String(l).trim());
-      map[i] = left ? (near(i, -1) || near(i, 1)) : (near(i, 1) || near(i, -1)); });
+      map[i] = left ? (near(i, -1) || near(i, 1)) : (near(i, 1) || near(i, -1)); if (map[i]) why[i] = 'ctx'; });
     labs.forEach((l, i) => { if (map[i] || known[i] !== 'amb') delete amb[i]; });
   }
-  g._auto = {key, map, amb}; return map;
+  g._auto = {key, map, amb, why, cand}; return map;
 }
 function lanesFor(g, id){ return gelLabels(g).map((_, i) => i).filter(i => laneAssign(g, i) === id); }
+/* how lane i got its run, shown in the lane table (#2678): confirmed (the user chose it), off (the user chose "Not shown with a run"),
+   matched (a unique strongest match), suggested (the app picked among several), unmatched (a fraction no run collected), amb (no pick).
+   Worked out each time from laneAssign and autoAssign's notes, never saved, and it never changes what laneAssign returns */
+function laneMatch(g, i){
+  const a = laneAssign(g, i), u = g.assign && g.assign[i];
+  if (a === 'marker') return {st: ''};
+  if (u !== undefined && u !== null) return {st: a === '' ? 'off' : 'confirmed'};
+  if (prepAuto(g)[i]) return {st: 'matched', why: 'prep'};
+  autoAssign(g); const au = g._auto || {}, why = (au.why || [])[i] || '', cand = (au.cand || {})[i] || (au.amb || {})[i];
+  if (why === 'none') return {st: 'unmatched', why};
+  if (why === 'amb') return a === '' ? {st: 'amb', why, cand} : {st: 'suggested', why, cand};
+  if (!a) return {st: ''};
+  if (why === 'name' || why === 'frac') return {st: 'matched', why};
+  if (why === 'tie' || why === 'nb') return {st: 'suggested', why, cand};
+  /* a context lane, or the gel's own run: unique only when one run or step could be picked */
+  const nOpt = runs.length + manSteps().length + (prep.on ? 2 : 0) + (prep.cleave ? 1 : 0);
+  return nOpt === 1 ? {st: 'matched', why: why || 'gel'} : {st: 'suggested', why: why || 'gel', cand: runs.map(r => r.id)};
+}
 function poolLabelSet(r){ return new Set([...shadeSet(r)].map(i => ((r.fracs[i] || {}).label || '').toUpperCase())); }
 const poolDark = () => opt.palette === 'gray' ? '#333333' : lerpHex(/^#[0-9a-f]{6}$/i.test(opt.poolColor) ? opt.poolColor : '#E69F00', '#000000', 0.35);
 const STAIN_CFG = {
