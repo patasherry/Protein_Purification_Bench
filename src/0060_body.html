@@ -178,20 +178,23 @@
   <div id="practiceGrid">
     <section><h3>Attempts</h3><div id="practiceTree"></div></section>
     <section id="practiceActions"><label id="practicePick">Current sample <select id="practiceInput"></select></label><div id="practiceSample"></div>
-      <fieldset id="practiceForecast" hidden>
-        <legend>Prediction · optional</legend>
-        <label>What do you expect next?
-          <select id="practiceExpectation">
-            <option value="">Skip prediction</option>
-            <option value="improvement">Expect an improvement</option>
-            <option value="loss">Expect a loss</option>
-            <option value="little">Expect little change</option>
-            <option value="unsure">Unsure</option>
-          </select>
-        </label>
-        <label>Why? (optional)<textarea id="practiceReason" rows="2"></textarea></label>
-      </fieldset>
-      <div id="practicePalette"></div><span id="practiceDemoActions"><button class="btn" id="practiceStep">Step</button><button class="btn" id="practiceObserve">Observe</button></span></section>
+      <div id="practicePalette" hidden>
+        <h3>What next?</h3>
+        <fieldset id="practiceForecast" hidden>
+          <legend>Prediction · optional</legend>
+          <label>What do you expect next?
+            <select id="practiceExpectation">
+              <option value="">Skip prediction</option>
+              <option value="improvement">Expect an improvement</option>
+              <option value="loss">Expect a loss</option>
+              <option value="little">Expect little change</option>
+              <option value="unsure">Unsure</option>
+            </select>
+          </label>
+          <label>Why? (optional)<textarea id="practiceReason" rows="2"></textarea></label>
+        </fieldset>
+        <div id="practiceOps"></div>
+      </div><span id="practiceDemoActions"><button class="btn" id="practiceStep">Step</button><button class="btn" id="practiceObserve">Observe</button></span></section>
     <section><h3>Result</h3><div id="practicePrediction" hidden></div><div id="practiceResult"></div></section>
   </div>
   <section id="practiceNotebook" hidden aria-labelledby="practiceNotesTitle">

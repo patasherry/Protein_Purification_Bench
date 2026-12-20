@@ -30,15 +30,18 @@ function readPracticePrediction(){
   const choice = $('#practiceExpectation').value;
   return choice ? {choice, reason:$('#practiceReason').value} : null;
 }
+function clearPracticePrediction(){
+  $('#practiceExpectation').value = '';
+  $('#practiceReason').value = '';
+}
 function renderPracticePrediction(){
   const demo = practiceSession.scenario === 'demo';
   const choices = $('#practiceExpectation');
   const result = $('#practicePrediction');
   const node = practiceSession.nodes[practiceIndex];
+  const isMeasure = Boolean(node && standinCase.measurements[node.op]);
   $('#practiceForecast').hidden = demo;
-  choices.value = '';
-  $('#practiceReason').value = '';
-  result.hidden = demo || !node;
+  result.hidden = demo || !node || (isMeasure && !node.prediction);
   result.textContent = '';
   if (result.hidden) return;
   if (!node.prediction) {
@@ -51,14 +54,20 @@ function renderPracticePrediction(){
 }
 function renderPracticePalette(){
   renderPracticePrediction();
+  const demo = practiceSession.scenario === 'demo';
   const palette = $('#practicePalette');
-  palette.hidden = practiceSession.scenario === 'demo';
-  palette.innerHTML = '<h3>What next?</h3><button class="btn" id="practiceColumn" aria-describedby="practiceHint">Run nickel column</button>' +
+  const ops = $('#practiceOps');
+  palette.hidden = demo;
+  if (demo) {
+    ops.replaceChildren();
+    return;
+  }
+  ops.innerHTML = '<button class="btn" id="practiceColumn" aria-describedby="practiceHint">Run nickel column</button>' +
     '<p id="practiceHint">Affinity depends on the tag. Which output will you inspect?</p>' +
-    '<small>Guided default · Collect all four outputs for comparison. ' + standinCase.costs.column.minutes + ' simulated minutes.</small>';
-  if (palette.hidden) return;
-  palette.insertAdjacentHTML('beforeend','<button class="btn" id="practiceCleave">Cleave tag · ' + standinCase.costs.cleave.minutes + ' min</button><small>Guided default · Use the scenario’s fixed cleavage model. Check whether the sample still contains tagged material.</small>');
-  renderPracticeMeasures(palette);
+    '<small>Guided default · Collect all four outputs for comparison. ' + standinCase.costs.column.minutes + ' simulated minutes.</small>' +
+    '<button class="btn" id="practiceCleave">Cleave tag · ' + standinCase.costs.cleave.minutes + ' min</button>' +
+    '<small>Guided default · Use the scenario’s fixed cleavage model. Check whether the sample still contains tagged material.</small>';
+  renderPracticeMeasures(ops);
   $('#practiceColumn').onclick = () => processPractice('column');
   $('#practiceCleave').onclick = () => processPractice('cleave');
 }
