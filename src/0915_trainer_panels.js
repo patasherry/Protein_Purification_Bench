@@ -1,4 +1,22 @@
 /* ---------- trainer: panels ---------- */
+let practiceState, practiceView = 'node';
+function practiceSampleLabel(sample){
+  return sample.name + ' · ' + sample.sampleId.slice(0,6);
+}
+function practicePathEntries(s, index){
+  const entries = [];
+  while (index >= 0) {
+    const node = s.nodes[index];
+    entries.push({node, index});
+    index = node.parent;
+  }
+  return entries.reverse().map((entry, i) => ({...entry, step:i + 1}));
+}
+function practiceParentColumn(s, entries, sample){
+  if (!sample) return null;
+  return entries.find(e => e.node.op === 'column' &&
+    practiceInventory(s, e.index).outputs.some(o => o.sampleId === sample.sampleId)) || null;
+}
 function practiceFields(rows){
   const icons = {Known:'✓', Measured:'●', Estimated:'≈', Unmeasured:'?', Unavailable:'–'};
   return '<dl>' + rows.map(([name, status, value]) => {
@@ -22,7 +40,7 @@ function renderPracticeSample(){
   ];
   const observation = path.findLast(n => n.op === 'observe');
   if (demo && observation) rows.push(['Reading','Measured',observation.summary]);
-  $('#practiceSample').innerHTML = '<h3>' + (demo ? 'Demo sample' : esc(sample.name)) +
+  $('#practiceSample').innerHTML = '<h3>' + (demo ? 'Demo sample' : esc(practiceSampleLabel(sample))) +
     '</h3>' + practiceFields(rows);
 }
 
@@ -41,7 +59,7 @@ function renderPracticePrediction(){
   const node = practiceSession.nodes[practiceIndex];
   const isMeasure = Boolean(node && standinCase.measurements[node.op]);
   $('#practiceForecast').hidden = demo;
-  result.hidden = demo || !node || (isMeasure && !node.prediction);
+  result.hidden = demo || practiceView !== 'node' || !node || (isMeasure && !node.prediction);
   result.textContent = '';
   if (result.hidden) return;
   if (!node.prediction) {
@@ -86,24 +104,89 @@ function processPractice(op){
   if (op === 'column') recordPractice(op, 'Nickel column · four collections', id + '-0', {input,id});
   else recordPractice(op, 'Cleavage step completed. Inspect the mixture.', id, {input,id});
 }
-function renderPracticeOutputs(){
-  if (practiceSession.nodes[practiceIndex]?.op !== 'column') return;
-  const {outputs} = practiceInventory(practiceSession,practiceIndex);
+function renderPracticeOutputs(colEntry, toggleSample = null){
+  const {outputs} = practiceInventory(practiceSession, colEntry.index);
   const trace = practiceTrace(outputs);
   const max = Math.max(1,...trace.map(point => point.y));
   const points = trace.map(point => (34+point.x*26).toFixed(1) + ',' + (160-point.y*130/max).toFixed(1));
   const description = outputs.map(o => o.name + ' ' + practiceSignal(o).toFixed(1)).join(', ');
-  $('#practiceResult').insertAdjacentHTML('beforeend',
+  const head = '<p>' + esc('Step ' + colEntry.step + ' · ' + colEntry.node.summary) + '</p>' +
+    (toggleSample ? '<button type="button" class="btn" id="practiceTraceToggle" data-trace-view="sample">Show sample evidence · ' +
+      esc(practiceSampleLabel(toggleSample)) + '</button>' : '');
+  $('#practiceResult').innerHTML = head +
     '<svg viewBox="0 0 360 200" role="img" aria-label="Simulated UV chromatogram" width="100%">' +
     '<path d="M30 25 V160 H350" fill="none" stroke="currentColor"/>' +
     '<polyline fill="none" stroke="var(--accent)" stroke-width="2" points="' + points.join(' ') + '"/>' +
     '<g fill="currentColor" font-size="12"><text x="5" y="15">UV (mAU)</text><text x="27" y="175">0</text>' +
     '<text x="327" y="175">12</text><text x="136" y="191">Volume (mL)</text></g></svg>' +
     '<p>Peak height (mAU) · ' + esc(description) + '</p>' +
-    outputs.map(o => '<button class="btn" data-output="' + esc(o.sampleId) + '">' + esc(o.name) + '</button>').join(''));
+    outputs.map(o => '<button type="button" class="btn" data-output="' + esc(o.sampleId) + '"' +
+      (practiceState.samples.has(o.sampleId) ? '' : ' disabled') + '>' + esc(o.name) + '</button>').join('');
+}
+function renderPracticeResult(){
+  if (practiceSession.scenario === 'demo') return;
+  const box = $('#practiceResult');
+  const entries = practicePathEntries(practiceSession, practiceIndex);
+  const current = entries[entries.length - 1] || null;
+  const sample = selectedPracticeSample();
+  const parentCol = practiceParentColumn(practiceSession, entries, sample);
+  if (practiceView === 'trace' && parentCol) {
+    renderPracticeOutputs(parentCol, sample);
+    return;
+  }
+  if (practiceView === 'node') {
+    if (!current) {
+      box.textContent = 'Choose an action to begin.';
+      return;
+    }
+    if (current.node.op === 'column') {
+      renderPracticeOutputs(current);
+      return;
+    }
+    if (current.node.op === 'cleave') {
+      const out = practiceState.samples.get(current.node.output) || sample;
+      box.innerHTML = '<p>' + esc((out ? practiceSampleLabel(out) + ' · ' : '') +
+        'Step ' + current.step + ' · ' + current.node.summary) + '</p>';
+      return;
+    }
+    if (standinCase.measurements[current.node.op]) {
+      const target = practiceState.samples.get(current.node.conditions?.input) || sample;
+      const col = practiceParentColumn(practiceSession, entries, target);
+      const toggle = col ? '<button type="button" class="btn" id="practiceTraceToggle" data-trace-view="trace">Show column chromatogram · Step ' +
+        col.step + '</button>' : '';
+      if (current.node.op === 'gel') {
+        box.innerHTML = toggle;
+        renderPracticeGel(target, current.step);
+        return;
+      }
+      const kindLabel = standinCase.measurements[current.node.op];
+      box.innerHTML = '<p>' + esc(practiceSampleLabel(target) + ' · Step ' + current.step + ' · ' + kindLabel) + '</p>' +
+        toggle + '<p>' + esc(current.node.summary) + '</p>';
+      return;
+    }
+    box.textContent = current.node.summary;
+    return;
+  }
+  const label = practiceSampleLabel(sample);
+  const toggle = parentCol ? '<button type="button" class="btn" id="practiceTraceToggle" data-trace-view="trace">Show column chromatogram · Step ' +
+    parentCol.step + '</button>' : '';
+  const evidence = entries.filter(e => standinCase.measurements[e.node.op] && e.node.conditions?.input === sample.sampleId);
+  if (!evidence.length) {
+    box.innerHTML = '<p>' + esc('Sample evidence · ' + label) + '</p>' + toggle +
+      '<p>' + esc('No measurements recorded yet for ' + label + '.') + '</p>';
+    return;
+  }
+  const latestGel = evidence.findLast(e => e.node.op === 'gel');
+  const readings = evidence.filter(e => e.node.op !== 'gel').map(e =>
+    '<p>' + esc(label + ' · Step ' + e.step + ' · ' + standinCase.measurements[e.node.op] + ' · ' + e.node.summary) + '</p>'
+  ).join('');
+  box.innerHTML = '<p>' + esc('Sample evidence · ' + label) + '</p>' + toggle + readings;
+  if (latestGel) {
+    const gelSample = practiceInventory(practiceSession, latestGel.index).samples.get(sample.sampleId) || sample;
+    renderPracticeGel(gelSample, latestGel.step);
+  }
 }
 
-let practiceState;
 function selectedPracticeSample(){
   return practiceState.samples.get($('#practiceInput').value);
 }
@@ -115,19 +198,31 @@ function renderPracticeInventory(){
   const select = $('#practiceInput');
   select.replaceChildren();
   for (const sample of practiceState.samples.values()) {
-    select.add(new Option(sample.name + ' · ' + sample.sampleId.slice(0,6), sample.sampleId));
+    select.add(new Option(practiceSampleLabel(sample), sample.sampleId));
   }
   const output = practiceSession.nodes[practiceIndex]?.output;
   if (practiceState.samples.has(output)) select.value = output;
 }
 $('#practiceInput').onchange = () => {
+  practiceView = 'sample';
   renderPracticeSample();
   renderPracticePalette();
+  renderPracticeResult();
 };
 $('#practiceResult').onclick = e => {
-  if (!e.target.dataset.output) return;
-  $('#practiceInput').value = e.target.dataset.output;
-  $('#practiceInput').onchange();
+  const toggle = e.target.closest('[data-trace-view]');
+  if (toggle) {
+    practiceView = toggle.dataset.traceView;
+    renderPracticePrediction();
+    renderPracticeResult();
+    return;
+  }
+  const btn = e.target.closest('[data-output]');
+  if (!btn || !practiceState.samples.has(btn.dataset.output)) return;
+  $('#practiceInput').value = btn.dataset.output;
+  renderPracticeSample();
+  renderPracticePalette();
+  if (practiceView === 'trace') renderPracticeResult();
 };
 
 function renderPracticeNotes(){

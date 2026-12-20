@@ -56,7 +56,7 @@ const {open, suite, fs} = require('../lib/harness');
     await reopen(saved);
     await note({ ...fields, observation:'Neutrality' });
     const annotated = await measure();
-    T.check('same sample and ordinal give identical finite AU', /^\d+\.\d+ AU$/.test(plain) && annotated === plain);
+    T.check('same sample and ordinal give identical finite AU', /\b\d+\.\d+ AU$/.test(plain) && annotated === plain);
     await reopen(saved);
     await measure();
     await select(0);
@@ -137,7 +137,7 @@ const {open, suite, fs} = require('../lib/harness');
     await reopen(skipped);
     await p.selectOption('#practiceExpectation','unsure');
     const unsure = await measure();
-    T.check('matched observation unchanged',/^\d+\.\d+ AU$/.test(unsure) && unsure === noPrediction);
+    T.check('matched observation unchanged',/\b\d+\.\d+ AU$/.test(unsure) && unsure === noPrediction);
     await reopen(start);
     await p.selectOption('#practiceExpectation','unsure');
     await p.fill('#practiceReason','Binding depends on whether tag stays accessible.');
@@ -328,7 +328,7 @@ const {open, suite, fs} = require('../lib/harness');
     const navA280 = await measure();
     T.check('tree navigation adds zero nodes, spends zero budget, and preserves A280 draw',
       afterNav.nodes.length === 1 && sampleAfterNav === sampleAt0 &&
-      /^\d+\.\d+ AU$/.test(firstA280) && navA280 === firstA280);
+      /\b\d+\.\d+ AU$/.test(firstA280) && navA280 === firstA280);
   });
   T.check('no page errors',!errs.length,errs.join(' | '));
   await close();

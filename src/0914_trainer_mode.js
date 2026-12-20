@@ -88,13 +88,13 @@ $('#practiceHome').addEventListener('click', () => {
 });
 
 function renderPractice(){
+  practiceView = 'node';
   hidePracticeConfirm();
   renderPracticeHistory();
   renderPracticeInventory();
   renderPracticeSample();
   renderPracticePalette();
-  renderPracticeOutputs();
-  renderPracticeGel();
+  renderPracticeResult();
   renderPracticeNotes();
   const s = practiceSession;
   const demo = s.scenario === 'demo';
