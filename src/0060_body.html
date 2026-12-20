@@ -170,6 +170,18 @@
     <section id="practiceActions"><label id="practicePick">Current sample <select id="practiceInput"></select></label><div id="practiceSample"></div><div id="practicePalette"></div><span id="practiceDemoActions"><button class="btn" id="practiceStep">Step</button><button class="btn" id="practiceObserve">Observe</button></span></section>
     <section><h3>Result</h3><div id="practiceResult"></div></section>
   </div>
+  <section id="practiceNotebook" hidden aria-labelledby="practiceNotesTitle">
+    <h3 id="practiceNotesTitle">Notebook</h3>
+    <p id="practiceNoteContext"></p>
+    <form id="practiceNoteForm">
+      <label>Observation<textarea name="observation" rows="3" required></textarea></label>
+      <label>Interpretation<textarea name="interpretation" rows="3" required></textarea></label>
+      <label>Confidence<textarea name="confidence" rows="3" required></textarea></label>
+      <button class="btn primary" type="submit">Save entry</button>
+    </form>
+    <p id="practiceNoteStatus" role="status"></p>
+    <div id="practiceEntries"></div>
+  </section>
   <p id="practiceNotice" role="status"></p>
 </section>
 <section class="tutorial" id="tutorial" hidden aria-labelledby="tutTitle">

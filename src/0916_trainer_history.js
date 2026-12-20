@@ -15,7 +15,16 @@ function recordPractice(op, summary, output = 'start', conditions = {}){
     return;
   }
   const node = {parent:practiceIndex, op, summary, output, conditions};
-  savePractice({...practiceSession, nodes:[...practiceSession.nodes, node]});
+  const session = {...practiceSession, nodes:[...practiceSession.nodes, node]};
+  if (session.scenario === 'standin') {
+    const parent = practiceSession.nodes[practiceIndex];
+    const fork = practiceSession.nodes.some(n => n.parent === practiceIndex);
+    node.decisionId = crypto.randomUUID();
+    node.attemptId = parent && !fork ? parent.attemptId : crypto.randomUUID();
+    node.notes = [];
+    session.selectedDecisionId = node.decisionId;
+  }
+  savePractice(session);
 }
 function renderPracticeHistory(){
   const {nodes} = practiceSession;
@@ -74,3 +83,14 @@ $('#practiceObserve').onclick = () => {
   recordPractice('observe', 'Observation ' + ordinal + ' · ' + value.toFixed(2), sample.sampleId,
     {...sample, ordinal, measurementId:crypto.randomUUID()});
 };
+
+function appendPracticeNote(note){
+  const current = practiceSession.nodes[practiceIndex];
+  if (practiceSession.scenario !== 'standin' || !current) return;
+  const nodes = practiceSession.nodes.slice();
+  nodes[practiceIndex] = {...current, notes:[...current.notes, note]};
+  practiceSession = {...practiceSession, nodes, selectedDecisionId:current.decisionId};
+  persistPractice();
+  // Preserve the current decision, inspected output and any other in-progress controls.
+  renderPracticeNotes();
+}
