@@ -4,6 +4,12 @@
 const standinCase = {
   name:'His6-SUMO-Standin', host:'BL21(DE3)', site:'Ulp1',
   masses:{fusion:64, target:50.4, tag:13.5, enzyme:27},
+  components:[
+    {part:'fusion', label:'His6-SUMO-Standin', decimals:1, tag:'His6'},
+    {part:'target', label:'Standin', decimals:1, tag:'None'},
+    {part:'tag', label:'His6-SUMO', decimals:1, tag:'His6'},
+    {part:'enzyme', label:'His6-Ulp1 (protease)', decimals:0, tag:'His6'}
+  ],
   goal:'Compare two attempts and explain where the target went using gel evidence.',
   minutes:480,
   costs:{column:{minutes:45,volume:0}, cleave:{minutes:60,volume:0}, A280:{minutes:2,volume:2}, gel:{minutes:120,volume:20}, activity:{minutes:60,volume:50}},

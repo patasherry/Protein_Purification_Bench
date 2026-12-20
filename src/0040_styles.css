@@ -1067,3 +1067,9 @@ button,input,select,textarea{font-family:inherit}
 #practiceForecast label{display:block;margin:6px 0}
 #practiceForecast select,#practiceForecast textarea{display:block;box-sizing:border-box;width:100%;margin-top:5px;padding:7px;border:1px solid var(--line2);border-radius:6px;background:var(--field);color:var(--ink);font:inherit}
 #practicePrediction{padding:10px 12px;margin-bottom:12px;background:var(--soft);border-left:3px solid var(--accent);white-space:pre-wrap}
+#practiceConstruct{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:10px 14px;margin:12px 0;font-size:13px}
+#practiceConstruct>summary{cursor:pointer;font-weight:600;min-height:24px;line-height:24px}
+#practiceConstructMeta{margin:6px 0 8px;color:var(--muted)}
+#practiceConstruct table{width:100%;border-collapse:collapse}
+#practiceConstruct th,#practiceConstruct td{text-align:left;padding:4px 10px 4px 0;border-top:1px solid var(--line)}
+#practiceConstruct th{color:var(--muted);font-weight:600;border-top:0}
