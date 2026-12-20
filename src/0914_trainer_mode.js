@@ -125,6 +125,7 @@ function renderPractice(){
   $('#practiceIdentity').textContent = 'Session ' + s.id + ' · Seed ' + s.seed + ' · ' + s.scenario;
 }
 function savePractice(s){
+  if (!practiceSession || s.id !== practiceSession.id) clearPracticePrediction();
   practiceIndex = s.scenario !== 'standin' || s.selectedDecisionId === undefined ? s.nodes.length - 1 :
     s.selectedDecisionId === null ? -1 : s.nodes.findIndex(n => n.decisionId === s.selectedDecisionId);
   practiceSession = s;
@@ -154,6 +155,7 @@ function resumePractice(wantScenario = ''){
     const parsed = parsePractice(raw);
     savePractice(wantScenario && parsed.scenario !== wantScenario ? freshPractice(wantScenario) : parsed);
   } catch {
+    clearPracticePrediction();
     practiceSession = freshPractice(wantScenario || 'standin');
     renderPractice();
     $('#practiceNotice').textContent = 'Previous session could not be loaded. The next action will replace the unreadable local copy.';
@@ -185,7 +187,10 @@ $('#practiceFile').onchange = async e => {
   const before = practiceSession;
   try {
     const session = parsePractice(await file.text());
-    if (practiceSession === before && MODE === 'trainer') savePractice(session);
+    if (practiceSession === before && MODE === 'trainer') {
+      clearPracticePrediction();
+      savePractice(session);
+    }
   } catch {
     $('#practiceNotice').textContent = 'Cannot open this file. Choose a supported trainer session.';
   }

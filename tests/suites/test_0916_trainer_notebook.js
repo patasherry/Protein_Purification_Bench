@@ -1,4 +1,5 @@
 // quick: ^trainer: history$
+// quick: ^trainer: measurements$
 // quick: ^trainer: mode and shell$
 // quick: ^trainer: panels$
 // quick: ^trainer: session and state$
@@ -127,8 +128,9 @@ const {open, suite, fs} = require('../lib/harness');
     await p.click('#practiceColumn');
     const skipped = await download();
     const secondTrace = await trace();
+    const skippedPred = await prediction();
     T.check('skipped action completes without inheritance',skipped.nodes.length === 1 &&
-      skipped.nodes[0].prediction === null && (await prediction()).includes('No prediction'));
+      skipped.nodes[0].prediction === null && skippedPred.includes('No prediction'));
     T.check('complete numeric trace unchanged',firstTrace.length > 2 && firstTrace.every(Number.isFinite) &&
       firstTrace.length === secondTrace.length && firstTrace.every((v,i) => v === secondTrace[i]));
     const noPrediction = await measure();
@@ -136,8 +138,21 @@ const {open, suite, fs} = require('../lib/harness');
     await p.selectOption('#practiceExpectation','unsure');
     const unsure = await measure();
     T.check('matched observation unchanged',/^\d+\.\d+ AU$/.test(unsure) && unsure === noPrediction);
-    await reopen(await download());
-    T.check('explicit Unsure survives', (await prediction()).includes('Unsure'));
+    await reopen(start);
+    await p.selectOption('#practiceExpectation','unsure');
+    await p.fill('#practiceReason','Binding depends on whether tag stays accessible.');
+    await p.click('#practiceColumn');
+    const unsureColumn = await download();
+    await reopen(unsureColumn);
+    const unsurePred = await prediction();
+    T.check('explicit Unsure survives',
+      unsureColumn.nodes[0].prediction?.choice === 'unsure' &&
+      unsurePred.includes('Prediction · Unsure') &&
+      unsurePred.includes('Binding depends on whether tag stays accessible.') &&
+      skippedPred.includes('No prediction recorded') &&
+      unsurePred !== skippedPred);
+    await reopen(skipped);
+    await measure();
     await p.selectOption('#practiceExpectation','little');
     await p.fill('#practiceReason','Only this branch');
     await select(0);
@@ -152,6 +167,100 @@ const {open, suite, fs} = require('../lib/harness');
     await p.click('#practiceNew');
     if (await p.isVisible('#practiceConfirmYes')) await p.click('#practiceConfirmYes');
     T.check('session change clears pending response',!await p.inputValue('#practiceExpectation'));
+  });
+  await T.t('Standin operation-scoped predictions', async () => {
+    await p.click('#practiceNew');
+    if (await p.isVisible('#practiceConfirmYes')) await p.click('#practiceConfirmYes');
+
+    const layout = await p.evaluate(() => {
+      const palette = document.querySelector('#practicePalette');
+      const forecast = document.querySelector('#practiceForecast');
+      const col = document.querySelector('#practiceColumn');
+      const cleave = document.querySelector('#practiceCleave');
+      const headings = [...document.querySelectorAll('#practiceActions h3')];
+      const whatNext = headings.find(h => h.textContent.trim() === 'What next?');
+      const measureHead = headings.find(h => h.textContent.trim() === 'Measure');
+      if (!palette || !forecast || !col || !cleave || !whatNext || !measureHead) return null;
+      const wn = whatNext.getBoundingClientRect();
+      const fc = forecast.getBoundingClientRect();
+      const cb = col.getBoundingClientRect();
+      const cl = cleave.getBoundingClientRect();
+      const mh = measureHead.getBoundingClientRect();
+      return {
+        inPalette: palette.contains(forecast),
+        underWhatNext: wn.bottom <= fc.top + 1,
+        aboveColumn: fc.bottom <= cb.top + 1,
+        aboveMeasure: cl.bottom <= mh.top + 1
+      };
+    });
+    T.check('prediction form sits inside What next operation group above column and Measure',
+      Boolean(layout && layout.inPalette && layout.underWhatNext && layout.aboveColumn && layout.aboveMeasure),
+      JSON.stringify(layout));
+
+    await p.selectOption('#practiceExpectation', 'improvement');
+    await p.fill('#practiceReason', 'Expect tagless target in FT');
+    await p.click('[data-measure=A280]');
+    const afterMeasureSession = await download();
+    const predHiddenOnMeasure = !(await p.isVisible('#practicePrediction'));
+    const preservedExp = await p.inputValue('#practiceExpectation');
+    const preservedReason = await p.inputValue('#practiceReason');
+    T.check('measurement hides prediction banner and preserves pending prediction in form',
+      afterMeasureSession.nodes.length === 1 &&
+      afterMeasureSession.nodes[0].op === 'A280' &&
+      afterMeasureSession.nodes[0].prediction === null &&
+      predHiddenOnMeasure &&
+      preservedExp === 'improvement' &&
+      preservedReason === 'Expect tagless target in FT',
+      `hidden=${predHiddenOnMeasure} nodePred=${JSON.stringify(afterMeasureSession.nodes[0]?.prediction)} exp=${preservedExp} reason=${preservedReason}`);
+
+    await p.click('#practiceCleave');
+    const afterCleaveSession = await download();
+    const cleavePredVis = await p.isVisible('#practicePrediction');
+    const cleavePredText = cleavePredVis ? await p.innerText('#practicePrediction') : '';
+    const clearedExp = await p.inputValue('#practiceExpectation');
+    const clearedReason = await p.inputValue('#practiceReason');
+    T.check('subsequent cleave commits preserved prediction and clears form',
+      afterCleaveSession.nodes.length === 2 &&
+      afterCleaveSession.nodes[1].op === 'cleave' &&
+      afterCleaveSession.nodes[1].prediction?.choice === 'improvement' &&
+      afterCleaveSession.nodes[1].prediction?.reason === 'Expect tagless target in FT' &&
+      cleavePredVis &&
+      cleavePredText.includes('Prediction · Expect an improvement') &&
+      cleavePredText.includes('Expect tagless target in FT') &&
+      clearedExp === '' &&
+      clearedReason === '',
+      `pred=${JSON.stringify(afterCleaveSession.nodes[1]?.prediction)} text=${cleavePredText} exp=${clearedExp} reason=${clearedReason}`);
+
+    await p.click('#practiceColumn');
+    await p.selectOption('#practiceExpectation', 'little');
+    await p.fill('#practiceReason', 'Wash should contain mostly background');
+    await p.click('[data-output$="-0"]');
+    await p.click('#practiceCleave');
+    await note({observation:'FT peak', interpretation:'Tagless fraction', confidence:'Moderate'});
+    await p.click('#practiceConstruct > summary');
+    await p.click('#practiceConstruct > summary');
+    await p.click('[data-measure=gel]');
+    const gelHiddenPred = !(await p.isVisible('#practicePrediction'));
+    const nextSample = await p.locator('#practiceInput option').nth(2).getAttribute('value');
+    await p.selectOption('#practiceInput', nextSample);
+    T.check('pending prediction survives sample switch, rejected op, note save, construct toggle, and gel',
+      gelHiddenPred &&
+      (await p.inputValue('#practiceExpectation')) === 'little' &&
+      (await p.inputValue('#practiceReason')) === 'Wash should contain mostly background');
+
+    const legacy2658 = structuredClone(afterMeasureSession);
+    legacy2658.id = 'legacy-2658-measure-prediction';
+    legacy2658.nodes[0].prediction = {choice:'unsure', reason:'Legacy #2658 measurement prediction'};
+    legacy2658.selectedDecisionId = legacy2658.nodes[0].decisionId;
+    await reopen(legacy2658);
+    const legacyPredVis = await p.isVisible('#practicePrediction');
+    const legacyPredText = legacyPredVis ? await p.innerText('#practicePrediction') : '';
+    T.check('legacy #2658 session with prediction on measurement node imports cleanly',
+      (await p.innerText('#practiceNotice')).trim() === '' &&
+      (await download()).id === 'legacy-2658-measure-prediction' &&
+      legacyPredVis &&
+      legacyPredText.includes('Prediction · Unsure') &&
+      legacyPredText.includes('Legacy #2658 measurement prediction'));
   });
   await T.t('Standin tree selection persistence', async () => {
     await p.click('#practiceNew');

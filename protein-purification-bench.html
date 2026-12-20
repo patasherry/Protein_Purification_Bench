@@ -1074,7 +1074,8 @@ button,input,select,textarea{font-family:inherit}
 #practiceEntries article{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
 #practiceEntries p{white-space:pre-wrap;margin:6px 0}
 
-#practiceForecast{min-width:0;margin:16px 0;border:1px solid var(--line);border-radius:var(--r);padding:12px}
+#practiceForecast{min-width:0;margin:0 0 12px;border:1px solid var(--line);border-radius:var(--r);padding:12px}
+#practiceOps h3{margin-top:16px;padding-top:14px;border-top:1px solid var(--line)}
 #practiceForecast legend{font-weight:600;padding:0 5px}
 #practiceForecast label{display:block;margin:6px 0}
 #practiceForecast select,#practiceForecast textarea{display:block;box-sizing:border-box;width:100%;margin-top:5px;padding:7px;border:1px solid var(--line2);border-radius:6px;background:var(--field);color:var(--ink);font:inherit}
@@ -1265,20 +1266,23 @@ button,input,select,textarea{font-family:inherit}
   <div id="practiceGrid">
     <section><h3>Attempts</h3><div id="practiceTree"></div></section>
     <section id="practiceActions"><label id="practicePick">Current sample <select id="practiceInput"></select></label><div id="practiceSample"></div>
-      <fieldset id="practiceForecast" hidden>
-        <legend>Prediction · optional</legend>
-        <label>What do you expect next?
-          <select id="practiceExpectation">
-            <option value="">Skip prediction</option>
-            <option value="improvement">Expect an improvement</option>
-            <option value="loss">Expect a loss</option>
-            <option value="little">Expect little change</option>
-            <option value="unsure">Unsure</option>
-          </select>
-        </label>
-        <label>Why? (optional)<textarea id="practiceReason" rows="2"></textarea></label>
-      </fieldset>
-      <div id="practicePalette"></div><span id="practiceDemoActions"><button class="btn" id="practiceStep">Step</button><button class="btn" id="practiceObserve">Observe</button></span></section>
+      <div id="practicePalette" hidden>
+        <h3>What next?</h3>
+        <fieldset id="practiceForecast" hidden>
+          <legend>Prediction · optional</legend>
+          <label>What do you expect next?
+            <select id="practiceExpectation">
+              <option value="">Skip prediction</option>
+              <option value="improvement">Expect an improvement</option>
+              <option value="loss">Expect a loss</option>
+              <option value="little">Expect little change</option>
+              <option value="unsure">Unsure</option>
+            </select>
+          </label>
+          <label>Why? (optional)<textarea id="practiceReason" rows="2"></textarea></label>
+        </fieldset>
+        <div id="practiceOps"></div>
+      </div><span id="practiceDemoActions"><button class="btn" id="practiceStep">Step</button><button class="btn" id="practiceObserve">Observe</button></span></section>
     <section><h3>Result</h3><div id="practicePrediction" hidden></div><div id="practiceResult"></div></section>
   </div>
   <section id="practiceNotebook" hidden aria-labelledby="practiceNotesTitle">
@@ -22308,6 +22312,7 @@ function renderPractice(){
   $('#practiceIdentity').textContent = 'Session ' + s.id + ' · Seed ' + s.seed + ' · ' + s.scenario;
 }
 function savePractice(s){
+  if (!practiceSession || s.id !== practiceSession.id) clearPracticePrediction();
   practiceIndex = s.scenario !== 'standin' || s.selectedDecisionId === undefined ? s.nodes.length - 1 :
     s.selectedDecisionId === null ? -1 : s.nodes.findIndex(n => n.decisionId === s.selectedDecisionId);
   practiceSession = s;
@@ -22337,6 +22342,7 @@ function resumePractice(wantScenario = ''){
     const parsed = parsePractice(raw);
     savePractice(wantScenario && parsed.scenario !== wantScenario ? freshPractice(wantScenario) : parsed);
   } catch {
+    clearPracticePrediction();
     practiceSession = freshPractice(wantScenario || 'standin');
     renderPractice();
     $('#practiceNotice').textContent = 'Previous session could not be loaded. The next action will replace the unreadable local copy.';
@@ -22368,7 +22374,10 @@ $('#practiceFile').onchange = async e => {
   const before = practiceSession;
   try {
     const session = parsePractice(await file.text());
-    if (practiceSession === before && MODE === 'trainer') savePractice(session);
+    if (practiceSession === before && MODE === 'trainer') {
+      clearPracticePrediction();
+      savePractice(session);
+    }
   } catch {
     $('#practiceNotice').textContent = 'Cannot open this file. Choose a supported trainer session.';
   }
@@ -22406,15 +22415,18 @@ function readPracticePrediction(){
   const choice = $('#practiceExpectation').value;
   return choice ? {choice, reason:$('#practiceReason').value} : null;
 }
+function clearPracticePrediction(){
+  $('#practiceExpectation').value = '';
+  $('#practiceReason').value = '';
+}
 function renderPracticePrediction(){
   const demo = practiceSession.scenario === 'demo';
   const choices = $('#practiceExpectation');
   const result = $('#practicePrediction');
   const node = practiceSession.nodes[practiceIndex];
+  const isMeasure = Boolean(node && standinCase.measurements[node.op]);
   $('#practiceForecast').hidden = demo;
-  choices.value = '';
-  $('#practiceReason').value = '';
-  result.hidden = demo || !node;
+  result.hidden = demo || !node || (isMeasure && !node.prediction);
   result.textContent = '';
   if (result.hidden) return;
   if (!node.prediction) {
@@ -22427,14 +22439,20 @@ function renderPracticePrediction(){
 }
 function renderPracticePalette(){
   renderPracticePrediction();
+  const demo = practiceSession.scenario === 'demo';
   const palette = $('#practicePalette');
-  palette.hidden = practiceSession.scenario === 'demo';
-  palette.innerHTML = '<h3>What next?</h3><button class="btn" id="practiceColumn" aria-describedby="practiceHint">Run nickel column</button>' +
+  const ops = $('#practiceOps');
+  palette.hidden = demo;
+  if (demo) {
+    ops.replaceChildren();
+    return;
+  }
+  ops.innerHTML = '<button class="btn" id="practiceColumn" aria-describedby="practiceHint">Run nickel column</button>' +
     '<p id="practiceHint">Affinity depends on the tag. Which output will you inspect?</p>' +
-    '<small>Guided default · Collect all four outputs for comparison. ' + standinCase.costs.column.minutes + ' simulated minutes.</small>';
-  if (palette.hidden) return;
-  palette.insertAdjacentHTML('beforeend','<button class="btn" id="practiceCleave">Cleave tag · ' + standinCase.costs.cleave.minutes + ' min</button><small>Guided default · Use the scenario’s fixed cleavage model. Check whether the sample still contains tagged material.</small>');
-  renderPracticeMeasures(palette);
+    '<small>Guided default · Collect all four outputs for comparison. ' + standinCase.costs.column.minutes + ' simulated minutes.</small>' +
+    '<button class="btn" id="practiceCleave">Cleave tag · ' + standinCase.costs.cleave.minutes + ' min</button>' +
+    '<small>Guided default · Use the scenario’s fixed cleavage model. Check whether the sample still contains tagged material.</small>';
+  renderPracticeMeasures(ops);
   $('#practiceColumn').onclick = () => processPractice('column');
   $('#practiceCleave').onclick = () => processPractice('cleave');
 }
@@ -22556,10 +22574,12 @@ function recordPractice(op, summary, output = 'start', conditions = {}){
   if (session.scenario === 'standin') {
     const parent = practiceSession.nodes[practiceIndex];
     const fork = practiceSession.nodes.some(n => n.parent === practiceIndex);
+    const isOp = op === 'column' || op === 'cleave';
     node.decisionId = crypto.randomUUID();
     node.attemptId = parent && !fork ? parent.attemptId : crypto.randomUUID();
     node.notes = [];
-    node.prediction = readPracticePrediction();
+    node.prediction = isOp ? readPracticePrediction() : null;
+    if (isOp) clearPracticePrediction();
     session.selectedDecisionId = node.decisionId;
   }
   savePractice(session);
@@ -22604,6 +22624,7 @@ function renderPracticeHistory(){
 $('#practiceTree').onclick = e => {
   const button = e.target.closest('button');
   if (!button) return;
+  clearPracticePrediction();
   practiceIndex = Number(button.dataset.index);
   if (practiceSession.scenario === 'standin') {
     practiceSession = {...practiceSession, selectedDecisionId:practiceIndex < 0 ? null : practiceSession.nodes[practiceIndex].decisionId};

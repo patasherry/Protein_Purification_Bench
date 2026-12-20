@@ -19,10 +19,12 @@ function recordPractice(op, summary, output = 'start', conditions = {}){
   if (session.scenario === 'standin') {
     const parent = practiceSession.nodes[practiceIndex];
     const fork = practiceSession.nodes.some(n => n.parent === practiceIndex);
+    const isOp = op === 'column' || op === 'cleave';
     node.decisionId = crypto.randomUUID();
     node.attemptId = parent && !fork ? parent.attemptId : crypto.randomUUID();
     node.notes = [];
-    node.prediction = readPracticePrediction();
+    node.prediction = isOp ? readPracticePrediction() : null;
+    if (isOp) clearPracticePrediction();
     session.selectedDecisionId = node.decisionId;
   }
   savePractice(session);
@@ -67,6 +69,7 @@ function renderPracticeHistory(){
 $('#practiceTree').onclick = e => {
   const button = e.target.closest('button');
   if (!button) return;
+  clearPracticePrediction();
   practiceIndex = Number(button.dataset.index);
   if (practiceSession.scenario === 'standin') {
     practiceSession = {...practiceSession, selectedDecisionId:practiceIndex < 0 ? null : practiceSession.nodes[practiceIndex].decisionId};
