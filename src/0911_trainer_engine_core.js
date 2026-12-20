@@ -71,6 +71,10 @@ function restorePracticeDecisions(s){
       throw new Error('Invalid decision or attempt');
     decisions.add(node.decisionId);
     attempts.add(node.attemptId);
+    if (node.prediction === undefined) node.prediction = null;
+    if (node.prediction !== null &&
+        (!['improvement','loss','little','unsure'].includes(node.prediction.choice) ||
+         typeof node.prediction.reason !== 'string')) throw new Error('Invalid prediction');
     if (node.notes === undefined) node.notes = [];
     if (!Array.isArray(node.notes) || node.notes.some(note =>
       !note || !['observation','interpretation','confidence'].every(k => typeof note[k] === 'string')))

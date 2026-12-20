@@ -165,10 +165,32 @@
     <span id="practiceStorage"></span>
   </div>
   <p id="practiceIdentity"></p>
+  <details id="practiceConstruct" open>
+    <summary>Construct &amp; reference masses (Known)</summary>
+    <p id="practiceConstructMeta"></p>
+    <table>
+      <thead><tr><th scope="col">Known component</th><th scope="col">Expected mass</th><th scope="col">Affinity tag</th></tr></thead>
+      <tbody id="practiceConstructRows"></tbody>
+    </table>
+  </details>
   <div id="practiceGrid">
     <section><h3>Attempts</h3><div id="practiceTree"></div></section>
-    <section id="practiceActions"><label id="practicePick">Current sample <select id="practiceInput"></select></label><div id="practiceSample"></div><div id="practicePalette"></div><span id="practiceDemoActions"><button class="btn" id="practiceStep">Step</button><button class="btn" id="practiceObserve">Observe</button></span></section>
-    <section><h3>Result</h3><div id="practiceResult"></div></section>
+    <section id="practiceActions"><label id="practicePick">Current sample <select id="practiceInput"></select></label><div id="practiceSample"></div>
+      <fieldset id="practiceForecast" hidden>
+        <legend>Prediction · optional</legend>
+        <label>What do you expect next?
+          <select id="practiceExpectation">
+            <option value="">Skip prediction</option>
+            <option value="improvement">Expect an improvement</option>
+            <option value="loss">Expect a loss</option>
+            <option value="little">Expect little change</option>
+            <option value="unsure">Unsure</option>
+          </select>
+        </label>
+        <label>Why? (optional)<textarea id="practiceReason" rows="2"></textarea></label>
+      </fieldset>
+      <div id="practicePalette"></div><span id="practiceDemoActions"><button class="btn" id="practiceStep">Step</button><button class="btn" id="practiceObserve">Observe</button></span></section>
+    <section><h3>Result</h3><div id="practicePrediction" hidden></div><div id="practiceResult"></div></section>
   </div>
   <section id="practiceNotebook" hidden aria-labelledby="practiceNotesTitle">
     <h3 id="practiceNotesTitle">Notebook</h3>

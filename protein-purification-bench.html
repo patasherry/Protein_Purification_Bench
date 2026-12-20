@@ -1071,6 +1071,18 @@ button,input,select,textarea{font-family:inherit}
 #practiceNoteForm button{grid-column:1/-1;justify-self:start}
 #practiceEntries article{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
 #practiceEntries p{white-space:pre-wrap;margin:6px 0}
+
+#practiceForecast{min-width:0;margin:16px 0;border:1px solid var(--line);border-radius:var(--r);padding:12px}
+#practiceForecast legend{font-weight:600;padding:0 5px}
+#practiceForecast label{display:block;margin:6px 0}
+#practiceForecast select,#practiceForecast textarea{display:block;box-sizing:border-box;width:100%;margin-top:5px;padding:7px;border:1px solid var(--line2);border-radius:6px;background:var(--field);color:var(--ink);font:inherit}
+#practicePrediction{padding:10px 12px;margin-bottom:12px;background:var(--soft);border-left:3px solid var(--accent);white-space:pre-wrap}
+#practiceConstruct{background:var(--panel);border:1px solid var(--line);border-radius:var(--r);padding:10px 14px;margin:12px 0;font-size:13px}
+#practiceConstruct>summary{cursor:pointer;font-weight:600;min-height:24px;line-height:24px}
+#practiceConstructMeta{margin:6px 0 8px;color:var(--muted)}
+#practiceConstruct table{width:100%;border-collapse:collapse}
+#practiceConstruct th,#practiceConstruct td{text-align:left;padding:4px 10px 4px 0;border-top:1px solid var(--line)}
+#practiceConstruct th{color:var(--muted);font-weight:600;border-top:0}
 </style>
 </head>
 <body>
@@ -1238,10 +1250,32 @@ button,input,select,textarea{font-family:inherit}
     <span id="practiceStorage"></span>
   </div>
   <p id="practiceIdentity"></p>
+  <details id="practiceConstruct" open>
+    <summary>Construct &amp; reference masses (Known)</summary>
+    <p id="practiceConstructMeta"></p>
+    <table>
+      <thead><tr><th scope="col">Known component</th><th scope="col">Expected mass</th><th scope="col">Affinity tag</th></tr></thead>
+      <tbody id="practiceConstructRows"></tbody>
+    </table>
+  </details>
   <div id="practiceGrid">
     <section><h3>Attempts</h3><div id="practiceTree"></div></section>
-    <section id="practiceActions"><label id="practicePick">Current sample <select id="practiceInput"></select></label><div id="practiceSample"></div><div id="practicePalette"></div><span id="practiceDemoActions"><button class="btn" id="practiceStep">Step</button><button class="btn" id="practiceObserve">Observe</button></span></section>
-    <section><h3>Result</h3><div id="practiceResult"></div></section>
+    <section id="practiceActions"><label id="practicePick">Current sample <select id="practiceInput"></select></label><div id="practiceSample"></div>
+      <fieldset id="practiceForecast" hidden>
+        <legend>Prediction · optional</legend>
+        <label>What do you expect next?
+          <select id="practiceExpectation">
+            <option value="">Skip prediction</option>
+            <option value="improvement">Expect an improvement</option>
+            <option value="loss">Expect a loss</option>
+            <option value="little">Expect little change</option>
+            <option value="unsure">Unsure</option>
+          </select>
+        </label>
+        <label>Why? (optional)<textarea id="practiceReason" rows="2"></textarea></label>
+      </fieldset>
+      <div id="practicePalette"></div><span id="practiceDemoActions"><button class="btn" id="practiceStep">Step</button><button class="btn" id="practiceObserve">Observe</button></span></section>
+    <section><h3>Result</h3><div id="practicePrediction" hidden></div><div id="practiceResult"></div></section>
   </div>
   <section id="practiceNotebook" hidden aria-labelledby="practiceNotesTitle">
     <h3 id="practiceNotesTitle">Notebook</h3>
@@ -22025,6 +22059,10 @@ function restorePracticeDecisions(s){
       throw new Error('Invalid decision or attempt');
     decisions.add(node.decisionId);
     attempts.add(node.attemptId);
+    if (node.prediction === undefined) node.prediction = null;
+    if (node.prediction !== null &&
+        (!['improvement','loss','little','unsure'].includes(node.prediction.choice) ||
+         typeof node.prediction.reason !== 'string')) throw new Error('Invalid prediction');
     if (node.notes === undefined) node.notes = [];
     if (!Array.isArray(node.notes) || node.notes.some(note =>
       !note || !['observation','interpretation','confidence'].every(k => typeof note[k] === 'string')))
@@ -22107,6 +22145,12 @@ function practiceRecovery(sample){
 const standinCase = {
   name:'His6-SUMO-Standin', host:'BL21(DE3)', site:'Ulp1',
   masses:{fusion:64, target:50.4, tag:13.5, enzyme:27},
+  components:[
+    {part:'fusion', label:'His6-SUMO-Standin', decimals:1, tag:'His6'},
+    {part:'target', label:'Standin', decimals:1, tag:'None'},
+    {part:'tag', label:'His6-SUMO', decimals:1, tag:'His6'},
+    {part:'enzyme', label:'His6-Ulp1 (protease)', decimals:0, tag:'His6'}
+  ],
   goal:'Compare two attempts and explain where the target went using gel evidence.',
   minutes:480,
   costs:{column:{minutes:45,volume:0}, cleave:{minutes:60,volume:0}, A280:{minutes:2,volume:2}, gel:{minutes:120,volume:20}, activity:{minutes:60,volume:50}},
@@ -22194,6 +22238,24 @@ function renderPractice(){
   const s = practiceSession;
   const demo = s.scenario === 'demo';
   $('#practiceDemoActions').hidden = !demo;
+  const construct = $('#practiceConstruct');
+  construct.hidden = demo;
+  if (demo) {
+    $('#practiceConstructMeta').textContent = '';
+    $('#practiceConstructRows').replaceChildren();
+  } else {
+    $('#practiceConstructMeta').textContent = 'Recombinant target construct (' + standinCase.name +
+      ') · Expression host: ' + standinCase.host + ' · Cleavage site: ' + standinCase.site;
+    $('#practiceConstructRows').replaceChildren(...standinCase.components.map(c => {
+      const tr = document.createElement('tr');
+      for (const v of [c.label, standinCase.masses[c.part].toFixed(c.decimals) + ' kDa', c.tag]) {
+        const td = document.createElement('td');
+        td.textContent = v;
+        tr.append(td);
+      }
+      return tr;
+    }));
+  }
   $('#practiceTitle').textContent = demo ? 'Practice demo' : standinCase.name + ' · Guided';
   $('#practiceGoal').textContent = demo ? 'Try a step, then revisit it.' :
     standinCase.goal + ' Starting budget · ' + standinCase.minutes + ' simulated minutes';
@@ -22272,7 +22334,31 @@ function renderPracticeSample(){
     '</h3>' + practiceFields(rows);
 }
 
+function readPracticePrediction(){
+  const choice = $('#practiceExpectation').value;
+  return choice ? {choice, reason:$('#practiceReason').value} : null;
+}
+function renderPracticePrediction(){
+  const demo = practiceSession.scenario === 'demo';
+  const choices = $('#practiceExpectation');
+  const result = $('#practicePrediction');
+  const node = practiceSession.nodes[practiceIndex];
+  $('#practiceForecast').hidden = demo;
+  choices.value = '';
+  $('#practiceReason').value = '';
+  result.hidden = demo || !node;
+  result.textContent = '';
+  if (result.hidden) return;
+  if (!node.prediction) {
+    result.textContent = 'No prediction recorded';
+    return;
+  }
+  const {choice, reason} = node.prediction;
+  const option = Array.from(choices.options).find(o => o.value === choice);
+  result.textContent = 'Prediction · ' + option.text + (reason ? '\n' + reason : '');
+}
 function renderPracticePalette(){
+  renderPracticePrediction();
   const palette = $('#practicePalette');
   palette.hidden = practiceSession.scenario === 'demo';
   palette.innerHTML = '<h3>What next?</h3><button class="btn" id="practiceColumn" aria-describedby="practiceHint">Run nickel column</button>' +
@@ -22405,6 +22491,7 @@ function recordPractice(op, summary, output = 'start', conditions = {}){
     node.decisionId = crypto.randomUUID();
     node.attemptId = parent && !fork ? parent.attemptId : crypto.randomUUID();
     node.notes = [];
+    node.prediction = readPracticePrediction();
     session.selectedDecisionId = node.decisionId;
   }
   savePractice(session);
