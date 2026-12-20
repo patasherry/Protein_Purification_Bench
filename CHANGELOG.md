@@ -53,6 +53,21 @@ This file is generated daily by `tools/changelog.js` from merged pull requests. 
 
 ### Week of 2026-12-14
 
+- 2026-12-19 · #2638 — Trainer: scale authored gel band intensity with component amount (#2628) [code]
+- 2026-12-19 · #2626 — Remaining readouts (#2612) [code]
+- 2026-12-19 · #2625 — The reverse-IMAC lesson (#2611) [code]
+- 2026-12-19 · #2624 — Pre-authored teaching evidence (#2610) [code]
+- 2026-12-19 · #2623 — Measurement accounting (#2609) [code]
+- 2026-12-19 · #2622 — Output inventory: inspecting, parallel work and attempts (#2608) [code]
+- 2026-12-19 · #2621 — One nickel column, end to end (#2607) [code]
+- 2026-12-19 · #2620 — The Guided palette (#2606) [code]
+- 2026-12-19 · #2619 — The sample card and its five statuses (#2605) [code]
+- 2026-12-19 · #2618 — The Standin scenario, as data (#2604) [code]
+- 2026-12-18 · #2617 — Reproducible observations and the three randomness streams (#2603) [code]
+- 2026-12-18 · #2616 — Decision history and alternative attempts (#2602) [code]
+- 2026-12-18 · #2615 — Session: create, persist, export and import (#2601) [code]
+- 2026-12-18 · #2614 — Trainer mode: entry, exit, and an untouched project (#2600) [code]
+- 2026-12-18 · #2613 — Docs: add Virtual Bench Trainer specification and UI companion (#2599) [ux/docs]
 - 2026-12-18 · #2598 — Gels: clarify fraction target-share column header and tooltip so it is not read as step recovery (S01.9) (#2587) [science]
 - 2026-12-17 · #2597 — Gels: fit standalone gel figures with diagonal lane labels inside journal width (#2493) [code]
 - 2026-12-17 · #2595 — HPLC overlay: disclose mixed y-axis units and wrap long automatic titles (#2496) [code]

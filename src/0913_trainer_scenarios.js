@@ -25,6 +25,8 @@ function practiceLane(sample){
   if (target && !fusion && !tag && !enzyme) return 'B3';
   if (fusion && tag && enzyme && !target) return 'B9';
   if (fusion && !target && !tag && !enzyme) return 'A10';
+  if (target && enzyme && !fusion && !tag) return 'target_enzyme';
+  if (enzyme && !fusion && !target && !tag) return 'enzyme';
   if (!fusion && !target && !tag && !enzyme) return 'blank';
   return null;
 }

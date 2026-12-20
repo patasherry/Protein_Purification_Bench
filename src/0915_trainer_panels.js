@@ -44,6 +44,10 @@ function processPractice(op){
     $('#practiceNotice').textContent = 'Insufficient time or material. Revisit an earlier step.';
     return;
   }
+  if (op === 'cleave' && !(sample.parts.fusion > 0)) {
+    $('#practiceNotice').textContent = 'No fusion substrate remains in this sample for the protease to cut.';
+    return;
+  }
   const input = sample.sampleId;
   const id = crypto.randomUUID();
   if (op === 'column') recordPractice(op, 'Nickel column · four collections', id + '-0', {input,id});
@@ -91,4 +95,43 @@ $('#practiceResult').onclick = e => {
   if (!e.target.dataset.output) return;
   $('#practiceInput').value = e.target.dataset.output;
   $('#practiceInput').onchange();
+};
+
+function renderPracticeNotes(){
+  const node = practiceSession.nodes[practiceIndex];
+  const panel = $('#practiceNotebook');
+  panel.hidden = !node || practiceSession.scenario !== 'standin';
+  const entries = $('#practiceEntries');
+  entries.replaceChildren();
+  $('#practiceNoteStatus').textContent = '';
+  $('#practiceNoteForm').reset();
+  if (panel.hidden) return;
+  const path = practicePath(practiceSession,practiceIndex);
+  $('#practiceNoteContext').textContent = 'Adding to step ' + path.length + ' · ' + node.summary;
+  path.forEach((decision,i) => {
+    for (const note of decision.notes) {
+      const article = document.createElement('article');
+      const heading = document.createElement('strong');
+      heading.textContent = 'Step ' + (i+1) + ' · ' + decision.summary;
+      article.append(heading);
+      for (const field of ['Observation','Interpretation','Confidence']) {
+        const line = document.createElement('p');
+        const label = document.createElement('b');
+        label.textContent = field + ' · ';
+        line.append(label, note[field.toLowerCase()]);
+        article.append(line);
+      }
+      entries.append(article);
+    }
+  });
+}
+$('#practiceNoteForm').onsubmit = e => {
+  e.preventDefault();
+  const note = Object.fromEntries(new FormData(e.currentTarget));
+  if (Object.values(note).some(value => !value.trim())) {
+    $('#practiceNoteStatus').textContent = 'Complete all three fields before saving.';
+    return;
+  }
+  appendPracticeNote(note);
+  $('#practiceNoteStatus').textContent = 'Entry added to this step. ' + $('#practiceStorage').textContent;
 };

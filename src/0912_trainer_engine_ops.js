@@ -52,11 +52,14 @@ function practiceInventory(s, index){
 // Toy conversion on the tutorial's normalized target-equivalent scale.
 function practiceCleavage(sample,id){
   const parts = {...sample.parts};
-  const converted = (parts.fusion || 0) * 0.9;
-  parts.fusion -= converted;
-  parts.target = (parts.target || 0) + converted;
-  parts.tag = (parts.tag || 0) + converted;
-  parts.enzyme = (parts.enzyme || 0) + 5;
+  const fusion = parts.fusion || 0;
+  if (fusion > 0) {
+    const converted = fusion * 0.9;
+    parts.fusion = fusion - converted;
+    parts.target = (parts.target || 0) + converted;
+    parts.tag = (parts.tag || 0) + converted;
+    parts.enzyme = Math.min(5, (parts.enzyme || 0) + 5);
+  }
   return {...sample, sampleId:id, name:'Cleavage mixture', parts};
 }
 function practiceRecovery(sample){

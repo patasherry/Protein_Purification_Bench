@@ -34,6 +34,8 @@ Drop any chromatogram or paste two columns from Excel onto the home screen (or a
 
 *   Select an earlier Practice step and act again to keep both attempts in your downloaded history.
 
+*   Use the Guided notebook to save observations, interpretations and confidence on the selected step. Each attempt shows its own entries and those on shared earlier steps.
+
 *   Practice observations are repeatable. Each repeat has its own number.
 
 *   New session opens the Guided Standin exercise at the capture eluate. New demo opens the short history exercise.
