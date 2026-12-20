@@ -22036,13 +22036,14 @@ function restorePracticeDecisions(s){
 /* ---------- trainer: operations ---------- */
 function practiceColumn(sample, id){
   const {fractions,volumeFactors,profiles} = standinCase;
+  const parentKey = sample.comparisonKey || sample.sampleId;
   return fractions.map((name,i) => {
     const parts = {};
     for (const [part, amount] of Object.entries(sample.parts)) {
       const profile = part === 'background' ? profiles.background : part === 'target' ? profiles.free : profiles.bound;
       parts[part] = amount * profile[i];
     }
-    return {sampleId:id + '-' + i, name, buffer:'Collection buffer', volume:Math.floor(sample.volume * volumeFactors[i]), parts};
+    return {sampleId:id + '-' + i, comparisonKey:parentKey + '/column/' + i, name, buffer:'Collection buffer', volume:Math.floor(sample.volume * volumeFactors[i]), parts};
   });
 }
 function practiceSignal(sample){
@@ -22086,6 +22087,7 @@ function practiceInventory(s, index){
 
 // Toy conversion on the tutorial's normalized target-equivalent scale.
 function practiceCleavage(sample,id){
+  const parentKey = sample.comparisonKey || sample.sampleId;
   const parts = {...sample.parts};
   const fusion = parts.fusion || 0;
   if (fusion > 0) {
@@ -22095,7 +22097,7 @@ function practiceCleavage(sample,id){
     parts.tag = (parts.tag || 0) + converted;
     parts.enzyme = Math.min(5, (parts.enzyme || 0) + 5);
   }
-  return {...sample, sampleId:id, name:'Cleavage mixture', parts};
+  return {...sample, sampleId:id, comparisonKey:parentKey + '/cleave', name:'Cleavage mixture', parts};
 }
 function practiceRecovery(sample){
   const {fusion,target} = sample.parts;

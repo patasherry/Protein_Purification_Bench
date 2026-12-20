@@ -59,6 +59,43 @@ const {open, suite, H, src} = require('../lib/harness');
     await p.waitForSelector('#practiceTree [data-index="2"]');
     T.check('restored fork', (await p.innerText('#practiceTree')).includes('Attempt 1 ∥'));
   });
+  await T.t('standin equivalent attempts share comparisonKey', async () => {
+    await p.click('#practiceNew');
+    await p.click('#practiceColumn');
+    await p.click('[data-output$="-2"]');
+    const sample1 = await p.$eval('#practiceInput', el => el.value);
+    await p.click('[data-measure=A280]');
+    const first = (await p.innerText('#practiceResult')).trim();
+    // Branch back to start and run the identical column.
+    await p.click('#practiceTree [data-index="-1"]');
+    await p.click('#practiceColumn');
+    await p.click('[data-output$="-2"]');
+    const sample2 = await p.$eval('#practiceInput', el => el.value);
+    await p.click('[data-measure=A280]');
+    const second = (await p.innerText('#practiceResult')).trim();
+    T.check('equivalent attempts keep distinct sampleIds', sample1 !== sample2, `${sample1} vs ${sample2}`);
+    T.check('equivalent attempts give exact same A280', first === second, `${first} vs ${second}`);
+  });
+  await T.t('standin repeat A280 is a distinct observation', async () => {
+    // Repeat A280 on the same Pool sample selected at the end of the previous attempt.
+    const nodesBefore = await p.locator('#practiceTree button[data-index]').count();
+    const beforeCard = await p.innerText('#practiceSample');
+    await p.click('[data-measure=A280]');
+    const nodesAfter = await p.locator('#practiceTree button[data-index]').count();
+    const afterCard = await p.innerText('#practiceSample');
+    T.check('repeat adds a new history node', nodesAfter === nodesBefore + 1, `${nodesBefore} -> ${nodesAfter}`);
+    T.check('repeat consumes volume and time', beforeCard !== afterCard && afterCard.includes('2996 µL') && afterCard.includes('431 min'), afterCard);
+    const dl = p.waitForEvent('download');
+    await p.click('#practiceSave');
+    const savedPath = await (await dl).path();
+    const saved = JSON.parse(require('fs').readFileSync(savedPath, 'utf8'));
+    const lastA280 = saved.nodes.findLast(m => m.op === 'A280');
+    const a280Nodes = saved.nodes.filter(n => n.op === 'A280' && n.conditions.input === lastA280.conditions.input);
+    const ordinals = a280Nodes.map(n => n.conditions.ordinal);
+    const measIds = new Set(a280Nodes.map(n => n.conditions.measurementId));
+    T.check('repeat A280 ordinals are [1, 2]', ordinals.length === 2 && ordinals[0] === 1 && ordinals[1] === 2, JSON.stringify(ordinals));
+    T.check('repeat A280 has distinct measurementIds', measIds.size === 2, `${measIds.size}`);
+  });
   T.check('no page errors', !errs.length, errs.join(' | '));
   await close();
   T.done();
