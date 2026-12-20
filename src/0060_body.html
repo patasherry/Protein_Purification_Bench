@@ -157,10 +157,12 @@
   </div>
   <p id="practiceGoal"></p>
   <div class="practiceBar">
-    <button class="btn" id="practiceDemo">New demo</button>
-    <button class="btn" id="practiceNew">New session</button>
-    <button class="btn" id="practiceSave">Download session</button>
-    <button class="btn" id="practiceOpen">Open session</button>
+    <span class="practiceBadge" id="practiceDemoBadge" hidden>Demo mode</span>
+    <button type="button" class="btn" id="practiceDemo" hidden>New demo</button>
+    <button type="button" class="btn" id="practiceNew">New session</button>
+    <span class="practiceConfirm" id="practiceConfirm" role="group" aria-label="Confirm new session" hidden><span>Replace current session?</span><button type="button" class="btn" id="practiceConfirmYes">Confirm new session</button><button type="button" class="btn" id="practiceConfirmNo">Cancel</button></span>
+    <button type="button" class="btn" id="practiceSave">Download session</button>
+    <button type="button" class="btn" id="practiceOpen">Open session</button>
     <input type="file" id="practiceFile" accept=".json" hidden>
     <span id="practiceStorage"></span>
   </div>

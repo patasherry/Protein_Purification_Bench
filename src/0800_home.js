@@ -688,7 +688,7 @@ function tutHash(on){ if ((location.hash === '#tutorial') === on) return; try { 
 function leaveWorkspace(){ tutHash(false);
   if (MODE === 'trainer') {
     $('#trainer').hidden = true;
-    if (location.hash === '#trainer') history.replaceState(history.state, '', location.href.split('#')[0]);
+    if (location.hash === '#trainer' || location.hash === '#trainer-demo') history.replaceState(history.state, '', location.href.split('#')[0]);
   }
   ['#cloneArchiveModal', '#projExplorerModal', '#dirPromptModal', '#dirMoveModal', '#homePromptModal', '#homeMoveModal', '#homeSettingsModal', '#tutGlossaryModal'].forEach(sel => { const m = $(sel); if (m && m.open) m.close(); });
   if (MODE === 'quick' && (runs.length || gels.length || struct || assays.length || (prep.growth && prep.growth.length) || traces.some(t => !t.ex))) { QUICK = {runs, traces, gels, struct, ndSamples, assays, prep, cur, customTagSeq, o: {}}; QKEYS.forEach(k => { QUICK.o[k] = opt[k]; }); }

@@ -1,11 +1,41 @@
 /* ---------- trainer: mode and shell ---------- */
-let practiceToken = 0, practicePending = false;
+let practiceToken = 0, practicePending = false, practiceConfirmTarget = 'standin';
+function hidePracticeConfirm(){
+  const box = $('#practiceConfirm');
+  if (box) box.hidden = true;
+  const btn = $('#practiceNew');
+  if (btn) btn.removeAttribute('aria-expanded');
+}
+function practiceHasWork(){
+  if (practiceSession && practiceSession.nodes.length > 0) return true;
+  const exp = $('#practiceExpectation'), reason = $('#practiceReason'), form = $('#practiceNoteForm');
+  if ((exp && exp.value !== '') || (reason && reason.value.trim() !== '')) return true;
+  return !!(form && Array.from(form.elements).some(el => el.name && el.value.trim() !== ''));
+}
+function resetPracticeSession(scenario = 'standin'){
+  hidePracticeConfirm();
+  if (scenario !== 'demo' && location.hash === '#trainer-demo') {
+    history.replaceState(history.state, '', '#trainer');
+  }
+  savePractice(freshPractice(scenario));
+}
+function requestPracticeReset(scenario = 'standin'){
+  if (!practiceHasWork()) {
+    resetPracticeSession(scenario);
+    return;
+  }
+  practiceConfirmTarget = scenario;
+  $('#practiceConfirm').hidden = false;
+  $('#practiceNew').setAttribute('aria-expanded', 'true');
+  $('#practiceConfirmNo').focus();
+}
 function cancelPractice(){
   if (!practicePending) return;
   practiceToken++;
   practicePending = false;
 }
-async function showPractice(){
+async function showPractice(want){
+  const wantScenario = want === 'demo' ? 'demo' : want === 'standin' ? 'standin' : '';
   if (practicePending) return;
   const my = ++practiceToken;
   practicePending = true;
@@ -18,8 +48,9 @@ async function showPractice(){
     $('#tutorial').hidden = true;
     $('.app').hidden = true;
     $('#trainer').hidden = false;
-    if (location.hash !== '#trainer') history.replaceState(history.state, '', '#trainer');
-    resumePractice();
+    const targetHash = wantScenario === 'demo' ? '#trainer-demo' : '#trainer';
+    if (location.hash !== targetHash) history.replaceState(history.state, '', targetHash);
+    resumePractice(wantScenario);
     $('#practiceHome').focus();
   } finally {
     if (my === practiceToken) practicePending = false;
@@ -42,7 +73,14 @@ document.addEventListener('keydown', e => {
 document.addEventListener('submit', e => {
   if (practicePending && e.target && e.target.id === 'newProj') cancelPractice();
 }, true);
-$('#practice').addEventListener('click', showPractice);
+window.addEventListener('hashchange', e => {
+  if (location.hash === '#trainer-demo') showPractice('demo');
+  else if (location.hash === '#trainer') {
+    const fromDemo = e && typeof e.oldURL === 'string' && e.oldURL.endsWith('#trainer-demo');
+    showPractice(fromDemo && (!practiceSession || !practiceHasWork()) ? 'standin' : '');
+  }
+});
+$('#practice').addEventListener('click', () => showPractice());
 $('#practiceHome').addEventListener('click', () => {
   cancelPractice();
   showHome();
@@ -50,6 +88,7 @@ $('#practiceHome').addEventListener('click', () => {
 });
 
 function renderPractice(){
+  hidePracticeConfirm();
   renderPracticeHistory();
   renderPracticeInventory();
   renderPracticeSample();
@@ -59,6 +98,8 @@ function renderPractice(){
   renderPracticeNotes();
   const s = practiceSession;
   const demo = s.scenario === 'demo';
+  $('#practiceDemo').hidden = true;
+  $('#practiceDemoBadge').hidden = !demo;
   $('#practiceDemoActions').hidden = !demo;
   const construct = $('#practiceConstruct');
   construct.hidden = demo;
@@ -91,6 +132,7 @@ function savePractice(s){
   renderPractice();
 }
 function persistPractice(){
+  hidePracticeConfirm();
   $('#practiceNotice').textContent = '';
   try {
     localStorage.setItem(PRACTICE_KEY, JSON.stringify(practiceSession));
@@ -99,20 +141,41 @@ function persistPractice(){
     $('#practiceStorage').textContent = 'Storage unavailable · Download to save';
   }
 }
-function resumePractice(){
-  if (practiceSession) return renderPractice();
+function resumePractice(wantScenario = ''){
+  hidePracticeConfirm();
+  if (practiceSession) {
+    if (wantScenario && practiceSession.scenario !== wantScenario) return savePractice(freshPractice(wantScenario));
+    return renderPractice();
+  }
   let raw;
   try { raw = localStorage.getItem(PRACTICE_KEY); } catch {}
-  if (!raw) return savePractice(freshPractice());
-  try { savePractice(parsePractice(raw)); }
-  catch {
-    practiceSession = freshPractice();
+  if (!raw) return savePractice(freshPractice(wantScenario || 'standin'));
+  try {
+    const parsed = parsePractice(raw);
+    savePractice(wantScenario && parsed.scenario !== wantScenario ? freshPractice(wantScenario) : parsed);
+  } catch {
+    practiceSession = freshPractice(wantScenario || 'standin');
     renderPractice();
     $('#practiceNotice').textContent = 'Previous session could not be loaded. The next action will replace the unreadable local copy.';
     $('#practiceStorage').textContent = 'Unsaved';
   }
 }
-$('#practiceNew').onclick = () => savePractice(freshPractice());
+$('#practiceNew').onclick = () => requestPracticeReset('standin');
+$('#practiceConfirmYes').onclick = () => {
+  resetPracticeSession(practiceConfirmTarget);
+  $('#practiceNew').focus();
+};
+$('#practiceConfirmNo').onclick = () => {
+  hidePracticeConfirm();
+  $('#practiceNew').focus();
+};
+$('#practiceConfirm').addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    hidePracticeConfirm();
+    $('#practiceNew').focus();
+  }
+});
 $('#practiceSave').onclick = () => saveFile('practice-' + practiceSession.id + '.json', JSON.stringify(practiceSession));
 $('#practiceOpen').onclick = () => $('#practiceFile').click();
 $('#practiceFile').onchange = async e => {
@@ -127,4 +190,4 @@ $('#practiceFile').onchange = async e => {
     $('#practiceNotice').textContent = 'Cannot open this file. Choose a supported trainer session.';
   }
 };
-$('#practiceDemo').onclick = () => savePractice(freshPractice('demo'));
+$('#practiceDemo').onclick = () => requestPracticeReset('demo');

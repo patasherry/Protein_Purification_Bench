@@ -63,6 +63,7 @@ const {open, suite, H, src, fs} = require('../lib/harness');
     };
     const reopenSession = async session => {
       await p.click('#practiceNew');
+      if (await p.isVisible('#practiceConfirmYes')) await p.click('#practiceConfirmYes');
       await p.setInputFiles('#practiceFile', {
         name:'standin-seed.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(session))
       });
@@ -100,7 +101,8 @@ const {open, suite, H, src, fs} = require('../lib/harness');
     T.check('collapsed state preserved across renderPractice', !(await p.isVisible('#practiceConstruct table')));
     await p.click('#practiceConstruct > summary');
 
-    await p.click('#practiceDemo');
+    if (await p.isVisible('#practiceDemo')) await p.click('#practiceDemo');
+    else await p.goto(p.url().split('#')[0] + '#trainer-demo');
     await p.waitForSelector('#practiceStep');
     T.check('construct reference hidden in #practiceDemo',
       !(await p.isVisible('#practiceConstruct')) &&
