@@ -1,8 +1,32 @@
 /* ---------- trainer: measurements ---------- */
+function practiceMeasurementSummary(s, sample, kind, ordinal){
+  if (kind === 'gel') return 'SDS-PAGE · ' + sample.name;
+  const noise = practiceReading(s, sample, kind, ordinal);
+  if (kind === 'activity') {
+    const units = practiceRecovery(sample) * (0.99 + 0.02 * noise);
+    return units.toFixed(1) + ' U';
+  }
+  const value = practiceSignal(sample) * 60 / sample.volume * (0.99 + 0.02 * noise);
+  return value.toFixed(3) + ' AU';
+}
+function practiceSummaryMatches(op, actual, expected){
+  if (op === 'gel') return actual === expected;
+  const tol = op === 'activity' ? 0.1 : 0.001;
+  const re = op === 'activity' ? /^(\d+(?:\.\d+)?) U$/ : /^(\d+(?:\.\d+)?) AU$/;
+  const m = typeof actual === 'string' && actual.match(re);
+  const em = expected.match(re);
+  if (!m || !em) return false;
+  return Math.abs(Number(m[1]) - Number(em[1])) <= tol + 1e-9;
+}
 function practiceMeasurements(sample,path){
   return Object.entries(standinCase.measurements).map(([kind,name]) => {
     const last = path.findLast(n => n.op === kind && n.conditions.input === sample.sampleId);
-    return last ? [name,'Measured',last.summary] : [name,'Unmeasured'];
+    if (!last) return [name,'Unmeasured'];
+    const before = practiceInventory(practiceSession, last.parent).samples.get(sample.sampleId);
+    const summary = before && Number.isInteger(last.conditions.ordinal)
+      ? practiceMeasurementSummary(practiceSession, before, kind, last.conditions.ordinal)
+      : 'Unavailable (cannot re-derive)';
+    return [name,'Measured',summary];
   });
 }
 function renderPracticeMeasures(palette){
@@ -37,17 +61,10 @@ function measurePractice(kind){
       $('#practiceNotice').textContent = 'No teaching panel available for this sample.';
       return;
     }
-    recordPractice(kind, 'SDS-PAGE · ' + sample.name, input, conditions);
+    recordPractice(kind, practiceMeasurementSummary(practiceSession, sample, kind, ordinal), input, conditions);
     return;
   }
-  const noise = practiceReading(practiceSession,sample,kind,ordinal);
-  if (kind === 'activity') {
-    const units = practiceRecovery(sample) * (0.99 + 0.02*noise);
-    recordPractice(kind, units.toFixed(1) + ' U', input, conditions);
-    return;
-  }
-  const value = practiceSignal(sample) * 60 / sample.volume * (0.99 + 0.02*noise);
-  recordPractice(kind, value.toFixed(3) + ' AU', input, conditions);
+  recordPractice(kind, practiceMeasurementSummary(practiceSession, sample, kind, ordinal), input, conditions);
 }
 
 function renderPracticeGel(){

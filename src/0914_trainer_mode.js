@@ -105,8 +105,9 @@ $('#practiceFile').onchange = async e => {
   try {
     const session = parsePractice(await file.text());
     if (practiceSession === before && MODE === 'trainer') savePractice(session);
-  } catch {
-    $('#practiceNotice').textContent = 'Cannot open this file. Choose a supported trainer session.';
+  } catch (err) {
+    const detail = err && err.message && err.name !== 'SyntaxError' ? ' (' + err.message + ')' : '';
+    $('#practiceNotice').textContent = 'Cannot open this file. Choose a supported trainer session.' + detail;
   }
 };
 $('#practiceDemo').onclick = () => savePractice(freshPractice('demo'));

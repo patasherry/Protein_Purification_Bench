@@ -16,19 +16,61 @@ function parsePractice(text){
       typeof s.appVersion !== 'string' || !Array.isArray(s.nodes) || s.nodes.length > 2000) {
     throw new Error('Unsupported session');
   }
+  const uuidRe = /^[a-f0-9-]{36}$/;
   s.nodes.forEach((node, i) => {
-    if (!Number.isInteger(node.parent) || node.parent < -1 || node.parent >= i ||
+    if (!node || typeof node !== 'object' || !Number.isInteger(node.parent) || node.parent < -1 || node.parent >= i ||
         typeof node.summary !== 'string' || typeof node.output !== 'string' ||
         !(s.scenario === 'demo' ? ['step','observe'] : ['preview','column','A280','gel','cleave','activity']).includes(node.op)) throw new Error('Invalid history');
   });
   if (s.scenario === 'standin') {
-    const ids = new Set();
+    const ids = new Set(), measurementIds = new Set();
     s.nodes.forEach((node,i) => {
       if (node.op === 'preview') return;
+      if (!node.conditions || typeof node.conditions !== 'object' || Array.isArray(node.conditions))
+        throw new Error('Invalid action');
       const id = node.conditions.id;
-      if (typeof id !== 'string' || !/^[a-f0-9-]{36}$/.test(id) || ids.has(id)) throw new Error('Invalid action');
+      if (typeof id !== 'string' || !uuidRe.test(id) || ids.has(id)) throw new Error('Invalid action');
       ids.add(id);
-      practiceInventory(s,i);
+      const after = practiceInventory(s,i);
+      if (standinCase.measurements[node.op]) {
+        const {input, measurementId, ordinal} = node.conditions;
+        if (node.output !== input) throw new Error('Invalid output');
+        const priorPath = practicePath(s, node.parent);
+        const expectedOrdinal = 1 + priorPath.filter(n => n.op === node.op && n.conditions?.input === input).length;
+        if (typeof measurementId !== 'string' || !uuidRe.test(measurementId) || measurementIds.has(measurementId) ||
+            !Number.isInteger(ordinal) || ordinal !== expectedOrdinal)
+          throw new Error('Invalid measurement');
+        measurementIds.add(measurementId);
+        const before = practiceInventory(s, node.parent);
+        const sample = before.samples.get(input);
+        const expected = practiceMeasurementSummary(s, sample, node.op, ordinal);
+        if (!practiceSummaryMatches(node.op, node.summary, expected))
+          throw new Error('Invalid measurement summary');
+      } else if (node.op === 'column') {
+        if (!after.outputs.some(o => o.sampleId === node.output)) throw new Error('Invalid output');
+      } else if (node.op === 'cleave') {
+        if (node.output !== id) throw new Error('Invalid output');
+      }
+    });
+  } else {
+    const measurementIds = new Set();
+    s.nodes.forEach(node => {
+      if (node.op !== 'observe') return;
+      if (!node.conditions || typeof node.conditions !== 'object' || Array.isArray(node.conditions))
+        throw new Error('Invalid action');
+      const {sampleId, comparisonKey, ordinal, measurementId} = node.conditions;
+      const expectedSampleId = s.id + '-root';
+      const priorPath = practicePath(s, node.parent);
+      const expectedOrdinal = 1 + priorPath.filter(n => n.op === 'observe').length;
+      if (node.output !== expectedSampleId || sampleId !== expectedSampleId || comparisonKey !== 'demo' ||
+          !Number.isInteger(ordinal) || ordinal !== expectedOrdinal ||
+          typeof measurementId !== 'string' || !uuidRe.test(measurementId) || measurementIds.has(measurementId))
+        throw new Error('Invalid measurement');
+      measurementIds.add(measurementId);
+      const value = 10 * practiceDraw(s, 'scenario') + practiceReading(s, {sampleId, comparisonKey}, 'demo', ordinal);
+      const m = node.summary.match(/^Observation (\d+) · (\d+(?:\.\d+)?)$/);
+      if (!m || Number(m[1]) !== ordinal || Math.abs(Number(m[2]) - Number(value.toFixed(2))) > 0.01 + 1e-9)
+        throw new Error('Invalid measurement summary');
     });
   }
   if (s.scenario === 'standin') restorePracticeDecisions(s);
