@@ -33,6 +33,16 @@ const {open, suite, H, src} = require('../lib/harness');
       await p.reload();
       T.check('rejected ' + text, await identity() === second);
     }
+    const tamperedPath = require('path').join(__dirname, '..', 'data', 'trainer_tampered_a280.json');
+    await p.setInputFiles('#practiceFile', tamperedPath);
+    await p.waitForFunction(() => document.querySelector('#practiceNotice').textContent.trim().length > 0 || document.querySelector('#trainer').innerText.includes('999.999'));
+    const tamperedNotice = await p.innerText('#practiceNotice');
+    const tamperedTrainer = await p.innerText('#trainer');
+    T.check('tampered notice shown', tamperedNotice.trim().length > 0, tamperedNotice);
+    T.check('tampered keeps active session', await identity() === second, await identity());
+    T.check('tampered value absent', !tamperedTrainer.includes('999.999'));
+    await p.reload();
+    T.check('tampered absent after reload', await identity() === second && !(await p.innerText('#trainer')).includes('999.999'));
     await p.setInputFiles('#practiceFile', path);
     await p.getByText(first, {exact:true}).waitFor();
     await p.reload();

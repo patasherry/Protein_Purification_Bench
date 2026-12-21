@@ -1,0 +1,28 @@
+{
+  "kind": "ppb-trainer-session",
+  "schemaVersion": 1,
+  "modelVersion": "1",
+  "scenarioVersion": "1",
+  "appVersion": "2026.12.17",
+  "id": "7baef32e-146a-46da-bebf-4ccd63b82a8c",
+  "seed": 2815433410,
+  "scenario": "standin",
+  "nodes": [
+    {
+      "parent": -1,
+      "op": "A280",
+      "summary": "999.999 AU",
+      "output": "this-output-does-not-exist",
+      "conditions": {
+        "input": "root",
+        "id": "026d4320-2264-41d2-bf69-8ad58c108bae",
+        "measurementId": "026d4320-2264-41d2-bf69-8ad58c108bae",
+        "ordinal": 1
+      },
+      "decisionId": "27f38af6-43f3-4172-a1bb-dd55fc2befbc",
+      "attemptId": "fe4677b2-f77b-426f-bcee-2cab8166896b",
+      "notes": []
+    }
+  ],
+  "selectedDecisionId": "27f38af6-43f3-4172-a1bb-dd55fc2befbc"
+}
