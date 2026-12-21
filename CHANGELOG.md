@@ -51,8 +51,14 @@ This file is generated daily by `tools/changelog.js` from merged pull requests. 
 
 ## Merged pull requests by week
 
+### Week of 2026-12-21
+
+- 2026-12-21 · #2686 — Trainer: imported sessions display fabricated measurements without validation (#2635) [code]
+
 ### Week of 2026-12-14
 
+- 2026-12-20 · #2685 — Trainer: equivalent attempts give different measurements because comparisonKey is never set on real outputs (#2634) [code]
+- 2026-12-20 · #2637 — Trainer: derive column fraction volumes from the scenario instead of a hardcoded 3000 µL (#2627) [code]
 - 2026-12-20 · #2684 — Trainer: bind displayed evidence strictly to selected sample identity and active attempt ancestry [code]
 - 2026-12-20 · #2683 — Trainer: scope predictions to process operations and hide empty banner on measurements (#2662) [code]
 - 2026-12-20 · #2658 — Trainer: record optional predictions before revealing Guided Standin results [code]
