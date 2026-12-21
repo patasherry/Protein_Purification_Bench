@@ -61,14 +61,14 @@ Reserve sections `0911`–`0919` for Virtual Bench Trainer between tutorial and 
 | 20407–20733 | `quick fill: standard biochemistry procedures, one click per step; every field stays editable` | `src/0880_quick_fill_standard_biochemistry_procedu.js` · Preset procedures that fill a step's fields in one click |
 | 20734–20956 | `export` | `src/0900_export.js` · Exporting figures to High-DPI PNG, SVG, and bundled ZIP archives |
 | 20957–21954 | `tutorial: interactive protein purification guide` | `src/0910_tutorial.js` ·  |
-| 21955–22035 | `trainer: session and state` | `src/0911_trainer_engine_core.js` · Session model, state, the three PRNG streams |
-| 22036–22105 | `trainer: operations` | `src/0912_trainer_engine_ops.js` · Operation descriptors and the partition model |
-| 22106–22137 | `trainer: scenarios` | `src/0913_trainer_scenarios.js` · Scenario data and teaching fixtures |
-| 22138–22249 | `trainer: mode and shell` | `src/0914_trainer_mode.js` · Mode, routing, shell and header |
-| 22250–22386 | `trainer: panels` | `src/0915_trainer_panels.js` · Sample card, palette, conditions |
-| 22387–22482 | `trainer: history` | `src/0916_trainer_history.js` · History, branching, comparison |
-| 22483–22565 | `trainer: measurements` | `src/0917_trainer_measurements.js` · Measurements and evidence |
-| 22566–22973 | `example data` | `src/0920_example_data.js` · Built-in demo chromatogram curves and gel images for instant testing |
+| 21955–22077 | `trainer: session and state` | `src/0911_trainer_engine_core.js` · Session model, state, the three PRNG streams |
+| 22078–22147 | `trainer: operations` | `src/0912_trainer_engine_ops.js` · Operation descriptors and the partition model |
+| 22148–22179 | `trainer: scenarios` | `src/0913_trainer_scenarios.js` · Scenario data and teaching fixtures |
+| 22180–22292 | `trainer: mode and shell` | `src/0914_trainer_mode.js` · Mode, routing, shell and header |
+| 22293–22429 | `trainer: panels` | `src/0915_trainer_panels.js` · Sample card, palette, conditions |
+| 22430–22525 | `trainer: history` | `src/0916_trainer_history.js` · History, branching, comparison |
+| 22526–22625 | `trainer: measurements` | `src/0917_trainer_measurements.js` · Measurements and evidence |
+| 22626–23033 | `example data` | `src/0920_example_data.js` · Built-in demo chromatogram curves and gel images for instant testing |
 
 ---
 
