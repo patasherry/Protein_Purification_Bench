@@ -199,7 +199,7 @@ const {open, H, suite, src} = require('../lib/harness');
         await pr.setViewportSize({width, height: 900}); await hr.wait(150);
         await pr.locator('#pr-name').waitFor({state: 'visible'});
         const m = await measureInput('#pr-name');
-        T.check(`411.${width}.plasmid-placeholder-fits`, m.placeholder === 'e.g. pET28-SUMO-NADK' && m.available >= m.needed && m.insideVp && !(await hr.hScroll()), JSON.stringify(m));
+        T.check(`411.${width}.plasmid-placeholder-fits`, m.placeholder === 'e.g. pET28-SUMO-GFP' && m.available >= m.needed && m.insideVp && !(await hr.hScroll()), JSON.stringify(m));
       }
       errs.push(...ar.errs);
     } finally { await ar.close(); }

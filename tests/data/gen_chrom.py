@@ -12,7 +12,7 @@ Formats covered
   UNICORN 7 CSV, tab, UTF-8, two plates  sec_Superose6_plates_u7_tab.csv
   UNICORN 7 CSV in minutes               sec_S200_Increase_minutes_u7.csv
   UNICORN 5 .asc with run prefixes       run12_HisTrap_5ml_u5.asc
-  UNICORN 7 result archives (.zip)       sec_Sup6_basic_unicorn7.zip, 261022_PS_KPP_polish_001_001.zip (200k points),
+  UNICORN 7 result archives (.zip)       sec_Sup6_basic_unicorn7.zip, 261022_polish_001_001.zip (200k points),
                                          sec_Sup6_edge_unicorn7.zip
 
 Conventions recorded in expected.json
@@ -241,7 +241,7 @@ def sec_plates_csv():
              peaks=[dict(ve=v, tol=0.08, must=True, note='Ve from injection') for v, _, _ in vs],
              pool=dict(label='1.D.9-1.E.4', a=round(a - inj, 4), b=round(b - inj, 4), area=round(ar, 2), area_tol_pct=4, eps=POOL_EPS, mg=round(mg_of(ar, 2), 4))))
 
-# ---------------------------------------------------------------- G. UNICORN 7 result zip modelled on fdh_run.zip
+# ---------------------------------------------------------------- G. UNICORN 7 result zip modelled on a real export
 def sec_zip_basic():
     fn = 'sec_Sup6_basic_unicorn7.zip'; inj = 29.46053; flow = 0.5; x = np.round(np.arange(0, 60.0001, 0.001667), 5).astype(float)
     vs = [(8.6, 0.25, 6.0), (15.3, 0.45, 80.0), (17.9, 0.4, 20.0)]
@@ -250,7 +250,7 @@ def sec_zip_basic():
     cut = signal(x, [(inj + 12.0, 0.3, 500.0)])                   # derived curve with a big false peak: must be ignored
     labels = plate_labels(102)
     fr = [(inj + 0.0, 'Waste')] + [(inj + 5.0 + 0.2*i, l) for i, l in enumerate(labels)] + [(inj + 5.0 + 0.2*102, 'Waste')]
-    log = [(0.0, 'Method Run 10/22/2026 2:33:23 PM -07:00 Method: Sup6 All-in-one Result: /DefaultHome/261022_PS_KPP_Sup6 All-in-one 001 001 User Default at computer LAB is in control'),
+    log = [(0.0, 'Method Run 10/22/2026 2:33:23 PM -07:00 Method: Sup6 All-in-one Result: /DefaultHome/261022_Sup6 All-in-one 001 001 User Default at computer LAB is in control'),
            (0.0, 'Batch ID: 00000000-0000-0000-0000-000000000001'), (0.0, 'Base CV, Vc=23.562 {ml}, Superose 6 Increase 10/300 GL'),
            (0.0, 'Phase Equilibration'), (inj - 0.5, 'Phase Sample Application'), (inj, 'Phase Elution')]
     curves = [dict(name='UV', type='UV', yu='mAU', xs=x, ys=y, num=1, uvpath=2),
@@ -271,13 +271,13 @@ def sec_zip_basic():
 
 # ---------------------------------------------------------------- H. 200k-point zip, no SEC hint in the file name, overlaps, shoulder, tiny peak, drift, dip, 10 mm path
 def sec_zip_hard():
-    fn = '261022_PS_KPP_polish_001_001.zip'; inj = 12.0; flow = 0.75; n = 200000; x = np.linspace(0, 45, n)
+    fn = '261022_polish_001_001.zip'; inj = 12.0; flow = 0.75; n = 200000; x = np.linspace(0, 45, n)
     vs = [(10.5, 0.4, 60.0), (11.3, 0.4, 45.0), (14.0, 0.45, 90.0), (14.9, 0.35, 25.0), (18.5, 0.3, 0.6)]
     comps = [(inj + v, s, h) for v, s, h in vs]
     y = signal(x, comps) + 0.15*(x - inj).clip(0) + signal(x, [(inj + 19.8, 0.08, -8.0)]) + RNG.normal(0, 0.4, n)
     xs4 = x[::50]
     labels = plate_labels(32); fr = [(inj + 0.0, 'Waste')] + [(inj + 6.0 + 0.5*i, l) for i, l in enumerate(labels)] + [(inj + 6.0 + 0.5*32, 'Waste')]
-    log = [(0.0, 'Method Run 10/22/2026 4:00:00 PM -07:00 Method: Polish run Result: /DefaultHome/261022_PS_KPP_polish 001 001'), (0.0, 'Base CV, Vc=24.000 {ml}, Superdex 200 Increase 10/300 GL')]
+    log = [(0.0, 'Method Run 10/22/2026 4:00:00 PM -07:00 Method: Polish run Result: /DefaultHome/261022_polish 001 001'), (0.0, 'Base CV, Vc=24.000 {ml}, Superdex 200 Increase 10/300 GL')]
     curves = [dict(name='UV 1_280', type='UV', yu='mAU', xs=x, ys=y, num=1, uvpath=10),
               dict(name='Conductivity', type='Conduction', yu='mS/cm', xs=xs4, ys=np.full(xs4.size, 16.0) + RNG.normal(0, 0.02, xs4.size), num=2),
               dict(name='Conc B', type='Other', yu='%B', xs=xs4, ys=np.zeros(xs4.size), num=3),

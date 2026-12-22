@@ -34,8 +34,8 @@ const box = (p, sel) => p.evaluate(s => { const e = document.querySelector(s); i
   return {top: Math.round(r.top), bottom: Math.round(r.bottom), left: Math.round(r.left), right: Math.round(r.right), w: Math.round(r.width), h: Math.round(r.height), vh: window.innerHeight, vw: window.innerWidth, scrollY: Math.round(window.scrollY)}; }, sel);
 const inView = b => !!b && b.h > 20 && b.top >= 0 && b.bottom <= b.vh && b.left >= 0 && b.right <= b.vw;
 const solve = async p => {
-  await p.locator('#tutFoldTable input[data-fold="0"]').fill('3.39', {timeout: 3000});
-  await p.locator('#tutFoldTable input[data-fold="1"]').fill('3.39', {timeout: 3000});
+  await p.locator('#tutFoldTable input[data-fold="0"]').fill('3.82', {timeout: 3000});
+  await p.locator('#tutFoldTable input[data-fold="1"]').fill('3.82', {timeout: 3000});
   await p.locator('#tutFoldCheck').click({timeout: 3000});
   await p.locator('#tutFoldDone').waitFor({state: 'visible', timeout: 3000});
 };
@@ -88,8 +88,8 @@ const solve = async p => {
       T.check('activating it puts the first fold input inside the viewport', landed && inView(after), JSON.stringify(after));
       const act = await s.p.evaluate(() => { const a = document.activeElement; return {tag: a ? a.tagName : '', fold: a ? a.getAttribute('data-fold') : null, isFirst: a === document.querySelector('#tutFoldTable input[data-fold]')}; });
       T.check('the first fold input is document.activeElement, so a keyboard user arrives too', act.isFirst && act.fold === '0', JSON.stringify(act));
-      await s.p.keyboard.type('3.39');
-      T.check('typing straight away goes into that cell, with no further clicking', (await s.p.locator('#tutFoldTable input[data-fold="0"]').inputValue({timeout: 3000})) === '3.39');
+      await s.p.keyboard.type('3.82');
+      T.check('typing straight away goes into that cell, with no further clicking', (await s.p.locator('#tutFoldTable input[data-fold="0"]').inputValue({timeout: 3000})) === '3.82');
       const said = (await s.p.locator('#tutLive').innerText({timeout: 3000}).catch(() => '')).replace(/\s+/g, ' ').trim();
       T.check('the move is announced in the tutorial\'s one live region', /exercise/i.test(said) && /focus/i.test(said), said.slice(0, 140));
       T.check('no second live region was added', await s.p.locator('#tutorial [aria-live]').count() === 1, `count=${await s.p.locator('#tutorial [aria-live]').count()}`);
@@ -181,7 +181,7 @@ const solve = async p => {
       const back = await read();
       T.check('a cell edited to a wrong number puts the call-out back to prompting', !/already|both are right/i.test(back.txt), back.txt.slice(0, 140));
       /* typing the right number is not the same as having checked it: only Check promotes it */
-      await s.p.locator('#tutFoldTable input[data-fold="0"]').fill('3.39', {timeout: 3000});
+      await s.p.locator('#tutFoldTable input[data-fold="0"]').fill('3.82', {timeout: 3000});
       T.check('typing the right number does not run ahead of the lab\'s own verdict', !/already|both are right/i.test((await read()).txt));
       await s.p.locator('#tutFoldCheck').click({timeout: 3000});
       T.check('pressing Check does promote it', /already|both are right/i.test((await read()).txt));

@@ -468,22 +468,20 @@ function tutLab6(host){
   draw();
 }
 
-/* #2553: the fold exercise on a real published prep (Shaw 1999, untagged E. coli DHFR). Every cell is derived here from one
-   basis, total units and total protein, with specific activity = units / protein and fold = specific activity / the crude
-   extract's, so no figure is typed in twice and nothing is rounded before it is divided. #2556: the polish row's units are
-   derived as 4410 * FOLD_REC, the same expression as its mass, because the footnote says the recovery is applied to units
-   and protein alike. The factor therefore cancels and the row holds at 45.94 U/mg, exactly the Q row's. #2564: fmt0 and fmt2
-   round for display only, and the division happens before either, on 4410 * FOLD_REC / (96.0 * FOLD_REC) = 45.9375. The trap
-   is recomputing the row from the figures on screen, and every mix of rounded and unrounded misses the same way: the shown
-   3940 over the shown 85.78 is 45.931, and over the unrounded 85.775148 it is 45.934, so both display as 45.93, not 45.94.
+/* #2553: the fold exercise on an invented prep of an untagged enzyme. Every figure is made up for the exercise and comes from no
+   paper or lab record. Every cell is derived here from one basis, total units and total protein, with specific activity = units /
+   protein and fold = specific activity / the crude extract's, so no figure is typed in twice and nothing is rounded before it is
+   divided. #2556: the polish row's units are derived as 4600 * FOLD_REC, the same expression as its mass, because the footnote says
+   the recovery is applied to units and protein alike. The factor therefore cancels and the row holds at 52.27 U/mg, exactly the
+   Q row's. #2564: fmt0 and fmt2 round for display only, and the division happens before either.
    #2570: these sit outside tutLab7 so the task call-out at the top of the module can read the same answers and the same
    tolerance the lab marks with, rather than keeping a second copy of them. */
-const FOLD_TOL = 0.02, FOLD_REC = 1510 / 1690, FOLD_SHAW = 14;  /* +-0.02 counts as right; Table 2's 89.3% recovery; the crude U/mg Shaw printed */
-const FOLD_CRUDE = {nm:'Crude extract', u:4740, mg:350};
-const FOLD_ROWS = [{nm:'Q-Sepharose', aria:'Q-Sepharose', u:4410, mg:96.0}, {nm:'Size-exclusion polish', aria:'size-exclusion polish', u:4410 * FOLD_REC, mg:96.0 * FOLD_REC, note:'†'}];
+const FOLD_TOL = 0.02, FOLD_REC = 0.9, FOLD_ROUNDED = 14;  /* +-0.02 counts as right; the assumed polish recovery; the crude U/mg rounded too early */
+const FOLD_CRUDE = {nm:'Crude extract', u:5200, mg:380};
+const FOLD_ROWS = [{nm:'Q-Sepharose', aria:'Q-Sepharose', u:4600, mg:88.0}, {nm:'Size-exclusion polish', aria:'size-exclusion polish', u:4600 * FOLD_REC, mg:88.0 * FOLD_REC, note:'†'}];
 const fmt0 = v => String(Math.round(v)), fmt1 = v => v.toFixed(1), fmt2 = v => v.toFixed(2), crudeSa = FOLD_CRUDE.u / FOLD_CRUDE.mg;
 FOLD_ROWS.forEach(r => { r.sa = r.u / r.mg; r.fold = r.sa / crudeSa; });
-const foldKey = i => `fold:7:${i + 1}`;
+const foldKey = i => `fold:7b:${i + 1}`;  /* 7b: answers saved for the earlier numbers are not marked against these */
 const foldGet = i => String((tutState.fold || {})[foldKey(i)] || '').replace(/[^0-9.eE+-]/g, '').slice(0, 12);
 const foldSet = (i, v) => { (tutState.fold = tutState.fold || {})[foldKey(i)] = String(v).slice(0, 12); tutSaveState(); };
 /* both cells within FOLD_TOL of their answer. Read from the saved state, so it is true on the first render of the module
@@ -519,7 +517,7 @@ function tutLab7(host){
     </tbody></table></div>
     <p class="tut-lab-prompt">Target (mg) = total protein × purity. *Step yield is worked out on the target only, in moles (mg ÷ kDa): Reverse IMAC takes in 9.80 mg ÷ 64.0 kDa = 153 nmol of fusion and gives 7.24 mg ÷ 50.4 kDa = 144 nmol of cleaved Standin, a <strong>~94% molar recovery</strong>, even though cutting off the 13.5 kDa tag removes <strong>21.1% of each molecule’s mass</strong>. The other steps: lysate → IMAC 11.28 mg ÷ 64.0 kDa = 176 → 153 nmol (~87%), Reverse IMAC → SEC 144 → 5.80 mg ÷ 50.4 kDa = 115 nmol (~80%). Never compute yield from A₂₈₀ total protein across a step that changes purity: the contaminants it removes, and any tag mass cut off, would be counted as lost target.</p>
     <p class="tut-lab-prompt"><strong>Fold purification</strong> = the specific activity (U/mg of total protein) of a step ÷ that of the lysate, so it shows how many times the target was enriched. Synthetic activities assume 130 U/mg for pure Standin and the same activity per molecule with the tag on (130 × 50.4 ÷ 64.0 = 102.4 U/mg of fusion), so specific activity = purity × that value; it also rises after cleavage because each mg then holds more molecules. †Lysate protein by Bradford assay, since nucleic acids in a lysate inflate A₂₈₀.</p>
-    <div class="tut-lab-head tut-task-head" id="tutFoldHead" tabindex="-1"><h4 class="tut-lab-title"><span class="tut-task-tag">Exercise</span>Your turn: do it on a real paper, untagged <em>E. coli</em> DHFR</h4><p class="tut-lab-prompt">Units, protein and specific activity are given. Work out the two blank <strong>Fold purification</strong> cells and press Check (within 0.02 counts as right).</p></div>
+    <div class="tut-lab-head tut-task-head" id="tutFoldHead" tabindex="-1"><h4 class="tut-lab-title"><span class="tut-task-tag">Exercise</span>Your turn: work out the fold for a second synthetic prep</h4><p class="tut-lab-prompt">Units, protein and specific activity are given. Work out the two blank <strong>Fold purification</strong> cells and press Check (within 0.02 counts as right).</p></div>
     <div class="tut-table-wrap"><table class="tut-table" id="tutFoldTable"><thead><tr><th>Step</th><th>Total units</th><th>Total protein (mg)</th><th>Specific activity (U/mg)</th><th>Fold purification</th></tr></thead><tbody>
       <tr><td>${FOLD_CRUDE.nm}</td><td>${fmt0(FOLD_CRUDE.u)}</td><td>${fmt2(FOLD_CRUDE.mg)}</td><td>${fmt2(crudeSa)}</td><td><input class="tut-num" id="tutFoldRef" type="number" step="0.01" value="1.00" readonly aria-label="Fold purification for the crude extract, fixed at 1.00 by definition"><span class="tut-num-note">fixed</span></td></tr>
       ${FOLD_ROWS.map((r, i) => `<tr><td>${r.nm}${r.note || ''}</td><td>${fmt0(r.u)}</td><td>${fmt2(r.mg)}</td><td>${fmt2(r.sa)}</td><td><input class="tut-num" type="number" step="0.01" inputmode="decimal" data-fold="${i}" value="${foldGet(i)}" aria-label="Fold purification for the ${r.aria} step"></td></tr>`).join('')}
@@ -529,7 +527,7 @@ function tutLab7(host){
     ${FOLD_ROWS.map((r, i) => `<div class="tut-lab-out" id="tutFoldFb${i}" hidden></div>`).join('')}
     <div class="tut-lab-out ok" id="tutFoldDone" hidden></div>
     <div class="tut-lab-cta" id="tutFoldBridge" hidden><p>The step timeline records each stage of a prep, and <strong>Figure and methods</strong> draws the whole purification as one figure with a written summary, so you can enter these three steps and let the app build it.</p><button type="button" class="btn" data-tut-app="0">Build this figure in the app →</button></div>
-    <p class="tut-lab-prompt">Shaw, Odom &amp; Dunlap 1999, <em>Biochim. Biophys. Acta</em> 1429:401, Tables 1 and 2, pp. 405 to 406. †Every figure on the polish row is constructed, its units as well as its protein: the ${fmt1(FOLD_REC * 100)}% recovery is borrowed from Shaw’s selenomethionyl preparation in Table 2, a differently labelled protein, and is applied to units and protein alike (${fmt0(FOLD_ROWS[0].u)} × 1510/1690 rounds to the ${fmt0(FOLD_ROWS[1].u)} units shown, and ${fmt2(FOLD_ROWS[0].mg)} × 1510/1690 = ${fmt2(FOLD_ROWS[1].mg)} mg), which is why its specific activity holds at ${fmt1(FOLD_ROWS[1].sa)} U/mg rather than being measured on this enzyme. The crude extract and Q-Sepharose rows are Shaw’s own measurements.</p>`;
+    <p class="tut-lab-prompt">All figures here are synthetic: an invented prep of an untagged enzyme, made up for this exercise. †Every figure on the polish row is constructed, its units as well as its protein: an assumed ${fmt1(FOLD_REC * 100)}% recovery is applied to units and protein alike (${fmt0(FOLD_ROWS[0].u)} × ${FOLD_REC} = ${fmt0(FOLD_ROWS[1].u)} units, and ${fmt2(FOLD_ROWS[0].mg)} × ${FOLD_REC} = ${fmt2(FOLD_ROWS[1].mg)} mg), which is why its specific activity holds at ${fmt1(FOLD_ROWS[1].sa)} U/mg.</p>`;
   const bar = host.querySelector('#tut7Bar'), svgW = host.querySelector('#tut7Svg'), out = host.querySelector('#tut7Out'), sl = host.querySelector('#tut7Slider'), aVal = host.querySelector('#tut7AVal'), calc = host.querySelector('#tut7Calc'), corr = host.querySelector('#tut7Corr');
   const drawSpec = () => {
     bar.querySelectorAll('button').forEach(b => b.setAttribute('aria-pressed', b.dataset.s === specMode));
@@ -593,7 +591,7 @@ function tutLab7(host){
       if (fb.cls !== 'ok') allOk = false;
     });
     const done = host.querySelector('#tutFoldDone'), bridge = host.querySelector('#tutFoldBridge');
-    if (done) { done.innerHTML = allOk ? `<strong>Both right, and two things follow.</strong> First, the fold is <strong>flat across the polish step</strong>: specific activity holds at about ${fmt1(FOLD_ROWS[1].sa)} U/mg, so size exclusion here buys assurance of homogeneity rather than more purification, which is what Shaw reports after a single Q pass. Second, <strong>Shaw’s own table prints ${fmt1(FOLD_ROWS[0].sa / FOLD_SHAW)}, not ${fmt2(FOLD_ROWS[0].fold)}</strong>, because he divides by the crude specific activity he printed, ${FOLD_SHAW}, while ${fmt0(FOLD_CRUDE.u)} ÷ ${FOLD_CRUDE.mg} = ${fmt2(crudeSa)}. Anyone checking the paper will see ${fmt1(FOLD_ROWS[0].sa / FOLD_SHAW)} and now knows why it differs.` : ''; done.hidden = !allOk; }
+    if (done) { done.innerHTML = allOk ? `<strong>Both right, and two things follow.</strong> First, the fold is <strong>flat across the polish step</strong>: specific activity holds at about ${fmt1(FOLD_ROWS[1].sa)} U/mg, so size exclusion here buys assurance of homogeneity rather than more purification. Second, <strong>rounding too early changes the answer</strong>: divide by a crude specific activity rounded to ${FOLD_ROUNDED} and the Q step comes out at ${fmt1(FOLD_ROWS[0].sa / FOLD_ROUNDED)}, not ${fmt2(FOLD_ROWS[0].fold)}, because ${fmt0(FOLD_CRUDE.u)} ÷ ${FOLD_CRUDE.mg} = ${fmt2(crudeSa)}. When a printed fold does not match your own division, check whether the table rounded first.` : ''; done.hidden = !allOk; }
     if (bridge) bridge.hidden = !allOk;
     tutTaskSync();  /* #2570: the call-out at the top of the module reads as done once both cells are right */
   };
@@ -617,8 +615,8 @@ tutLab7.exercise = {
   solved: tutFoldSolved,
   tag: 'Your task',
   doneTag: 'Task done',
-  todo: 'This module carries the one exercise in the tutorial you fill in yourself: the two blank <strong>Fold purification</strong> cells on a real published prep, further down the module past the purification table.',
-  done: 'You have already worked out this module’s exercise, the two <strong>Fold purification</strong> cells on the real published prep, and both are right.',
+  todo: 'This module carries the one exercise in the tutorial you fill in yourself: the two blank <strong>Fold purification</strong> cells for a second synthetic prep, further down the module past the purification table.',
+  done: 'You have already worked out this module’s exercise, the two <strong>Fold purification</strong> cells for the second synthetic prep, and both are right.',
   go: 'Take me to the exercise →',
   back: 'Back to the exercise →',
   say: 'Moved to the fold purification exercise. The first blank cell, fold purification for the Q-Sepharose step, now has keyboard focus.'

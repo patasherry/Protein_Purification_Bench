@@ -69,14 +69,14 @@ function sampleAssayProject(name) {
     nanodrop: [{id: 'nd5', name: 'IMAC pool', a280: 1.4, runId: 'r1', stage: 'pool'}],
     prep: {
       on: true,
-      name: name || 'pET28-NADK',
+      name: name || 'pET28-TGTA',
       qcActivity: 'Legacy activity note unchanged',
       manual: [{id: 'm3', kind: 'batch', name: 'Batch wash', after: 'r1'}]
     },
     assays: [
       {
         id: 'a7',
-        name: 'NADK coupled assay',
+        name: 'TGTA coupled assay',
         kind: 'continuous',
         stepId: 'r1',
         runId: 'r1',
@@ -110,7 +110,7 @@ function checkAssaysPayload(T, prefix, d) {
   T.check(`${prefix}.assays-array`, Array.isArray(arr) && arr.length === 2, `assays=${JSON.stringify(arr)}`);
   const a0 = Array.isArray(arr) ? arr[0] : null, a1 = Array.isArray(arr) ? arr[1] : null;
   const rawOk = a0 && a0.id === 'a7'
-    && a0.name === 'NADK coupled assay'
+    && a0.name === 'TGTA coupled assay'
     && a0.kind === 'continuous'
     && a0.stepId === 'r1' && a0.runId === 'r1'
     && a0.dilution === 10

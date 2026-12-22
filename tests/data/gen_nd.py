@@ -56,7 +56,7 @@ w('nd_one_with_spectra.csv', '\r\n'.join(lines) + '\r\n')
 rec('nd_one_with_spectra.csv', 'NanoDrop One Protein A280 with spectra 220-350 nm, comma, UTF-8', r2)
 
 # 3. ND-2000 TSV
-r3 = [('KPP-MM final', 1.502, 0.56), ('KPP-MM final', 1.488, 0.57), ('KPP-MM final', 1.515, 0.56), ('KPP-MM final', 1.495, 0.57)]
+r3 = [('Target-A final', 1.502, 0.56), ('Target-A final', 1.488, 0.57), ('Target-A final', 1.515, 0.56), ('Target-A final', 1.495, 0.57)]
 head = ['Sample ID', 'User name', 'Date', 'Time', 'mg/ml', 'A280 10 mm', 'A260 10 mm', '260/280', 'Sample Type', 'Factor']
 lines = ['\t'.join(head)] + ['\t'.join([n, 'PS', '10/22/2026', '15:02', f'{a:.3f}', f'{a:.3f}', f'{a*r:.3f}', f'{r:.2f}', '1 Abs = 1 mg/ml', '1.00']) for n, a, r in r3]
 w('nd2000_protein.tsv', '\r\n'.join(lines) + '\r\n')
@@ -70,7 +70,7 @@ rec('nd_replicates_sd.csv', 'NanoDrop One, 5 replicates', r4, 'mean 1.000, SD 0.
 
 # 5. nucleic acid file (dsDNA, ng/uL): no protein reading
 lines = ['\t'.join(['Date', 'Sample Name', 'Nucleic Acid(ng/uL)', 'A260/A280', 'A260/A230', 'A260', 'A280', 'Sample Type', 'Factor']),
-         '\t'.join(['10/22/2026 10:00:00 AM', 'pET28-SUMO-KPP miniprep', '152.3', '1.86', '2.10', '3.046', '1.638', 'dsDNA', '50.00'])]
+         '\t'.join(['10/22/2026 10:00:00 AM', 'pET28-SUMO-Target miniprep', '152.3', '1.86', '2.10', '3.046', '1.638', 'dsDNA', '50.00'])]
 w('nd_nucleic.csv', '\r\n'.join(lines) + '\r\n', 'utf-16-le')
 EXP.append(dict(file='nd_nucleic.csv', format='NanoDrop One dsDNA, ng/uL', n=0, names=[], r280=[], mean_abs1=None, sd_abs1=None, mean_eps=None, eps=EPS, nucleic=1, warn_high_ratio=False,
                 note='a nucleic acid reading is never a protein concentration'))
@@ -82,7 +82,7 @@ w('nd_high_260_280.csv', '\r\n'.join(lines) + '\r\n', 'utf-16-le')
 rec('nd_high_260_280.csv', 'NanoDrop One, A260/A280 1.25', r6, 'should be flagged as nucleic acid contamination', warn_high_ratio=True)
 
 # 7. names with commas, quotes and unicode (comma CSV, quoted fields, UTF-8)
-r7 = [('Pool 1.E.7–1.F.6, conc', 3.210, 0.56), ('KPP-MM α/β 4 °C', 3.180, 0.57), ('Ulp1 cut, "final"', 3.240, 0.57)]
+r7 = [('Pool 1.E.7–1.F.6, conc', 3.210, 0.56), ('Target-A α/β 4 °C', 3.180, 0.57), ('Ulp1 cut, "final"', 3.240, 0.57)]
 q = lambda s: '"' + s.replace('"', '""') + '"'
 lines = [','.join(ONE_HEAD)] + [','.join([q('10/22/2026 9:58:00 AM'), q(n), f'{a:.3f}', f'{a:.3f}', f'{r:.2f}', q('1 Abs = 1 mg / mL'), '', '', '', '340', '0.011']) for n, a, r in r7]
 w('nd_names_commas_unicode.csv', '\r\n'.join(lines) + '\r\n')

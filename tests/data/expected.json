@@ -347,7 +347,7 @@
    }
   },
   {
-   "file": "261022_PS_KPP_polish_001_001.zip",
+   "file": "261022_polish_001_001.zip",
    "format": "UNICORN 7 result archive, 200,000 points, no SEC word in the file name",
    "kind": "sec",
    "step": "Size exclusion",
@@ -578,10 +578,10 @@
    "format": "ND-2000 protein A280, tab, UTF-8",
    "n": 4,
    "names": [
-    "KPP-MM final",
-    "KPP-MM final",
-    "KPP-MM final",
-    "KPP-MM final"
+    "Target-A final",
+    "Target-A final",
+    "Target-A final",
+    "Target-A final"
    ],
    "r280": [
     0.56,
@@ -661,7 +661,7 @@
    "n": 3,
    "names": [
     "Pool 1.E.7\u20131.F.6, conc",
-    "KPP-MM \u03b1/\u03b2 4 \u00b0C",
+    "Target-A \u03b1/\u03b2 4 \u00b0C",
     "Ulp1 cut, \"final\""
    ],
    "r280": [

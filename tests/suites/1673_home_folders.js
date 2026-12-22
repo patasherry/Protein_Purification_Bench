@@ -100,7 +100,7 @@ const checkHomeContrast = p => p.evaluate(() => {
     await h.step('construct');
     await h.gb(src('gb'));
     if (await vis('#pr-parentConstructId')) {
-      await p.fill('#pr-parentConstructId', 'c0-wt-nadk');
+      await p.fill('#pr-parentConstructId', 'c0-wt-tgta');
       await p.dispatchEvent('#pr-parentConstructId', 'change');
       await h.wait(200);
     }

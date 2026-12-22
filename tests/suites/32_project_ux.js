@@ -180,7 +180,7 @@ const SYN_PDB = [
   });
 
   await T.t('universal_labq_and_tidy16_migration', async () => {
-    const personalRe = /HsGS|glnA|KPP-MM|hNADK/i;
+    const personalRe = /\b(?:Hs|h)[A-Z]{2,}\w*|\b[a-z]{3}[A-Z]\b|\b[A-Z]{3}-[A-Z]{2}\b|\b[A-Z]{1,3}\/[A-Z][a-z]{2}[A-Z]\b/;  /* the shape of a gene, protein or ortholog name (hABC, abcD, ABC-DE), so no name has to be listed here */
     const scanStepChips = async stepName => {
       await h.step(stepName); await h.wait(150);
       const moreBtn = p.locator('#ssQuick [data-qall="1"]');
@@ -204,7 +204,7 @@ const SYN_PDB = [
     T.check('tidy16.placeholders_universal_and_construct_preserved',
       ph.npName === 'e.g. Target-A, prep 1' && ph.npProt === 'e.g. Target-A' &&
       ph.targetName === 'e.g. Target' && ph.taggedName === 'e.g. His-SUMO-Target' &&
-      ph.prName === 'e.g. pET28-SUMO-NADK' &&
+      ph.prName === 'e.g. pET28-SUMO-GFP' &&
       !personalRe.test([ph.npName, ph.npProt, ph.targetName, ph.taggedName].join(' ')),
       JSON.stringify(ph));
 
@@ -287,8 +287,8 @@ const SYN_PDB = [
         return {tidy16: !!s.tidy16, names: (s.myQuick || []).map(q => q.n)};
       });
       T.check('tidy16.boot_localstorage_preserves_legacy_myquick',
-        storedQuick.tidy16 && mineLys.includes('Sonication, GS base buffer') &&
-        storedQuick.names.includes('HisTrap FF 1 mL, ÄKTA go, GS buffers') &&
+        storedQuick.tidy16 && mineLys.includes('Sonication, HEPES/KCl/Mg buffer') &&
+        storedQuick.names.includes('HisTrap FF 1 mL, ÄKTA go, HEPES/KCl/Mg') &&
         storedQuick.names.includes('Store in the Ulp1 storage buffer'),
         JSON.stringify({mineLys, storedQuick}));
       errs.push(...a2.errs);

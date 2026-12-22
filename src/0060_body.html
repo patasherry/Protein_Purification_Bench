@@ -296,7 +296,7 @@
       </div>
       <p class="hint warnc" id="epsWarn" hidden></p>
       <p class="subhead">3D structure (optional)</p>
-      <label class="f" title="3D structure (optional): load a PDB entry or predicted model file">PDB entry or predicted model<span id="pdbLoad"><span class="joined"><input type="text" id="pdbCode" maxlength="4" placeholder="e.g. 3PFN" autocomplete="off" spellcheck="false" aria-label="PDB code"><button type="button" class="btn" id="pdbGet">Load</button></span><button type="button" class="btn" id="pdbFileBtn">Load structure file</button></span></label>
+      <label class="f" title="3D structure (optional): load a PDB entry or predicted model file">PDB entry or predicted model<span id="pdbLoad"><span class="joined"><input type="text" id="pdbCode" maxlength="4" placeholder="e.g. 1UBQ" autocomplete="off" spellcheck="false" aria-label="PDB code"><button type="button" class="btn" id="pdbGet">Load</button></span><button type="button" class="btn" id="pdbFileBtn">Load structure file</button></span></label>
       <input type="file" id="pdbFile" accept=".cif,.mmcif,.pdb,.ent" hidden>
       <p class="hint" id="pdbStatus"></p>
       <div class="tagseg" id="protView" style="grid-template-columns:1fr 1fr" role="group" aria-label="Figure view" hidden><button type="button" class="tagbtn" data-pview="construct" aria-pressed="false">Construct diagram</button><button type="button" class="tagbtn" data-pview="struct" aria-pressed="true">3D structure</button></div>
@@ -378,7 +378,7 @@
         <div id="gbPasteBox" hidden><textarea id="gbText" rows="6" spellcheck="false" placeholder="Paste GenBank text here (LOCUS … ORIGIN … //)" style="width:100%"></textarea><div class="btns"><button type="button" class="btn" id="gbPasteGo">Use pasted text</button></div></div>
         <p class="hint" id="gbStatus"></p>
         <div class="row" id="prNames">
-          <label class="f">Plasmid name<input type="text" id="pr-name" data-prep="name" placeholder="e.g. pET28-SUMO-NADK" spellcheck="false"></label>
+          <label class="f">Plasmid name<input type="text" id="pr-name" data-prep="name" placeholder="e.g. pET28-SUMO-GFP" spellcheck="false"></label>
           <label class="f">Vector<input type="text" id="pr-backbone" data-prep="backbone" placeholder="e.g. pET-28a(+)" spellcheck="false"></label>
         </div>
         <div class="row" id="prSeqOnly">
@@ -406,7 +406,7 @@
       </details>
       <details class="sub" data-sub="ptr" open hidden><summary>Transformation</summary>
         <div class="row">
-          <label class="f">Plasmid<input type="text" id="pr-trPlasmid" data-prep="trPlasmid" placeholder="e.g. pET28-SUMO-NADK" spellcheck="false"></label>
+          <label class="f">Plasmid<input type="text" id="pr-trPlasmid" data-prep="trPlasmid" placeholder="e.g. pET28-SUMO-GFP" spellcheck="false"></label>
           <label class="f">Strain<input type="text" id="pr-strain2" data-prep="strain" list="dl-strain" placeholder="e.g. BL21(DE3)" spellcheck="false"></label>
         </div>
         <div class="row">
