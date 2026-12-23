@@ -36,7 +36,7 @@ function renderPrep(){
       if (sel !== document.activeElement) sel.value = prep.cMethod || 'plasmid';
       pn.querySelectorAll('[data-cmethod]').forEach(el => { el.hidden = el.dataset.cmethod !== (prep.cMethod || 'plasmid'); el.style.display = el.hidden ? 'none' : 'flex'; });
   } }
-  { const t = $('#pr-trPlasmid'); if (t) t.placeholder = String(prep.name || '').trim() || (prep.gb && prep.gb.name) || 'e.g. pET28-SUMO-NADK'; }
+  { const t = $('#pr-trPlasmid'); if (t) t.placeholder = String(prep.name || '').trim() || (prep.gb && prep.gb.name) || 'e.g. pET28-SUMO-GFP'; }
   { const box = $('#prClones'), L = prep.clones || [], sid = (selClone() || {}).id || null;
     const h = (L.length ? `<label class="check"><input type="radio" name="prCloneSel" data-cl="none"${sid ? '' : ' checked'}>No clone selected for expression</label>` : '') + L.map(c => `<div class="row" data-clone="${esc(c.id)}"><label class="f">Clone<input type="text" data-cl="name" placeholder="e.g. colony 3" spellcheck="false"></label><label class="f">Status<select data-cl="status">${Object.entries(CLONE_STATUS).map(([k, t]) => `<option value="${esc(k)}"${k === c.status ? ' selected' : ''}>${t}</option>`).join('')}</select></label><label class="f">Glycerol stock<input type="text" data-cl="stock" placeholder="e.g. box 3, A4"></label><label class="check"${c.status === 'failed' ? ' title="A failed clone cannot be selected. Change its status first."' : ''}><input type="radio" name="prCloneSel" data-cl="sel"${c.id === sid ? ' checked' : ''}${c.status === 'failed' ? ' disabled' : ''}>Used for expression</label><button type="button" class="linkbtn" data-cl="rm">Remove</button></div>`).join('');
     if (box._h !== h) { box._h = h; box.innerHTML = h; }

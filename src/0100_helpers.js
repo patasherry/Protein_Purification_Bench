@@ -58,7 +58,7 @@ function ticks(lo, hi, n){
   return {v, dec, step};
 }
 /* fewer x ticks when their labels would touch in a narrow plot */
-/* a run's name without the words it shares with another run's name ("Human NADK ..."), for tabs and tight titles */
+/* a run's name without the words it shares with another run's name ("Target-A ..."), for tabs and tight titles */
 /* what kind of step a run is, from its name: the default panel title */
 /* a desalting or gel-filtration buffer-exchange device, by name. Shared by guessStep (column names) and manSentence
    (the manual step's "Membrane or device" field), so the two cannot drift apart (#2572) */

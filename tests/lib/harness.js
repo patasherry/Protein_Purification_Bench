@@ -11,15 +11,18 @@ const APP = require('./app');
 const PRIV_ENV = process.env.PPB_PRIVATE_DATA || process.env.HFB_PRIVATE_DATA;
 const PRIV = PRIV_ENV ? path.resolve(PRIV_ENV) : null;
 const SOURCES = {
-  his: ['260925_PS_Human_NADK_His_Trap_1mL_FF_Step_002_001.csv', 'standins/imac_histrap_1ml_step.csv'],
-  ortho: ['260925_PS_Human_NADK_ORTHO_HisTrap_1mL_FF_step_Loop_Load_001_001.csv', 'standins/imac_histrap_1ml_ortho.csv'],
-  q: ['260925_PS_Human_NADK_Q_6_mL_anion_exchange___001_001.csv', 'standins/iex_q_6ml.csv'],
-  s200: ['sec/sec_nadk_s200.csv', 'chrom/sec_S200_Increase_minutes_u7.csv'],
-  secZip: ['fdh_run.zip', 'chrom/sec_Sup6_basic_unicorn7.zip'],
+  his: ['imac_step.csv', 'standins/imac_histrap_1ml_step.csv'],
+  ortho: ['imac_ortho.csv', 'standins/imac_histrap_1ml_ortho.csv'],
+  q: ['iex_q.csv', 'standins/iex_q_6ml.csv'],
+  s200: ['sec_s200.csv', 'chrom/sec_S200_Increase_minutes_u7.csv'],
+  secZip: ['sec_run.zip', 'chrom/sec_Sup6_basic_unicorn7.zip'],
   nd: ['ndc/conc.csv', 'nd/nd_one_protein_a280.csv'],
   ndSpec: ['ndc/conc_spec.csv', 'nd/nd_one_with_spectra.csv'],
-  gb: ['prep/data/pET28-SUMO-NADK.gb', 'standins/pET28-SUMO-standin.gb'],
-  gel: ['NADK_gel.jpg', 'standins/gel_photo.jpg']};
+  gb: ['plasmid.gb', 'standins/pET28-SUMO-standin.gb'],
+  gel: ['gel.jpg', 'standins/gel_photo.jpg']};
+/* The names above are the ones looked for in the private folder. A names.json there, {"his": "path/in/that/folder.csv", ...}, points a key at a
+   file with another name, so the real file names stay out of the repository too. */
+if (PRIV && fs.existsSync(path.join(PRIV, 'names.json'))) { const nm = JSON.parse(fs.readFileSync(path.join(PRIV, 'names.json'), 'utf8')); for (const k of Object.keys(SOURCES)) if (nm[k]) SOURCES[k][0] = nm[k]; }
 const real = k => !!(PRIV && fs.existsSync(path.join(PRIV, SOURCES[k][0])));
 const src = k => real(k) ? path.join(PRIV, SOURCES[k][0]) : path.join(DATA, SOURCES[k][1]);
 fs.mkdirSync(RES, {recursive: true});

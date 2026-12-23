@@ -63,8 +63,8 @@ async function chromFile(e){ const id = e.file.replace(/\.[^.]+$/, ''), t0 = Dat
     // guards: noise and baseline drift do not create peaks of 2% or more of the area
     T.check(`${id}/no-spurious`, !extra.length, `unexpected peaks: ${extra.map(r => r.ve + ' (' + r.pct + '%)').join(', ')}`);
 
-    if (id === '261022_PS_KPP_polish_001_001') {
-      // 261022_PS_KPP_polish_001_001 has SEC peaks at 10.5, 11.31, 14, 14.92 mL; Ve 8.59 was an invalid expectation
+    if (id === '261022_polish_001_001') {
+      // 261022_polish_001_001 has SEC peaks at 10.5, 11.31, 14, 14.92 mL; Ve 8.59 was an invalid expectation
       const correct = pk.find(r => Math.abs(r.ve - 10.5) <= 0.25);
       T.check('tests/data/22_protein/7_transl.table11_partial', !!correct, 'Expected peak at 10.5');
       const wrong = pk.find(r => Math.abs(r.ve - 8.59) <= 0.25);

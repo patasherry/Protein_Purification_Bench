@@ -8,7 +8,7 @@ const {open, H, suite} = require('../lib/harness');
 
   await T.t('setup', async () => {
     await h.newProject('Alpha prep'); await p.click('#homeBtn'); await h.wait(400);
-    await p.fill('#npProt', 'KPP-HL'); await h.newProject('Beta prep'); await p.click('#homeBtn'); await h.wait(400);
+    await p.fill('#npProt', 'TGT-HL'); await h.newProject('Beta prep'); await p.click('#homeBtn'); await h.wait(400);
     await p.click('#homeNewFolder'); await h.wait(300); await p.fill('#homePromptInput', 'Gamma folder'); await p.click('#homePromptConfirm'); await h.wait(400);
     if ((await p.getAttribute('#homeViewList', 'aria-pressed')) !== 'true') { await p.click('#homeViewList'); await h.wait(200); }
   });

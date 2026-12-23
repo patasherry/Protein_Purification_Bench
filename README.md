@@ -63,7 +63,7 @@ Drop any chromatogram or paste two columns from Excel onto the home screen (or a
 *   **8-module purification tutorial:** Click **"Learn protein purification (Tutorial)"** on the home screen, click **Tutorial** in an open project's top bar, or open `#tutorial` in the URL for a 100% synthetic interactive guide
     covering construct design, expression, lysis, IMAC, Ulp1 tag cleavage & reverse IMAC, SEC, SDS-PAGE analysis, and NanoDrop/purification tables, complete with mini-labs, a searchable glossary, and Quick Check questions.
 *   **Saved tutorial progress and capstone exercise:** Tutorial progress is stored separately from your projects so you can resume anytime from the home screen.
-    The last module carries a fill-in fold-purification exercise on a published prep, marked with a pencil in the module list and a **Your task** box at the top of the module that jumps straight to the first blank cell.
+    The last module carries a fill-in fold-purification exercise on a synthetic prep, marked with a pencil in the module list and a **Your task** box at the top of the module that jumps straight to the first blank cell.
 
 ## Full purification project
 

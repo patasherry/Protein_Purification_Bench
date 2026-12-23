@@ -129,7 +129,7 @@ const {open, H, suite} = require('../lib/harness');
         `width=${wMm2.toFixed(2)} mm, clipped=${JSON.stringify(boxes2.clipped)}`);
 
       // 3. Long #o-taggedName triggering view.taMode=1 with extraW=true + 30-character lane labels stays diagonal and <= 89.5 mm
-      await setVal(p, '#o-taggedName', 'Recombinant_Human_NADK_His6_SUMO_Fusion');
+      await setVal(p, '#o-taggedName', 'Recombinant_Human_TGTA_His6_SUMO_Fusion');
       if (await lane2Chip.count()) {
         await ensureVisible(lane2Chip);
         await lane2Chip.click(); // cycle target -> tagged so #o-taggedName applies
@@ -189,7 +189,7 @@ const {open, H, suite} = require('../lib/harness');
       await setVal(p, '#o-preset', 'nature1');
       await setVal(p, '#o-purRow', true);
       await setVal(p, '#o-purBase', 'tagged');
-      const lane0Long = 'Clarified_BL21_DE3_Rosetta_pET28a_SUMO_NADK_Crude_Lysate_Supernatant_W1';
+      const lane0Long = 'Clarified_BL21_DE3_Rosetta_pET28a_SUMO_TGTA_Crude_Lysate_Supernatant_W1';
       const labels8 = [lane0Long, 'FT', 'W1', 'E1', 'E2', 'E3', 'E4', 'E5'];
       await setVal(p, '#g-labels', labels8.join(', '));
       const g2Chip = p.locator('#bandTable tbody tr').nth(3).locator('.bchip').first();

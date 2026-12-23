@@ -56,7 +56,7 @@ const {open, H, suite, src, fits} = require('../lib/harness');
       await runSel.selectOption(''); await h.wait(250);
       await p.locator('#assayPanel [data-assay-act="view"]').first().click(); await h.wait(300);
       const nameIn = p.locator('#assayPanel input[data-ak="name"]').first();
-      await nameIn.fill('Michaelis-Menten Kinetics of Recombinant Human NAD Kinase');
+      await nameIn.fill('Michaelis-Menten Kinetics of Recombinant Human TGT Kinase');
       await nameIn.dispatchEvent('change');
       await h.wait(250);
 

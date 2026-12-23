@@ -94,8 +94,8 @@ ORIGIN\r
 gb_gene_product = """LOCUS       pGENEPROD             1000 bp    DNA     circular SYN 01-JAN-2025
 FEATURES             Location/Qualifiers
      CDS             100..864
-                     /gene="nadK"
-                     /product="NAD kinase"
+                     /gene="tgtA"
+                     /product="target enzyme"
                      /translation="MHHHHHHSSGLVPRGSMSSKGEELFTGVVPILVELDGDVNGHKFSVSGEGEGDATYGKLTLKFICTTGKLPVPWPTLVTTFSYGVQCFSRYPDHMKQHDFFKSAMPEGYVQERTIFFKDDGNYKTRAEVKFEGDTLVNRIELKGIDFKEDGNILGHKLEYNYNSHNVYIMADKQKNGIKVNFKIRHNIEDGSVQLADHYQQNTPIGDGPVLLPDNHYLSTQSALSKDPNEKRDHMVLLEFVTAAGITLGMDELYK"
      CDS             880..980
                      /product="beta-lactamase"

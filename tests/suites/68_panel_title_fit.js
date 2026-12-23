@@ -31,7 +31,7 @@ const {open, H, suite, src} = require('../lib/harness');
     const openA = await clickPanel('A');
     T.check('fit/open_panel_A', openA, 'clicked panel A to open #wfTool');
     if (openA) {
-      await p.fill('#wfT', '20261115_Human_NADK_HisTrap_FF_Crude_001');
+      await p.fill('#wfT', '20261115_Human_TGTA_HisTrap_FF_Crude_001');
       await p.keyboard.press('Escape');
       await h.wait(250);
     }
@@ -49,7 +49,7 @@ const {open, H, suite, src} = require('../lib/harness');
     const joined = boxes.texts.map(x => x.t.trim()).join(' ');
     const compact = joined.replace(/\s+/g, '');
 
-    T.check('fit/underscored_not_cutoff', compact.includes('20261115_Human_NADK_HisTrap_FF_Crude_001') && !joined.includes('…'), `texts: ${joined}`);
+    T.check('fit/underscored_not_cutoff', compact.includes('20261115_Human_TGTA_HisTrap_FF_Crude_001') && !joined.includes('…'), `texts: ${joined}`);
     T.check('fit/multiword_not_cutoff', /Anion\s+exchange\s+chromatography\s+\(HiTrap\s+Q\s+HP\s+5\s+mL\)/.test(joined) && !joined.includes('…'), `texts: ${joined}`);
     T.check('fit/inside_svg_bounds', boxes.clipped.length === 0, `clipped: ${boxes.clipped.join(' | ')}`);
     const ov = await h.overlaps();

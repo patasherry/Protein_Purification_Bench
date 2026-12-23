@@ -115,7 +115,7 @@ authored:
 | Asymmetric-unit observation | PDB, which the app already reports. Not an oligomeric state: see the guard below |
 
 Examples ship with it so a student with nothing to hand is not stopped at the first
-screen: GFP as the forgiving run, the T1 lipase that ties to Section 19, and one
+screen: GFP as the forgiving run, the calibration case from Section 19, and one
 deliberately awkward protein still to be chosen.
 
 **The contaminant background comes from a host table, not from the sequence.** Host:
@@ -629,17 +629,16 @@ means evidence can be added later without reclassifying the calculation undernea
 
 ## 19. Calibration is not validation
 
-The published T1 lipase purification already reconstructed in the Bench
-(PeerJ 10.7717/peerj.5833) is the obvious **calibration** target, with tolerances set
-before any parameter is fitted. But a case used to develop a model cannot also show
+A complete worked purification, still to be chosen, is the obvious **calibration**
+target, with tolerances set before any parameter is fitted. But a case used to develop a model cannot also show
 how well it generalises. Independent validation needs a held-out case the model was
 never tuned against, and only then may a claim carry the Independently validated
 label.
 
-Two further limits. That paper is a GST and ion-exchange purification with thrombin
-cleavage, so it calibrates cleavage, anion exchange and the activity arithmetic, and
-says nothing about nickel affinity. The reverse-IMAC scenario needs its own evidence,
-published or the lab's own.
+A further limit. A case built on GST and ion exchange with protease cleavage would
+calibrate cleavage, anion exchange and the activity arithmetic, and say nothing about
+nickel affinity. The reverse-IMAC scenario needs its own evidence, published or the
+lab's own.
 
 ## 20. The step behaviour predictor
 
@@ -799,7 +798,7 @@ rests on.
 1. **Nickel affinity, MW and pI for the contaminant table.** Sourced, not invented,
    with each value's origin in `docs/SIM_MODEL.md`.
 2. **The third example protein**, ideally with a published purification.
-3. **Evidence for the reverse-IMAC numbers**, since T1 lipase calibrates a different
+3. **Evidence for the reverse-IMAC numbers**, since the calibration case may cover a different
    axis (Section 19).
 4. **Whether a headless engine suite can be added at all** under the `91_math_truth`
    exception, or whether every engine change must ride behind UI behaviour. This

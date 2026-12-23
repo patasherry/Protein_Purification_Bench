@@ -4,7 +4,7 @@
 // moving and removing steps keeps every number consistent. Fixtures: data/science (gen_science.py), plus real runs (HFB_PRIVATE_DATA) or their synthetic stand-ins.
 const {open, H, suite, path, fs, ROOT, DATA, src} = require('../lib/harness');
 const F = {gb: src('gb'), imac: src('his'),
-  q: src('q'), sec: path.join(DATA, 'science/sec_inject2.csv'), nd: path.join(DATA, 'science/nd3.csv'), a205: path.join(DATA, 'science/nd_a205.csv'), fdh: src('secZip')};
+  q: src('q'), sec: path.join(DATA, 'science/sec_inject2.csv'), nd: path.join(DATA, 'science/nd3.csv'), a205: path.join(DATA, 'science/nd_a205.csv'), secZip: src('secZip')};
 const TRUTH = JSON.parse(fs.readFileSync(path.join(DATA, 'science/truth.json'), 'utf8'));
 /* the biochemist's ground truth, when present, adds NanoDrop fixtures with a known mean and count */
 let EXP = null; try { EXP = JSON.parse(fs.readFileSync(path.join(DATA, 'expected.json'), 'utf8')); } catch (e) {}
@@ -59,7 +59,7 @@ const JUNK = [/NaN/, /undefined/, /\[object/, /\(, /, / {2}/, /(?<!\.)\.\.(?!\.)
   /* ================= P1: a complete project ================= */
   let P1ok = false;
   await T.t('p1_build', async () => { await h.newProject('Science full'); await h.gb(F.gb);
-    await h.step('transform'); for (const [k, v] of Object.entries({trPlasmid: 'pET28-SUMO-NADK', trMethod: 'heat shock', trSel: '50 µg/mL kanamycin'})) await setField('#pr-' + k, v);
+    await h.step('transform'); for (const [k, v] of Object.entries({trPlasmid: 'pET28-SUMO-TGTA', trMethod: 'heat shock', trSel: '50 µg/mL kanamycin'})) await setField('#pr-' + k, v);
     await h.step('expr'); for (const [k, v] of Object.entries({medium: 'TB', cultureL: '2', od: '0.8', inducer: '0.5', temp: '18', time: '16', pellet: '24'})) await setField('#pr-' + k, v);
     await h.step('lysis'); for (const [k, v] of Object.entries({lysMethod: 'Sonication', lysVol: '80', lysBuffer: '50 mM Tris pH 8.0, 300 mM NaCl, 20 mM imidazole', clarify: '30,000 × g, 45 min, 4 °C'})) await setField('#pr-' + k, v);
     await h.addRun(F.imac); await h.pool('T1-T6');
@@ -84,7 +84,7 @@ const JUNK = [/NaN/, /undefined/, /\[object/, /\(, /, / {2}/, /(?<!\.)\.\.(?!\.)
       const m = await methods(), eps = c ? TRUTH['nd3.csv'].abs_mean/c : null, quoted = [...m.matchAll(/A280 of ([\d.]+) for 1 mg\/mL/g)].map(x => +x[1]);
       /* guards: the NanoDrop mean is the mean of the readings, converted with a stated coefficient (or none for 1 Abs = 1 mg/mL) */
       T.check('conc.nd_mean', eps != null && (T.near(eps, 1, 0.01) || quoted.some(q => T.near(q, eps, 0.012)) || T.near(eps, 0.70, 0.012)), `mean Abs 1.42 / conc ${c} = ${eps && eps.toFixed(3)}; coefficients stated ${quoted}`);
-      /* 0.70 is the A280 of 1 mg/mL of His6-SUMO-NADK from this GenBank ORF, the fixture's known value */
+      /* 0.70 is the A280 of 1 mg/mL of the His6-SUMO fusion from this GenBank ORF, the fixture's known value */
       T.check('meth.nd_coefficient_stated', T.near(eps || 0, 1, 0.01) || quoted.some(q => T.near(q, eps, 0.012)), `NanoDrop converted with ${eps && eps.toFixed(2)} per mg/mL, methods state ${quoted.length ? quoted : 'no coefficient'}`); /* guards: a reader can redo the mg/mL from the absorbance */
       /* guards: the sentence that reports the NanoDrop measurement names the coefficient actually used and which protein form it is for (the fixture has a GenBank, so tagged or untagged) */
       { const ndS = m.split(/(?<=\.)\s+(?=[A-Z])/).filter(x => /by NanoDrop/.test(x)), hit = ndS.map(x => x.match(/A280 of ([\d.]+) for 1 mg\/mL of the (tagged|untagged) form/)).filter(Boolean);
@@ -150,7 +150,7 @@ const JUNK = [/NaN/, /undefined/, /\[object/, /\(, /, / {2}/, /(?<!\.)\.\.(?!\.)
     await gapCheck('p2'); await junk('p2'); });
 
   /* ================= P3: real UNICORN archive, volumes from injection and no size text by default ================= */
-  await T.t('p3', async () => { await p.click('text=All projects').catch(() => {}); await h.wait(600); await h.newProject('Science fdh'); await h.addRun(F.fdh); await h.suggest(); await p.click('#intAuto').catch(() => {}); await h.wait(800);
+  await T.t('p3', async () => { await p.click('text=All projects').catch(() => {}); await h.wait(600); await h.newProject('Science sec zip'); await h.addRun(F.secZip); await h.suggest(); await p.click('#intAuto').catch(() => {}); await h.wait(800);
     const txt = (await h.svgTexts()).map(x => x.t).join(' | '); T.check('p3.no_size_text_default', !/\bKav\b|oligomer|\d\s*kDa/.test(txt), (txt.match(/\bKav\b|oligomer|\d+\s*kDa/) || [''])[0]); /* guards: a new SEC run makes no size claims */
     const xs = (await h.svgTexts()).map(x => num(x.t)).filter(v => v != null); T.check('p3.axis_starts_near_zero', Math.min(...xs) <= 6, `smallest axis number ${Math.min(...xs)}`); await junk('p3'); }); /* guards: the axis is volume since injection */
 

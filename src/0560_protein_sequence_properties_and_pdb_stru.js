@@ -270,7 +270,7 @@ function setStruct(st, quiet){
 }
 const pdbStatus = (t, html) => { const el = $('#pdbStatus'); if (html) el.innerHTML = t; else el.textContent = t; };
 async function loadPdb(raw){
-  const code = String(raw || '').trim().toUpperCase(); if (!/^[0-9][A-Z0-9]{3}$/.test(code)) { pdbStatus('A PDB code has 4 characters, like 3PFN.'); return; }
+  const code = String(raw || '').trim().toUpperCase(); if (!/^[0-9][A-Z0-9]{3}$/.test(code)) { pdbStatus('A PDB code has 4 characters, like 1UBQ.'); return; }
   pdbStatus(`Loading ${code}…`);
   try { const ctl = new AbortController(), tm = setTimeout(() => ctl.abort(), 15000);
     const r = await fetch(`https://files.rcsb.org/download/${code}.cif`, {signal: ctl.signal}); clearTimeout(tm);

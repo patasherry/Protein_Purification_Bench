@@ -30,11 +30,11 @@ function makePdb(headerLines, pts) {
     ];
     const pdb = makePdb([
       'COMPND    MOL_ID: 1;',
-      'COMPND   2 MOLECULE: HUMAN ATP-DEPENDENT NAD KINASE TETRAMERIC DOMAIN;',
+      'COMPND   2 MOLECULE: HUMAN ATP-DEPENDENT TGT KINASE TETRAMERIC DOMAIN;',
       'COMPND   3 CHAIN: A;'
     ], compactPts);
     await p.setInputFiles('#pdbFile', {
-      name: 'human_nadk_tetramer_alphafold_model.pdb',
+      name: 'human_tgta_tetramer_alphafold_model.pdb',
       mimeType: 'chemical/x-pdb',
       buffer: Buffer.from(pdb)
     });
@@ -50,13 +50,13 @@ function makePdb(headerLines, pts) {
   await T.t('overlong_unspaced_tokens_and_standard_4char_pdb', async () => {
     const unspacedPdb = makePdb([
       'COMPND    MOL_ID: 1;',
-      'COMPND   2 MOLECULE: HUMAN_ATP_DEPENDENT_NAD_KINASE_TETRAMERIC_DOMAIN_SUBUNIT_ALPHA_CONSTRUCT_V2;',
+      'COMPND   2 MOLECULE: HUMAN_ATP_DEPENDENT_TGT_KINASE_TETRAMERIC_DOMAIN_SUBUNIT_ALPHA_CONSTRUCT_V2;',
       'COMPND   3 CHAIN: A;'
     ], [
       [0, 0, 0], [3.6, 1.0, 0.4], [7.2, -0.5, 0.9], [10.8, 1.2, -0.3], [14.4, 0.2, 0.5], [18.0, -0.8, -0.4]
     ]);
     await p.setInputFiles('#pdbFile', {
-      name: 'HUMAN_NADK_TETRAMERIC_ALPHAFOLD3_FULL_LENGTH_PREDICTED_STRUCTURE_MODEL_RANK001.pdb',
+      name: 'HUMAN_TGTA_TETRAMERIC_ALPHAFOLD3_FULL_LENGTH_PREDICTED_STRUCTURE_MODEL_RANK001.pdb',
       mimeType: 'chemical/x-pdb',
       buffer: Buffer.from(unspacedPdb)
     });
@@ -71,13 +71,13 @@ function makePdb(headerLines, pts) {
       helixPts.push([i * 1.5, 2.3 * Math.cos(ang), 2.3 * Math.sin(ang)]);
     }
     const stdPdb = makePdb([
-      'HEADER    TRANSFERASE                             01-JAN-26   3PFN              ',
+      'HEADER    TRANSFERASE                             01-JAN-26   9XYZ              ',
       'COMPND    MOL_ID: 1;',
-      'COMPND   2 MOLECULE: NAD kinase;',
+      'COMPND   2 MOLECULE: Tgt kinase;',
       'COMPND   3 CHAIN: A;'
     ], helixPts);
     await p.setInputFiles('#pdbFile', {
-      name: '3PFN.pdb',
+      name: '9XYZ.pdb',
       mimeType: 'chemical/x-pdb',
       buffer: Buffer.from(stdPdb)
     });
@@ -85,7 +85,7 @@ function makePdb(headerLines, pts) {
     const svgStd = await h.exportSvg();
     const boxesStd = await h.svgBoxes(svgStd, 'svg > line');
     const stdTxts = boxesStd.texts.map(x => x.t.trim());
-    T.check('std_4char_pdb_keeps_single_header_and_10A_bar', boxesStd.clipped.length === 0 && !!boxesStd.box && fits(boxesStd.box, boxesStd.root, 2) && stdTxts.includes('10 Å') && stdTxts.some(t => /^3PFN asymmetric unit, 1 chain,/.test(t)), JSON.stringify({clipped: boxesStd.clipped, stdTxts}));
+    T.check('std_4char_pdb_keeps_single_header_and_10A_bar', boxesStd.clipped.length === 0 && !!boxesStd.box && fits(boxesStd.box, boxesStd.root, 2) && stdTxts.includes('10 Å') && stdTxts.some(t => /^9XYZ asymmetric unit, 1 chain,/.test(t)), JSON.stringify({clipped: boxesStd.clipped, stdTxts}));
   });
 
   T.check('no page errors', !errs.length, errs.join(' | ')); await close(); T.done(); })();
