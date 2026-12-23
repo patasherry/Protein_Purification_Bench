@@ -53,6 +53,9 @@ This file is generated daily by `tools/changelog.js` from merged pull requests. 
 
 ### Week of 2026-12-21
 
+- 2026-12-23 · #2689 — Use only invented numbers and neutral names in the app, docs and fixtures [code]
+- 2026-12-23 · #2688 — Actions: Bump anthropics/claude-code-action from 1.0.296 to 1.0.298 in the actions group [tests/ci]
+- 2026-12-23 · #2687 — Test tools: Bump playwright from 1.66.0 to 1.66.1 in /tests in the test-tools group [tests/ci]
 - 2026-12-21 · #2686 — Trainer: imported sessions display fabricated measurements without validation (#2635) [code]
 
 ### Week of 2026-12-14
