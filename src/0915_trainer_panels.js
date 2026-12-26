@@ -26,15 +26,49 @@ function renderPracticeSample(){
     '</h3>' + practiceFields(rows);
 }
 
+function readPracticeForecast(){
+  const choice = $('#practiceExpectation').value;
+  const raw = $('#practiceReason').value;
+  const reason = raw.trim() ? raw : '';
+  if (!choice && !reason) return null;
+  return {choice: Object.hasOwn(PRACTICE_PREDICTIONS, choice) ? choice : 'unsure', reason};
+}
+function clearPracticeForecast(){
+  $('#practiceExpectation').value = '';
+  $('#practiceReason').value = '';
+}
+function renderPracticePrediction(){
+  const box = $('#practicePrediction');
+  box.replaceChildren();
+  const node = practiceSession.nodes[practiceIndex];
+  const show = practiceSession.scenario === 'standin' && node &&
+    (Boolean(node.prediction) || node.op === 'column' || node.op === 'cleave');
+  box.hidden = !show;
+  if (!show) return;
+  const line = document.createElement('p');
+  const label = document.createElement('b');
+  label.textContent = 'Prediction · ';
+  line.append(label, node.prediction ? PRACTICE_PREDICTIONS[node.prediction.choice] : 'No prediction recorded');
+  box.append(line);
+  if (node.prediction?.reason) {
+    const why = document.createElement('p');
+    const whyLabel = document.createElement('b');
+    whyLabel.textContent = 'Reasoning · ';
+    why.append(whyLabel, node.prediction.reason);
+    box.append(why);
+  }
+}
 function renderPracticePalette(){
   const palette = $('#practicePalette');
   palette.hidden = practiceSession.scenario === 'demo';
-  palette.innerHTML = '<h3>What next?</h3><button class="btn" id="practiceColumn" aria-describedby="practiceHint">Run nickel column</button>' +
-    '<p id="practiceHint">Affinity depends on the tag. Which output will you inspect?</p>' +
-    '<small>Guided default · Collect all four outputs for comparison. ' + standinCase.costs.column.minutes + ' simulated minutes.</small>';
   if (palette.hidden) return;
-  palette.insertAdjacentHTML('beforeend','<button class="btn" id="practiceCleave">Cleave tag · ' + standinCase.costs.cleave.minutes + ' min</button><small>Guided default · Use the scenario’s fixed cleavage model. Check whether the sample still contains tagged material.</small>');
-  renderPracticeMeasures(palette);
+  const ops = $('#practiceOps');
+  ops.innerHTML = '<button class="btn" id="practiceColumn" aria-describedby="practiceHint">Run nickel column</button>' +
+    '<p id="practiceHint">Affinity depends on the tag. Which output will you inspect?</p>' +
+    '<small>Guided default · Collect all four outputs for comparison. ' + standinCase.costs.column.minutes + ' simulated minutes.</small>' +
+    '<button class="btn" id="practiceCleave">Cleave tag · ' + standinCase.costs.cleave.minutes + ' min</button>' +
+    '<small>Guided default · Use the scenario’s fixed cleavage model. Check whether the sample still contains tagged material.</small>';
+  renderPracticeMeasures(ops);
   $('#practiceColumn').onclick = () => processPractice('column');
   $('#practiceCleave').onclick = () => processPractice('cleave');
 }
@@ -48,10 +82,12 @@ function processPractice(op){
     $('#practiceNotice').textContent = 'No fusion substrate remains in this sample for the protease to cut.';
     return;
   }
+  const prediction = readPracticeForecast();
   const input = sample.sampleId;
   const id = crypto.randomUUID();
-  if (op === 'column') recordPractice(op, 'Nickel column · four collections', id + '-0', {input,id});
-  else recordPractice(op, 'Cleavage step completed. Inspect the mixture.', id, {input,id});
+  const summary = op === 'column' ? 'Nickel column · four collections' : 'Cleavage step completed. Inspect the mixture.';
+  const output = op === 'column' ? id + '-0' : id;
+  if (recordPractice(op, summary, output, {input,id}, prediction)) clearPracticeForecast();
 }
 function renderPracticeOutputs(){
   if (practiceSession.nodes[practiceIndex]?.op !== 'column') return;

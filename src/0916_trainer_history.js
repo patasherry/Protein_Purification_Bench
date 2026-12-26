@@ -9,10 +9,10 @@ function practicePath(s, index){
   }
   return path.reverse();
 }
-function recordPractice(op, summary, output = 'start', conditions = {}){
+function recordPractice(op, summary, output = 'start', conditions = {}, prediction = null){
   if (practiceSession.nodes.length >= 2000) {
     $('#practiceNotice').textContent = 'Session full. Download it before starting a new session.';
-    return;
+    return false;
   }
   const node = {parent:practiceIndex, op, summary, output, conditions};
   const session = {...practiceSession, nodes:[...practiceSession.nodes, node]};
@@ -22,9 +22,11 @@ function recordPractice(op, summary, output = 'start', conditions = {}){
     node.decisionId = crypto.randomUUID();
     node.attemptId = parent && !fork ? parent.attemptId : crypto.randomUUID();
     node.notes = [];
+    node.prediction = prediction;
     session.selectedDecisionId = node.decisionId;
   }
   savePractice(session);
+  return true;
 }
 function renderPracticeHistory(){
   const {nodes} = practiceSession;
@@ -66,7 +68,9 @@ function renderPracticeHistory(){
 $('#practiceTree').onclick = e => {
   const button = e.target.closest('button');
   if (!button) return;
-  practiceIndex = Number(button.dataset.index);
+  const next = Number(button.dataset.index);
+  if (next !== practiceIndex) clearPracticeForecast();
+  practiceIndex = next;
   renderPractice();
   $('#practiceTree [aria-current=true]').focus();
 };

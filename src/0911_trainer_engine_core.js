@@ -95,6 +95,12 @@ function practiceReading(s, sample, kind, ordinal){
 // Decision metadata is nested, so a shared ancestor owns just one set of notes.
 // Batch 1 operations already carry a persistent action UUID. Preview nodes
 // predate those IDs and get one on first import, then retain it on export.
+const PRACTICE_PREDICTIONS = {
+  improvement:'Expect an improvement',
+  loss:'Expect a loss',
+  little:'Expect little change',
+  unsure:'Unsure'
+};
 function restorePracticeDecisions(s){
   const decisions = new Set(), attempts = new Set(), continued = new Set();
   for (const node of s.nodes) {
@@ -117,6 +123,11 @@ function restorePracticeDecisions(s){
     if (!Array.isArray(node.notes) || node.notes.some(note =>
       !note || !['observation','interpretation','confidence'].every(k => typeof note[k] === 'string')))
       throw new Error('Invalid notebook entry');
+    if (node.prediction === undefined) node.prediction = null;
+    const pred = node.prediction;
+    if (pred !== null && (!pred || typeof pred !== 'object' || Array.isArray(pred) ||
+        !Object.hasOwn(PRACTICE_PREDICTIONS, pred.choice) || typeof pred.reason !== 'string'))
+      throw new Error('Invalid prediction');
   }
   if (s.selectedDecisionId !== undefined && !decisions.has(s.selectedDecisionId))
     throw new Error('Invalid selected decision');

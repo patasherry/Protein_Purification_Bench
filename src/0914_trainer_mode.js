@@ -54,6 +54,7 @@ function renderPractice(){
   renderPracticeInventory();
   renderPracticeSample();
   renderPracticePalette();
+  renderPracticePrediction();
   renderPracticeOutputs();
   renderPracticeGel();
   renderPracticeNotes();
@@ -85,16 +86,21 @@ function resumePractice(){
   if (practiceSession) return renderPractice();
   let raw;
   try { raw = localStorage.getItem(PRACTICE_KEY); } catch {}
-  if (!raw) return savePractice(freshPractice());
-  try { savePractice(parsePractice(raw)); }
+  if (!raw) { clearPracticeForecast(); return savePractice(freshPractice()); }
+  try {
+    const loaded = parsePractice(raw);
+    clearPracticeForecast();
+    savePractice(loaded);
+  }
   catch {
     practiceSession = freshPractice();
+    clearPracticeForecast();
     renderPractice();
     $('#practiceNotice').textContent = 'Previous session could not be loaded. The next action will replace the unreadable local copy.';
     $('#practiceStorage').textContent = 'Unsaved';
   }
 }
-$('#practiceNew').onclick = () => savePractice(freshPractice());
+$('#practiceNew').onclick = () => { clearPracticeForecast(); savePractice(freshPractice()); };
 $('#practiceSave').onclick = () => saveFile('practice-' + practiceSession.id + '.json', JSON.stringify(practiceSession));
 $('#practiceOpen').onclick = () => $('#practiceFile').click();
 $('#practiceFile').onchange = async e => {
@@ -104,10 +110,13 @@ $('#practiceFile').onchange = async e => {
   const before = practiceSession;
   try {
     const session = parsePractice(await file.text());
-    if (practiceSession === before && MODE === 'trainer') savePractice(session);
+    if (practiceSession === before && MODE === 'trainer') {
+      clearPracticeForecast();
+      savePractice(session);
+    }
   } catch (err) {
     const detail = err && err.message && err.name !== 'SyntaxError' ? ' (' + err.message + ')' : '';
     $('#practiceNotice').textContent = 'Cannot open this file. Choose a supported trainer session.' + detail;
   }
 };
-$('#practiceDemo').onclick = () => savePractice(freshPractice('demo'));
+$('#practiceDemo').onclick = () => { clearPracticeForecast(); savePractice(freshPractice('demo')); };

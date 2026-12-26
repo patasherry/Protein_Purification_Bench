@@ -91,6 +91,142 @@ const {open, suite, fs} = require('../lib/harness');
     await p.waitForSelector('#practiceNotice:not(:empty)');
     T.check('bad reference preserves active session',(await download()).id === data.id);
   });
+  await T.t('Standin predictions', async () => {
+    await p.click('#practiceNew');
+    const startState = await download();
+    await p.click('#practiceColumn');
+    const baseSession = await download();
+    const readTrace = () => p.getAttribute('#practiceResult svg polyline', 'points').then(pts =>
+      (pts || '').trim().split(/\s+/).filter(Boolean).map(pair => pair.split(',').map(Number)));
+    const tracePlain = await readTrace();
+    const resultPlain = await p.innerText('#practiceResult');
+    const cardColPlain = await p.innerText('#practiceSample');
+    await p.click('[data-output$="-2"]');
+    const poolIdPlain = await p.inputValue('#practiceInput');
+    const a280Plain = (await measure()).trim();
+    const cardAfterA280Plain = await p.innerText('#practiceSample');
+
+    const importReason = 'Tag still attached β <em>literal</em>\nExpect bound target';
+    const withImportedPred = structuredClone(baseSession);
+    withImportedPred.nodes[0].prediction = {choice:'loss', reason:importReason};
+    await reopen(withImportedPred);
+    const importedVisible = await text().then(t => t.includes('Expect a loss') && t.includes(importReason));
+
+    const badPred = structuredClone(baseSession);
+    badPred.id = 'malformed-pred';
+    badPred.nodes[0].prediction = {choice:'bogus', reason:42};
+    await upload(badPred);
+    await p.waitForFunction(id =>
+      document.querySelector('#practiceNotice').textContent.trim().length > 0 ||
+      document.querySelector('#practiceIdentity').innerText.includes(id), badPred.id);
+    const badNotice = (await p.innerText('#practiceNotice')).trim();
+    T.check('malformed imported prediction rejected atomically',
+      badNotice.length > 0 && (await download()).id === withImportedPred.id, badNotice);
+    if (!T.check('imported decision displays recorded prediction beside result', importedVisible)) return;
+
+    T.check('prediction renders literal markup safely', await p.locator('#practicePrediction em').count() === 0);
+    let allVariantsRejected = true;
+    for (const malformed of ['loss', [], {choice:'loss'}, {choice:'', reason:'x'}]) {
+      const candidate = structuredClone(baseSession);
+      candidate.id = 'malformed-variant';
+      candidate.nodes[0].prediction = malformed;
+      await upload(candidate);
+      await p.waitForSelector('#practiceNotice:not(:empty)');
+      if ((await download()).id !== withImportedPred.id || !(await p.innerText('#practicePrediction')).includes(importReason)) {
+        allVariantsRejected = false;
+      }
+    }
+    T.check('all malformed prediction shapes preserve active session', allVariantsRejected);
+
+    await reopen(startState);
+    const uniqueReason = 'SUMO fusion stays on Ni resin — flow-through loses target (' + startState.id.slice(0,8) + ')';
+    await p.selectOption('#practiceExpectation', 'loss');
+    await p.fill('#practiceReason', uniqueReason);
+    await p.click('#practiceColumn');
+    T.check('forecast clears after successful operation',
+      await p.inputValue('#practiceExpectation') === '' && await p.inputValue('#practiceReason') === '');
+    const predText = await p.innerText('#practicePrediction');
+    T.check('expect a loss and explanation shown beside result',
+      await p.isVisible('#practicePrediction') && predText.includes('Expect a loss') && predText.includes(uniqueReason), predText);
+
+    const tracePred = await readTrace();
+    const resultPred = await p.innerText('#practiceResult');
+    const cardColPred = await p.innerText('#practiceSample');
+    T.check('prediction leaves numeric column trace and resources identical',
+      tracePlain.length === 240 &&
+      tracePlain.every(pt => pt.length === 2 && Number.isFinite(pt[0]) && Number.isFinite(pt[1])) &&
+      tracePlain.some(pt => pt[1] < 150) &&
+      JSON.stringify(tracePred) === JSON.stringify(tracePlain) &&
+      resultPred === resultPlain && cardColPred === cardColPlain &&
+      cardColPred.includes('435 min') && cardColPred.includes('3000 µL'));
+
+    const exportedLoss = await download();
+    await reopen(exportedLoss);
+    const reopenedPredText = await p.innerText('#practicePrediction');
+    T.check('expect a loss survives export and re-import',
+      exportedLoss.nodes[0].prediction?.choice === 'loss' &&
+      exportedLoss.nodes[0].prediction?.reason === uniqueReason &&
+      await p.isVisible('#practicePrediction') &&
+      reopenedPredText.includes('Expect a loss') && reopenedPredText.includes(uniqueReason), reopenedPredText);
+
+    await p.click('[data-output$="-2"]');
+    const poolIdPred = await p.inputValue('#practiceInput');
+    const a280Pred = (await measure()).trim();
+    const cardAfterA280Pred = await p.innerText('#practiceSample');
+    T.check('prediction leaves comparisonKey A280 reading and measurement budget identical',
+      poolIdPred !== poolIdPlain && /^\d+\.\d+ AU$/.test(a280Plain) &&
+      a280Pred === a280Plain && cardAfterA280Pred === cardAfterA280Plain &&
+      !(await p.isVisible('#practicePrediction')));
+    await select(0);
+    T.check('revisiting operation decision restores its prediction',
+      (await p.innerText('#practicePrediction')).includes(uniqueReason));
+
+    await reopen(startState);
+    await p.click('#practiceColumn');
+    const skippedText = await p.innerText('#practicePrediction');
+    const skippedExport = await download();
+    T.check('reopened starting state rerun without prediction records none without leakage',
+      await p.isVisible('#practicePrediction') &&
+      skippedText.includes('No prediction recorded') &&
+      !skippedText.includes('Expect a loss') && !skippedText.includes(uniqueReason) &&
+      skippedExport.nodes[0].prediction === null, skippedText);
+
+    await reopen(startState);
+    await p.selectOption('#practiceExpectation', 'unsure');
+    await p.click('#practiceColumn');
+    const unsureText = await p.innerText('#practicePrediction');
+    const unsureExport = await download();
+    await reopen(unsureExport);
+    const unsureReopened = await p.innerText('#practicePrediction');
+    T.check('explicit Unsure survives export/re-import and stays distinct from skipped',
+      unsureExport.nodes[0].prediction?.choice === 'unsure' &&
+      unsureExport.nodes[0].prediction?.reason === '' &&
+      unsureText.includes('Unsure') && !unsureText.includes('No prediction recorded') &&
+      unsureReopened === unsureText && unsureReopened !== skippedText, unsureReopened);
+
+    await select(-1);
+    await p.click('#practiceCleave');
+    await p.selectOption('#practiceExpectation', 'improvement');
+    await p.fill('#practiceReason', 'Uncommitted draft on branch 2');
+    await select(0);
+    T.check('switching branch clears uncommitted prediction inputs',
+      await p.inputValue('#practiceExpectation') === '' &&
+      await p.inputValue('#practiceReason') === '' &&
+      (await p.innerText('#practicePrediction')).includes('Unsure'));
+
+    await p.click('[data-output$="-0"]');
+    await p.selectOption('#practiceExpectation', 'improvement');
+    await p.fill('#practiceReason', 'Should not commit on rejected cleave');
+    const nodesBeforeReject = (await download()).nodes.length;
+    await p.click('#practiceCleave');
+    const rejectNotice = (await p.innerText('#practiceNotice')).trim();
+    const afterReject = await download();
+    T.check('rejected cleave on Flow-through commits no prediction record',
+      /no fusion substrate/i.test(rejectNotice) &&
+      afterReject.nodes.length === nodesBeforeReject &&
+      !JSON.stringify(afterReject).includes('Should not commit on rejected cleave') &&
+      !(await p.innerText('#practicePrediction')).includes('Should not commit on rejected cleave'), rejectNotice);
+  });
   T.check('no page errors',!errs.length,errs.join(' | '));
   await close();
   T.done();
