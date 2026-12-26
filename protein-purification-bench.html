@@ -3670,6 +3670,7 @@ function secInfo(fit, ve, run){
   /* a peak this close to V₀ is excluded from the pores: its mass is not measurable, whatever the fit extrapolates to (#2065) */
   if (fit.useKav && out.kav < 0.02) { out.void = true; out.nearVoid = true; out.v0est = !!(fit.cal && fit.cal.v0est); return out; }
   if (fit.mw && !(fit.b >= 0)) { out.mw = fit.mw(ve); const x = fit.X(ve), eps = 1e-9*Math.max(1, Math.abs(fit.xhi)); out.extrap = x < fit.xlo - eps || x > fit.xhi + eps; /* any point outside the standards themselves is an extrapolation */
+    if (!fit.useKav && out.extrap) out.rangeWarn = true;
     const m = secMonoFor(run); if (m > 0) { out.ratio = out.mw/m; out.olig = out.ratio < 0.75 ? 0 : Math.round(out.ratio); } }
   return out;
 }
@@ -15618,6 +15619,32 @@ function renderSec(){
       });
     })
   );
+  const beyondCal = !!(fit && fit.mw && !fit.useKav && (() => {
+    const eps = 1e-9 * Math.max(1, Math.abs(fit.xhi)), cu = calMl ? 'mL' : 'min';
+    const rList = kind === 'run' && f && f.run && isSec(f.run) ? [f.run] : kind === 'overlay' ? [] : (() => { const ns = runs.filter(r => isSec(r) && !r.isStd && r.secCal === c.id); return ns.length ? ns : runs.filter(r => isSec(r) && r.secCal === c.id); })();
+    const runOut = rList.some(r => {
+      const fl = uvFlow(r), ru = xUnit(r) === 'min' ? 'min' : 'mL', rows = (r.integ || []).length ? integRows(r) : [];
+      return (rows.length ? rows : (r.integ || [])).some(rw => {
+        const ax0 = rw.apex != null ? rw.apex : (rw.a + rw.b) / 2, ax = ru === 'mL' && c.unit !== 'µL' ? volMl(ax0, r) : ax0;
+        const ve = ru === cu ? ax : ru === 'min' ? (fl > 0 ? ax * fl : NaN) : (fl > 0 ? ax / fl : NaN);
+        return isFinite(ve) && (ve < fit.xlo - eps || ve > fit.xhi + eps);
+      });
+    });
+    if (runOut) return true;
+    if (kind === 'overlay' || (kind === 'cal' && opt.ovSecCal === c.id && !rList.length)) {
+      const fl = numOr(c.flow, NaN);
+      return traces.filter(t => !t.ex && t.visible !== false && t.peaks && t.peaks.length).some(t => {
+        const pr = processTrace(t), sh = +t.xshift || 0, tu0 = secTraceUnit(t), tu = tu0 === 'min' ? 'min' : 'mL';
+        return t.peaks.some(pk => {
+          const xx = pk.x + sh; if (!isFinite(xx) || (pr.xs.length && (xx < pr.xs[0] || xx > pr.xs[pr.xs.length - 1]))) return false;
+          const ax0 = pr.xs.length ? pr.xs[peakApex(pr.xs, pr.ys, xx)] : xx, ax = tu0 === 'µL' && c.unit !== 'µL' ? ax0 * 1e-3 : ax0;
+          const ve = tu === cu ? ax : tu === 'min' ? (fl > 0 ? ax * fl : NaN) : (fl > 0 ? ax / fl : NaN);
+          return isFinite(ve) && (ve < fit.xlo - eps || ve > fit.xhi + eps);
+        });
+      });
+    }
+    return false;
+  })());
   const maxFlow = colP && colP.maxFlow ? colP.maxFlow : (colP && colP.vt > 100 ? 10 : 5);
   const flVal = numOr(c.flow != null && c.flow !== '' ? c.flow : (f && f.kind === 'run' && f.run ? uvFlow(f.run) : NaN), NaN);
   const badFlow = isFinite(flVal) && flVal > maxFlow;
@@ -15625,7 +15652,8 @@ function renderSec(){
   const warnEl = $('#sec-warn');
   if (warnEl) {
     const veMsg = badVe ? (calMl || !typedV ? "Elution volume is outside the column's void-to-total range. Check that the value is in column volumes, not minutes." : 'An elution time is outside the void-to-total range (V₀ to Vt). Use the same unit for V₀, Vt and the standards (minutes, as the Units setting says).') : '';
-    const msg = [veMsg, flowMsg].filter(Boolean).join(' ');
+    const rangeMsg = beyondCal ? 'Peak lies beyond calibration range (outside calibration standards with V₀/Vₜ blank; apparent mass is extrapolated).' : '';
+    const msg = [veMsg, rangeMsg, flowMsg].filter(Boolean).join(' ');
     warnEl.textContent = msg; warnEl.hidden = !msg;
   }
   const flowWarnEl = $('#sec-flow-warn');
