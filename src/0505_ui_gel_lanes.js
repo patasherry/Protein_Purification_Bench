@@ -1,15 +1,33 @@
 /* ---------- UI: gel lanes, panel layout and gel controls ---------- */
+function syncLaneRows(g){
+  autoAssign(g);
+  gelLabels(g).forEach((l, j) => {
+    const a = laneAssign(g, j), st = laneMatchInfo(g, j), sel = document.getElementById('la' + j), row = sel && sel.closest('.lrow');
+    if (sel) { if (sel.value !== a) sel.value = a; sel.title = laneTargetName(a); }
+    if (row) {
+      row.classList.toggle('amb', !!st.amb); row.dataset.lstate = st.state; row.style.cssText = st.amb ? LROW_AMB_STYLE : '';
+      if (st.title) row.title = st.title; else row.removeAttribute('title');
+      const wrap = row.querySelector(`[data-lstatus="${j}"]`), bdg = row.querySelector(`[data-lbadge="${j}"]`), btn = row.querySelector(`[data-lconfirm="${j}"]`);
+      if (wrap) wrap.hidden = !(st.label || st.canConfirm);
+      if (bdg) { bdg.textContent = st.label; bdg.hidden = !st.label; bdg.classList.toggle('warn', !!st.amb); }
+      if (btn) btn.hidden = !st.canConfirm;
+    }
+  });
+}
 function onLane(el){
   const g = curGel(); if (!g) return; const i = +el.dataset.lane;
-  const laTitle = v => { const r = runs.find(x => x.id === v); if (r) return r.name; const m = isManId(v) ? manSteps().find(x => x.id === v) : null; return PREP_NAME[v] || (m ? m.name || MAN_NAME[m.kind] || 'Other step' : (v === 'marker' ? 'Ladder' : 'Not shown with a run')); };
   if (el.dataset.lk === 'label') { const labs = gelLabels(g); labs[i] = el.value.replace(/,/g, ' '); g.labels = labs.join(', '); $('#g-labels').value = g.labels; }
   else { g.assign = g.assign || []; g.assign[i] = el.value; }
-  autoAssign(g);
-  gelLabels(g).forEach((l, j) => { const a = laneAssign(g, j), sel = document.getElementById('la' + j), row = sel && sel.closest('.lrow'), am = !(g.assign || [])[j] && a === '' && g._auto && g._auto.amb && g._auto.amb[j];
-    if (sel) { if (sel.value !== a) sel.value = a; sel.title = laTitle(a); }
-    if (row) { row.classList.toggle('amb', !!am); if (am) row.title = `${l} is a fraction in ${am.length} runs. Pick the run it came from, or set the runs' pooled fractions.`; else row.removeAttribute('title'); } });
+  syncLaneRows(g);
   renderLanePrepTable(); renderList(); render();
 }
+$('#laneTable').addEventListener('click', e => {
+  const b = e.target.closest('[data-lconfirm]'); if (!b) return;
+  const g = curGel(); if (!g) return; const i = +b.dataset.lconfirm, a = laneAssign(g, i);
+  if (!a || a === 'marker') return;
+  g.assign = g.assign || []; g.assign[i] = a;
+  syncLaneRows(g); renderLanePrepTable(); renderList(); render();
+});
 const runFolds = new WeakMap(), traceFolds = new WeakMap(), MORE_COND_KEYS = ['mCV', 'mFrac', 'mPh', 'mTemp', 'mLoad', 'mWash', 'mInst', 'mOther'], hasMoreCond = r => MORE_COND_KEYS.some(k => (k !== 'mWash' || !isSec(r)) && hasTxt(r[k])) || (r.mPh == null && hasTxt(r.mPH)); function renderList(){
   if (!document.body.classList.contains('searching')) {
     list.querySelectorAll('.trace.run').forEach(card => { const r = runs.find(x => x.id === card.dataset.id), st = r && runFolds.get(r); if (st && st.proj === !!PROJ) card.querySelectorAll('details[data-fold]').forEach(d => { st.open[d.dataset.fold] = d.open; }); });
@@ -135,6 +153,7 @@ list.addEventListener('input', e => {
   if (runs.includes(t) && (k === 'name' || COND_KEYS.includes(k))) { syncImacCondWarnings(t, el.closest('.trace')); syncChargeWarnings(t, el.closest('.trace')); }
   if (k === 'crop') { t.xmin = t.xmax = ''; }
   if (k === 'name') { const tb = $('#figtabs'); tb._h = null; const sn = runs.includes(t) && document.getElementById('sn' + t.id); if (sn) sn.placeholder = opt.wfTitle === 'name' ? t.name : guessStep(t) || t.name; }
+  if (runs.includes(t) && (k === 'shade' || k === 'stepName' || k === 'name') && curGel()) { if (k === 'name') renderLaneTable(); else { syncLaneRows(curGel()); renderLanePrepTable(); } }
   if (k === 'runId' || k === 'inWf' || k === 'blankId') { const af = k === 'blankId' && document.activeElement === el ? el.id : ''; renderList(); if (document.body.classList.contains('searching') && $('#panelSearch')) $('#panelSearch').dispatchEvent(new Event('input')); if (af) { const nf = document.getElementById(af); if (nf) nf.focus(); } }
   if (was) recordSet(t, was, 'run:' + k + ':' + t.id, k === 'shade' ? 'pooled fractions' : k === 'blankId' ? 'blank run' : 'UV path');
   render();
