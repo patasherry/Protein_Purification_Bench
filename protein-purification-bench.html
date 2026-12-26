@@ -1056,6 +1056,12 @@ button,input,select,textarea{font-family:inherit}
 #practiceGrid dd{margin:0;text-align:right}
 #practiceGrid small{color:var(--muted);display:block}
 #practiceInput{display:block;width:100%;padding:7px;margin:6px 0 18px;background:var(--field);color:var(--ink);border:1px solid var(--line2);border-radius:6px}
+#practiceForecast{margin-bottom:14px;padding-bottom:12px;border-bottom:1px solid var(--line)}
+#practiceForecast label{display:block;font-size:13px;font-weight:600;margin-top:8px}
+#practiceExpectation,#practiceReason{display:block;box-sizing:border-box;width:100%;padding:7px;margin-top:4px;background:var(--field);color:var(--ink);border:1px solid var(--line2);border-radius:6px;font:inherit}
+#practiceReason{resize:vertical}
+#practicePrediction{margin-bottom:12px;padding:10px 12px;border:1px solid var(--line);border-radius:6px;background:var(--field)}
+#practicePrediction p{white-space:pre-wrap;margin:4px 0}
 #practiceGrid p{margin:10px 0}
 
 #practiceGrid [data-status=Known]{color:var(--t-known)}
@@ -1240,8 +1246,8 @@ button,input,select,textarea{font-family:inherit}
   <p id="practiceIdentity"></p>
   <div id="practiceGrid">
     <section><h3>Attempts</h3><div id="practiceTree"></div></section>
-    <section id="practiceActions"><label id="practicePick">Current sample <select id="practiceInput"></select></label><div id="practiceSample"></div><div id="practicePalette"></div><span id="practiceDemoActions"><button class="btn" id="practiceStep">Step</button><button class="btn" id="practiceObserve">Observe</button></span></section>
-    <section><h3>Result</h3><div id="practiceResult"></div></section>
+    <section id="practiceActions"><label id="practicePick">Current sample <select id="practiceInput"></select></label><div id="practiceSample"></div><div id="practicePalette"><h3>What next?</h3><div id="practiceForecast"><label for="practiceExpectation">Prediction (optional)</label><select id="practiceExpectation"><option value="">No prediction</option><option value="improvement">Expect an improvement</option><option value="loss">Expect a loss</option><option value="little">Expect little change</option><option value="unsure">Unsure</option></select><label for="practiceReason">Reasoning (optional, one sentence)</label><textarea id="practiceReason" rows="2"></textarea></div><div id="practiceOps"></div></div><span id="practiceDemoActions"><button class="btn" id="practiceStep">Step</button><button class="btn" id="practiceObserve">Observe</button></span></section>
+    <section><h3>Result</h3><div id="practicePrediction" hidden></div><div id="practiceResult"></div></section>
   </div>
   <section id="practiceNotebook" hidden aria-labelledby="practiceNotesTitle">
     <h3 id="practiceNotesTitle">Notebook</h3>
@@ -22047,6 +22053,12 @@ function practiceReading(s, sample, kind, ordinal){
 // Decision metadata is nested, so a shared ancestor owns just one set of notes.
 // Batch 1 operations already carry a persistent action UUID. Preview nodes
 // predate those IDs and get one on first import, then retain it on export.
+const PRACTICE_PREDICTIONS = {
+  improvement:'Expect an improvement',
+  loss:'Expect a loss',
+  little:'Expect little change',
+  unsure:'Unsure'
+};
 function restorePracticeDecisions(s){
   const decisions = new Set(), attempts = new Set(), continued = new Set();
   for (const node of s.nodes) {
@@ -22069,6 +22081,11 @@ function restorePracticeDecisions(s){
     if (!Array.isArray(node.notes) || node.notes.some(note =>
       !note || !['observation','interpretation','confidence'].every(k => typeof note[k] === 'string')))
       throw new Error('Invalid notebook entry');
+    if (node.prediction === undefined) node.prediction = null;
+    const pred = node.prediction;
+    if (pred !== null && (!pred || typeof pred !== 'object' || Array.isArray(pred) ||
+        !Object.hasOwn(PRACTICE_PREDICTIONS, pred.choice) || typeof pred.reason !== 'string'))
+      throw new Error('Invalid prediction');
   }
   if (s.selectedDecisionId !== undefined && !decisions.has(s.selectedDecisionId))
     throw new Error('Invalid selected decision');
@@ -22231,6 +22248,7 @@ function renderPractice(){
   renderPracticeInventory();
   renderPracticeSample();
   renderPracticePalette();
+  renderPracticePrediction();
   renderPracticeOutputs();
   renderPracticeGel();
   renderPracticeNotes();
@@ -22262,16 +22280,21 @@ function resumePractice(){
   if (practiceSession) return renderPractice();
   let raw;
   try { raw = localStorage.getItem(PRACTICE_KEY); } catch {}
-  if (!raw) return savePractice(freshPractice());
-  try { savePractice(parsePractice(raw)); }
+  if (!raw) { clearPracticeForecast(); return savePractice(freshPractice()); }
+  try {
+    const loaded = parsePractice(raw);
+    clearPracticeForecast();
+    savePractice(loaded);
+  }
   catch {
     practiceSession = freshPractice();
+    clearPracticeForecast();
     renderPractice();
     $('#practiceNotice').textContent = 'Previous session could not be loaded. The next action will replace the unreadable local copy.';
     $('#practiceStorage').textContent = 'Unsaved';
   }
 }
-$('#practiceNew').onclick = () => savePractice(freshPractice());
+$('#practiceNew').onclick = () => { clearPracticeForecast(); savePractice(freshPractice()); };
 $('#practiceSave').onclick = () => saveFile('practice-' + practiceSession.id + '.json', JSON.stringify(practiceSession));
 $('#practiceOpen').onclick = () => $('#practiceFile').click();
 $('#practiceFile').onchange = async e => {
@@ -22281,13 +22304,16 @@ $('#practiceFile').onchange = async e => {
   const before = practiceSession;
   try {
     const session = parsePractice(await file.text());
-    if (practiceSession === before && MODE === 'trainer') savePractice(session);
+    if (practiceSession === before && MODE === 'trainer') {
+      clearPracticeForecast();
+      savePractice(session);
+    }
   } catch (err) {
     const detail = err && err.message && err.name !== 'SyntaxError' ? ' (' + err.message + ')' : '';
     $('#practiceNotice').textContent = 'Cannot open this file. Choose a supported trainer session.' + detail;
   }
 };
-$('#practiceDemo').onclick = () => savePractice(freshPractice('demo'));
+$('#practiceDemo').onclick = () => { clearPracticeForecast(); savePractice(freshPractice('demo')); };
 /* ---------- trainer: panels ---------- */
 function practiceFields(rows){
   const icons = {Known:'✓', Measured:'●', Estimated:'≈', Unmeasured:'?', Unavailable:'–'};
@@ -22316,15 +22342,49 @@ function renderPracticeSample(){
     '</h3>' + practiceFields(rows);
 }
 
+function readPracticeForecast(){
+  const choice = $('#practiceExpectation').value;
+  const raw = $('#practiceReason').value;
+  const reason = raw.trim() ? raw : '';
+  if (!choice && !reason) return null;
+  return {choice: Object.hasOwn(PRACTICE_PREDICTIONS, choice) ? choice : 'unsure', reason};
+}
+function clearPracticeForecast(){
+  $('#practiceExpectation').value = '';
+  $('#practiceReason').value = '';
+}
+function renderPracticePrediction(){
+  const box = $('#practicePrediction');
+  box.replaceChildren();
+  const node = practiceSession.nodes[practiceIndex];
+  const show = practiceSession.scenario === 'standin' && node &&
+    (Boolean(node.prediction) || node.op === 'column' || node.op === 'cleave');
+  box.hidden = !show;
+  if (!show) return;
+  const line = document.createElement('p');
+  const label = document.createElement('b');
+  label.textContent = 'Prediction · ';
+  line.append(label, node.prediction ? PRACTICE_PREDICTIONS[node.prediction.choice] : 'No prediction recorded');
+  box.append(line);
+  if (node.prediction?.reason) {
+    const why = document.createElement('p');
+    const whyLabel = document.createElement('b');
+    whyLabel.textContent = 'Reasoning · ';
+    why.append(whyLabel, node.prediction.reason);
+    box.append(why);
+  }
+}
 function renderPracticePalette(){
   const palette = $('#practicePalette');
   palette.hidden = practiceSession.scenario === 'demo';
-  palette.innerHTML = '<h3>What next?</h3><button class="btn" id="practiceColumn" aria-describedby="practiceHint">Run nickel column</button>' +
-    '<p id="practiceHint">Affinity depends on the tag. Which output will you inspect?</p>' +
-    '<small>Guided default · Collect all four outputs for comparison. ' + standinCase.costs.column.minutes + ' simulated minutes.</small>';
   if (palette.hidden) return;
-  palette.insertAdjacentHTML('beforeend','<button class="btn" id="practiceCleave">Cleave tag · ' + standinCase.costs.cleave.minutes + ' min</button><small>Guided default · Use the scenario’s fixed cleavage model. Check whether the sample still contains tagged material.</small>');
-  renderPracticeMeasures(palette);
+  const ops = $('#practiceOps');
+  ops.innerHTML = '<button class="btn" id="practiceColumn" aria-describedby="practiceHint">Run nickel column</button>' +
+    '<p id="practiceHint">Affinity depends on the tag. Which output will you inspect?</p>' +
+    '<small>Guided default · Collect all four outputs for comparison. ' + standinCase.costs.column.minutes + ' simulated minutes.</small>' +
+    '<button class="btn" id="practiceCleave">Cleave tag · ' + standinCase.costs.cleave.minutes + ' min</button>' +
+    '<small>Guided default · Use the scenario’s fixed cleavage model. Check whether the sample still contains tagged material.</small>';
+  renderPracticeMeasures(ops);
   $('#practiceColumn').onclick = () => processPractice('column');
   $('#practiceCleave').onclick = () => processPractice('cleave');
 }
@@ -22338,10 +22398,12 @@ function processPractice(op){
     $('#practiceNotice').textContent = 'No fusion substrate remains in this sample for the protease to cut.';
     return;
   }
+  const prediction = readPracticeForecast();
   const input = sample.sampleId;
   const id = crypto.randomUUID();
-  if (op === 'column') recordPractice(op, 'Nickel column · four collections', id + '-0', {input,id});
-  else recordPractice(op, 'Cleavage step completed. Inspect the mixture.', id, {input,id});
+  const summary = op === 'column' ? 'Nickel column · four collections' : 'Cleavage step completed. Inspect the mixture.';
+  const output = op === 'column' ? id + '-0' : id;
+  if (recordPractice(op, summary, output, {input,id}, prediction)) clearPracticeForecast();
 }
 function renderPracticeOutputs(){
   if (practiceSession.nodes[practiceIndex]?.op !== 'column') return;
@@ -22436,10 +22498,10 @@ function practicePath(s, index){
   }
   return path.reverse();
 }
-function recordPractice(op, summary, output = 'start', conditions = {}){
+function recordPractice(op, summary, output = 'start', conditions = {}, prediction = null){
   if (practiceSession.nodes.length >= 2000) {
     $('#practiceNotice').textContent = 'Session full. Download it before starting a new session.';
-    return;
+    return false;
   }
   const node = {parent:practiceIndex, op, summary, output, conditions};
   const session = {...practiceSession, nodes:[...practiceSession.nodes, node]};
@@ -22449,9 +22511,11 @@ function recordPractice(op, summary, output = 'start', conditions = {}){
     node.decisionId = crypto.randomUUID();
     node.attemptId = parent && !fork ? parent.attemptId : crypto.randomUUID();
     node.notes = [];
+    node.prediction = prediction;
     session.selectedDecisionId = node.decisionId;
   }
   savePractice(session);
+  return true;
 }
 function renderPracticeHistory(){
   const {nodes} = practiceSession;
@@ -22493,7 +22557,9 @@ function renderPracticeHistory(){
 $('#practiceTree').onclick = e => {
   const button = e.target.closest('button');
   if (!button) return;
-  practiceIndex = Number(button.dataset.index);
+  const next = Number(button.dataset.index);
+  if (next !== practiceIndex) clearPracticeForecast();
+  practiceIndex = next;
   renderPractice();
   $('#practiceTree [aria-current=true]').focus();
 };

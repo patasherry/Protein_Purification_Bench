@@ -36,6 +36,8 @@ Drop any chromatogram or paste two columns from Excel onto the home screen (or a
 
 *   Use the Guided notebook to save observations, interpretations and confidence on the selected step. Each attempt shows its own entries and those on shared earlier steps.
 
+*   Before running a Practice operation, optionally record whether you expect an improvement, a loss, little change, or are unsure, with a short reason, to compare beside the observed result.
+
 *   Practice observations are repeatable. Each repeat has its own number.
 
 *   New session opens the Guided Standin exercise at the capture eluate. New demo opens the short history exercise.
