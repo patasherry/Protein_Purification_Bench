@@ -179,6 +179,7 @@ function secInfo(fit, ve, run){
   /* a peak this close to V₀ is excluded from the pores: its mass is not measurable, whatever the fit extrapolates to (#2065) */
   if (fit.useKav && out.kav < 0.02) { out.void = true; out.nearVoid = true; out.v0est = !!(fit.cal && fit.cal.v0est); return out; }
   if (fit.mw && !(fit.b >= 0)) { out.mw = fit.mw(ve); const x = fit.X(ve), eps = 1e-9*Math.max(1, Math.abs(fit.xhi)); out.extrap = x < fit.xlo - eps || x > fit.xhi + eps; /* any point outside the standards themselves is an extrapolation */
+    if (!fit.useKav && out.extrap) out.rangeWarn = true;
     const m = secMonoFor(run); if (m > 0) { out.ratio = out.mw/m; out.olig = out.ratio < 0.75 ? 0 : Math.round(out.ratio); } }
   return out;
 }
