@@ -395,7 +395,7 @@ function assaySummaryInfo(rows, disp){
       const d = disp[i];
       if (d.run && (ref === 'run:' + d.run.r.id || ref === d.run.r.id)) return i;
       if (d.man && (ref === 'man:' + d.man.id || ref === d.man.id)) return i;
-      if (d.conc && (ref === 'btw:' + d.conc.r.id || ref === 'nc:' + d.conc.r.id)) return i;
+      if (!d.man && d.conc && d.conc.r && (ref === 'btw:' + d.conc.r.id || ref === 'nc:' + d.conc.r.id)) return i;
     }
     return -1;
   };
