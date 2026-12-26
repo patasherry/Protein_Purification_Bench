@@ -1031,6 +1031,13 @@ button,input,select,textarea{font-family:inherit}
 #trainer :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .practiceBar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:16px 0}
 #practiceIdentity,#practiceStorage{font-size:13px;color:var(--muted)}
+#practiceRef{margin:10px 0;padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);font-size:13px}
+#practiceRef summary{cursor:pointer;font-weight:600}
+#practiceRef [data-status=Known]{color:var(--t-known);font-weight:500}
+#practiceRefBody p{margin:8px 0 6px;color:var(--muted)}
+#practiceRefBody table{width:100%;max-width:460px;border-collapse:collapse;font-size:13px}
+#practiceRefBody th,#practiceRefBody td{text-align:left;padding:4px 8px;border-bottom:1px solid var(--line)}
+#practiceRefBody th{font-weight:600}
 #practiceNotice{color:var(--warn)}
 
 #practiceGrid{display:grid;grid-template-columns:1fr 1.3fr 1.4fr;gap:14px;margin-top:20px}
