@@ -8719,7 +8719,7 @@ function methodsText(){
      Every quantity below is conditional (it needs tags, a calibration or a fraction match), so a gel that only shows a
      band at the expected mass cites nothing, while a gel whose numbers are reported still does:
        purity   lanePurity().purity   -> Results text and the figure purity row
-       cleaved  cleaveQuant()         -> "About X% of the fusion was cleaved, by SDS-PAGE"
+       cleaved  lanePurity().cleaved  -> the lane table and the band CSV (and cleaveQuant() in Results)
        expr     exprQuant()           -> "the tagged protein was about X% of total cell protein ... X% soluble"
        frac Y   laneFracYield()       -> the lane table and the band CSV
        rec pur  laneIntensityPurity() -> the recovery matrix
@@ -8728,7 +8728,7 @@ function methodsText(){
      the expression lanes never carry a purity at all, so a purity-only gate would use the method without citing it. */
   { const eq = prep.on ? exprQuant() : null, exprSaid = !!(eq && (eq.level || eq.sol)), clvSaid = prep.cleave ? !!cleaveQuant() : false;
     const quantified = (g, ln) => { if (!ln || ln.marker) return false;
-      const pu = lanePurity(g, ln); if (pu && pu.purity != null) return true;
+      const pu = lanePurity(g, ln); if (pu && (pu.purity != null || pu.cleaved != null)) return true;
       if (clvSaid && lanesFor(g, 'cleave').includes(ln.i)) return true;
       if (exprSaid && lanesFor(g, 'expr').includes(ln.i)) return true;
       if (laneIntensityPurity(g, ln.i) != null) return true;
