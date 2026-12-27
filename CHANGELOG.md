@@ -53,6 +53,15 @@ This file is generated daily by `tools/changelog.js` from merged pull requests. 
 
 ### Week of 2026-12-21
 
+- 2026-12-27 · #2701 — Trainer: confirm destructive session resets and tuck away the internal demo fixture (#2660) [code]
+- 2026-12-27 · #2700 — Trainer: show construct and molecular weight reference context in Guided Standin (#2659) [code]
+- 2026-12-26 · #2699 — Lane table: show confirmed, matched, suggested or unmatched state per lane (#2678) [code]
+- 2026-12-26 · #2698 — Trainer: predict before revealing an operation result (#2643) [code]
+- 2026-12-26 · #2693 — Cite gel densitometry in Methods when lane cleavage percentage is reported (#2585) [code]
+- 2026-12-26 · #2697 — SEC calibration: warn when peak lies beyond standard range with blank V0/Vt (#2589) [science]
+- 2026-12-26 · #2696 — Distinct Okabe-Ito-first gel lane link colours across 12+ lanes (#2492) [code]
+- 2026-12-26 · #2695 — Disclose active custom A280 override alongside sequence estimate in protein panel (#2552) [code]
+- 2026-12-26 · #2694 — Guard matchDisp when a manual step carries a concentration (#2548) [code]
 - 2026-12-23 · #2689 — Use only invented numbers and neutral names in the app, docs and fixtures [code]
 - 2026-12-23 · #2688 — Actions: Bump anthropics/claude-code-action from 1.0.296 to 1.0.298 in the actions group [tests/ci]
 - 2026-12-23 · #2687 — Test tools: Bump playwright from 1.66.0 to 1.66.1 in /tests in the test-tools group [tests/ci]
