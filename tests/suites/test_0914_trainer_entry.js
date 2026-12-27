@@ -111,6 +111,107 @@ const {open, suite, H, src} = require('../lib/harness');
       await c.close();
     }
   });
+  await T.t('new session confirmation and demo fixture access', async () => {
+    const d = await open();
+    const dp = d.p;
+    dp.setDefaultTimeout(3000);
+    const readSession = () => dp.evaluate(() => {
+      const raw = localStorage.getItem('ppb-trainer-session');
+      return {raw, parsed: raw ? JSON.parse(raw) : null};
+    });
+    try {
+      await dp.click('#practice');
+      await dp.waitForSelector('#trainer:not([hidden])');
+      T.check('practiceDemo hidden on standard #trainer entry', !(await dp.isVisible('#practiceDemo')));
+      T.check('demo badge hidden in Guided Standin', !(await dp.isVisible('#practiceDemoBadge')));
+
+      // Empty session without pending form input resets immediately without confirmation.
+      const emptyBefore = await readSession();
+      await dp.click('#practiceNew');
+      const emptyAfter = await readSession();
+      T.check('empty session resets immediately without confirmation',
+        !(await dp.isVisible('#practiceNewConfirm')) &&
+        emptyAfter.parsed && emptyBefore.parsed &&
+        emptyAfter.parsed.id !== emptyBefore.parsed.id &&
+        emptyAfter.parsed.nodes.length === 0);
+
+      // Pending form input on an empty session still triggers confirmation.
+      await dp.fill('#practiceReason', 'Draft reasoning before first op');
+      await dp.click('#practiceNew');
+      const draftConfirmVisible = await dp.isVisible('#practiceNewConfirm');
+      const draftFocusId = await dp.evaluate(() => document.activeElement && document.activeElement.id);
+      if (draftConfirmVisible) await dp.click('#practiceNewCancel');
+      const draftAfterCancel = await dp.inputValue('#practiceReason');
+      T.check('pending form input requires confirmation and cancel preserves draft',
+        draftConfirmVisible && draftFocusId === 'practiceNewCancel' &&
+        !(await dp.isVisible('#practiceNewConfirm')) &&
+        draftAfterCancel === 'Draft reasoning before first op');
+
+      // Record an operation, a prediction, and a notebook entry.
+      await dp.selectOption('#practiceExpectation', 'loss');
+      await dp.fill('#practiceReason', 'Fusion binds Ni resin; flow-through loses target');
+      await dp.click('#practiceColumn');
+      await dp.fill('#practiceNoteForm [name=observation]', 'Single peak observed');
+      await dp.fill('#practiceNoteForm [name=interpretation]', 'Target retained on column');
+      await dp.fill('#practiceNoteForm [name=confidence]', 'Moderate');
+      await dp.click('#practiceNoteForm button[type=submit]');
+
+      const beforeReset = await readSession();
+      const predBefore = await dp.innerText('#practicePrediction');
+      const notesBefore = await dp.innerText('#practiceEntries');
+
+      // Click #practiceNew and cancel: session must remain 100% intact.
+      await dp.click('#practiceNew');
+      const confirmShown = await dp.isVisible('#practiceNewConfirm');
+      if (confirmShown) {
+        const focusOnOpen = await dp.evaluate(() => document.activeElement && document.activeElement.id);
+        await dp.click('#practiceNewCancel');
+        const focusOnCancel = await dp.evaluate(() => document.activeElement && document.activeElement.id);
+        T.check('cancel returns focus to #practiceNew',
+          focusOnOpen === 'practiceNewCancel' && focusOnCancel === 'practiceNew');
+      }
+      const afterCancel = await readSession();
+      T.check('cancel preserves session id, seed, nodes, selected decision, localStorage, prediction, and notes',
+        confirmShown &&
+        afterCancel.raw === beforeReset.raw &&
+        afterCancel.parsed.id === beforeReset.parsed.id &&
+        afterCancel.parsed.seed === beforeReset.parsed.seed &&
+        JSON.stringify(afterCancel.parsed.nodes) === JSON.stringify(beforeReset.parsed.nodes) &&
+        afterCancel.parsed.selectedDecisionId === beforeReset.parsed.selectedDecisionId &&
+        await dp.innerText('#practicePrediction') === predBefore &&
+        await dp.innerText('#practiceEntries') === notesBefore,
+        confirmShown ? `id ${beforeReset.parsed.id} vs ${afterCancel.parsed.id}` : 'confirmation did not appear; session overwritten immediately');
+
+      // Click #practiceNew and confirm: fresh session replaces old session.
+      await dp.click('#practiceNew');
+      await dp.waitForSelector('#practiceNewConfirm:not([hidden])');
+      await dp.click('#practiceNewConfirmBtn');
+      const afterConfirm = await readSession();
+      T.check('confirm replaces session with fresh empty session and new id',
+        !(await dp.isVisible('#practiceNewConfirm')) &&
+        afterConfirm.parsed.id !== beforeReset.parsed.id &&
+        afterConfirm.parsed.nodes.length === 0 &&
+        !(await dp.isVisible('#practicePrediction')) &&
+        (await dp.locator('#practiceEntries article').count()) === 0);
+
+      // Navigate via #trainer-demo hash: enters Practice demo cleanly with indicator and operable controls.
+      await dp.goto(dp.url().split('#')[0] + '#trainer-demo');
+      await dp.waitForSelector('#practiceStep:not([hidden])');
+      T.check('trainer-demo enters Practice demo with badge and operable controls',
+        (await dp.innerText('#practiceTitle')) === 'Practice demo' &&
+        await dp.isVisible('#practiceDemoBadge') &&
+        await dp.isVisible('#practiceStep') &&
+        await dp.isVisible('#practiceObserve'));
+      await dp.click('#practiceStep');
+      await dp.click('#practiceObserve');
+      const demoSession = await readSession();
+      T.check('demo Step and Observe record nodes',
+        demoSession.parsed.scenario === 'demo' && demoSession.parsed.nodes.length === 2);
+    } finally {
+      T.check('no page errors (confirm/demo)', !d.errs.length, d.errs.join(' | '));
+      await d.close();
+    }
+  });
   T.check('no page errors', !errs.length, errs.join(' | '));
   await close();
   T.done();

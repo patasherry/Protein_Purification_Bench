@@ -18,8 +18,9 @@ async function showPractice(){
     $('#tutorial').hidden = true;
     $('.app').hidden = true;
     $('#trainer').hidden = false;
-    if (location.hash !== '#trainer') history.replaceState(history.state, '', '#trainer');
-    resumePractice();
+    const demoRoute = location.hash === '#trainer-demo';
+    if (!demoRoute && location.hash !== '#trainer') history.replaceState(history.state, '', '#trainer');
+    resumePractice(demoRoute ? 'demo' : undefined);
     $('#practiceHome').focus();
   } finally {
     if (my === practiceToken) practicePending = false;
@@ -45,6 +46,7 @@ document.addEventListener('submit', e => {
 $('#practice').addEventListener('click', showPractice);
 $('#practiceHome').addEventListener('click', () => {
   cancelPractice();
+  hidePracticeNewConfirm();
   showHome();
   $('#practice').focus();
 });
@@ -61,6 +63,8 @@ function renderPractice(){
   const s = practiceSession;
   const demo = s.scenario === 'demo';
   $('#practiceDemoActions').hidden = !demo;
+  $('#practiceDemo').hidden = !demo;
+  $('#practiceDemoBadge').hidden = !demo;
   $('#practiceTitle').textContent = demo ? 'Practice demo' : standinCase.name + ' · Guided';
   $('#practiceGoal').textContent = demo ? 'Try a step, then revisit it.' :
     standinCase.goal + ' Starting budget · ' + standinCase.minutes + ' simulated minutes';
@@ -93,6 +97,7 @@ function renderPracticeRef(demo){
   body.replaceChildren(meta, table);
 }
 function savePractice(s){
+  hidePracticeNewConfirm();
   practiceIndex = s.scenario === 'standin' && s.selectedDecisionId !== undefined ?
     s.nodes.findIndex(n => n.decisionId === s.selectedDecisionId) : s.nodes.length - 1;
   practiceSession = s;
@@ -108,25 +113,74 @@ function persistPractice(){
     $('#practiceStorage').textContent = 'Storage unavailable · Download to save';
   }
 }
-function resumePractice(){
-  if (practiceSession) return renderPractice();
+function resumePractice(scenario){
+  if (practiceSession) {
+    if (scenario === 'demo' && practiceSession.scenario !== 'demo') {
+      clearPracticeForecast();
+      return savePractice(freshPractice('demo'));
+    }
+    return renderPractice();
+  }
   let raw;
   try { raw = localStorage.getItem(PRACTICE_KEY); } catch {}
-  if (!raw) { clearPracticeForecast(); return savePractice(freshPractice()); }
+  if (!raw) { clearPracticeForecast(); return savePractice(freshPractice(scenario)); }
   try {
     const loaded = parsePractice(raw);
+    if (scenario === 'demo' && loaded.scenario !== 'demo') {
+      clearPracticeForecast();
+      return savePractice(freshPractice('demo'));
+    }
     clearPracticeForecast();
     savePractice(loaded);
   }
   catch {
-    practiceSession = freshPractice();
+    practiceSession = freshPractice(scenario);
     clearPracticeForecast();
     renderPractice();
     $('#practiceNotice').textContent = 'Previous session could not be loaded. The next action will replace the unreadable local copy.';
     $('#practiceStorage').textContent = 'Unsaved';
   }
 }
-$('#practiceNew').onclick = () => { clearPracticeForecast(); savePractice(freshPractice()); };
+function practiceHasPendingWork(){
+  if (practiceSession && practiceSession.nodes.length > 0) return true;
+  if ($('#practiceExpectation').value !== '' || $('#practiceReason').value !== '') return true;
+  const form = $('#practiceNoteForm');
+  if (form) {
+    for (const name of ['observation', 'interpretation', 'confidence']) {
+      const field = form.elements[name];
+      if (field && field.value !== '') return true;
+    }
+  }
+  return false;
+}
+function hidePracticeNewConfirm(restoreFocus){
+  const box = $('#practiceNewConfirm');
+  if (!box || box.hidden) return;
+  box.hidden = true;
+  if (restoreFocus) $('#practiceNew').focus();
+}
+function resetPracticeSession(){
+  hidePracticeNewConfirm();
+  clearPracticeForecast();
+  savePractice(freshPractice());
+}
+$('#practiceNew').onclick = () => {
+  if (!practiceHasPendingWork()) return resetPracticeSession();
+  const box = $('#practiceNewConfirm');
+  box.hidden = false;
+  $('#practiceNewCancel').focus();
+};
+$('#practiceNewConfirmBtn').onclick = () => {
+  resetPracticeSession();
+  $('#practiceNew').focus();
+};
+$('#practiceNewCancel').onclick = () => hidePracticeNewConfirm(true);
+$('#practiceNewConfirm').addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    hidePracticeNewConfirm(true);
+  }
+});
 $('#practiceSave').onclick = () => saveFile('practice-' + practiceSession.id + '.json', JSON.stringify(practiceSession));
 $('#practiceOpen').onclick = () => $('#practiceFile').click();
 $('#practiceFile').onchange = async e => {
@@ -146,3 +200,18 @@ $('#practiceFile').onchange = async e => {
   }
 };
 $('#practiceDemo').onclick = () => { clearPracticeForecast(); savePractice(freshPractice('demo')); };
+window.addEventListener('hashchange', () => {
+  if (location.hash === '#trainer-demo') {
+    if (MODE === 'trainer') {
+      hidePracticeNewConfirm();
+      if (!practiceSession || practiceSession.scenario !== 'demo') {
+        clearPracticeForecast();
+        savePractice(freshPractice('demo'));
+      }
+    } else {
+      showPractice();
+    }
+  } else if (location.hash === '#trainer' && MODE !== 'trainer') {
+    showPractice();
+  }
+});

@@ -14,8 +14,12 @@ const {open, suite, fs} = require('../lib/harness');
   const upload = data => p.setInputFiles('#practiceFile', {
     name:'session.json', mimeType:'application/json', buffer:Buffer.from(JSON.stringify(data))
   });
-  const reopen = async data => {
+  const newSession = async () => {
     await p.click('#practiceNew');
+    if (await p.isVisible('#practiceNewConfirmBtn')) await p.click('#practiceNewConfirmBtn');
+  };
+  const reopen = async data => {
+    await newSession();
     await upload(data);
     await p.getByText(data.id,{exact:false}).first().waitFor();
   };
@@ -32,7 +36,7 @@ const {open, suite, fs} = require('../lib/harness');
   const fields = {observation:'α <em>literal</em>\nSecond line', interpretation:'Two possibilities', confidence:'Still uncertain'};
   await T.t('Standin notebook', async () => {
     await p.click('#practice');
-    await p.click('#practiceNew');
+    await newSession();
     T.check('Guided Standin', /Standin.*Guided/.test(await p.innerText('#practiceTitle')));
     await p.click('#practiceColumn');
     const legacy = await download();
@@ -92,7 +96,7 @@ const {open, suite, fs} = require('../lib/harness');
     T.check('bad reference preserves active session',(await download()).id === data.id);
   });
   await T.t('Standin predictions', async () => {
-    await p.click('#practiceNew');
+    await newSession();
     const startState = await download();
     await p.click('#practiceColumn');
     const baseSession = await download();
