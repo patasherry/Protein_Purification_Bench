@@ -65,6 +65,32 @@ function renderPractice(){
   $('#practiceGoal').textContent = demo ? 'Try a step, then revisit it.' :
     standinCase.goal + ' Starting budget · ' + standinCase.minutes + ' simulated minutes';
   $('#practiceIdentity').textContent = 'Session ' + s.id + ' · Seed ' + s.seed + ' · ' + s.scenario;
+  renderPracticeRef(demo);
+}
+function renderPracticeRef(demo){
+  const ref = $('#practiceRef');
+  ref.hidden = demo;
+  if (demo) return;
+  const body = $('#practiceRefBody');
+  if (body.childElementCount) return;
+  const meta = document.createElement('p');
+  meta.textContent = 'Expression host: ' + standinCase.host + ' · Cleavage site: ' + standinCase.site;
+  const table = document.createElement('table');
+  const hr = table.createTHead().insertRow();
+  for (const label of ['Known component', 'Expected mass', 'Affinity tag']) {
+    const th = document.createElement('th');
+    th.scope = 'col';
+    th.textContent = label;
+    hr.append(th);
+  }
+  const tbody = table.createTBody();
+  for (const r of standinCase.reference) {
+    const tr = tbody.insertRow();
+    tr.insertCell().textContent = r.name;
+    tr.insertCell().textContent = standinCase.masses[r.part].toFixed(r.decimals) + ' kDa';
+    tr.insertCell().textContent = r.tag;
+  }
+  body.replaceChildren(meta, table);
 }
 function savePractice(s){
   practiceIndex = s.scenario === 'standin' && s.selectedDecisionId !== undefined ?

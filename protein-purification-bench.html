@@ -1041,6 +1041,13 @@ button,input,select,textarea{font-family:inherit}
 #trainer :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .practiceBar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:16px 0}
 #practiceIdentity,#practiceStorage{font-size:13px;color:var(--muted)}
+#practiceRef{margin:10px 0;padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);font-size:13px}
+#practiceRef summary{cursor:pointer;font-weight:600}
+#practiceRef [data-status=Known]{color:var(--t-known);font-weight:500}
+#practiceRefBody p{margin:8px 0 6px;color:var(--muted)}
+#practiceRefBody table{width:100%;max-width:460px;border-collapse:collapse;font-size:13px}
+#practiceRefBody th,#practiceRefBody td{text-align:left;padding:4px 8px;border-bottom:1px solid var(--line)}
+#practiceRefBody th{font-weight:600}
 #practiceNotice{color:var(--warn)}
 
 #practiceGrid{display:grid;grid-template-columns:1fr 1.3fr 1.4fr;gap:14px;margin-top:20px}
@@ -1235,6 +1242,10 @@ button,input,select,textarea{font-family:inherit}
     <strong>SIMULATED EXERCISE</strong>
   </div>
   <p id="practiceGoal"></p>
+  <details id="practiceRef" open hidden>
+    <summary>Construct &amp; reference masses <span data-status="Known">(Known)</span></summary>
+    <div id="practiceRefBody"></div>
+  </details>
   <div class="practiceBar">
     <button class="btn" id="practiceDemo">New demo</button>
     <button class="btn" id="practiceNew">New session</button>
@@ -22254,6 +22265,12 @@ function practiceRecovery(sample){
 const standinCase = {
   name:'His6-SUMO-Standin', host:'BL21(DE3)', site:'Ulp1',
   masses:{fusion:64, target:50.4, tag:13.5, enzyme:27},
+  reference:[
+    {part:'fusion', name:'His6-SUMO-Standin', decimals:1, tag:'His6'},
+    {part:'target', name:'Standin', decimals:1, tag:'None'},
+    {part:'tag', name:'His6-SUMO', decimals:1, tag:'His6'},
+    {part:'enzyme', name:'His6-Ulp1 (protease)', decimals:0, tag:'His6'}
+  ],
   goal:'Compare two attempts and explain where the target went using gel evidence.',
   minutes:480,
   costs:{column:{minutes:45,volume:0}, cleave:{minutes:60,volume:0}, A280:{minutes:2,volume:2}, gel:{minutes:120,volume:20}, activity:{minutes:60,volume:50}},
@@ -22347,6 +22364,32 @@ function renderPractice(){
   $('#practiceGoal').textContent = demo ? 'Try a step, then revisit it.' :
     standinCase.goal + ' Starting budget · ' + standinCase.minutes + ' simulated minutes';
   $('#practiceIdentity').textContent = 'Session ' + s.id + ' · Seed ' + s.seed + ' · ' + s.scenario;
+  renderPracticeRef(demo);
+}
+function renderPracticeRef(demo){
+  const ref = $('#practiceRef');
+  ref.hidden = demo;
+  if (demo) return;
+  const body = $('#practiceRefBody');
+  if (body.childElementCount) return;
+  const meta = document.createElement('p');
+  meta.textContent = 'Expression host: ' + standinCase.host + ' · Cleavage site: ' + standinCase.site;
+  const table = document.createElement('table');
+  const hr = table.createTHead().insertRow();
+  for (const label of ['Known component', 'Expected mass', 'Affinity tag']) {
+    const th = document.createElement('th');
+    th.scope = 'col';
+    th.textContent = label;
+    hr.append(th);
+  }
+  const tbody = table.createTBody();
+  for (const r of standinCase.reference) {
+    const tr = tbody.insertRow();
+    tr.insertCell().textContent = r.name;
+    tr.insertCell().textContent = standinCase.masses[r.part].toFixed(r.decimals) + ' kDa';
+    tr.insertCell().textContent = r.tag;
+  }
+  body.replaceChildren(meta, table);
 }
 function savePractice(s){
   practiceIndex = s.scenario === 'standin' && s.selectedDecisionId !== undefined ?
