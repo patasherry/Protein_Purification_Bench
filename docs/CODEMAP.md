@@ -66,9 +66,9 @@ Reserve sections `0911`–`0919` for Virtual Bench Trainer between tutorial and 
 | 22270–22307 | `trainer: scenarios` | `src/0913_trainer_scenarios.js` · Scenario data and teaching fixtures |
 | 22308–22524 | `trainer: mode and shell` | `src/0914_trainer_mode.js` · Mode, routing, shell and header |
 | 22525–22697 | `trainer: panels` | `src/0915_trainer_panels.js` · Sample card, palette, conditions |
-| 22698–22797 | `trainer: history` | `src/0916_trainer_history.js` · History, branching, comparison |
-| 22798–22897 | `trainer: measurements` | `src/0917_trainer_measurements.js` · Measurements and evidence |
-| 22898–23305 | `example data` | `src/0920_example_data.js` · Built-in demo chromatogram curves and gel images for instant testing |
+| 22698–22801 | `trainer: history` | `src/0916_trainer_history.js` · History, branching, comparison |
+| 22802–22901 | `trainer: measurements` | `src/0917_trainer_measurements.js` · Measurements and evidence |
+| 22902–23309 | `example data` | `src/0920_example_data.js` · Built-in demo chromatogram curves and gel images for instant testing |
 
 ---
 
