@@ -231,6 +231,73 @@ const {open, suite, fs} = require('../lib/harness');
       !JSON.stringify(afterReject).includes('Should not commit on rejected cleave') &&
       !(await p.innerText('#practicePrediction')).includes('Should not commit on rejected cleave'), rejectNotice);
   });
+  await T.t('Tree selection persistence', async () => {
+    await newSession();
+    await p.click('#practiceColumn');
+    await measure();
+    const beforeNav = await download();
+    const cardAtCol = await (async () => {
+      await select(0);
+      return p.innerText('#practiceSample');
+    })();
+    const nodesBefore = await p.locator('#practiceTree button[data-index]').count();
+    await p.reload();
+    const currentAfterColReload = await p.getAttribute('#practiceTree [aria-current="true"]', 'data-index');
+    const svgAfterColReload = await p.locator('#practiceResult svg[aria-label="Simulated UV chromatogram"]').count();
+    const cardAfterColReload = await p.innerText('#practiceSample');
+    T.check('reload preserves selected column node 0 with chromatogram',
+      currentAfterColReload === '0' && svgAfterColReload === 1 && cardAfterColReload === cardAtCol,
+      'index=' + currentAfterColReload + ' svg=' + svgAfterColReload);
+    const exportedCol = await download();
+    T.check('navigation creates no node and spends no budget',
+      exportedCol.nodes.length === beforeNav.nodes.length &&
+      exportedCol.selectedDecisionId === exportedCol.nodes[0].decisionId &&
+      await p.locator('#practiceTree button[data-index]').count() === nodesBefore);
+    await reopen(exportedCol);
+    T.check('export and re-import reopens on node 0 with chromatogram',
+      await p.getAttribute('#practiceTree [aria-current="true"]', 'data-index') === '0' &&
+      await p.locator('#practiceResult svg[aria-label="Simulated UV chromatogram"]').count() === 1);
+
+    await select(-1);
+    const cardAtStart = await p.innerText('#practiceSample');
+    await p.reload();
+    const currentAfterStartReload = await p.getAttribute('#practiceTree [aria-current="true"]', 'data-index');
+    const selectedLabelReload = await p.locator('#practiceInput option:checked').innerText();
+    const notebookHiddenReload = !(await p.isVisible('#practiceNotebook'));
+    T.check('reload preserves Start root selection with Capture eluate and hidden notebook',
+      currentAfterStartReload === '-1' &&
+      selectedLabelReload.includes('Capture eluate') &&
+      notebookHiddenReload &&
+      await p.innerText('#practiceSample') === cardAtStart,
+      'index=' + currentAfterStartReload + ' label=' + selectedLabelReload + ' hidden=' + notebookHiddenReload);
+    const exportedStart = await download();
+    T.check('Start selection exports explicit null selectedDecisionId without adding nodes',
+      exportedStart.selectedDecisionId === null && exportedStart.nodes.length === beforeNav.nodes.length,
+      'selectedDecisionId=' + JSON.stringify(exportedStart.selectedDecisionId));
+    await reopen(exportedStart);
+    T.check('export and re-import reopens on Start with Capture eluate and hidden notebook',
+      await p.getAttribute('#practiceTree [aria-current="true"]', 'data-index') === '-1' &&
+      (await p.locator('#practiceInput option:checked').innerText()).includes('Capture eluate') &&
+      !(await p.isVisible('#practiceNotebook')));
+
+    const legacy = structuredClone(beforeNav);
+    delete legacy.selectedDecisionId;
+    await reopen(legacy);
+    T.check('legacy session without selectedDecisionId resumes on final node',
+      await p.getAttribute('#practiceTree [aria-current="true"]', 'data-index') === String(legacy.nodes.length - 1));
+
+    const badSel = structuredClone(legacy);
+    badSel.id = 'unknown-sel-id';
+    badSel.selectedDecisionId = 'unknown-id';
+    await upload(badSel);
+    await p.waitForSelector('#practiceNotice:not(:empty)');
+    const noticeText = (await p.innerText('#practiceNotice')).trim();
+    T.check('unknown selectedDecisionId rejected atomically with notice',
+      noticeText.length > 0 &&
+      (await download()).id === legacy.id &&
+      await p.getAttribute('#practiceTree [aria-current="true"]', 'data-index') === String(legacy.nodes.length - 1),
+      noticeText);
+  });
   T.check('no page errors',!errs.length,errs.join(' | '));
   await close();
   T.done();
