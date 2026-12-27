@@ -129,6 +129,6 @@ function restorePracticeDecisions(s){
         !Object.hasOwn(PRACTICE_PREDICTIONS, pred.choice) || typeof pred.reason !== 'string'))
       throw new Error('Invalid prediction');
   }
-  if (s.selectedDecisionId !== undefined && !decisions.has(s.selectedDecisionId))
+  if (s.selectedDecisionId !== undefined && s.selectedDecisionId !== null && !decisions.has(s.selectedDecisionId))
     throw new Error('Invalid selected decision');
 }

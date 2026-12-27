@@ -22194,7 +22194,7 @@ function restorePracticeDecisions(s){
         !Object.hasOwn(PRACTICE_PREDICTIONS, pred.choice) || typeof pred.reason !== 'string'))
       throw new Error('Invalid prediction');
   }
-  if (s.selectedDecisionId !== undefined && !decisions.has(s.selectedDecisionId))
+  if (s.selectedDecisionId !== undefined && s.selectedDecisionId !== null && !decisions.has(s.selectedDecisionId))
     throw new Error('Invalid selected decision');
 }
 /* ---------- trainer: operations ---------- */
@@ -22406,7 +22406,7 @@ function renderPracticeRef(demo){
 function savePractice(s){
   hidePracticeNewConfirm();
   practiceIndex = s.scenario === 'standin' && s.selectedDecisionId !== undefined ?
-    s.nodes.findIndex(n => n.decisionId === s.selectedDecisionId) : s.nodes.length - 1;
+    (s.selectedDecisionId === null ? -1 : s.nodes.findIndex(n => n.decisionId === s.selectedDecisionId)) : s.nodes.length - 1;
   practiceSession = s;
   persistPractice();
   renderPractice();
@@ -22768,6 +22768,10 @@ $('#practiceTree').onclick = e => {
   const next = Number(button.dataset.index);
   if (next !== practiceIndex) clearPracticeForecast();
   practiceIndex = next;
+  if (practiceSession.scenario === 'standin') {
+    practiceSession = {...practiceSession, selectedDecisionId: next < 0 ? null : practiceSession.nodes[next].decisionId};
+    persistPractice();
+  }
   renderPractice();
   $('#practiceTree [aria-current=true]').focus();
 };

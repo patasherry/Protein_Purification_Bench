@@ -99,7 +99,7 @@ function renderPracticeRef(demo){
 function savePractice(s){
   hidePracticeNewConfirm();
   practiceIndex = s.scenario === 'standin' && s.selectedDecisionId !== undefined ?
-    s.nodes.findIndex(n => n.decisionId === s.selectedDecisionId) : s.nodes.length - 1;
+    (s.selectedDecisionId === null ? -1 : s.nodes.findIndex(n => n.decisionId === s.selectedDecisionId)) : s.nodes.length - 1;
   practiceSession = s;
   persistPractice();
   renderPractice();
