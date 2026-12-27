@@ -26,8 +26,12 @@ const {open, suite, H, src} = require('../lib/harness');
     T.check('budget', final.includes('298 min') && final.includes('5928 µL'));
     T.check('all observations', final.match(/Measured/g)?.length === 3);
   });
-  await T.t('cleave flow-through', async () => {
+  const newSession = async () => {
     await p.click('#practiceNew');
+    if (await p.isVisible('#practiceNewConfirmBtn')) await p.click('#practiceNewConfirmBtn');
+  };
+  await T.t('cleave flow-through', async () => {
+    await newSession();
     await p.click('#practiceColumn');
     await p.click('[data-output$="-0"]');
     const beforeBudget = await p.innerText('#practiceSample');
@@ -44,9 +48,7 @@ const {open, suite, H, src} = require('../lib/harness');
     T.check('refused cleavage or rendered panel', cleaveRefused || hasPanel, 'notice=' + noticeAfterCleave + ' gelNotice=' + noticeAfterGel);
   });
   await T.t('two-operation reachable compositions', async () => {
-    const startFresh = async () => {
-      await p.click('#practiceNew');
-    };
+    const startFresh = newSession;
     const checkSampleGel = async (label) => {
       await p.click('[data-measure=gel]');
       const notice = (await p.innerText('#practiceNotice')).trim();
@@ -97,7 +99,7 @@ const {open, suite, H, src} = require('../lib/harness');
     await checkSampleGel('cleave->cleave');
   });
   await T.t('repeated cleavage caps protease', async () => {
-    await p.click('#practiceNew');
+    await newSession();
     await p.click('#practiceCleave');
     await p.click('#practiceCleave');
     await p.click('#practiceCleave');

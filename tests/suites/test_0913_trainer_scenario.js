@@ -80,8 +80,8 @@ const {open, suite, H, src} = require('../lib/harness');
       Boolean(a280Toggled) && a280Toggled === a280Baseline,
       `toggled=${a280Toggled} baseline=${a280Baseline}`);
 
-    // Switch to demo mode and assert the construct reference is hidden.
-    await p2.click('#practiceDemo');
+    // Switch to demo mode via #trainer-demo hash and assert the construct reference is hidden.
+    await p2.goto(p2.url().split('#')[0] + '#trainer-demo');
     await p2.waitForSelector('#practiceStep');
     T.check('construct reference hidden in demo mode', !(await p2.isVisible('#practiceRef')));
     T.check('no page errors (ref)', !e2.length, e2.join(' | '));

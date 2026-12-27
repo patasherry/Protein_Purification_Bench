@@ -1040,6 +1040,8 @@ button,input,select,textarea{font-family:inherit}
 .practiceHead strong{color:var(--accent);letter-spacing:.08em;font-size:12px}
 #trainer :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .practiceBar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:16px 0}
+#practiceDemoBadge{font-size:12px;font-weight:600;color:var(--warn);border:1px solid var(--warn);border-radius:4px;padding:2px 6px}
+#practiceNewConfirm{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 12px;padding:10px 12px;background:var(--panel);border:1px solid var(--warn);border-radius:var(--r);font-size:13px}
 #practiceIdentity,#practiceStorage{font-size:13px;color:var(--muted)}
 #practiceRef{margin:10px 0;padding:8px 12px;background:var(--panel);border:1px solid var(--line);border-radius:var(--r);font-size:13px}
 #practiceRef summary{cursor:pointer;font-weight:600}
@@ -1240,6 +1242,7 @@ button,input,select,textarea{font-family:inherit}
     <button type="button" class="btn" id="practiceHome">← Home</button>
     <h2 id="practiceTitle">Virtual Bench Trainer</h2>
     <strong>SIMULATED EXERCISE</strong>
+    <span id="practiceDemoBadge" hidden>Demo fixture</span>
   </div>
   <p id="practiceGoal"></p>
   <details id="practiceRef" open hidden>
@@ -1247,12 +1250,17 @@ button,input,select,textarea{font-family:inherit}
     <div id="practiceRefBody"></div>
   </details>
   <div class="practiceBar">
-    <button class="btn" id="practiceDemo">New demo</button>
+    <button class="btn" id="practiceDemo" hidden>New demo</button>
     <button class="btn" id="practiceNew">New session</button>
     <button class="btn" id="practiceSave">Download session</button>
     <button class="btn" id="practiceOpen">Open session</button>
     <input type="file" id="practiceFile" accept=".json" hidden>
     <span id="practiceStorage"></span>
+  </div>
+  <div id="practiceNewConfirm" role="group" aria-label="Confirm new session" hidden>
+    <span>Start a new session? This replaces the current session and any unsaved form input.</span>
+    <button type="button" class="btn" id="practiceNewConfirmBtn">Confirm new session</button>
+    <button type="button" class="btn" id="practiceNewCancel">Cancel</button>
   </div>
   <p id="practiceIdentity"></p>
   <div id="practiceGrid">
@@ -17511,7 +17519,7 @@ function tutHash(on){ if ((location.hash === '#tutorial') === on) return; try { 
 function leaveWorkspace(){ tutHash(false);
   if (MODE === 'trainer') {
     $('#trainer').hidden = true;
-    if (location.hash === '#trainer') history.replaceState(history.state, '', location.href.split('#')[0]);
+    if (location.hash === '#trainer' || location.hash === '#trainer-demo') history.replaceState(history.state, '', location.href.split('#')[0]);
   }
   ['#cloneArchiveModal', '#projExplorerModal', '#dirPromptModal', '#dirMoveModal', '#homePromptModal', '#homeMoveModal', '#homeSettingsModal', '#tutGlossaryModal'].forEach(sel => { const m = $(sel); if (m && m.open) m.close(); });
   if (MODE === 'quick' && (runs.length || gels.length || struct || assays.length || (prep.growth && prep.growth.length) || traces.some(t => !t.ex))) { QUICK = {runs, traces, gels, struct, ndSamples, assays, prep, cur, customTagSeq, o: {}}; QKEYS.forEach(k => { QUICK.o[k] = opt[k]; }); }
@@ -22317,8 +22325,9 @@ async function showPractice(){
     $('#tutorial').hidden = true;
     $('.app').hidden = true;
     $('#trainer').hidden = false;
-    if (location.hash !== '#trainer') history.replaceState(history.state, '', '#trainer');
-    resumePractice();
+    const demoRoute = location.hash === '#trainer-demo';
+    if (!demoRoute && location.hash !== '#trainer') history.replaceState(history.state, '', '#trainer');
+    resumePractice(demoRoute ? 'demo' : undefined);
     $('#practiceHome').focus();
   } finally {
     if (my === practiceToken) practicePending = false;
@@ -22344,6 +22353,7 @@ document.addEventListener('submit', e => {
 $('#practice').addEventListener('click', showPractice);
 $('#practiceHome').addEventListener('click', () => {
   cancelPractice();
+  hidePracticeNewConfirm();
   showHome();
   $('#practice').focus();
 });
@@ -22360,6 +22370,8 @@ function renderPractice(){
   const s = practiceSession;
   const demo = s.scenario === 'demo';
   $('#practiceDemoActions').hidden = !demo;
+  $('#practiceDemo').hidden = !demo;
+  $('#practiceDemoBadge').hidden = !demo;
   $('#practiceTitle').textContent = demo ? 'Practice demo' : standinCase.name + ' · Guided';
   $('#practiceGoal').textContent = demo ? 'Try a step, then revisit it.' :
     standinCase.goal + ' Starting budget · ' + standinCase.minutes + ' simulated minutes';
@@ -22392,6 +22404,7 @@ function renderPracticeRef(demo){
   body.replaceChildren(meta, table);
 }
 function savePractice(s){
+  hidePracticeNewConfirm();
   practiceIndex = s.scenario === 'standin' && s.selectedDecisionId !== undefined ?
     s.nodes.findIndex(n => n.decisionId === s.selectedDecisionId) : s.nodes.length - 1;
   practiceSession = s;
@@ -22407,25 +22420,74 @@ function persistPractice(){
     $('#practiceStorage').textContent = 'Storage unavailable · Download to save';
   }
 }
-function resumePractice(){
-  if (practiceSession) return renderPractice();
+function resumePractice(scenario){
+  if (practiceSession) {
+    if (scenario === 'demo' && practiceSession.scenario !== 'demo') {
+      clearPracticeForecast();
+      return savePractice(freshPractice('demo'));
+    }
+    return renderPractice();
+  }
   let raw;
   try { raw = localStorage.getItem(PRACTICE_KEY); } catch {}
-  if (!raw) { clearPracticeForecast(); return savePractice(freshPractice()); }
+  if (!raw) { clearPracticeForecast(); return savePractice(freshPractice(scenario)); }
   try {
     const loaded = parsePractice(raw);
+    if (scenario === 'demo' && loaded.scenario !== 'demo') {
+      clearPracticeForecast();
+      return savePractice(freshPractice('demo'));
+    }
     clearPracticeForecast();
     savePractice(loaded);
   }
   catch {
-    practiceSession = freshPractice();
+    practiceSession = freshPractice(scenario);
     clearPracticeForecast();
     renderPractice();
     $('#practiceNotice').textContent = 'Previous session could not be loaded. The next action will replace the unreadable local copy.';
     $('#practiceStorage').textContent = 'Unsaved';
   }
 }
-$('#practiceNew').onclick = () => { clearPracticeForecast(); savePractice(freshPractice()); };
+function practiceHasPendingWork(){
+  if (practiceSession && practiceSession.nodes.length > 0) return true;
+  if ($('#practiceExpectation').value !== '' || $('#practiceReason').value !== '') return true;
+  const form = $('#practiceNoteForm');
+  if (form) {
+    for (const name of ['observation', 'interpretation', 'confidence']) {
+      const field = form.elements[name];
+      if (field && field.value !== '') return true;
+    }
+  }
+  return false;
+}
+function hidePracticeNewConfirm(restoreFocus){
+  const box = $('#practiceNewConfirm');
+  if (!box || box.hidden) return;
+  box.hidden = true;
+  if (restoreFocus) $('#practiceNew').focus();
+}
+function resetPracticeSession(){
+  hidePracticeNewConfirm();
+  clearPracticeForecast();
+  savePractice(freshPractice());
+}
+$('#practiceNew').onclick = () => {
+  if (!practiceHasPendingWork()) return resetPracticeSession();
+  const box = $('#practiceNewConfirm');
+  box.hidden = false;
+  $('#practiceNewCancel').focus();
+};
+$('#practiceNewConfirmBtn').onclick = () => {
+  resetPracticeSession();
+  $('#practiceNew').focus();
+};
+$('#practiceNewCancel').onclick = () => hidePracticeNewConfirm(true);
+$('#practiceNewConfirm').addEventListener('keydown', e => {
+  if (e.key === 'Escape') {
+    e.preventDefault();
+    hidePracticeNewConfirm(true);
+  }
+});
 $('#practiceSave').onclick = () => saveFile('practice-' + practiceSession.id + '.json', JSON.stringify(practiceSession));
 $('#practiceOpen').onclick = () => $('#practiceFile').click();
 $('#practiceFile').onchange = async e => {
@@ -22445,6 +22507,21 @@ $('#practiceFile').onchange = async e => {
   }
 };
 $('#practiceDemo').onclick = () => { clearPracticeForecast(); savePractice(freshPractice('demo')); };
+window.addEventListener('hashchange', () => {
+  if (location.hash === '#trainer-demo') {
+    if (MODE === 'trainer') {
+      hidePracticeNewConfirm();
+      if (!practiceSession || practiceSession.scenario !== 'demo') {
+        clearPracticeForecast();
+        savePractice(freshPractice('demo'));
+      }
+    } else {
+      showPractice();
+    }
+  } else if (location.hash === '#trainer' && MODE !== 'trainer') {
+    showPractice();
+  }
+});
 /* ---------- trainer: panels ---------- */
 function practiceFields(rows){
   const icons = {Known:'✓', Measured:'●', Estimated:'≈', Unmeasured:'?', Unavailable:'–'};
@@ -23220,7 +23297,7 @@ exampleTraces();
 syncControls();
 renderList();
 render();
-if (location.hash === '#trainer') showPractice();
+if (location.hash === '#trainer' || location.hash === '#trainer-demo') showPractice();
 else if (location.hash === '#tutorial') showTutorial();
 else if (!/quick|selftest/.test(location.hash)) showHome();
 else { MODE = 'quick'; applyProjUI(); }

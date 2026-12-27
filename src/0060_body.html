@@ -154,6 +154,7 @@
     <button type="button" class="btn" id="practiceHome">← Home</button>
     <h2 id="practiceTitle">Virtual Bench Trainer</h2>
     <strong>SIMULATED EXERCISE</strong>
+    <span id="practiceDemoBadge" hidden>Demo fixture</span>
   </div>
   <p id="practiceGoal"></p>
   <details id="practiceRef" open hidden>
@@ -161,12 +162,17 @@
     <div id="practiceRefBody"></div>
   </details>
   <div class="practiceBar">
-    <button class="btn" id="practiceDemo">New demo</button>
+    <button class="btn" id="practiceDemo" hidden>New demo</button>
     <button class="btn" id="practiceNew">New session</button>
     <button class="btn" id="practiceSave">Download session</button>
     <button class="btn" id="practiceOpen">Open session</button>
     <input type="file" id="practiceFile" accept=".json" hidden>
     <span id="practiceStorage"></span>
+  </div>
+  <div id="practiceNewConfirm" role="group" aria-label="Confirm new session" hidden>
+    <span>Start a new session? This replaces the current session and any unsaved form input.</span>
+    <button type="button" class="btn" id="practiceNewConfirmBtn">Confirm new session</button>
+    <button type="button" class="btn" id="practiceNewCancel">Cancel</button>
   </div>
   <p id="practiceIdentity"></p>
   <div id="practiceGrid">
