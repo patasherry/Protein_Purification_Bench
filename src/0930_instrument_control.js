@@ -122,6 +122,8 @@ function buildControl(){
       el('span',{},'Speed:'),simTag(),
       el('select',{id:'ctlSpeed','aria-label':'Simulation speed',title:SIM_NOTE},
         ...[1,5,10,30,60,300,0].map(v=>el('option',{value:v},v?v+'×':'Instant'))),
+      el('div',{class:'sep'}),
+      el('button',{class:'i-btn',id:'exportBench',disabled:true,title:'Save this run as a CSV that a Bench project reads as an ÄKTA run.'},'Export for the Bench'),
       el('div',{class:'grow'}),
       el('span',{id:'ctlPhase',class:'badge'},'Ready')),
     el('div',{class:'panes',id:'ctlPanes'},
@@ -163,6 +165,7 @@ function buildControl(){
     DB.settings.speed=+e.target.value; saveDB(); if(moving())tickStart();
   };
   pb$('#btnManual').onclick=()=>activeRun()?manualDialog():manualStart();
+  pb$('#exportBench').onclick=()=>{if(!RUN.result)return;exportForBench(RUN.result);};
   setupControlTools();
   refreshControl();
   if(eng){const box=el('details',{id:'instrumentEngineBox'},el('summary',{},'Engine check'),eng);root.append(box);}
@@ -284,6 +287,7 @@ function setState(st){
   pb$('#btnRun').disabled=(activeRun()&&RUN.manualRun)||!connected||viewOnly;
   if(activeRun()&&!RUN.manualRun&&!recording)pb$('#btnRun').textContent='Run · Add…';
   pb$('#markRun').disabled=!activeRun()||!!recording;
+  pb$('#exportBench').disabled=st!=='done';
   pb$('#btnSwitchUser').disabled=activeRun();
   pb$('#ctlSpeed option[value="0"]').disabled=st==='hold'&&!recording;
   pb$('#ctlPanes').dataset.state=st;
@@ -510,6 +514,7 @@ function finishRun(manual){
   if(!res.manual){res.methodSnapshot=structuredClone(RUN.options.method);res.sampleId=RUN.options.sample.id}
   res.name=freeName(res.name,res.folder||'Results');   /* another tab may have taken the name since the start dialog */
   audit('Run '+(manual?'ended early':'completed'),s.system.name,res.name);DB.events[0].resultId=res.id;RUN.result=res; DB.results.unshift(res);
+  pb$('#exportBench').disabled=false;
   const saved=saveDB();
   pb$('#sbColumn').textContent='Column: '+curColumn().name+(curColumn().fouling>1.15?'  (fouled)':'');
   pb$('#sbSystem').textContent='System: '+s.system.name;
@@ -531,7 +536,7 @@ function finishRun(manual){
   status('Run finished.');
   introCard();
   if(manual){pb$('#ctlPhase').textContent='Ended early';pb$('#sbState').replaceChildren(el('span',{class:'i-pill hold'},'Ended early'));drawReadouts()}
-  pbToast(manual?'Run ended early.':'Run complete.');
+  pbToast((manual?'Run ended early.':'Run complete.')+' Export for the Bench to analyse it.');
 }
 
 /* manual instruction dialog */

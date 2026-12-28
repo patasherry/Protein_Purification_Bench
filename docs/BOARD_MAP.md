@@ -97,7 +97,7 @@ Edit this page freely. A domain is a `## ` heading. The `Code:` line names secti
 
 ## Instrument mode
 - Covers: the simulated chromatography instrument mode, column and system libraries, buffer and protein retention chemistry, method expansion, and the run simulation engine.
-- Code: `instrument: helpers`, `instrument: hardware`, `instrument: chemistry`, `instrument: methods`, `instrument: engine`, `instrument: state`, `instrument: shell`, `instrument: structure`, `instrument: chart`, `instrument: control`, `instrument: method editor`, `instrument: admin`
-- Tests: test_0800_instrument_entry, test_0922_instrument_engine, test_0040_instrument_style, test_0930_instrument_run
+- Code: `instrument: helpers`, `instrument: hardware`, `instrument: chemistry`, `instrument: methods`, `instrument: engine`, `instrument: state`, `instrument: shell`, `instrument: structure`, `instrument: chart`, `instrument: control`, `instrument: method editor`, `instrument: admin`, `instrument: export`
+- Tests: test_0800_instrument_entry, test_0922_instrument_engine, test_0040_instrument_style, test_0930_instrument_run, test_0933_instrument_export
 - Worth exploring: retention and charge chemistry consistency, method expansion edge cases, and clean isolation from the main Bench workspace.
 - Outside knowledge that helps: published chromatography column specifications and retention models.
