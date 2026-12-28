@@ -1,4 +1,7 @@
 /* ---------- instrument: helpers ---------- */
+/* Class convention: the 21 PB class names that also exist in Bench CSS are prefixed with i-
+   (i-bad i-btn i-chip i-empty i-err i-f i-g i-hint i-k i-ok i-on i-over i-pill i-primary
+   i-run i-sel i-sw i-t i-tip i-toast i-warn) in PB CSS, markup and instrument JS. */
 
 /* ---------------------------------------------------------------- helpers */
 const pb$  = (s,r=document)=>r.querySelector(s);
