@@ -1,17 +1,30 @@
 /* ---------- trainer: session and state ---------- */
 const PRACTICE_KEY = 'ppb-trainer-session';
+const PRACTICE_SEED_MAX = 4294967295;
 let practiceSession;
-function freshPractice(scenario = 'standin'){
+function validPracticeSeed(seed){
+  return Number.isInteger(seed) && seed >= 0 && seed <= PRACTICE_SEED_MAX && !Object.is(seed, -0);
+}
+function parsePracticeSeedInput(raw, allowBlank = true, allowTrim = true){
+  const text = allowTrim ? String(raw ?? '').trim() : String(raw ?? '');
+  if (text === '') return allowBlank ? {ok: true, seed: undefined} : {ok: false};
+  if (!/^\d+$/.test(text)) return {ok: false};
+  const seed = Number(text);
+  return validPracticeSeed(seed) ? {ok: true, seed} : {ok: false};
+}
+function freshPractice(scenario = 'standin', seed){
+  if (seed !== undefined && !validPracticeSeed(seed)) throw new Error('Invalid seed');
   return {
     kind: PRACTICE_KEY, schemaVersion: 1, modelVersion: '1', scenarioVersion: '1',
-    appVersion: APP_VERSION, id: crypto.randomUUID(), seed: crypto.getRandomValues(new Uint32Array(1))[0],
+    appVersion: APP_VERSION, id: crypto.randomUUID(),
+    seed: seed === undefined ? crypto.getRandomValues(new Uint32Array(1))[0] : seed,
     scenario, nodes: []
   };
 }
 function parsePractice(text){
   const s = JSON.parse(text);
   if (s?.kind !== PRACTICE_KEY || s.schemaVersion !== 1 || typeof s.id !== 'string' ||
-      !/^[a-z0-9-]{1,64}$/i.test(s.id) || !Number.isInteger(s.seed) ||
+      !/^[a-z0-9-]{1,64}$/i.test(s.id) || !validPracticeSeed(s.seed) ||
       !['standin','demo'].includes(s.scenario) || s.modelVersion !== '1' || s.scenarioVersion !== '1' ||
       typeof s.appVersion !== 'string' || !Array.isArray(s.nodes) || s.nodes.length > 2000) {
     throw new Error('Unsupported session');

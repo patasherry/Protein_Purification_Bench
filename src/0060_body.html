@@ -163,6 +163,7 @@
   </details>
   <div class="practiceBar">
     <button class="btn" id="practiceDemo" hidden>New demo</button>
+    <label id="practiceSeedWrap" for="practiceSeed">Class / Exercise Seed <input type="text" id="practiceSeed" inputmode="numeric" placeholder="Optional (0–4294967295)" autocomplete="off"></label>
     <button class="btn" id="practiceNew">New session</button>
     <button class="btn" id="practiceSave">Download session</button>
     <button class="btn" id="practiceOpen">Open session</button>
@@ -170,7 +171,8 @@
     <span id="practiceStorage"></span>
   </div>
   <div id="practiceNewConfirm" role="group" aria-label="Confirm new session" hidden>
-    <span>Start a new session? This replaces the current session and any unsaved form input.</span>
+    <span id="practiceNewConfirmMsg">Start a new session? This replaces the current session and any unsaved form input.</span>
+    <button type="button" class="btn" id="practiceNewSaveBtn" hidden>Download current session</button>
     <button type="button" class="btn" id="practiceNewConfirmBtn">Confirm new session</button>
     <button type="button" class="btn" id="practiceNewCancel">Cancel</button>
   </div>
