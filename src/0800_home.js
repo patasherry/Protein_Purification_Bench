@@ -690,6 +690,7 @@ function leaveWorkspace(){ tutHash(false);
     $('#trainer').hidden = true;
     if (location.hash === '#trainer' || location.hash === '#trainer-demo') history.replaceState(history.state, '', location.href.split('#')[0]);
   }
+  if (MODE === 'instrument') leaveInstrument();
   ['#cloneArchiveModal', '#projExplorerModal', '#dirPromptModal', '#dirMoveModal', '#homePromptModal', '#homeMoveModal', '#homeSettingsModal', '#tutGlossaryModal'].forEach(sel => { const m = $(sel); if (m && m.open) m.close(); });
   if (MODE === 'quick' && (runs.length || gels.length || struct || assays.length || (prep.growth && prep.growth.length) || traces.some(t => !t.ex))) { QUICK = {runs, traces, gels, struct, ndSamples, assays, prep, cur, customTagSeq, o: {}}; QKEYS.forEach(k => { QUICK.o[k] = opt[k]; }); }
   const p = PROJ ? flushSave() : saveChain; PROJ = null; MODE = 'home'; return p;
@@ -755,6 +756,13 @@ function enterQuickFromHome(){
   else { if (runs.length || gels.length || struct || assays.length || traces.some(t => !t.ex)) resetWorkspace(); if (!traces.length) exampleTraces(); cur = figures()[0] ? figures()[0].id : 'overlay'; }
   applyProjUI(); renderList(); syncControls(); render();
 }
+let instrumentToken = 0;
+async function showInstrument(){ const my = ++instrumentToken; await leaveWorkspace(); if (my !== instrumentToken || MODE !== 'home') return; MODE = 'instrument'; $('#home').hidden = true; $('#tutorial').hidden = true; $('.app').hidden = true; $('#instrument').hidden = false; if (location.hash !== '#instrument') history.replaceState(history.state, '', location.href.split('#')[0] + '#instrument'); $('#instrumentHome').focus(); }
+function leaveInstrument(){ $('#instrument').hidden = true; if (location.hash === '#instrument') history.replaceState(history.state, '', location.href.split('#')[0]); }
+document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('#homeQuick,#homeExample,#homeTutorial,#homeTutResume,#homeImport,#practice,#projList [data-pid]')) instrumentToken++; }, true);
+$('#newProj').addEventListener('submit', () => { instrumentToken++; });
+$('#homeInstrument').addEventListener('click', showInstrument);
+$('#instrumentHome').addEventListener('click', showHome);
 $('#homeQuick').addEventListener('click', async () => { await leaveWorkspace(); enterQuickFromHome(); });
 $('#homeExample').addEventListener('click', () => openExampleProject().catch(e => toast('Could not open the example project: ' + (e && e.message || e))));
 $('#homeTutorial').addEventListener('click', () => showTutorial());

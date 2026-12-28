@@ -145,7 +145,7 @@
   <p class="home-where" id="homeWhere"></p>
   <div class="home-alt">
     <button class="btn" id="homeImport" type="button">Open project (.json)</button>
-    <button class="btn" id="homeQuick" type="button">Make a quick figure with example data</button><button class="btn" id="homeExample" type="button" title="A full project with invented data: PCR/Gibson cloning with agarose gel verification, construct and 3D model, OD600 growth curve, three runs, SDS-PAGE, NanoDrop spectra, SEC calibration and enzyme kinetics">Open an example project</button><button class="btn" id="practice" type="button">Practice</button><span class="home-tut"><button class="btn" id="homeTutorial" type="button" title="Interactive 8-module guide to recombinant protein purification using 100% synthetic data">Learn protein purification (Tutorial)</button><button class="btn quiet" id="homeTutResume" type="button" hidden></button></span>
+    <button class="btn" id="homeQuick" type="button">Make a quick figure with example data</button><button class="btn" id="homeExample" type="button" title="A full project with invented data: PCR/Gibson cloning with agarose gel verification, construct and 3D model, OD600 growth curve, three runs, SDS-PAGE, NanoDrop spectra, SEC calibration and enzyme kinetics">Open an example project</button><button class="btn" id="practice" type="button">Practice</button><button class="btn" id="homeInstrument" type="button">Practice on a simulated instrument</button><span class="home-tut"><button class="btn" id="homeTutorial" type="button" title="Interactive 8-module guide to recombinant protein purification using 100% synthetic data">Learn protein purification (Tutorial)</button><button class="btn quiet" id="homeTutResume" type="button" hidden></button></span>
   </div>
 </section>
 
@@ -193,6 +193,11 @@
     <div id="practiceEntries"></div>
   </section>
   <p id="practiceNotice" role="status"></p>
+</section>
+<section id="instrument" hidden aria-labelledby="instrumentTitle">
+  <h2 id="instrumentTitle">Chromatography instrument (simulated)</h2>
+  <p>Independent teaching simulator. Not affiliated with or endorsed by Cytiva. Simulated data are not real results.</p>
+  <button class="btn" id="instrumentHome" type="button">Home</button>
 </section>
 <section class="tutorial" id="tutorial" hidden aria-labelledby="tutTitle">
   <div class="tut-head">

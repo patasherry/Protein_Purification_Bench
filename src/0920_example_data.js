@@ -396,12 +396,3 @@ async function openExampleProject(onNew){
 }
 
 if (location.hash === '#selftest') window.__PPB = window.__HFB = {DET, opt, gels, gelBands, detectBands, laneProfile, autoLadder, autoCrop, applyAutoCrop, laneTrack, gridTrack, fracIdx, shadeSet, laneTarget, suggestPool, runs: () => runs, calib, getG: () => G, tags: g => g.tags, tagOf, processGel, autoContrast, render, curGel: () => curGel(), LADDERS, NKAT_PER_U, assays: () => assays, assayResolveProtein, assayCalcRate, assayCalcSpecific, assayCalcTable, fitKineticsLM, assayComputeAll, peakMass, peakMasses, estimatePeakMass, estimatePeakMasses};
-exampleTraces();
-syncControls();
-renderList();
-render();
-if (location.hash === '#trainer' || location.hash === '#trainer-demo') showPractice();
-else if (location.hash === '#tutorial') showTutorial();
-else if (!/quick|selftest/.test(location.hash)) showHome();
-else { MODE = 'quick'; applyProjUI(); }
-storeInit();
