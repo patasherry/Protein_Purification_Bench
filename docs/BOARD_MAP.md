@@ -62,7 +62,7 @@ Edit this page freely. A domain is a `## ` heading. The `Code:` line names secti
 
 ## Projects, storage, export and old files
 - Covers: projects saved in the browser, export and import of project files, settings, keeping old files loading.
-- Code: `projects: a project per purification, saved with the page (db + assets) or in this browser`, `projects: everything in one JSON file`, `projects: directory, folders, preparations, explorer and file attachments`, `export`, `home`
+- Code: `projects: a project per purification, saved with the page (db + assets) or in this browser`, `projects: everything in one JSON file`, `projects: directory, folders, preparations, explorer and file attachments`, `export`, `home`, `app boot`
 - Tests: 47_export_project, 50_export, 48_empty_start, 32_project_ux, 1647_project_directory, 1673_home_folders
 - Worth exploring: IndexedDB quota pressure with many high-bit-depth gel TIFFs, round-trip fidelity of every field across export/import, archival bundles for supplement deposits, and legacy file upgrade paths.
 - Outside knowledge that helps: IndexedDB quotas in current browsers, file-format versioning practice.
