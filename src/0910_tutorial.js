@@ -867,6 +867,12 @@ const TUT_APP = [
   {run: /^IMAC$/i, gel: true, t: 'The <strong>gel tools</strong> read PNG, JPEG and TIFF gel photos, crop to the lanes, calibrate band sizes from the ladder and measure band purity by densitometry.'},
   {step: 'final', t: 'The <strong>NanoDrop</strong> tools read NanoDrop CSV, TSV and TXT exports, and the <strong>Final sample</strong> step turns concentration and volume into the yield.'}
 ];
+/* Modules 5 and 8 also hand off to Virtual Bench Trainer (#2670), where the student runs the His6-SUMO-Standin cleavage
+   and reverse-IMAC decisions on a simulated sample without touching saved tutorial progress or Bench projects. */
+const TUT_PRACTICE = {
+  4: 'Want hands-on practice with cleavage and reverse IMAC? Step into <strong>Virtual Bench Trainer</strong> to run simulated <strong>His6-SUMO-Standin</strong> decisions, check A₂₈₀ and SDS-PAGE, and diagnose recovery.',
+  7: 'Ready to put all eight modules into practice? Step into <strong>Virtual Bench Trainer</strong> to run a simulated <strong>His6-SUMO-Standin</strong> purification and record your decisions.'
+};
 /* #2560: one example project for the whole tutorial, not one per bridge click. The project's id is remembered in
    tutState, so a second click reopens it; a new one is made only when none is remembered or the remembered one is gone
    (deleted, or a store that lists nothing). Older saved progress simply has no exPid and gets one on the first click. */
@@ -953,7 +959,7 @@ function renderTutorial(modIdx){
     ${TUT_APP[idx] ? `<div class="tut-cta tut-bridge"><p>${TUT_APP[idx].t}</p><button type="button" class="btn" data-tut-app="${idx}">Open this in the app →</button></div>` : ''}
     ${m.gold ? `<div class="tut-callout gold">${m.gold}</div>` : ''}
     <div class="tut-callout">${m.warn}</div>
-    <section class="tut-quiz" aria-label="Quick Check"><h3>Quick Check</h3>${quizHtml}</section>`;
+    <section class="tut-quiz" aria-label="Quick Check"><h3>Quick Check</h3>${quizHtml}</section>${TUT_PRACTICE[idx] ? `<div class="tut-cta tut-practice"><p>${TUT_PRACTICE[idx]}</p><button type="button" class="btn primary" data-tut-practice="${idx}" style="max-width:100%;white-space:normal">Practice this in Virtual Bench Trainer →</button></div>` : ''}`;
   const labHost = stage.querySelector('#tutLabHost');
   if (labHost && typeof m.lab === 'function') m.lab(labHost);
   /* once now, and once more after the frame the web font lands in, since a wider font can push a table past its wrapper */
@@ -978,6 +984,8 @@ function renderTutorial(modIdx){
     if (tk) { tutGoExercise(); return; }
     const ap = e.target.closest('button[data-tut-app]');
     if (ap) { tutOpenInApp(+ap.dataset.tutApp); return; }
+    const pr = e.target.closest('button[data-tut-practice]');
+    if (pr) { tutSaveState(); showPractice(); return; }
     const idx = tutState.idx, rt = e.target.closest('button[data-retry]');
     if (rt) { const qi = +rt.dataset.retry; delete tutState.ans[`${idx}:${qi}`]; tutDoneSync(idx); tutSaveState(); renderTutorial(idx);
       const lv = tutLive(); if (lv) lv.textContent = `Question ${qi + 1} cleared. Choose an answer.`;
