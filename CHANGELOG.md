@@ -51,8 +51,24 @@ This file is generated daily by `tools/changelog.js` from merged pull requests. 
 
 ## Merged pull requests by week
 
+### Week of 2026-12-28
+
+- 2026-12-28 · #2723 — Trainer: link Tutorial Modules 5 and 8 to Practice and clarify Home discoverability (#2670) [code]
+- 2026-12-28 · #2722 — Trainer: support optional pseudonymous Assignment or Lab ID (#2675) [code]
+- 2026-12-28 · #2721 — Normalise non-object run curves and count dropped assays in _skipped (#1944) [code]
+- 2026-12-28 · #2720 — Trainer: support instructor-controlled deterministic seeds without clobbering active sessions [code]
+- 2026-12-28 · #2719 — Use Buffer exchange labels for manual desalting steps (#2584) [code]
+- 2026-12-28 · #2718 — Instrument mode, part 7: correct help text on modeled vs unmodeled behavior (#2711) [code]
+- 2026-12-28 · #2717 — Instrument mode, part 5: "Export for the Bench" CSV [code]
+- 2026-12-28 · #2716 — Instrument mode, part 4: Administration, Method Editor, and System Control (#2708) [code]
+- 2026-12-28 · #2715 — Instrument mode, part 3: instrument shell, practice database, and scoped stylesheet (#2707) [code]
+- 2026-12-28 · #2714 — Instrument mode, part 2: import PB engine and libraries behind read-only column panel (#2706) [code]
+- 2026-12-28 · #2713 — Instrument mode, part 1: empty #instrument mode, app boot section, and drag guards (#2705) [code]
+
 ### Week of 2026-12-21
 
+- 2026-12-27 · #2712 — docs: add Practice Bench v1.7.0 source and instrument integration plan [ux/docs]
+- 2026-12-27 · #2702 — Trainer: persist selectedDecisionId including root selection when navigating the decision tree (#2661) [code]
 - 2026-12-27 · #2701 — Trainer: confirm destructive session resets and tuck away the internal demo fixture (#2660) [code]
 - 2026-12-27 · #2700 — Trainer: show construct and molecular weight reference context in Guided Standin (#2659) [code]
 - 2026-12-26 · #2699 — Lane table: show confirmed, matched, suggested or unmatched state per lane (#2678) [code]
