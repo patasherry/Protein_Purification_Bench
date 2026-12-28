@@ -1087,6 +1087,442 @@ button,input,select,textarea{font-family:inherit}
 #practiceEntries article{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
 #practiceEntries p{white-space:pre-wrap;margin:6px 0}
 #instrument{position:fixed;inset:0;overflow:auto;background:var(--bg);padding:16px}
+
+/* instrument mode (PB v1.7.0) */
+#instrument input,#instrument select,#instrument textarea{min-height:0;box-shadow:none;transition:none}
+#instrument select{appearance:auto;-webkit-appearance:auto;background-image:none}
+#instrument #protStructFile{position:absolute;width:1px;height:1px;margin:-1px;padding:0;overflow:hidden;
+ clip:rect(0 0 0 0);white-space:nowrap;border:0}
+#instrument .callout{border:1px solid var(--sel);border-left-width:4px;border-radius:4px;background:var(--sel2);
+ padding:10px 12px 4px;margin:8px 0}
+#instrument .callout h3{margin:0 0 4px;font-size:13px;color:var(--sel)}
+#instrument .callout p{margin:0 0 6px;max-width:62ch}
+#instrument .callout .toolbar{background:none;border:none;padding:0 0 6px}
+#instrument .dropZone{border:1px dashed var(--line);border-radius:4px;padding:10px 12px;cursor:pointer;
+ background:var(--pane);color:var(--ink2)}
+#instrument .dropZone.i-over,#instrument .dropZone:focus{border-style:solid;border-color:var(--sel);background:var(--sel2);color:var(--ink)}
+#instrument #protStructFile{display:block;margin-top:6px}
+#instrument #protStructReport>div{margin:3px 0}
+:where(#instrument) *{box-sizing:border-box;margin:0;padding:0}
+#instrument{
+ --mono:Consolas,"SF Mono",Menlo,"DejaVu Sans Mono",monospace; --ui:"Segoe UI",system-ui,Roboto,Arial,sans-serif;
+ --chrome:#eef1f4; --chrome2:#e2e7ec; --line:#b9c2cb; --line2:#d4dae0;
+ --ink:#1f2933; --ink2:#55616d; --sel:#0b6b74; --sel2:#d6ecef;
+ --pane:#fff; --ok:#1f7a3d; --warn:#8a5a10; --bad:#b32d2d;
+ --uv:#1b5e96; --cond:#b36b00; --pct:#2f7d32; --pres:#8e2fa8;
+}
+
+#instrument{font:12px/1.45 "Segoe UI",system-ui,Roboto,Arial,sans-serif;color:var(--ink);background:var(--chrome)}
+#instrument button,#instrument input,#instrument select,#instrument textarea{font:inherit;color:inherit}
+#instrument button{cursor:pointer}
+#instrument #instrumentApp{display:flex;flex-direction:column;height:100vh}
+
+/* PB: title bar */
+#instrument #titlebar{display:flex;align-items:center;gap:12px;padding:6px 10px;background:linear-gradient(#f7f9fb,#e6ebf0);border-bottom:1px solid var(--line)}
+#instrument #titlebar .logo{width:22px;height:22px;flex:0 0 22px}
+#instrument #titlebar h1{font-size:13px;font-weight:600;letter-spacing:.2px}
+#instrument #titlebar .spacer{flex:1}
+#instrument #titlebar .who{font-size:11px;color:var(--ink2);display:flex;align-items:center;gap:6px}
+#instrument .badge{font-size:10px;padding:1px 6px;border:1px solid var(--line);border-radius:9px;background:#fff;color:var(--ink2)}
+
+/* PB: module tabs */
+#instrument #modules{display:flex;gap:2px;padding:0 8px;background:var(--chrome2);border-bottom:1px solid var(--line)}
+#instrument #modules button{padding:7px 16px;border:1px solid transparent;border-bottom:none;background:none;font-size:12px;color:var(--ink2);border-radius:4px 4px 0 0;position:relative;top:1px}
+#instrument #modules button:hover{background:#f3f6f9;color:var(--ink)}
+#instrument #modules button[aria-selected=true]{background:var(--pane);border-color:var(--line);color:var(--sel);font-weight:600}
+
+/* PB: layout */
+#instrument main{flex:1;min-height:0;position:relative;background:var(--pane)}
+#instrument section.module{position:absolute;inset:0;display:none;flex-direction:column;min-height:0}
+#instrument section.module.i-on{display:flex}
+
+#instrument .toolbar{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 8px;background:var(--chrome);border-bottom:1px solid var(--line2)}
+#instrument .toolbar .sep{width:1px;height:20px;background:var(--line);margin:0 4px}
+#instrument .toolbar .grow{flex:1}
+#instrument .toolbar select,#instrument .toolbar input{width:auto;min-width:72px}
+#instrument .toolbar>span{white-space:nowrap;color:var(--ink2)}
+#instrument .i-btn{padding:4px 11px;border:1px solid var(--line);background:linear-gradient(#fff,#f1f4f7);border-radius:3px}
+#instrument .i-btn:hover{background:linear-gradient(#fff,#e7edf3);border-color:#9aa7b4}
+#instrument .i-btn:active{background:#e3eaf1}
+#instrument .i-btn:disabled{opacity:.45;cursor:default;background:#f4f6f8}
+#instrument .i-btn.i-primary{background:linear-gradient(#2a74b0,#1b5e96);border-color:#17527f;color:#fff;font-weight:600}
+#instrument .i-btn.i-primary:hover{background:linear-gradient(#3182bf,#1d66a2)}
+#instrument .i-btn.sm{padding:2px 8px;font-size:11px}
+
+/* PB: panes */
+#instrument .panes{flex:1;min-height:0;display:grid;gap:1px;background:var(--line2)}
+#instrument .pane{background:var(--pane);display:flex;flex-direction:column;min-height:0;min-width:0}
+#instrument .pane>h2{font-size:11px;font-weight:600;text-transform:uppercase;letter-spacing:.5px;color:var(--ink2);
+ padding:5px 8px;background:var(--chrome);border-bottom:1px solid var(--line2);display:flex;align-items:center;gap:8px}
+#instrument .pane>h2 .right{margin-left:auto;font-weight:400;text-transform:none;letter-spacing:0}
+#instrument .pane .body{flex:1;min-height:0;overflow:auto;padding:8px}
+#instrument .pane .body.flush{padding:0}
+
+/* PB: forms */
+#instrument label.i-f{display:block;margin-bottom:8px}
+#instrument label.i-f>span{display:block;font-size:11px;color:var(--ink2);margin-bottom:2px}
+#instrument input[type=text],#instrument input[type=number],#instrument input[type=password],#instrument select,#instrument textarea{
+ width:100%;padding:3px 6px;border:1px solid var(--line);border-radius:2px;background:#fff}
+#instrument input:focus,#instrument select:focus,#instrument textarea:focus{outline:2px solid var(--sel);outline-offset:-1px;border-color:var(--sel)}
+#instrument fieldset{border:1px solid var(--line2);border-radius:3px;padding:8px;margin-bottom:10px}
+#instrument legend{font-size:11px;font-weight:600;color:var(--ink2);padding:0 5px}
+#instrument .i-hint{font-size:11px;color:var(--ink2);margin-top:3px}
+
+/* PB: tables */
+#instrument table.i-g{width:100%;border-collapse:collapse;font-size:11.5px}
+#instrument table.i-g th{background:var(--chrome);text-align:left;font-weight:600;color:var(--ink2);
+ padding:4px 7px;border-bottom:1px solid var(--line);position:sticky;top:0;z-index:1;white-space:nowrap}
+#instrument table.i-g td{padding:3px 7px;border-bottom:1px solid #eceff2}
+#instrument table.i-g tbody tr:nth-child(even){background:#fafbfc}
+#instrument table.i-g tbody tr.i-sel{background:var(--sel2)}
+#instrument table.i-g td.num,#instrument table.i-g th.num{text-align:right;font-variant-numeric:tabular-nums}
+
+/* PB: lists */
+
+/* PB: run data readouts */
+#instrument .readouts{display:grid;grid-template-columns:repeat(auto-fill,minmax(118px,1fr));gap:6px}
+#instrument .ro{border:1px solid var(--line2);border-radius:3px;padding:5px 7px;background:#fcfdfe}
+#instrument .ro .i-k{font-size:10px;color:var(--ink2);text-transform:uppercase;letter-spacing:.4px}
+#instrument .ro .v{font-size:17px;font-variant-numeric:tabular-nums;line-height:1.25}
+#instrument .ro .u{font-size:10px;color:var(--ink2)}
+#instrument .ro.alarm{border-color:var(--bad);background:#fdf3f3}
+#instrument .ro.alarm .v{color:var(--bad)}
+
+/* PB: logbook */
+#instrument .logbook{font-family:var(--mono);font-size:11px}
+#instrument .logbook div{padding:1px 8px;border-bottom:1px solid #f2f4f6;display:flex;gap:9px}
+#instrument .logbook .i-t{color:var(--ink2);flex:0 0 58px;text-align:right}
+#instrument .logbook .i-warn{color:var(--warn)}
+#instrument .logbook .i-bad{color:var(--bad);background:#fdf4f4}
+#instrument .logbook .i-ok{color:var(--ok)}
+
+/* PB: phase editor */
+#instrument .phase{display:flex;align-items:center;gap:7px;padding:5px 8px;border-bottom:1px solid #eceff2;cursor:pointer}
+#instrument .phase:hover{background:#eef5fb}
+#instrument .phase.i-sel{background:var(--sel2)}
+#instrument .phase .i-sw{width:4px;align-self:stretch;border-radius:2px;background:var(--line)}
+#instrument .phase .nm{font-weight:600}
+#instrument .phase .dt{font-size:10.5px;color:var(--ink2)}
+
+/* PB: chart */
+#instrument .chartwrap{flex:1;min-height:0;position:relative}
+#instrument .chartwrap svg{width:100%;height:100%;display:block;background:#fff}
+#instrument .legend{display:flex;gap:12px;flex-wrap:wrap;padding:4px 8px;font-size:11px;background:var(--chrome);border-top:1px solid var(--line2)}
+#instrument .legend label{display:flex;align-items:center;gap:4px;cursor:pointer;color:var(--ink2)}
+#instrument .legend .i-chip{width:14px;height:3px;border-radius:2px;display:inline-block}
+
+/* PB: flow scheme */
+#instrument .scheme{flex:1;min-height:0;display:flex;align-items:center;justify-content:center;padding:6px;background:#fbfcfd}
+#instrument .scheme svg{width:100%;height:auto;max-height:100%}
+
+/* PB: misc */
+#instrument .i-pill{display:inline-block;font-size:10px;padding:1px 7px;border-radius:9px;border:1px solid}
+#instrument .i-pill.i-run{border-color:var(--ok);color:var(--ok);background:#f0f9f3}
+#instrument .i-pill.hold{border-color:var(--warn);color:var(--warn);background:#fdf8ef}
+#instrument .i-pill.idle{border-color:var(--line);color:var(--ink2);background:#f6f8fa}
+#instrument .i-pill.i-err{border-color:var(--bad);color:var(--bad);background:#fdf3f3}
+#instrument #statusbar{display:flex;align-items:center;gap:14px;padding:4px 10px;background:var(--chrome2);border-top:1px solid var(--line);font-size:11px;color:var(--ink2)}
+#instrument #statusbar .grow{flex:1}
+#instrument .i-empty{padding:26px;text-align:center;color:var(--ink2);font-size:12px}
+#instrument .tabs{display:flex;gap:2px;padding:4px 8px 0;background:var(--chrome);border-bottom:1px solid var(--line2)}
+#instrument .tabs button{padding:4px 12px;border:1px solid transparent;border-bottom:none;background:none;font-size:11.5px;color:var(--ink2);border-radius:3px 3px 0 0;position:relative;top:1px}
+#instrument .tabs button[aria-selected=true]{background:var(--pane);border-color:var(--line2);color:var(--sel);font-weight:600}
+#instrument .subpane{display:none;flex:1;min-height:0;overflow:auto;padding:10px}
+#instrument .subpane.i-on{display:block}
+#instrument dialog{margin:auto;border:1px solid var(--line);border-radius:4px;padding:0;box-shadow:0 10px 40px rgba(0,0,0,.25);max-width:92vw}
+#instrument dialog::backdrop{background:rgba(20,30,40,.35)}
+#instrument dialog h3{font-size:13px;padding:8px 12px;background:var(--chrome);border-bottom:1px solid var(--line2)}
+#instrument dialog .dbody{padding:12px;max-height:70vh;overflow:auto;min-width:330px}
+#instrument dialog .dfoot{display:flex;justify-content:flex-end;gap:7px;padding:8px 12px;background:var(--chrome);border-top:1px solid var(--line2)}
+#instrument .teach{border-left:3px solid var(--sel);background:#f4f9fd;padding:7px 10px;margin:8px 0;font-size:11.5px}
+#instrument .teach b{color:var(--sel)}
+#instrument .fault{border-left:3px solid var(--bad);background:#fdf4f4;padding:7px 10px;margin:8px 0;font-size:11.5px}
+#instrument .i-toast{position:fixed;left:50%;bottom:28px;transform:translateX(-50%);background:#22303c;color:#fff;
+ padding:8px 16px;border-radius:4px;font-size:12px;z-index:99;box-shadow:0 4px 18px rgba(0,0,0,.3)}
+#instrument .simOnly{font-size:9.5px;line-height:1.3;padding:0 4px;border:1px dashed #8a5a10;border-radius:3px;color:#7a4e0c;background:#fffaf0}
+#instrument .sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0)}
+#instrument #titlebar{background:#102d41;color:#fff;height:38px;padding:0 14px;border:0}
+#instrument #titlebar .logo{filter:brightness(0) invert(1)}
+#instrument #titlebar .version,#instrument #titlebar .who{color:#bfced9;font-size:11px}
+#instrument #titlebar button{background:none;color:#fff;border:1px solid #507085;border-radius:3px;padding:3px 8px;font-size:11px}
+#instrument #titlebar button:hover{background:#33566c}#instrument #titlebar #connect.linked{color:#81ecd5;border:0}
+#instrument #modules{background:#e0e8ee;gap:0;padding:0}
+#instrument #modules button{font-size:12px;padding:8px 19px;border-radius:0;top:0;border:0;border-right:1px solid #c2d1db}
+#instrument #modules button[aria-selected=true]{color:#124968;box-shadow:inset 0 -3px #087a86;background:white}
+#instrument .toolbar{background:#f7f9fb;padding:7px 12px}
+#instrument #btnRun:before{content:'▶  '}#instrument #btnHold:before{content:'Ⅱ  '}#instrument #btnEnd:before{content:'■  ';color:#b4493a}
+#instrument #btnRun{background:#007767;border:1px solid #00665c;min-width:72px}
+#instrument #ctlPhase{background:#e5f3f4;border-color:#b6d7dc;color:#135b66;font-weight:600;font-size:11px;border-radius:2px;padding:3px 9px}
+#instrument #ctlPanes{grid-template-columns:49% 1fr!important;grid-template-rows:65px minmax(220px,1fr) 7px var(--bottom,clamp(175px,29vh,320px))!important;overflow:auto;background:#b9c9d4}
+#instrument #ctlPanes>.pane:nth-child(-n+2),#instrument .grip{grid-column:1/-1}
+#instrument .grip{grid-row:3;cursor:row-resize;touch-action:none;background:linear-gradient(90deg,#dde6eb 47%,#8198a8 47% 53%,#dde6eb 53%)}
+#instrument .grip:hover{background:#8dbfc9}
+#instrument #ctlPanes>.pane:first-child>h2{display:none}
+#instrument #ctlRead{padding:0;overflow:hidden}
+#instrument #ctlRead .readouts{grid-template-columns:repeat(8,1fr);gap:0;height:100%}
+#instrument #ctlRead .ro{border:0;border-radius:0;border-right:1px solid #446072;background:#18394d;color:white;padding:7px 10px}
+#instrument #ctlRead .i-k{font:600 10px var(--ui);letter-spacing:1px;color:#c4d6e1}
+#instrument #ctlRead .v{font:600 clamp(15px,1.48vw,24px) var(--mono);margin-top:3px;white-space:nowrap}
+#instrument #ctlRead .u{font:11px var(--ui);color:#c6d6df}
+#instrument #ctlRead .ro:nth-child(1) .v{color:#81ceff}#instrument #ctlRead .ro:nth-child(2) .v{color:#ffcb73}#instrument #ctlRead .ro:nth-child(3) .v{color:#87e1ac}#instrument #ctlRead .ro:nth-child(4) .v{color:#e9b3ff}
+#instrument #ctlRead .ro.alarm{background:#992e37}#instrument #ctlRead .alarm .v{color:white!important}
+#instrument #progress{width:100%;height:3px;border:none;appearance:none}
+#instrument #progress::-webkit-progress-bar{background:#345369}#instrument #progress::-webkit-progress-value{background:#39d4b2}
+#instrument .pane>h2{background:#e8eef3;color:#29465c;min-height:29px;padding:4px 11px;letter-spacing:.65px}
+#instrument #scale{width:auto;font:11px var(--ui)}#instrument #points,#instrument #pathInfo,#instrument #ctlCursor{font:12px var(--mono);color:#405c72;text-transform:none;letter-spacing:0}
+#instrument #ctlLegend{gap:21px;padding:5px 14px}#instrument #ctlLegend label{font-size:12px}
+#instrument #ctlPanes[data-state=idle] #ctlLegend{display:none}
+#instrument #ctlPanes[data-state=err] #plotTitle{color:#ad232d}
+#instrument #ctlLog>div{display:grid;grid-template-columns:68px 76px 1fr;gap:8px;padding:5px 10px;font-size:12px;border-bottom:1px solid #e8eef3}
+#instrument #ctlLog>div:nth-child(even):not(.i-bad){background:#f6f9fb}#instrument #ctlLog .i-t{text-align:left}
+#instrument #ctlScheme{padding:2px;background:#fcfdff}#instrument #ctlScheme svg{font-size:10px}
+#instrument #statusbar{background:#e5edf2}#instrument dialog p{margin:8px 0;max-width:460px}#instrument button:focus-visible{outline:2px solid #b45f00}
+@media(max-width:1080px){#instrument #m-control .toolbar select{max-width:168px!important}#instrument #ctlRead .ro{padding:9px 4px}#instrument #ctlRead .v{font-size:14px}}
+@media(max-width:850px){#instrument #titlebar .who,#instrument .version,#instrument #sbMsg,#instrument #ctlCursor{display:none}#instrument #modules button{padding:7px}#instrument #ctlPanes{grid-template-columns:1fr!important;grid-template-rows:116px 275px 0 230px 240px!important}#instrument #ctlRead .readouts{grid-template-columns:repeat(4,1fr)}#instrument .grip{display:none}#instrument #ctlPanes>.pane:nth-child(3){grid-row:4}#instrument #ctlPanes>.pane:nth-child(4){grid-row:5}#instrument #m-control .toolbar{padding:4px;gap:3px}#instrument #modules,#instrument #titlebar,#instrument #statusbar{overflow-x:auto;flex-shrink:0;white-space:nowrap}#instrument #ctlLegend{gap:5px}#instrument #points{font-size:10px}}
+#instrument .follow{display:flex;align-items:center;gap:4px;text-transform:none;letter-spacing:0;cursor:pointer}#instrument #ctlPanes[data-state=idle] .follow,#instrument #ctlPanes[data-state=idle] #logTitle+.right{display:none}
+@media(max-width:540px){#instrument #points{display:none}#instrument #ctlPanes .ro .v{font-size:12px}#instrument #ctlPanes .ro .u{font-size:9px}}
+#instrument #importRun{width:min(690px,95vw);max-width:95vw}#instrument #importRun .dbody{max-height:72vh;overflow:auto;padding:16px}
+#instrument #importRun p{max-width:none;line-height:1.5}#instrument #curveFile{display:block;width:100%;padding:14px;background:#e8f1f4;border:1px dashed #7a9baa}
+#instrument #mapped table{margin:12px 0}#instrument #mapped td:first-child{word-break:break-word;max-width:190px}#instrument #mapped input{max-width:112px}
+#instrument #badFile{color:#ac3128;font-weight:600}#instrument #badFile.i-hint{color:var(--ink2);font-weight:400;font-size:12px}#instrument .duration{background:#15384c;color:#9ae8db;font:14px var(--mono);padding:10px}#instrument .duration:empty{display:none}
+#instrument #openRecording{border-color:#40898b;color:#005e60;font-weight:600}
+#instrument #m-control:not(.playingFile) :is(#returnSim,#replayName,#recordInfo),#instrument .playingFile :is(#ctlMethod,#ctlSample,#scale,#ctlScheme,#btnManual),#instrument .playingFile .toolbar>span:nth-of-type(-n+2),#instrument .fileResult #evLegend,#instrument #m-eval:not(.fileResult) #recordLegend,#instrument .fileResult .toolbar>:is(:nth-child(4),:nth-child(5),:nth-child(6),:nth-child(7)){display:none}
+#instrument .playingFile #routeStatus,#instrument .playingFile #ctlScheme{display:none}#instrument #replayName,#instrument #evTitle,#instrument #evCursor,#instrument #ctlCursor{max-width:32vw;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#instrument #recordInfo{padding:12px;line-height:1.7;overflow:auto;overflow-wrap:anywhere}#instrument #recordInfo div{border-top:1px solid #e2eaef;padding:2px}
+#instrument .fileResult .subpane p{margin:10px 0;overflow-wrap:anywhere}#instrument #m-control .toolbar select:is(#ctlMethod,#ctlSample){max-width:clamp(130px,16vw,230px)!important}
+#instrument #importRun{margin:auto}#instrument #importRun [hidden]{display:none}#instrument #importRun .dfoot{align-items:center}#instrument #playSpeed{width:100px;margin-right:auto}#instrument #recordInfo b{overflow-wrap:anywhere}#instrument #ctlLegend,#instrument #recordLegend{flex-shrink:0}#instrument #recordLegend label{display:flex;align-items:center;gap:4px}#instrument #m-control.playingFile #ctlRead .ro:nth-child(6) .i-k{text-transform:none}
+#instrument #m-control .toolbar{padding:6px 12px}
+#instrument .commands{background:#edf2f6;border-bottom:1px solid #b5c7d3;padding:5px 12px;display:flex;align-items:center;gap:5px;flex-wrap:wrap}
+#instrument .commands i{height:19px;border-left:1px solid #b8c9d5;margin:0 4px}
+#instrument .commands .i-btn{padding:4px 10px;font-weight:500}
+#instrument #btnHold:before{content:'◆ ';color:#aa6b13}
+#instrument #btnPause:before{content:'Ⅱ ';color:#154762;font-weight:bold}
+#instrument #btnContinue:before{content:'▶ ';color:#007d72}
+#instrument #systemState{margin-left:auto;font-weight:600;color:#164763}
+#instrument .scWindow{margin:auto;width:min(470px,96vw);max-width:96vw}
+#instrument .scWindow .dbody{overflow:auto;max-height:74vh;padding:14px}
+#instrument .scWindow .i-f,#instrument .scWindow fieldset{margin:9px 0}
+#instrument .scWindow [role=alert]{color:#93242c}
+#instrument .scWindow .i-g th{font-weight:600;padding:6px 8px}
+#instrument #instructions{width:min(925px,96vw)}#instrument #instructions .instructions{grid-template-columns:1fr 1.1fr 1.25fr}#instrument #instructions .instructions .i-f{margin:5px 0}#instrument #instructions .instructions input:not([type=checkbox]){width:100%}#instrument #instructions .instructions label:has(#autoParams){display:flex;align-items:center;gap:5px;margin:6px 0}#instrument #instructions .instructions select{margin:3px 0} @media(max-width:740px){#instrument #instructions .instructions{grid-template-columns:1fr}}#instrument #instructions select{width:100%}#instrument #instructions #execution{height:175px}#instrument #instructions #mi{max-height:365px}
+#instrument .instructions{display:grid;grid-template-columns:1fr 1fr 1.3fr;gap:14px}
+#instrument .instructions select{margin:8px 0}
+#instrument .instructions option{padding:4px}
+#instrument .instructions>div{min-width:0}
+#instrument .checkgrid{display:grid;grid-template-columns:1fr 1fr;gap:8px;padding:8px}
+#instrument #ctlScheme [role=button]{cursor:pointer}
+#instrument #ctlScheme [role=button]:hover,#instrument #ctlScheme [role=button]:focus{stroke:#067767;stroke-width:2;fill:#bcefe5}
+#instrument #ctlChart{cursor:crosshair;touch-action:none}
+#instrument .plotmenu{position:fixed;background:white;box-shadow:0 3px 16px #18384d44;z-index:90;border:1px solid #b7c8d1;padding:4px}
+#instrument .plotmenu button{display:block;width:146px;background:white;border:0;text-align:left;padding:8px}
+#instrument .plotmenu button:hover{background:#e1eff8}
+#instrument #ctlRead .ro[hidden],#instrument .commands button[hidden]{display:none}
+#instrument #m-control.playingFile #markRun{display:none}
+#instrument #ctlPanes[data-state=err] #plotTitle{color:#ac231b}
+@media(max-width:800px){#instrument .instructions{grid-template-columns:1fr}#instrument .commands{padding:4px}#instrument .commands .i-btn{padding:3px 5px}#instrument #ctlRead .readouts{grid-template-columns:repeat(4,1fr)!important}}
+#instrument #alarmStrip{background:#fff1eb;color:#932b1d;border-bottom:1px solid #cd887a;font-weight:600;padding:6px 12px}#instrument .alarmStop #ctlRead .alarm{background:#a02b30}#instrument .scWindow{border-radius:4px}#instrument #ctlPanes{grid-template-rows:65px minmax(205px,1fr) 7px var(--bottom,clamp(155px,27vh,320px))!important}@media(max-width:850px){#instrument #ctlPanes{grid-template-rows:116px 275px 0 230px 240px!important}}#instrument #workbench{grid-template-columns:clamp(192px,17vw,270px) clamp(227px,20vw,330px) minmax(495px,1fr);grid-template-rows:minmax(210px,1fr) minmax(220px,1.07fr);overflow:auto;background:#b4c6d1}
+#instrument #outlinePanel{grid-column:2;grid-row:1/3}#instrument #libraryPanel{grid-column:1;grid-row:2}#instrument #graphPanel{grid-column:3;grid-row:2}
+#instrument #methods summary,#instrument #lib strong{display:block;background:#f1f5f8;color:#344f65;padding:6px 10px;font-size:11px;font-weight:600}
+#instrument #methods summary{display:list-item;cursor:pointer}
+#instrument #methods button,#instrument .tile>button:first-child,#instrument #mPhases button{background:white;border:none;border-bottom:1px solid #e7edf0;width:100%;padding:7px 10px;text-align:left;overflow-wrap:anywhere}
+#instrument #methods button{padding-left:21px}#instrument #methods .current,#instrument #mPhases button.i-sel{background:#dceff5;color:#094c65;box-shadow:inset 3px 0 #047a80}
+#instrument #methods button:hover,#instrument .tile>button:first-child:hover,#instrument #mPhases button:hover{background:#edf6fa}
+#instrument #mFilter{width:calc(100% - 16px);padding:5px 8px;margin:8px;border:1px solid #bbccd7}
+#instrument .tile,#instrument .tile button:first-child,#instrument .edbar{display:flex;align-items:center;gap:7px}#instrument .tile i{border-radius:1px;width:8px;height:12px;flex-shrink:0}
+#instrument .tile button:first-child,#instrument #mPhases button[draggable=true]{cursor:grab}
+#instrument #mPhases .phase{padding:10px;align-items:center}#instrument #mPhases button.i-over{outline:2px dashed #00828d;outline-offset:-2px}
+#instrument #mPhases .seq,#instrument #mStats{font:12px var(--mono);color:#4c6477}
+#instrument #draftTitle{background:#18394d;color:#fff;padding:10px 12px;font-size:14px;font-weight:600;overflow-wrap:anywhere}
+#instrument .edbar{background:#f5f8fa;padding:6px 8px;border-top:1px solid #dde6eb;flex-wrap:wrap}
+#instrument #edTabs button{font-size:12px;padding:8px 11px}#instrument #edTabs{flex-wrap:wrap;flex-shrink:0}
+#instrument #mParams{padding:14px 18px}#instrument #mParams h3{font-size:14px;margin-bottom:12px;color:#1c465e}
+#instrument #mParams label.i-f>span{font-size:12px;margin-bottom:4px}#instrument #mParams input,#instrument #mParams select{padding:5px}
+#instrument .inputGrid{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:3px 16px}
+#instrument #mAxis{width:72px}#instrument #mChart{min-height:0;flex:1;overflow:hidden}
+#instrument #mChart svg{width:100%;height:100%;display:block;user-select:none}#instrument #mChart rect{cursor:pointer}#instrument #mChart text,#instrument #mChart polyline{pointer-events:none}#instrument #mChart circle{cursor:ns-resize;touch-action:none}
+#instrument #graphKey,#instrument #mStatus,#instrument #columnInfo,#instrument .issue,#instrument .pass{padding:7px 12px;background:#eef4f7;color:#36546b;font-size:12px}
+#instrument #graphKey b{color:#007663}#instrument #graphKey span{color:#955415;margin:0 16px}
+#instrument #mStatus,#instrument .pass{color:#006253;background:#e5f4ef;border-top:1px solid #c7dfd9}#instrument #mStatus.invalid,#instrument .issue{color:#94411a;background:#fff0df}
+#instrument #mDirty{font-weight:600}#instrument #m-method button:disabled{opacity:.45}
+#instrument #newMethod{margin:auto;width:min(430px,96vw)}
+@media(max-width:910px){#instrument #workbench{grid-template-columns:minmax(158px,36%) minmax(210px,1fr);grid-template-rows:240px 295px 340px 285px}#instrument #propPanel,#instrument #graphPanel{grid-column:1/3;grid-row:auto}#instrument #mStats{font-size:10px}}
+#instrument #evTools{display:flex;align-items:center;gap:6px;flex-wrap:wrap;padding:6px 9px;background:#e7eef4;border-bottom:1px solid #bbcdd7}#instrument #evTools select{width:auto;max-width:215px}#instrument #evChart{touch-action:none;cursor:crosshair;overflow:hidden}#instrument #evTools .mode{color:white;background:#09695f}#instrument #evSpan{margin-left:auto;font:12px var(--mono)}
+#instrument #evChart svg{user-select:none;-webkit-user-select:none}#instrument #evChart .grip rect{cursor:ew-resize}#instrument #ep-peaks .limits{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin:6px 0}#instrument #ep-peaks .limits input{width:100%}
+#instrument #evChart .brush{position:absolute;pointer-events:none;top:12px;bottom:35px;background:#14769322;border:1px solid #147693}
+#instrument #m-eval .panes{grid-template-columns:clamp(160px,16vw,230px) minmax(360px,1fr) clamp(340px,30vw,490px)!important;overflow:auto}
+#instrument #ep-peaks tr.atStep td:first-child::after{content:' *';color:#8a5a10;font-weight:700}#instrument #ep-peaks tr[data-peak]{cursor:pointer}#instrument #ep-peaks tr[data-peak]:hover,#instrument #ep-peaks tr.chosen{background:#d6eff2}#instrument #ep-peaks .i-btn{margin:4px 4px 4px 0}#instrument #evList .nm{overflow-wrap:anywhere}
+#instrument #evKey{background:#fafcfd;padding:4px 9px;border-top:1px solid #e5ecf1;font-weight:600}#instrument #evKey span{margin-right:14px}#instrument #evTools .i-hint{font-size:11px}#instrument #evLegend,#instrument #recordLegend{flex-shrink:0}#instrument .poolBar{display:flex;flex-wrap:wrap;gap:5px;margin-bottom:8px}#instrument .poolBar select{width:auto;min-width:125px}#instrument #poolSummary{background:#15384c;color:#a3ede2;padding:10px;font:13px var(--mono)}#instrument #ep-frac .i-hint{padding:8px 0}#instrument #ep-frac tr.i-sel{background:#d6eff2}#instrument #ep-frac .i-g td{padding:4px}#instrument #m-admin .subpane{padding:0;background:#fff}#instrument #m-admin .subpane:not(#ap-sys){padding:15px}
+#instrument #admTabs{flex-wrap:wrap;background:#f4f7fa;padding:6px 10px 0}#instrument #admTabs button{padding:8px 14px;font-size:12px}
+#instrument #adminInfo{background:#18394d;color:#eef8ff;padding:7px 13px}
+#instrument .adminGrid{display:grid;grid-template-columns:minmax(490px,1.8fr) minmax(315px,1fr);min-height:90%}
+#instrument .adminGrid section{padding:14px 18px}#instrument #m-admin h2{font-weight:600;font-size:15px;color:#123952;margin:4px 0 12px}
+#instrument #m-admin h3{margin:17px 0 7px;font-size:12px;color:#2f576e}
+#instrument .adminDetails{border-left:1px solid #cbd7de;background:#f4f8fa;overflow-wrap:anywhere}
+#instrument .adminDetails .tagline{font:12px var(--mono);color:#526979}#instrument .adminDetails table{background:white}
+#instrument #m-admin .i-g :is(td,th){padding:7px 9px;font-size:12px;overflow-wrap:anywhere}
+#instrument #m-admin tr.i-sel{background:#dceff5;box-shadow:inset 3px 0 #027e77}
+#instrument #ap-sys tr[tabindex]{cursor:pointer}#instrument #ap-sys tr[tabindex]:hover{background:#e8f4f9}
+#instrument .online td:nth-child(2){color:#007054}#instrument .offline{color:#767676}
+#instrument #m-admin p{margin:12px 0 20px}#instrument .adminMethod{display:block;border:0;border-bottom:1px solid #d7e1e6;color:#145681;text-align:left;padding:9px 4px;background:white;width:100%}
+#instrument .adminMethod:hover{background:#ecf3f8}#instrument #systemProperties{width:min(570px,95vw)}
+@media(max-width:840px){#instrument .adminGrid{display:block;overflow:auto}}
+#instrument #connect{max-width:32vw;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#instrument .noCollector :is(#bx-frac,#fp-frac),#instrument .noPump :is(#bx-smp,#fp-smp){opacity:.2;pointer-events:none}#instrument #filterEvents{padding:5px 8px;min-width:270px}#instrument #ap-usr .i-g td{max-width:430px}#instrument #m-admin button:disabled{opacity:.52}#instrument #m-admin .toolbar{flex-wrap:wrap}#instrument #ap-db .i-f{max-width:265px;margin-top:14px}#instrument #ap-db .toolbar{margin-top:12px}#instrument #ap-db .i-btn,#instrument #ap-usr .i-btn,#instrument #ap-sys .i-btn{padding:5px 10px}#instrument #links{margin-left:auto;display:flex;align-items:center;gap:4px;padding:3px 8px;min-width:0;overflow:auto}
+#instrument #modules #links button{background:#f9fbfc;border:1px solid #bacbd6;border-radius:3px;padding:4px 9px;color:#174663;font-size:11px;white-space:nowrap}
+#instrument #modules #links button:hover{background:#fff;border-color:#087a86}
+#instrument #modules #links .go{background:#086f76;color:white}
+#instrument #modules #links .go:hover{background:#09595f}
+#instrument #modules [data-mod]{white-space:nowrap}
+@media(max-width:930px){#instrument #modules{overflow:auto;flex-wrap:wrap}#instrument #links{min-width:0;flex-wrap:wrap}}
+#instrument #resultSearch{margin:6px;width:calc(100% - 12px);padding:5px;border:1px solid #c3d2db}
+#instrument #runDetails td{overflow-wrap:anywhere;white-space:normal}
+#instrument #linkedResults td{white-space:normal;overflow-wrap:anywhere}#instrument #linkedResults,#instrument #queueWindow{width:min(740px,95vw)}#instrument #queueWindow td{white-space:normal;overflow-wrap:anywhere}#instrument #queueWindow .i-btn{margin:2px}#instrument #qPick{max-width:80%}
+#instrument #startProtocol{width:min(590px,96vw)}#instrument #startProtocol .i-g td,#instrument #runningMethods td{white-space:normal;overflow-wrap:anywhere}
+#instrument #startProtocol .i-g td:first-child{font-weight:600;color:#38566b;width:32%}
+#instrument #protocolOutline summary{cursor:pointer;padding:8px 6px;background:#e5eef3;color:#174868;font-weight:600}
+#instrument .draftNotice{padding:8px;background:#fff3d8;border-left:3px solid #d79016}
+#instrument #qList select{max-width:190px}
+#instrument #evTools{overflow-x:auto}#instrument #evTools .i-hint{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}#instrument #evTools button{flex-shrink:0}
+#instrument #manageResult{margin:-3px 0;text-transform:none}#instrument #ep-log td{white-space:normal;overflow-wrap:anywhere}
+#instrument #m-method [hidden]{display:none!important}
+#instrument #methodMenu{display:flex;align-items:center;background:#f8fafb;border-bottom:1px solid #c4d1db;padding:1px 7px;flex-shrink:0}
+#instrument #methodMenu button,#instrument .editorPop button{background:transparent;border:0;padding:5px 11px;border-radius:1px;font-size:12px;color:#15334a;white-space:nowrap}
+#instrument #methodMenu button:hover,#instrument .editorPop button:hover,#instrument .editorPop button:focus-visible{background:#d7eaf4}
+#instrument #editorTitle{margin-left:auto;color:#456170;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px}
+#instrument .editorPop{position:fixed;inset:auto;margin:0;border:1px solid #a4b6c1;background:white;box-shadow:0 4px 15px #132e4833;padding:4px;min-width:200px;max-height:90vh;overflow:auto}
+#instrument .editorPop button{display:block;width:100%;text-align:left;padding:7px 10px 7px 28px;position:relative}
+#instrument .editorPop button:disabled{color:#899ba9}
+#instrument .editorPop button[aria-pressed=true]:before{content:'✓';position:absolute;left:7px;color:#006963;font-weight:bold}
+#instrument #lib button[aria-pressed=true]{background:#e4eff5;outline:1px dotted #163955;outline-offset:-3px}
+#instrument #methodSide{grid-area:side;display:flex;flex-direction:column;min-height:0;gap:1px;min-width:0}
+#instrument #methodSide>.pane{flex:1}#instrument #methodSide #libraryPanel{flex:1.2}
+#instrument #workbench{--side:clamp(195px,17vw,270px);--outline:clamp(236px,21vw,325px);grid-template-columns:var(--side) var(--outline) minmax(480px,1fr);grid-template-rows:minmax(260px,1.3fr) minmax(191px,1fr);grid-template-areas:"side outline props" "side outline graph"}
+#instrument #workbench.noSide{--side:0px;--outline:clamp(290px,30vw,500px)}
+#instrument #workbench.dual{grid-template-areas:"side outline props" "side graph picture";grid-template-columns:var(--side) minmax(286px,1fr) minmax(475px,1.35fr)}
+#instrument #workbench.single{grid-template-areas:"side outline props";grid-template-rows:minmax(300px,1fr)}
+#instrument #workbench.pictureOnly{grid-template-areas:"side outline props" "side outline picture"}
+#instrument #outlinePanel{grid-area:outline}#instrument #propPanel{grid-area:props}#instrument #graphPanel{grid-area:graph}#instrument #picturePanel{grid-area:picture}
+#instrument #methodPicture{min-height:0;flex:1;text-align:center;padding:6px}#instrument #methodPicture svg{height:100%;width:100%}
+#instrument #pictureLabel{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#instrument #m-method .toolbar{overflow-x:auto}#instrument #m-method .toolbar>*{flex-shrink:0}
+#instrument #libFoot{justify-content:flex-end}#instrument #insertPhase{min-width:78px}
+#instrument #edTabs button{padding:7px 9px}#instrument #mParams{padding:10px 14px}#instrument #mParams h3{margin-bottom:6px}
+@media(max-width:910px){
+#instrument #workbench:is(.dual,.single,.pictureOnly),#instrument #workbench{grid-template-columns:var(--side) minmax(280px,1fr);grid-template-rows:370px 340px;grid-template-areas:"side outline" "props props";grid-auto-rows:265px}
+#instrument #workbench #picturePanel,#instrument #workbench #graphPanel{grid-column:1/3;grid-row:auto}
+#instrument #workbench.noSide{--side:0px}#instrument #editorTitle{display:none}
+}
+#instrument #textGrid .selectedBlock td{background:#e5f3fa}#instrument #textGrid .blockRow td{font-weight:600;border-top:1px solid #9db7c6}
+#instrument #textGrid td:nth-child(3){white-space:normal;overflow-wrap:anywhere}#instrument .textFlag{float:right;margin-left:6px;padding:0 5px;border:1px solid #a9bcc9;border-radius:3px;font-size:10px;font-weight:600;color:#40596b;background:#eef3f6}
+#instrument #introCard{margin:8px 10px 0;border:1px solid var(--sel);border-left-width:4px;border-radius:4px;
+ background:var(--sel2);padding:9px 12px}
+#instrument #introCard h2{font-size:13px;color:var(--sel);margin:0 0 4px}
+#instrument #introCard ol{margin:0 0 6px 18px}#instrument #introCard li{margin:2px 0;max-width:86ch}
+#instrument #introCard .hide{float:right;margin-left:12px}
+#instrument #independence{display:flex;align-items:center;gap:12px;padding:6px 12px;background:#fff7e0;border-bottom:1px solid #dcc98e;color:#4a3c10}#instrument #independence p{flex:1;margin:0}
+#instrument #workbench.dual #graphKey{font-size:11px;padding:4px 7px}
+#instrument #workbench.dual #mStats{font-size:10px}
+@media(min-width:911px) and (max-width:1150px){#instrument #workbench.dual #mStats{display:none}#instrument #edTabs button{font-size:11px;padding:7px}}
+#instrument #methodPicture svg{max-height:100%}
+#instrument #manualStart{width:min(610px,96vw)}#instrument #manualStart .i-f{margin:4px 0}#instrument #manualStart input:not([type=checkbox]),#instrument #manualStart select{width:100%;min-width:0}
+#instrument #manualStart .inputGrid>*{min-width:0}#instrument #manualStart .i-hint{margin:6px 0}
+#instrument #m-control:not(.standalone) #manualSource,#instrument #m-control.standalone :is(#sampleLabel,#ctlSample){display:none}
+#instrument #manualSource{color:#175069;font-weight:600}#instrument #manualStart .inputGrid{margin-top:6px}#instrument #instructions .dbody>p{max-width:none}
+@media(max-width:850px){#instrument #ctlPanes:has(>.pane[hidden]){display:flex;flex-direction:column}#instrument #ctlPanes:has(>.pane[hidden])>.pane{flex:1 0 220px}#instrument #ctlPanes:has(>.pane[hidden])>.pane:first-child{flex:0 0 116px}}
+#instrument #ctlScheme.still path[id^=fp-]{stroke-dasharray:4 3}
+#instrument #ctlScheme [aria-disabled=true]{cursor:default!important;pointer-events:none;stroke-dasharray:2 2}
+#instrument #ctlScheme{min-height:0;flex:1}#instrument #routeStatus{text-align:center;background:#eaf4ee;color:#175839;font-weight:600;padding:3px}
+#instrument #ctlLog [hidden]{display:none!important}
+#instrument #controlWork{display:flex;min-height:0;flex:1}#instrument #controlNav{width:min(225px,26vw);overflow:auto;background:#f4f8fa;border-right:1px solid #a3b6c6;padding:6px}#instrument #controlNav details button{display:block;width:100%;text-align:left;margin:4px 0;white-space:normal}#instrument #controlNav [aria-pressed=true]{background:#d2ecea}#instrument #controlNav h2{display:flex;align-items:center;justify-content:space-between;font-size:11px;letter-spacing:.5px;text-transform:uppercase;color:var(--ink2);padding:2px 4px 6px}#instrument #controlNav summary,#instrument #systemPreferences summary{cursor:pointer;font-weight:bold;padding:6px}
+#instrument #ctlPanes{min-width:0}#instrument #ctlPanes>[hidden],#instrument #ctlPanes[data-state=idle] #logFilter,#instrument #ctlPanes[data-state=idle] #logTitle~.right{display:none!important}#instrument #logFilter{font-size:11px;width:100px;margin-left:6px}
+#instrument #ctlRead .ro:last-child .v{font:600 13px var(--ui);white-space:normal}
+@media(min-width:851px){#instrument #ctlPanes{grid-template-rows:var(--read) var(--graph) 7px var(--lower)!important}#instrument #ctlPanes>.pane:nth-child(1){grid-row:1}#instrument #ctlPanes>.pane:nth-child(2){grid-row:2}#instrument #ctlPanes>.pane:nth-child(n+3){grid-row:4}}
+@media(max-width:850px){#instrument #ctlRead .readouts{grid-template-columns:repeat(5,1fr)!important}}
+/* PB: v1.0.9 visual pass */
+/* form controls: one style for every text box, tick box and select */
+#instrument :where(input:not([type]),input[type=search],input[type=time]){width:100%;padding:3px 6px;border:1px solid var(--line);border-radius:2px;background:#fff}
+#instrument input[type=checkbox],#instrument input[type=radio]{accent-color:var(--sel);vertical-align:-2px}
+#instrument input[type=color]{width:34px;height:22px;padding:1px;border:1px solid var(--line);border-radius:2px;background:#fff}
+#instrument input::file-selector-button{font:inherit;padding:4px 11px;margin-right:10px;border:1px solid var(--line);border-radius:3px;background:#fff;color:var(--ink);cursor:pointer}
+#instrument .i-btn.i-primary{background:linear-gradient(#0b7a81,#086870);border-color:#07565d}
+#instrument .i-btn.i-primary:hover{background:linear-gradient(#0c868d,#09727a)}
+#instrument .i-btn.i-primary:disabled{background:#086870}
+/* toolbars: equal heights and one left edge */
+#instrument .toolbar :is(.i-btn,select,input:not([type=checkbox])),#instrument .commands .i-btn{height:28px;font-size:12px}
+#instrument #evTools :is(.i-btn,select){height:26px}
+#instrument #evTools{padding:6px 12px}
+#instrument .toolbar .sep+.sep{display:none}
+#instrument #editorTitle{padding-right:5px}
+#instrument dialog .toolbar,#instrument #m-admin .subpane:not(#ap-sys) .toolbar{background:none;border:0;padding:0;margin:8px 0 10px}
+#instrument .pane>h2{min-height:33px}
+#instrument .pane>h2 #manageResult{margin:-3px -5px -3px auto}
+#instrument .phase .i-sw{flex:0 0 4px}
+/* menus */
+#instrument .editorPop .i-btn{padding:7px 14px 7px 28px;border:0;background:none;font-size:12px}
+#instrument .editorPop .i-btn:is(:hover,:focus-visible):enabled{background:#d7eaf4}
+/* dialogs */
+#instrument dialog .dbody h3{font-size:12px;color:#1c465e;background:none;border:0;padding:0;margin:16px 0 6px}
+#instrument dialog .dbody>:first-child,#instrument dialog .dbody>.inputGrid:first-child .i-f{margin-top:0}
+#instrument .scWindow p{max-width:none}
+#instrument dialog .dbody select{max-width:100%!important}
+#instrument .scWindow .dbody>.i-btn,#instrument .scWindow details .i-btn{margin-top:8px}
+#instrument .i-g td .i-btn+.i-btn{margin-left:4px}#instrument #queueWindow .i-g td .i-btn+.i-btn{margin-left:2px}
+#instrument #helpWindow{width:min(680px,95vw)}#instrument #helpWindow p{max-width:none;line-height:1.55}
+#instrument #contextHelp .dfoot .i-btn:not(.i-primary){display:none}
+#instrument #customize summary{cursor:pointer;font-weight:600;margin:4px 0}
+#instrument #customize details>label:not(.i-f){display:inline-flex;align-items:center;gap:6px;margin:4px 16px 4px 0}
+#instrument #customize .dbody>label:not(.i-f){display:block;margin-top:12px}
+#instrument #systemProperties fieldset label:not(.i-f){line-height:22px}
+#instrument #manualStart .inputGrid>label:not(.i-f){align-self:center;padding-top:12px}
+/* Administration */
+#instrument #m-admin #ap-sys.i-on{display:flex;flex-direction:column}
+#instrument .adminGrid{flex:1 0 auto}
+#instrument #ap-col>.i-btn{margin-bottom:10px}
+/* Method Editor */
+#instrument #mParams p{margin:8px 0}#instrument #mParams .i-g{margin-bottom:12px}
+#instrument #mParams :is(.pass,.issue){margin:0 0 10px;border:0}
+#instrument #textGrid .i-btn{float:right;margin-left:10px}
+#instrument #textGrid th:last-child{width:0;padding:0}
+#instrument #graphKey i,#instrument #evKey i{display:inline-block;width:18px;margin-right:6px;vertical-align:middle;border-top:2px solid}
+#instrument #graphKey i.dash,#instrument #evKey i{border-top-style:dashed}
+#instrument #mParams .i-g th,#instrument .subpane .i-g th{top:-10px}#instrument #m-admin .subpane:not(#ap-sys) .i-g th{top:-15px}#instrument #m-admin #ap-sys .i-g th{top:0}
+#instrument .scWindow .i-g th{top:-14px}#instrument #importRun .i-g th{top:-16px}
+#instrument #textGrid td:nth-child(3){line-height:22px}
+/* System Control */
+#instrument #m-control.playingFile .commands i:first-of-type{display:none}
+#instrument #ctlRead{background:#18394d}
+#instrument #ctlRead .v,#instrument #ctlRead .ro:last-child .v{line-height:24px}
+#instrument #ctlScheme.still [aria-disabled=true],#instrument #ctlScheme [aria-disabled=true]{stroke-dasharray:none}
+#instrument #m-control:has(#ctlPanes[data-state=err]) #ctlPhase{background:#fdf0ee;border-color:#d9958c;color:#a02a20}
+#instrument #m-control:has(#ctlPanes:is([data-state=hold],[data-state=pause])) #ctlPhase{background:#fdf5e6;border-color:#dcb871;color:#845309}
+#instrument .scheme .i-tip{fill:context-stroke}
+#instrument #controlNav details .i-btn{border:0;border-bottom:1px solid #e1e9ee;border-radius:0;background:none;margin:0;padding:7px 10px 7px 18px;font-size:12px}
+#instrument #controlNav details .i-btn:hover:enabled{background:#e6f1f6}
+#instrument #controlNav details .i-btn[aria-pressed=true]{background:#d2ecea;color:#094c65;font-weight:600;box-shadow:inset 3px 0 #047a80;opacity:1}
+/* Evaluation */
+#instrument #ep-peaks .i-g :is(td,th):not(:first-child),#instrument #ep-frac .i-g th:nth-child(n+3){text-align:right;font-variant-numeric:tabular-nums}
+#instrument #ep-peaks>p{margin:8px 0}#instrument #ep-peaks .i-g~p:not(.i-hint):not(:last-child){font-weight:600;margin-top:14px}
+#instrument #ep-peaks .limits{margin:6px 0 0}
+#instrument #ep-frac .i-g td input{display:block;margin:auto 4px}
+#instrument .noResult #evChart svg{visibility:hidden}
+#instrument .noResult #evChart:after,#instrument .noResult .subpane.i-on:after{display:block;color:var(--ink2);text-align:center}
+#instrument .noResult #evChart:after{content:'No chromatogram to show yet. Results appear here after a run.';position:absolute;inset:46% 20px auto}
+#instrument .noResult .subpane.i-on:after{content:'Details of the selected result appear here.';padding:26px 10px}
+/* smaller windows */
+@media(max-width:1280px){#instrument #ctlRead .i-k{letter-spacing:.3px;white-space:nowrap}}
+@media(max-width:1150px){#instrument #evTools .i-hint{display:none}#instrument #evTitle{max-width:190px}#instrument .commands .i-btn{padding:4px 7px}#instrument .commands i{margin:0 1px}#instrument #ctlRead .ro{padding-left:7px;padding-right:4px}#instrument #ctlRead .i-k{letter-spacing:0}#instrument #ctlRead .ro:last-child .v{font-size:12px;line-height:15px}}
+@media(max-width:850px){
+#instrument #titlebar .who{display:flex}#instrument #whoName,#instrument #whoRole{display:none}
+#instrument #ctlRead .ro:last-child{grid-column:span 2}
+#instrument #m-eval .panes{grid-template-columns:1fr!important;grid-template-rows:170px 420px minmax(320px,auto)}
+}
+@media(max-width:640px){#instrument #controlWork{flex-direction:column!important}#instrument #controlNav{width:auto;max-height:128px;flex-shrink:0;border-right:0;border-bottom:1px solid #a3b6c6}}
+/* PB: v1.0.10 */
+#instrument #ctlRead .ro:last-child .v{font-size:12px;line-height:14px;margin-top:2px}
+#instrument .i-toast{top:5px;bottom:auto;padding:5px 14px;background:#fff;color:#173247;border:1px solid #9db4c2;max-width:min(560px,60vw);pointer-events:none}
+#instrument #unreadNotice{position:fixed;left:50%;bottom:30px;transform:translateX(-50%);z-index:9998;display:flex;gap:8px;align-items:center;max-width:94vw;padding:10px 12px;background:#fff1eb;color:#7d2417;border:1px solid #cd887a;box-shadow:0 4px 18px #18384d33}
+#instrument #unreadNotice .i-btn{flex-shrink:0}
+#instrument #ep-peaks .peakTools{display:flex;flex-wrap:wrap;gap:5px;margin:7px 0}#instrument #ep-peaks .alone{display:block;margin:6px 0 0}
+#instrument #evAlignBox{white-space:nowrap}
 </style>
 </head>
 <body>
@@ -1285,9 +1721,44 @@ button,input,select,textarea{font-family:inherit}
 </section>
 <section id="instrument" hidden aria-labelledby="instrumentTitle">
   <h2 id="instrumentTitle">Chromatography instrument (simulated)</h2>
-  <p>Independent teaching simulator. Not affiliated with or endorsed by Cytiva. Simulated data are not real results.</p>
   <button class="btn" id="instrumentHome" type="button">Home</button>
-  <table id="instrumentEngine"><caption></caption><tbody></tbody></table>
+  <div id="instrumentApp">
+    <div id="say" class="sr" role="status"></div>
+    <div id="titlebar">
+      <svg class="logo" viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="3" y="2" width="7" height="20" rx="2" fill="#cfdce7" stroke="#1b5e96"/>
+        <rect x="4.2" y="4" width="4.6" height="9" rx="1" fill="#1b5e96" opacity=".35"/>
+        <path d="M14 19c0-5 5-5 5-10" fill="none" stroke="#1b5e96" stroke-width="1.6" stroke-linecap="round"/>
+        <circle cx="19" cy="7" r="2" fill="#2a74b0"/>
+      </svg>
+      <h1>Chromatography instrument (simulated)</h1><span class="version">PB v1.7.0</span>
+      <span class="spacer"></span><button id="connect" class="linked">● Virtual instrument connected</button>
+      <button id="helpDesk">Help</button>
+      <span class="who"><span id="whoName">&mdash;</span><span class="badge" id="whoRole">&mdash;</span>
+        <button class="i-btn sm" id="btnSwitchUser" hidden>Switch user</button></span>
+    </div>
+    <div id="independence" role="note"><p>Independent teaching simulator for students preparing to use UNICORN 7.10. Not affiliated with or endorsed by Cytiva. Simulated data only, and it does not control equipment. Controls and behaviour may differ from your lab installation. Follow your instructor’s guidance and approved laboratory procedures.</p></div>
+    <nav id="modules" role="tablist">
+      <button role="tab" data-mod="admin" hidden>Administration</button>
+      <button role="tab" data-mod="method" hidden>Method Editor</button>
+      <button role="tab" data-mod="control" aria-selected="true" hidden>System Control</button>
+      <div id="links" role="group" aria-label="Related items"></div>
+    </nav>
+    <main>
+      <section class="module" id="m-admin" role="tabpanel"></section>
+      <section class="module" id="m-method" role="tabpanel"></section>
+      <section class="module i-on" id="m-control" role="tabpanel">
+        <table id="instrumentEngine"><caption></caption><tbody></tbody></table>
+      </section>
+    </main>
+    <footer id="statusbar">
+      <span id="sbSystem">System: &mdash;</span>
+      <span id="sbState"><span class="i-pill idle">Ready</span></span>
+      <span id="sbColumn">Column: &mdash;</span>
+      <span class="grow"></span>
+      <span id="sbMsg"></span>
+    </footer>
+  </div>
 </section>
 <section class="tutorial" id="tutorial" hidden aria-labelledby="tutTitle">
   <div class="tut-head">
@@ -17595,9 +18066,9 @@ function enterQuickFromHome(){
   else { if (runs.length || gels.length || struct || assays.length || traces.some(t => !t.ex)) resetWorkspace(); if (!traces.length) exampleTraces(); cur = figures()[0] ? figures()[0].id : 'overlay'; }
   applyProjUI(); renderList(); syncControls(); render();
 }
-let instrumentToken = 0;
+let instrumentToken = 0, instrumentBooted = false;
 function renderInstrumentEngine(){ const t = $('#instrumentEngine'); if (!t) return; const p = PROTEIN_LIBRARY[0]; t.querySelector('caption').textContent = 'Net charge of ' + p.name + ' at pH 7.5: Z = ' + pbFmt(netCharge(p.mw, p.pI, 7.5), 1); const tb = t.querySelector('tbody'); tb.textContent = ''; COLUMN_LIBRARY.forEach(c => { const tr = document.createElement('tr'), a = document.createElement('td'), b = document.createElement('td'); a.textContent = c.name; b.textContent = String(c.cv); tr.append(a, b); tb.append(tr); }); }
-async function showInstrument(){ const my = ++instrumentToken; await leaveWorkspace(); if (my !== instrumentToken || MODE !== 'home') return; MODE = 'instrument'; $('#home').hidden = true; $('#tutorial').hidden = true; $('.app').hidden = true; $('#instrument').hidden = false; renderInstrumentEngine(); if (location.hash !== '#instrument') history.replaceState(history.state, '', location.href.split('#')[0] + '#instrument'); $('#instrumentHome').focus(); }
+async function showInstrument(){ const my = ++instrumentToken; await leaveWorkspace(); if (my !== instrumentToken || MODE !== 'home') return; MODE = 'instrument'; $('#home').hidden = true; $('#tutorial').hidden = true; $('.app').hidden = true; $('#instrument').hidden = false; if (!instrumentBooted) { instrumentBooted = true; boot(false); window.addEventListener('storage', instrumentStorageSync); } renderInstrumentEngine(); if (location.hash !== '#instrument') history.replaceState(history.state, '', location.href.split('#')[0] + '#instrument'); $('#instrumentHome').focus(); }
 function leaveInstrument(){ $('#instrument').hidden = true; if (location.hash === '#instrument') history.replaceState(history.state, '', location.href.split('#')[0]); }
 document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('#homeQuick,#homeExample,#homeTutorial,#homeTutResume,#homeImport,#practice,#projList [data-pid]')) instrumentToken++; }, true);
 $('#newProj').addEventListener('submit', () => { instrumentToken++; });
@@ -23315,6 +23786,9 @@ async function openExampleProject(onNew){
 
 if (location.hash === '#selftest') window.__PPB = window.__HFB = {DET, opt, gels, gelBands, detectBands, laneProfile, autoLadder, autoCrop, applyAutoCrop, laneTrack, gridTrack, fracIdx, shadeSet, laneTarget, suggestPool, runs: () => runs, calib, getG: () => G, tags: g => g.tags, tagOf, processGel, autoContrast, render, curGel: () => curGel(), LADDERS, NKAT_PER_U, assays: () => assays, assayResolveProtein, assayCalcRate, assayCalcSpecific, assayCalcTable, fitKineticsLM, assayComputeAll, peakMass, peakMasses, estimatePeakMass, estimatePeakMasses};
 /* ---------- instrument: helpers ---------- */
+/* Class convention: the 21 PB class names that also exist in Bench CSS are prefixed with i-
+   (i-bad i-btn i-chip i-empty i-err i-f i-g i-hint i-k i-ok i-on i-over i-pill i-primary
+   i-run i-sel i-sw i-t i-tip i-toast i-warn) in PB CSS, markup and instrument JS. */
 
 /* ---------------------------------------------------------------- helpers */
 const pb$  = (s,r=document)=>r.querySelector(s);
@@ -25618,6 +26092,368 @@ function simulate(opts){
     uvPath:sys.uvPath||2, uvWave, seed:opts.seed||12345, created:nowStamp() };
 }
 
+/* ---------- instrument: state ---------- */
+
+/* ================================================================= STATE == */
+const DB_KEY='ppb-instrument.v1';
+const DEFAULT_DB = () => ({
+  users:[ { id:'admin', name:'Lab administrator', role:'Administrator' },
+          { id:'student', name:'Student', role:'Operator' } ],
+  currentUser:'student',
+  systems: SYSTEM_LIBRARY.map(s=>({ ...s })),
+  columns: COLUMN_LIBRARY.map(c=>({ ...c, fouling:1.0, runs:0, volumeMl:0, lastCIP:null })),
+  proteins: PROTEIN_LIBRARY.map(p=>structuredClone(p)),
+  buffers:BUFFER_LIBRARY.map(b=>structuredClone(b)),
+  samples:[],
+  activeSystem:'research25',
+  activeColumn:'ni1',
+  methods:[],
+  results:[],
+  settings:{ speed:60, teaching:true, fractionSize:null },
+  events:[], queue:[]
+});
+let DB = null;
+const UNREAD_KEY=DB_KEY+'.unread';
+let saveBlocked=false;
+/* Saved work that fails the checks is moved to its own key, never overwritten, so it can be downloaded. */
+function setAside(raw){
+  try{
+    const old=localStorage.getItem(UNREAD_KEY),key=old&&old!==raw?UNREAD_KEY+'.'+Date.now():UNREAD_KEY;
+    localStorage.removeItem(DB_KEY);
+    try{ localStorage.setItem(key,raw); }catch(e){ localStorage.setItem(DB_KEY,raw); saveBlocked=true; }
+  }catch(e){ saveBlocked=true; }
+}
+const unreadKeys=()=>{ try{ return Object.keys(localStorage).filter(k=>k.startsWith(UNREAD_KEY)); }catch(e){ return []; } };
+function downloadUnread(){
+  for(const k of unreadKeys()) download(k+'.json','application/json',localStorage.getItem(k));
+  if(saveBlocked) download(DB_KEY+'.json','application/json',localStorage.getItem(DB_KEY)||'');
+}
+function unreadNotice(){
+  pb$('#unreadNotice')?.remove();
+  const box=el('div',{id:'unreadNotice',role:'alert'},
+    el('span',{},'Saved work in this browser could not be read, so the bench opened with its default methods. The unread data was kept. '),
+    el('button',{class:'i-btn sm',onclick:downloadUnread},'Download it'),
+    el('button',{class:'i-btn sm',onclick:()=>box.remove()},'Close'));
+  pb$('#instrument').append(box);
+}
+function loadDB(){
+  let raw=null;
+  try{ raw=localStorage.getItem(DB_KEY); }catch(e){}
+  if(raw){
+    try{
+      const saved=JSON.parse(raw),blank=DEFAULT_DB();
+      if(!saved||typeof saved!=='object'||Array.isArray(saved)) throw Error('Not a database.');
+      for(const k in blank) if(!(k in saved)) saved[k]=blank[k];
+      DB=validateBackup(saved); storedRaw=raw; return;
+    }catch(e){ setAside(raw); unreadNotice(); }
+  } else {
+    let oldRaw=null;
+    try{ oldRaw=localStorage.getItem('cpb.v150'); }catch(e){}
+    if(oldRaw){
+      try{
+        const saved=JSON.parse(oldRaw),blank=DEFAULT_DB();
+        if(!saved||typeof saved!=='object'||Array.isArray(saved)) throw Error('Not a database.');
+        for(const k in blank) if(!(k in saved)) saved[k]=blank[k];
+        DB=validateBackup(saved); saveDB(); return;
+      }catch(e){}
+    }
+  }
+  freshDB();
+}
+function freshDB(){
+  DB = DEFAULT_DB();
+  ['imac','aiex','sec'].forEach(k=>{
+    const col = k==='imac'?'ni1':k==='aiex'?'q6':'secwide';
+    const m = defaultMethod(k,'research25',col); DB.methods.push(m);
+  });
+  saveDB();
+}
+/* Two tabs can hold the same database. Before a save, and when another tab saves, whatever the other
+   tab changed since the last shared copy is brought in, so neither tab erases the other's work. */
+let storedRaw=null;
+function mergeStored(raw){
+  const mineBefore=JSON.parse(JSON.stringify(DB));
+  try{
+    if(!mergeInto(raw))return false;
+    validateBackup(JSON.parse(JSON.stringify(DB)));
+  }catch(e){ DB=mineBefore; return false; }
+  storedRaw=raw;
+  return true;
+}
+function mergeInto(raw){
+  let theirs,base;
+  try{ theirs=validateBackup(JSON.parse(raw)); base=storedRaw?JSON.parse(storedRaw):{}; }catch(e){ return false; }
+  const text=x=>JSON.stringify(x),copy=(to,from)=>{ for(const k in to)if(!(k in from))delete to[k]; Object.assign(to,from); };
+  for(const key of ['results','methods','systems','users','proteins','columns','buffers','samples']){
+    const was=new Map((base[key]||[]).map(x=>[x.id,x])),mine=DB[key]||[],here=new Map(mine.map(x=>[x.id,x])),out=[];
+    for(const x of theirs[key]||[]){
+      const old=was.get(x.id),own=here.get(x.id);
+      /* Absent here but present in the shared copy means this tab deleted it, whatever the other
+         tab did to it since. Only a record the shared copy never had is new. */
+      if(!own){ if(!old)out.push(x); continue; }
+      const changed=!old||text(own)!==text(old),other=!old||text(x)!==text(old);
+      if(key==='columns'&&old&&changed&&other){
+        for(const k of ['runs','volumeMl'])own[k]=(x[k]||0)+(own[k]||0)-(old[k]||0);
+        if((x.lastCIP||'')>(own.lastCIP||''))own.lastCIP=x.lastCIP;
+        own.fouling=clamp((x.fouling||1)+(own.fouling||1)-(old.fouling||1),1,3);
+      }else if(key==='methods'&&changed&&other&&text(own)!==text(x)){
+        out.push({...x,id:pbUid(),name:x.name+' (other tab '+pbUid().slice(0,3)+')'});
+      }else if(!changed)copy(own,x);
+      out.push(own);
+    }
+    const there=new Set((theirs[key]||[]).map(x=>x.id)),kept=mine.filter(x=>!there.has(x.id)&&(!was.has(x.id)||text(was.get(x.id))!==text(x)));
+    DB[key]=key==='results'?[...kept,...out].sort((a,b)=>a.created<b.created?1:a.created>b.created?-1:0):[...out,...kept];
+  }
+  /* A system or column that a method still needs is kept even if the other tab removed it. */
+  for(const [key,field] of [['systems','system'],['columns','column']])for(const m of DB.methods)
+    if(!DB[key].some(x=>x.id===m[field])){ const x=[...(base[key]||[]),...theirs[key]].find(x=>x.id===m[field]); if(x)DB[key].push({...x,enabled:true}); }
+  const seen=new Set(),logged=new Set((base.events||[]).map(text));   /* events cleared by the other tab stay cleared */
+  DB.events=[...(DB.events||[]).filter(e=>!logged.has(text(e))),...(theirs.events||[])].filter(e=>{ const k=text(e); return !seen.has(k)&&seen.add(k); }).sort((a,b)=>a.at<b.at?1:a.at>b.at?-1:0).slice(0,500);
+  for(const key of ['settings','queue','library','activeSystem','activeColumn'])if(text(DB[key])===text(base[key]))DB[key]=theirs[key];
+  /* Two tabs that each disable a different record must not leave the bench with no administrator,
+     no active system, or two records of one name. */
+  for(const key of ['users','systems','proteins','buffers','samples','methods','results']){
+    const seenName=new Set(),where=x=>key==='methods'?(x.folder||'Methods').toLowerCase()+'/'
+      :key==='results'?(x.folder||'Results').toLowerCase()+'/':'';
+    for(const x of DB[key]||[]){
+      if(seenName.has(where(x)+(x.name||'').toLowerCase()))x.name=x.name+' (other tab '+String(x.id).slice(0,3)+')';
+      seenName.add(where(x)+(x.name||'').toLowerCase());
+    }
+  }
+  if(!DB.users.some(u=>u.role==='Administrator'&&u.enabled!==false)){
+    const u=DB.users.find(u=>u.role==='Administrator'&&(base.users||[]).some(o=>o.id===u.id&&o.enabled!==false))
+          ||DB.users.find(u=>u.role==='Administrator');
+    if(u)u.enabled=true;
+  }
+  const live=DB.systems.find(x=>x.enabled!==false)||DB.systems.find(x=>x.id===DB.activeSystem)||DB.systems[0];
+  if(live&&live.enabled===false)live.enabled=true;
+  if(!DB.users.some(u=>u.id===DB.currentUser&&u.enabled!==false))
+    DB.currentUser=(DB.users.find(u=>u.id===theirs.currentUser&&u.enabled!==false)||DB.users.find(u=>u.enabled!==false)||DB.users[0])?.id;
+  if(!DB.systems.some(x=>x.id===DB.activeSystem&&x.enabled!==false))DB.activeSystem=DB.systems.find(x=>x.enabled!==false)?.id;
+  DB.queue=(DB.queue||[]).filter(id=>DB.methods.some(m=>m.id===id));
+  return true;
+}
+function showMerged(){
+  if(pb$('dialog[open]'))return setTimeout(showMerged,500);
+  pb$('#whoName').textContent=curUser().name;pb$('#whoRole').textContent=curUser().role;
+}
+function instrumentStorageSync(e){
+  if(MODE!=='instrument')return;
+  if(e.key!==DB_KEY||!e.newValue||!DB||saveBlocked||e.newValue===storedRaw)return;
+  if(mergeStored(e.newValue)){ showMerged(); status('Updated with changes saved in another tab.'); }
+  else saveWarning('Another tab saved changes that cannot be combined with this tab. Back up the database in Administration, then reload the page.');
+}
+function saveWarning(text){
+  pb$('#saveWarning')?.remove();
+  const over=pb$('dialog[open]');
+  const box=el('div',{id:'saveWarning',role:'alert',
+    style:'position:fixed;bottom:0;left:0;right:0;background:#892226;color:white;padding:8px 12px;z-index:9999;display:flex;gap:10px;align-items:center'},
+    el('span',{style:'flex:1'},text));
+  box.append(el('button',{class:'i-btn sm',style:'background:#fff;color:#892226;border-color:#fff',
+    onclick:()=>{box.remove();pb$('#links button,#modules button')?.focus({preventScroll:true})},
+    'aria-label':'Dismiss this warning'},'Dismiss'));
+  (over||pb$('#instrument')).append(box);
+  if(over){ box.style.position='static';
+    /* Closing the dialog must not take the warning with it: the work is still only in memory. */
+    over.addEventListener('close',()=>{if(!box.dataset.gone){box.style.position='fixed';pb$('#instrument').append(box)}},{once:true});
+  }
+}
+/* Two runs started in the same second, or one recording replayed twice, must not propose a name
+   the save then refuses. */
+function freeName(base,folder){
+  const taken=n=>DB.results.some(r=>(r.folder||'Results').toLowerCase()===folder.toLowerCase()&&r.name.toLowerCase()===n.toLowerCase());
+  if(!taken(base))return base;
+  for(let i=2;i<999;i++)if(!taken(base+' ('+i+')'))return base+' ('+i+')';
+  return base+' '+pbUid().slice(0,4);
+}
+function saveDB(){
+  let merged=true;
+  try{
+    if(saveBlocked)throw Error();
+    const now=localStorage.getItem(DB_KEY);
+    if(now&&storedRaw&&now!==storedRaw){
+      if(mergeStored(now))setTimeout(showMerged,0);
+      else{ merged=false; throw Error('merge'); }
+    }
+    const raw=JSON.stringify(DB); localStorage.setItem(DB_KEY,raw); storedRaw=raw; pb$('#saveWarning')?.remove(); return true; }
+  catch(e){
+    saveWarning(merged?'Changes are in memory only. Back up the database in Administration before closing.'
+      :'Saved data changed in another tab and cannot be combined with this tab. Back up the database in Administration, then reload the page.');
+    return false;
+  }
+}
+const curUser   = () => DB.users.find(u=>u.id===DB.currentUser) || DB.users[0];
+const curSystem = () => DB.systems.find(s=>s.id===DB.activeSystem) || DB.systems[0];
+const curColumn = () => DB.columns.find(c=>c.id===DB.activeColumn) || DB.columns[0];
+const isAdmin   = () => curUser().role==='Administrator';
+/* Patrick's decision, v1.4.0: an Observer may open, edit and replay a method,
+   which is what the access table has always said, but may not save one. The
+   table says so now, and so does the Save button. */
+const canSave   = () => curUser().role!=='Observer';
+const channels={
+ UV:['UV','mAU','#1768ac'],CO:['Conductivity','mS/cm','#b36b00'],
+ PB:['Conc B','%','#238253'],PR:['Pressure','MPa','#922eaa'],
+ FL:['Flow','mL/min','#00888d'],PH:['pH','pH','#c14155']
+};
+const valveModes={manual:'Manual load',load:'Sample pump load',inject:'Inject',direct:'Direct inject',systemWaste:'System pump waste',sampleWaste:'Sample pump waste'};
+/* Builds before v1.0.6 used other ids for the stock columns, systems, buffers and
+   samples. They are listed here by checksum so older backups and method files still load. */
+const EARLIER_IDS={4285603159:'ni1',4218492683:'ni5',920342154:'q6',1955815713:'secwide',1402530802:'secsmall',4144224258:'research25',1109423947:'compact25',3484723372:'nia2',2364532626:'lysate_t1',2168891281:'lysate_t2',1290246924:'t4_pool'};
+function currentId(id){
+ if(typeof id!=='string')return id;
+ let h=2166136261;for(let i=0;i<id.length;i++)h=Math.imul(h^id.charCodeAt(i),16777619)>>>0;
+ return Object.hasOwn(EARLIER_IDS,h)?EARLIER_IDS[h]:id
+}
+const ID_KEYS=new Set(['id','model','system','column','columnId','sampleId','inletA','inletB','activeSystem','activeColumn']);
+function upgradeIds(x){
+ if(Array.isArray(x)){if(typeof x[0]==='object')x.forEach(upgradeIds);return x}
+ if(!x||typeof x!=='object')return x;
+ if(typeof x.id==='string'&&x.serial==='SIM-'+x.id.toUpperCase())x.serial='SIM-'+currentId(x.id).toUpperCase();
+ for(const k of Object.keys(x)){
+  if(ID_KEYS.has(k))x[k]=currentId(x[k]);
+  if(k==='access'&&x[k]&&typeof x[k]==='object')x[k]=Object.fromEntries(Object.entries(x[k]).map(([id,right])=>[currentId(id),right]));
+  else if(x[k]&&typeof x[k]==='object')upgradeIds(x[k])
+ }
+ return x
+}
+/* The first builds, before v0.3.0, used vendor product names for the stock columns and systems. They
+   are listed by length and two checksums, and only text the app wrote itself is changed. */
+const EARLIER_NAMES=[[15,2203700352,40225920,'Ni affinity 1 mL'],[15,2916332420,752857988,'Ni affinity 5 mL'],[15,645844729,2777337593,'Q exchange 6 mL'],[29,1788136915,985714131,'SEC Wide 10/300'],[29,759151650,4251696162,'SEC Small 5/150'],[12,3196890933,3358633781,'Research 25'],[7,3562989152,770369120,'Compact 25']];
+function currentText(text){
+ if(typeof text!=='string')return text;
+ const sum=(s,h)=>{for(let i=0;i<s.length;i++)h=Math.imul(h^s.charCodeAt(i),16777619)>>>0;return h};
+ for(const [size,first,second,name] of EARLIER_NAMES)
+  for(let i=0;i+size<=text.length;i++){
+   const part=text.slice(i,i+size);
+   if(sum(part,2166136261)===first&&sum(part,40389)===second)text=text.slice(0,i)+name+text.slice(i+size)
+  }
+ return text
+}
+function upgradeBackup(db){
+ upgradeIds(db);
+ const list=x=>Array.isArray(x)?x.filter(y=>y&&typeof y==='object'):[],update=(x,...keys)=>{for(const k of keys)if(x&&typeof x[k]==='string')x[k]=currentText(x[k])};
+ for(const s of list(db?.systems))update(s,'name','note');
+ for(const e of list(db?.events))update(e,'subject','detail');
+ for(const r of list(db?.results)){
+  update(r,'systemName','columnName');update(r.systemProfile,'name','note');
+  for(const entry of [...list(r.log),...list(r.faults)])update(entry,'msg')
+ }
+ for(const c of Array.isArray(db?.columns)?db.columns:[]){
+  const stock=COLUMN_LIBRARY.find(x=>x.id===c?.id);if(!stock)continue;
+  c.name=stock.name;c.note=stock.note;c.ligand=stock.ligand;
+  if(stock.technique==='SEC'&&(c.plates===3000||c.plates===1500))c.plates=stock.plates;
+  for(const k of ['technique','plates','presPerFlow','dp','pore','cTerm','bed','diam','v0frac','vtfrac','exclusion','permeation','refFlow','vmfrac','ligandScale','capacity'])c[k]??=stock[k];
+  c.fouling??=1
+ }
+ return db
+}
+function validateBackup(db){
+ function check(ok){if(!ok)throw Error('Unsupported or incomplete Practice Bench database.')}
+ const positive=x=>Number.isFinite(x)&&x>0;
+ check(db&&db.settings&&typeof db.settings==='object'&&!Array.isArray(db.settings));
+ for(const key of ['systems','users','methods','columns','results']){
+  const list=db[key];check(Array.isArray(list)&&list.every(x=>typeof x?.id==='string'&&typeof x.name==='string')&&new Set(list.map(x=>x.id)).size===list.length);
+ }
+ check(db.users.every(u=>['Administrator','Operator','Observer'].includes(u.role)&&(!u.access||Object.values(u.access).every(v=>['Control','View only','None'].includes(v)))));
+ const list=(x,ok)=>x==null||Array.isArray(x)&&x.every(y=>y&&typeof y==='object'&&ok(y));
+ // A number box left blank is kept as an empty string, so that is allowed here.
+ const validField=([k,,,dv],v)=>v==null||v===''||(typeof dv==='number'?Number.isFinite(v):typeof dv==='boolean'?typeof v==='boolean':typeof v==='string');
+ const validPhase=p=>p&&Object.hasOwn(PHASE_TYPES,p.type)&&p.p&&typeof p.p==='object'&&!Array.isArray(p.p)&&PHASE_TYPES[p.type].fields.every(f=>validField(f,p.p[f[0]]));
+ check(db.settings.hiddenRead==null||Array.isArray(db.settings.hiddenRead));
+ check(db.buffers==null||Array.isArray(db.buffers)&&new Set(db.buffers.map(b=>b?.id)).size===db.buffers.length&&
+   db.buffers.every(b=>typeof b?.id==='string'&&typeof b.name==='string'&&
+     ['salt','imid','pH','visc','a280','cond','ri'].every(k=>b[k]==null||Number.isFinite(b[k]))));
+ check(db.samples==null||Array.isArray(db.samples)&&new Set(db.samples.map(s=>s?.id)).size===db.samples.length&&
+   db.samples.every(s=>typeof s?.id==='string'&&typeof s.name==='string'&&positive(s.volume)&&
+     Array.isArray(s.comps)&&s.comps.every(c=>Array.isArray(c)&&c.length===2&&typeof c[0]==='string'&&Number.isFinite(c[1])&&c[1]>=0)));
+ check(db.proteins==null||Array.isArray(db.proteins)&&new Set(db.proteins.map(p=>p?.id)).size===db.proteins.length&&
+  db.proteins.every(p=>typeof p?.id==='string'&&typeof p.name==='string'&&positive(p.mw)&&
+   Number.isFinite(p.pI)&&p.pI>=0&&p.pI<=14&&Number.isFinite(p.ext)&&p.ext>=0&&(p.tag==null||typeof p.tag==='string')&&
+   (p.kdUm==null||Number.isFinite(p.kdUm)&&p.kdUm>0)&&(p.conformation==null||typeof p.conformation==='string')&&
+   (p.shape==null||Number.isFinite(p.shape)&&p.shape>=SHAPE_MIN&&p.shape<=SHAPE_MAX)&&
+   (p.surfaceHis==null||Number.isFinite(p.surfaceHis)&&p.surfaceHis>=0)));
+ check(db.library==null||Array.isArray(db.library)&&db.library.every(validPhase));
+ check(db.queue==null||Array.isArray(db.queue)&&db.queue.length<=12&&db.queue.every(id=>db.methods.some(m=>m.id===id)));
+ check(db.users.some(x=>x.id===db.currentUser&&x.enabled!==false)&&db.users.some(x=>x.role==='Administrator'&&x.enabled!==false));
+ check(db.systems.some(s=>s.id===db.activeSystem&&s.enabled!==false)&&db.columns.some(c=>c.id===db.activeColumn));
+ check(db.systems.every(s=>positive(s.uvPath)&&positive(s.maxFlow)&&positive(s.maxPressure)&&['inlets','loops','uvWavelengths','fracSlots'].every(k=>Array.isArray(s[k]))));
+ check(db.columns.every(c=>positive(c.cv)&&positive(c.maxFlow)&&positive(c.maxPressure)&&Number.isFinite(c.fouling)&&['IMAC','AIEX','SEC'].includes(c.technique)&&positive(c.plates)&&Number.isFinite(c.presPerFlow)&&c.presPerFlow>=0));
+ check(db.columns.every(c=>['runs','volumeMl'].every(k=>c[k]==null||Number.isFinite(c[k]))&&(c.lastCIP==null||typeof c.lastCIP==='string')));
+ check(db.settings.resultFolder==null||typeof db.settings.resultFolder==='string');
+ check(db.columns.every(c=>c.register==null||Array.isArray(c.register)&&c.register.every(id=>typeof id==='string')));
+  check(db.systems.every(s=>s.practiceSize==null||positive(s.practiceSize)&&s.practiceSize>=0.01&&s.practiceSize<=100));
+  check(db.methods.every(m=>m.startPages==null||Array.isArray(m.startPages)));
+  check(db.settings.fractionSize==null||positive(db.settings.fractionSize));
+ check(db.events==null||Array.isArray(db.events)&&db.events.every(e=>typeof e.at==='string'));
+ for(const m of db.methods){
+  check((m.folder==null||typeof m.folder==='string')&&db.systems.some(s=>s.id===m.system)&&db.columns.some(c=>c.id===m.column));
+  check(Array.isArray(m.phases)&&m.phases.length&&m.phases[0].type==='settings');
+  check(m.phases.every((p,i)=>validPhase(p)&&(p.type==='settings')===(i===0)))
+ }
+ for(const r of db.results){
+  check(r.valveEvents==null||Array.isArray(r.valveEvents)&&r.valveEvents.every(x=>x&&Object.hasOwn(valveModes,x.action)&&Number.isFinite(x.time)&&(x.action.endsWith('Waste')||positive(x.volume))));
+  check(Array.isArray(r.faults)&&r.faults.every(f=>typeof f?.msg==='string')&&typeof r.columnName==='string');
+  check(r.log==null||Array.isArray(r.log)&&r.log.every(x=>x&&(x.v==null||Number.isFinite(x.v))));
+  check(r.folder==null||typeof r.folder==='string');
+  check(!r.analysis?.range||Array.isArray(r.analysis.range)&&r.analysis.range.length===2&&r.analysis.range.every(Number.isFinite)&&r.analysis.range[0]<r.analysis.range[1]);
+  const limits=r.analysis?.limits;
+  check(limits==null||Array.isArray(limits)&&limits.every((p,i)=>Array.isArray(p)&&p.length===2&&p.every(Number.isFinite)&&p[0]<p[1]&&(!i||p[0]>=limits[i-1][1])));
+  const pext=r.analysis?.peakExt;
+  check(pext==null||Array.isArray(pext)&&pext.every(v=>v==null||Number.isFinite(v)&&v>=0&&v<=100));
+  if(r.recorded)check(['min','mL'].includes(r.unit)&&positive(r.flow)&&Number.isFinite(r.lo)&&Number.isFinite(r.hi)&&r.hi>=r.lo&&Number.isFinite(r.elapsed));
+  else {
+   check(['injectionVolume','totalVolume','maxPressure','pressureLimit','flow'].every(k=>Number.isFinite(r[k])));
+   check(Array.isArray(r.fractions)&&r.fractions.every(f=>Number.isFinite(f.v0)&&Number.isFinite(f.v1)));
+   check(r.data?.V?.length>0&&(!r.pooled||Array.isArray(r.pooled)));
+   check(list(r.segs,s=>Number.isFinite(s.v0)&&Number.isFinite(s.v1)&&typeof s.label==='string'));
+   check(list(r.peaks,p=>Number.isFinite(p.mass)&&Number.isFinite(p.centerV))&&list(r.bound,b=>Number.isFinite(b.mass)&&Number.isFinite(b.crit))&&list(r.through,t=>Number.isFinite(t.mass))&&list(r.marks,m=>Number.isFinite(m.v)))
+  }
+  const prm=r.parameters;
+  check(prm==null||prm.column&&typeof prm.column==='object'&&Array.isArray(prm.proteins)&&
+   prm.proteins.every(p=>typeof p?.name==='string'&&Number.isFinite(p.mw)&&Number.isFinite(p.pI)&&Number.isFinite(p.ext)&&Number.isFinite(p.loaded)&&Number.isFinite(p.applied))&&
+   ['flow','fouling'].every(k=>Number.isFinite(prm[k]))&&['cv','presPerFlow'].every(k=>Number.isFinite(prm.column[k])));
+  if(r.methodSnapshot){
+   const m=r.methodSnapshot;check(typeof m.name==='string'&&typeof m.id==='string'&&db.columns.some(c=>c.id===m.column)&&Array.isArray(m.phases)&&m.phases[0]?.type==='settings'&&m.phases.every(p=>Object.hasOwn(PHASE_TYPES,p.type)&&p.p&&typeof p.p==='object'))
+  }
+  if(r.recorded)check(Array.isArray(r.traces)&&r.traces.length&&r.traces.every(c=>Object.hasOwn(channels,c.key)&&Array.isArray(c.x)&&Array.isArray(c.y)&&c.x.length===c.y.length&&c.x.every((x,i)=>Number.isFinite(x)&&(!i||x>=c.x[i-1]))&&c.y.every(Number.isFinite)));
+  else check(r.data&&Array.isArray(r.segs)&&Array.isArray(r.fractions)&&['UV','CO','PR','PB','V'].every(k=>Array.isArray(r.data[k])&&r.data[k].length===r.data.V.length&&r.data[k].every(Number.isFinite)))
+ }
+ return db
+}
+function download(name,mime,text){
+  const b=new Blob([text],{type:mime}), u=URL.createObjectURL(b);
+  const a=el('a',{href:u,download:name.replace(/[<>:"/\\|?*]/g,'-')}); document.body.append(a); a.click(); a.remove();
+  setTimeout(()=>URL.revokeObjectURL(u),1500);
+}
+/* ---------- instrument: shell ---------- */
+
+function switchModule(id){
+  $$('#modules [data-mod]').forEach(b=>b.setAttribute('aria-selected', b.dataset.mod===id?'true':'false'));
+  $$('section.module').forEach(s=>s.classList.toggle('i-on', s.id==='m-'+id));
+}
+
+function boot(rebuild){
+  if(!DB) loadDB();
+  $$('.tabs,#edTabs').forEach(t=>{t.setAttribute('role','tablist');$$('button',t).forEach(b=>b.setAttribute('role','tab'))});
+  if(!rebuild){
+    $$('#modules [data-mod]').forEach(b=>b.onclick=()=>switchModule(b.dataset.mod));
+  }
+  status('Independent simulator · Not affiliated with Cytiva · No hardware link');
+}
+/* Panels redraw by replacing their contents. Put the keyboard focus back on the same control. */
+function keepFocus(host,draw){
+ return (...args)=>{
+  const box=pb$(host),a=document.activeElement;
+  if(!box||!box.contains(a))return draw(...args);
+  const all=()=>$$('button,input,select,textarea,summary,[tabindex]',box),name=n=>n.tagName+'|'+(n.id||'')+'|'+(n.getAttribute('aria-label')||n.textContent).slice(0,120);
+  const at=all().indexOf(a),wanted=name(a),id=a.id,out=draw(...args);
+  const usable=n=>n&&!n.disabled&&n.offsetParent!==null;
+  if(box.contains(document.activeElement)||document.activeElement!==document.body)return out;
+  const now=all(),same=now.map((n,i)=>[n,Math.abs(i-at)]).filter(([n])=>name(n)===wanted).sort((x,y)=>x[1]-y[1])[0]?.[0];
+  [id&&document.getElementById(id),same,now[Math.min(at,now.length-1)],...now].find(usable)?.focus({preventScroll:true});
+  return out
+ }
+}
 /* ---------- app boot ---------- */
 exampleTraces();
 syncControls();

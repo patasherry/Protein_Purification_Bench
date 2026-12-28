@@ -196,9 +196,44 @@
 </section>
 <section id="instrument" hidden aria-labelledby="instrumentTitle">
   <h2 id="instrumentTitle">Chromatography instrument (simulated)</h2>
-  <p>Independent teaching simulator. Not affiliated with or endorsed by Cytiva. Simulated data are not real results.</p>
   <button class="btn" id="instrumentHome" type="button">Home</button>
-  <table id="instrumentEngine"><caption></caption><tbody></tbody></table>
+  <div id="instrumentApp">
+    <div id="say" class="sr" role="status"></div>
+    <div id="titlebar">
+      <svg class="logo" viewBox="0 0 24 24" aria-hidden="true">
+        <rect x="3" y="2" width="7" height="20" rx="2" fill="#cfdce7" stroke="#1b5e96"/>
+        <rect x="4.2" y="4" width="4.6" height="9" rx="1" fill="#1b5e96" opacity=".35"/>
+        <path d="M14 19c0-5 5-5 5-10" fill="none" stroke="#1b5e96" stroke-width="1.6" stroke-linecap="round"/>
+        <circle cx="19" cy="7" r="2" fill="#2a74b0"/>
+      </svg>
+      <h1>Chromatography instrument (simulated)</h1><span class="version">PB v1.7.0</span>
+      <span class="spacer"></span><button id="connect" class="linked">● Virtual instrument connected</button>
+      <button id="helpDesk">Help</button>
+      <span class="who"><span id="whoName">&mdash;</span><span class="badge" id="whoRole">&mdash;</span>
+        <button class="i-btn sm" id="btnSwitchUser" hidden>Switch user</button></span>
+    </div>
+    <div id="independence" role="note"><p>Independent teaching simulator for students preparing to use UNICORN 7.10. Not affiliated with or endorsed by Cytiva. Simulated data only, and it does not control equipment. Controls and behaviour may differ from your lab installation. Follow your instructor’s guidance and approved laboratory procedures.</p></div>
+    <nav id="modules" role="tablist">
+      <button role="tab" data-mod="admin" hidden>Administration</button>
+      <button role="tab" data-mod="method" hidden>Method Editor</button>
+      <button role="tab" data-mod="control" aria-selected="true" hidden>System Control</button>
+      <div id="links" role="group" aria-label="Related items"></div>
+    </nav>
+    <main>
+      <section class="module" id="m-admin" role="tabpanel"></section>
+      <section class="module" id="m-method" role="tabpanel"></section>
+      <section class="module i-on" id="m-control" role="tabpanel">
+        <table id="instrumentEngine"><caption></caption><tbody></tbody></table>
+      </section>
+    </main>
+    <footer id="statusbar">
+      <span id="sbSystem">System: &mdash;</span>
+      <span id="sbState"><span class="i-pill idle">Ready</span></span>
+      <span id="sbColumn">Column: &mdash;</span>
+      <span class="grow"></span>
+      <span id="sbMsg"></span>
+    </footer>
+  </div>
 </section>
 <section class="tutorial" id="tutorial" hidden aria-labelledby="tutTitle">
   <div class="tut-head">
