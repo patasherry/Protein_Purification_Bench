@@ -14,10 +14,13 @@ async function showPractice(){
     if (my !== practiceToken || MODE !== 'home') return;
     MODE = 'trainer';
     document.title = 'Practice — Protein Purification Bench';
+    setSaveState('');
     $('#home').hidden = true;
     $('#tutorial').hidden = true;
     $('.app').hidden = true;
     $('#trainer').hidden = false;
+    applyProjUI();
+    window.scrollTo(0, 0);
     const demoRoute = location.hash === '#trainer-demo';
     const hashQuery = !demoRoute && location.hash.startsWith('#trainer?') ? location.hash.slice('#trainer?'.length) : null;
     if (!demoRoute && !/^#trainer(?:\?|$)/.test(location.hash)) history.replaceState(history.state, '', '#trainer');
@@ -28,7 +31,7 @@ async function showPractice(){
     if (my === practiceToken) practicePending = false;
   }
 }
-const PRACTICE_CANCEL = '#homeQuick,#homeExample,#homeTutorial,#homeTutResume,#homeImport,#homeInstrument,#projTutorial,#homeBtn,#practiceHome';
+const PRACTICE_CANCEL = '#homeQuick,#homeExample,#homeTutorial,#homeTutResume,#homeImport,#homeInstrument,#projTutorial,#homeBtn,#practiceHome,[data-tut-app]';
 document.addEventListener('click', e => {
   if (!practicePending) return;
   const t = e.target && e.target.closest ? e.target : null;

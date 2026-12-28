@@ -760,7 +760,7 @@ let instrumentToken = 0, instrumentBooted = false;
 function renderInstrumentEngine(){ const t = $('#instrumentEngine'); if (!t) return; const p = PROTEIN_LIBRARY[0]; t.querySelector('caption').textContent = 'Net charge of ' + p.name + ' at pH 7.5: Z = ' + pbFmt(netCharge(p.mw, p.pI, 7.5), 1); const tb = t.querySelector('tbody'); tb.textContent = ''; COLUMN_LIBRARY.forEach(c => { const tr = document.createElement('tr'), a = document.createElement('td'), b = document.createElement('td'); a.textContent = c.name; b.textContent = String(c.cv); tr.append(a, b); tb.append(tr); }); }
 async function showInstrument(){ const my = ++instrumentToken; await leaveWorkspace(); if (my !== instrumentToken || MODE !== 'home') return; MODE = 'instrument'; $('#home').hidden = true; $('#tutorial').hidden = true; $('.app').hidden = true; $('#instrument').hidden = false; if (!instrumentBooted) { instrumentBooted = true; boot(false); window.addEventListener('storage', instrumentStorageSync); registerInstrumentListeners(); } else instrumentResume(); renderInstrumentEngine(); if (location.hash !== '#instrument') history.replaceState(history.state, '', location.href.split('#')[0] + '#instrument'); $('#instrumentHome').focus(); }
 function leaveInstrument(){ instrumentTeardown(); $('#instrument').hidden = true; if (location.hash === '#instrument') history.replaceState(history.state, '', location.href.split('#')[0]); }
-document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('#homeQuick,#homeExample,#homeTutorial,#homeTutResume,#homeImport,#practice,#projList [data-pid]')) instrumentToken++; }, true);
+document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('#homeQuick,#homeExample,#homeTutorial,#homeTutResume,#homeImport,#practice,[data-tut-practice],#projList [data-pid]')) instrumentToken++; }, true);
 $('#newProj').addEventListener('submit', () => { instrumentToken++; });
 $('#homeInstrument').addEventListener('click', showInstrument);
 $('#instrumentHome').addEventListener('click', showHome);
@@ -778,8 +778,8 @@ $('#quickSave').addEventListener('click', async () => { stripBlobIds(); traces =
 function syncProjSum(){ const s = $('#projSettingsName'); if (!s || !PROJ) return; const n = (PROJ.name || '').trim() || 'Untitled project'; if (s.textContent !== n) s.textContent = n; s.parentElement.setAttribute('aria-label', `${n}, project settings`); }
 $('#projName').addEventListener('input', e => { if (!PROJ) return; PROJ.name = e.target.value; syncProjSum(); if (PROJ.directory && Array.isArray(PROJ.directory.folders)) { const rf = PROJ.directory.folders.find(f => f.id === 'root'); if (rf) rf.name = PROJ.name || 'Project'; } queueSave(); });
 function applyProjUI(){
-  const inP = !!PROJ, inT = MODE === 'tutorial'; $('#projBackups').hidden = !inP || STORE.mode !== 'local'; $('#projBar').hidden = !inP; $('#homeBtn').hidden = MODE === 'home'; $('#quickSave').hidden = MODE !== 'quick';
-  $('#projOpen').hidden = MODE === 'home' || inT; $('#projSave').hidden = MODE === 'home' || inT;
+  const inP = !!PROJ, inT = MODE === 'tutorial', inTr = MODE === 'trainer'; $('#projBackups').hidden = !inP || STORE.mode !== 'local'; $('#projBar').hidden = !inP; $('#homeBtn').hidden = MODE === 'home' || inTr; $('#quickSave').hidden = MODE !== 'quick'; if ($('#quickNote')) $('#quickNote').hidden = !quickHasWork();
+  $('#projOpen').hidden = MODE === 'home' || inT || inTr; $('#projSave').hidden = MODE === 'home' || inT || inTr;
   $('#stepsPanel').hidden = !inP; $('#stepSheet').hidden = !inP; $('#stepFoot').hidden = !inP;
   if (inP) { const n = $('#projName'); if (n !== document.activeElement) n.value = PROJ.name; syncProjSum(); syncCloneType(); clHtml = ''; clPickTpl = false; renderProjDirBar(); } document.body.classList.toggle('proj', inP); renderRaw();
 }
