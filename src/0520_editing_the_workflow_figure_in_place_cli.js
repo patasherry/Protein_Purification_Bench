@@ -578,7 +578,7 @@ function syncWfLayoutMore(){ const d = $('#wfLayoutMore'); if (!d) return; const
   const pf = $('#projFile'); if (pf) pf.addEventListener('change', rstWfCtx, true);
   const hasJson = fs => [...(fs || [])].some(f => f && /\.json$/i.test(f.name));
   const fl = $('#file'); if (fl) fl.addEventListener('change', e => { if (hasJson(e.target.files)) rstWfCtx(); }, true);
-  document.addEventListener('drop', e => { if (e.dataTransfer && hasJson(e.dataTransfer.files)) rstWfCtx(); }, true);
+  document.addEventListener('drop', e => { if (inInstrument(e)) return; if (e.dataTransfer && hasJson(e.dataTransfer.files)) rstWfCtx(); }, true);
   const hb = $('#homeBtn'); if (hb) hb.addEventListener('click', rstWfCtx, true);
   const ng = $('#nextGo'); if (ng) ng.addEventListener('click', () => { if ($('#nextBar') && $('#nextBar').dataset.k === 'undoOpen') rstWfCtx(); }, true);
   queueMicrotask(() => { syncWfLayoutMore(); if (ps) ps.addEventListener('input', e => { const d = $('#wfLayoutMore'); if (!d) return; if (e.target.value.trim()) d.classList.toggle('srchmiss', !d.querySelector('label:not(.srchmiss)')); else { if (wfSrch) { const pk = wfCtx(), nd = wfLayoutNonDef(), sig = wfLayoutSig(); d._proj = pk; d._sig = sig; d.open = wfSrch.proj !== pk ? nd : (wfSrch.open || (nd && sig !== wfSrch.sig)); wfSrch = null; } d.classList.remove('srchmiss'); } });

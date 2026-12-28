@@ -1086,6 +1086,7 @@ button,input,select,textarea{font-family:inherit}
 #practiceNoteForm button{grid-column:1/-1;justify-self:start}
 #practiceEntries article{border-top:1px solid var(--line);margin-top:14px;padding-top:12px}
 #practiceEntries p{white-space:pre-wrap;margin:6px 0}
+#instrument{position:fixed;inset:0;overflow:auto;background:var(--bg);padding:16px}
 </style>
 </head>
 <body>
@@ -1233,7 +1234,7 @@ button,input,select,textarea{font-family:inherit}
   <p class="home-where" id="homeWhere"></p>
   <div class="home-alt">
     <button class="btn" id="homeImport" type="button">Open project (.json)</button>
-    <button class="btn" id="homeQuick" type="button">Make a quick figure with example data</button><button class="btn" id="homeExample" type="button" title="A full project with invented data: PCR/Gibson cloning with agarose gel verification, construct and 3D model, OD600 growth curve, three runs, SDS-PAGE, NanoDrop spectra, SEC calibration and enzyme kinetics">Open an example project</button><button class="btn" id="practice" type="button">Practice</button><span class="home-tut"><button class="btn" id="homeTutorial" type="button" title="Interactive 8-module guide to recombinant protein purification using 100% synthetic data">Learn protein purification (Tutorial)</button><button class="btn quiet" id="homeTutResume" type="button" hidden></button></span>
+    <button class="btn" id="homeQuick" type="button">Make a quick figure with example data</button><button class="btn" id="homeExample" type="button" title="A full project with invented data: PCR/Gibson cloning with agarose gel verification, construct and 3D model, OD600 growth curve, three runs, SDS-PAGE, NanoDrop spectra, SEC calibration and enzyme kinetics">Open an example project</button><button class="btn" id="practice" type="button">Practice</button><button class="btn" id="homeInstrument" type="button">Practice on a simulated instrument</button><span class="home-tut"><button class="btn" id="homeTutorial" type="button" title="Interactive 8-module guide to recombinant protein purification using 100% synthetic data">Learn protein purification (Tutorial)</button><button class="btn quiet" id="homeTutResume" type="button" hidden></button></span>
   </div>
 </section>
 
@@ -1281,6 +1282,11 @@ button,input,select,textarea{font-family:inherit}
     <div id="practiceEntries"></div>
   </section>
   <p id="practiceNotice" role="status"></p>
+</section>
+<section id="instrument" hidden aria-labelledby="instrumentTitle">
+  <h2 id="instrumentTitle">Chromatography instrument (simulated)</h2>
+  <p>Independent teaching simulator. Not affiliated with or endorsed by Cytiva. Simulated data are not real results.</p>
+  <button class="btn" id="instrumentHome" type="button">Home</button>
 </section>
 <section class="tutorial" id="tutorial" hidden aria-labelledby="tutTitle">
   <div class="tut-head">
@@ -10658,7 +10664,7 @@ function syncWfLayoutMore(){ const d = $('#wfLayoutMore'); if (!d) return; const
   const pf = $('#projFile'); if (pf) pf.addEventListener('change', rstWfCtx, true);
   const hasJson = fs => [...(fs || [])].some(f => f && /\.json$/i.test(f.name));
   const fl = $('#file'); if (fl) fl.addEventListener('change', e => { if (hasJson(e.target.files)) rstWfCtx(); }, true);
-  document.addEventListener('drop', e => { if (e.dataTransfer && hasJson(e.dataTransfer.files)) rstWfCtx(); }, true);
+  document.addEventListener('drop', e => { if (inInstrument(e)) return; if (e.dataTransfer && hasJson(e.dataTransfer.files)) rstWfCtx(); }, true);
   const hb = $('#homeBtn'); if (hb) hb.addEventListener('click', rstWfCtx, true);
   const ng = $('#nextGo'); if (ng) ng.addEventListener('click', () => { if ($('#nextBar') && $('#nextBar').dataset.k === 'undoOpen') rstWfCtx(); }, true);
   queueMicrotask(() => { syncWfLayoutMore(); if (ps) ps.addEventListener('input', e => { const d = $('#wfLayoutMore'); if (!d) return; if (e.target.value.trim()) d.classList.toggle('srchmiss', !d.querySelector('label:not(.srchmiss)')); else { if (wfSrch) { const pk = wfCtx(), nd = wfLayoutNonDef(), sig = wfLayoutSig(); d._proj = pk; d._sig = sig; d.open = wfSrch.proj !== pk ? nd : (wfSrch.open || (nd && sig !== wfSrch.sig)); wfSrch = null; } d.classList.remove('srchmiss'); } });
@@ -11501,11 +11507,12 @@ $('#file').addEventListener('change', e => { loadFiles([...e.target.files]); e.t
 $('#gelFile').addEventListener('change', e => { addGelFiles([...e.target.files]); e.target.value = ''; });
 const drop = $('#drop');
 let dragN = 0;
-document.addEventListener('dragenter', e => { e.preventDefault(); dragN++; drop.classList.add('over'); });
-document.addEventListener('dragover', e => e.preventDefault());
-document.addEventListener('dragleave', e => { e.preventDefault(); if (--dragN <= 0 || e.relatedTarget === null) { dragN = 0; drop.classList.remove('over'); } });
-document.addEventListener('drop', e => { e.preventDefault(); dragN = 0; });
-document.addEventListener('drop', e => { drop.classList.remove('over'); if (e.dataTransfer && e.dataTransfer.files.length) loadFiles([...e.dataTransfer.files]); });
+const inInstrument = e => !!(e.target && e.target.closest && e.target.closest('#instrument'));
+document.addEventListener('dragenter', e => { e.preventDefault(); if (inInstrument(e)) return; dragN++; drop.classList.add('over'); });
+document.addEventListener('dragover', e => { e.preventDefault(); if (inInstrument(e)) return; });
+document.addEventListener('dragleave', e => { e.preventDefault(); if (inInstrument(e)) return; if (--dragN <= 0 || e.relatedTarget === null) { dragN = 0; drop.classList.remove('over'); } });
+document.addEventListener('drop', e => { e.preventDefault(); if (inInstrument(e)) return; dragN = 0; });
+document.addEventListener('drop', e => { e.preventDefault(); if (inInstrument(e)) return; drop.classList.remove('over'); if (e.dataTransfer && e.dataTransfer.files.length) loadFiles([...e.dataTransfer.files]); });
 let pasteN = 1;
 $('#pasteAdd').addEventListener('click', () => {
   const txt = $('#pasteText').value; if (!txt.trim()) { toast('Paste two or more columns first'); return; }
@@ -17521,6 +17528,7 @@ function leaveWorkspace(){ tutHash(false);
     $('#trainer').hidden = true;
     if (location.hash === '#trainer' || location.hash === '#trainer-demo') history.replaceState(history.state, '', location.href.split('#')[0]);
   }
+  if (MODE === 'instrument') leaveInstrument();
   ['#cloneArchiveModal', '#projExplorerModal', '#dirPromptModal', '#dirMoveModal', '#homePromptModal', '#homeMoveModal', '#homeSettingsModal', '#tutGlossaryModal'].forEach(sel => { const m = $(sel); if (m && m.open) m.close(); });
   if (MODE === 'quick' && (runs.length || gels.length || struct || assays.length || (prep.growth && prep.growth.length) || traces.some(t => !t.ex))) { QUICK = {runs, traces, gels, struct, ndSamples, assays, prep, cur, customTagSeq, o: {}}; QKEYS.forEach(k => { QUICK.o[k] = opt[k]; }); }
   const p = PROJ ? flushSave() : saveChain; PROJ = null; MODE = 'home'; return p;
@@ -17586,6 +17594,13 @@ function enterQuickFromHome(){
   else { if (runs.length || gels.length || struct || assays.length || traces.some(t => !t.ex)) resetWorkspace(); if (!traces.length) exampleTraces(); cur = figures()[0] ? figures()[0].id : 'overlay'; }
   applyProjUI(); renderList(); syncControls(); render();
 }
+let instrumentToken = 0;
+async function showInstrument(){ const my = ++instrumentToken; await leaveWorkspace(); if (my !== instrumentToken || MODE !== 'home') return; MODE = 'instrument'; $('#home').hidden = true; $('#tutorial').hidden = true; $('.app').hidden = true; $('#instrument').hidden = false; if (location.hash !== '#instrument') history.replaceState(history.state, '', location.href.split('#')[0] + '#instrument'); $('#instrumentHome').focus(); }
+function leaveInstrument(){ $('#instrument').hidden = true; if (location.hash === '#instrument') history.replaceState(history.state, '', location.href.split('#')[0]); }
+document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('#homeQuick,#homeExample,#homeTutorial,#homeTutResume,#homeImport,#practice,#projList [data-pid]')) instrumentToken++; }, true);
+$('#newProj').addEventListener('submit', () => { instrumentToken++; });
+$('#homeInstrument').addEventListener('click', showInstrument);
+$('#instrumentHome').addEventListener('click', showHome);
 $('#homeQuick').addEventListener('click', async () => { await leaveWorkspace(); enterQuickFromHome(); });
 $('#homeExample').addEventListener('click', () => openExampleProject().catch(e => toast('Could not open the example project: ' + (e && e.message || e))));
 $('#homeTutorial').addEventListener('click', () => showTutorial());
@@ -22333,7 +22348,7 @@ async function showPractice(){
     if (my === practiceToken) practicePending = false;
   }
 }
-const PRACTICE_CANCEL = '#homeQuick,#homeExample,#homeTutorial,#homeTutResume,#homeImport,#projTutorial,#homeBtn,#practiceHome';
+const PRACTICE_CANCEL = '#homeQuick,#homeExample,#homeTutorial,#homeTutResume,#homeImport,#homeInstrument,#projTutorial,#homeBtn,#practiceHome';
 document.addEventListener('click', e => {
   if (!practicePending) return;
   const t = e.target && e.target.closest ? e.target : null;
@@ -23297,11 +23312,13 @@ async function openExampleProject(onNew){
 }
 
 if (location.hash === '#selftest') window.__PPB = window.__HFB = {DET, opt, gels, gelBands, detectBands, laneProfile, autoLadder, autoCrop, applyAutoCrop, laneTrack, gridTrack, fracIdx, shadeSet, laneTarget, suggestPool, runs: () => runs, calib, getG: () => G, tags: g => g.tags, tagOf, processGel, autoContrast, render, curGel: () => curGel(), LADDERS, NKAT_PER_U, assays: () => assays, assayResolveProtein, assayCalcRate, assayCalcSpecific, assayCalcTable, fitKineticsLM, assayComputeAll, peakMass, peakMasses, estimatePeakMass, estimatePeakMasses};
+/* ---------- app boot ---------- */
 exampleTraces();
 syncControls();
 renderList();
 render();
 if (location.hash === '#trainer' || location.hash === '#trainer-demo') showPractice();
+else if (location.hash === '#instrument') showInstrument();
 else if (location.hash === '#tutorial') showTutorial();
 else if (!/quick|selftest/.test(location.hash)) showHome();
 else { MODE = 'quick'; applyProjUI(); }

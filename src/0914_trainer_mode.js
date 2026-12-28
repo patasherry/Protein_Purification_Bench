@@ -26,7 +26,7 @@ async function showPractice(){
     if (my === practiceToken) practicePending = false;
   }
 }
-const PRACTICE_CANCEL = '#homeQuick,#homeExample,#homeTutorial,#homeTutResume,#homeImport,#projTutorial,#homeBtn,#practiceHome';
+const PRACTICE_CANCEL = '#homeQuick,#homeExample,#homeTutorial,#homeTutResume,#homeImport,#homeInstrument,#projTutorial,#homeBtn,#practiceHome';
 document.addEventListener('click', e => {
   if (!practicePending) return;
   const t = e.target && e.target.closest ? e.target : null;
