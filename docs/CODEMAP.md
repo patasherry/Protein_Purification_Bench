@@ -61,29 +61,29 @@ Reserve sections 0921–0938 for the instrument mode; 0939 is app boot.
 | 20847–21019 | `the step timeline` | `src/0860_the_step_timeline.js` · Step-by-step purification timeline editor and step metadata sheet |
 | 21020–21347 | `quick fill: standard biochemistry procedures, one click per step; every field stays editable` | `src/0880_quick_fill_standard_biochemistry_procedu.js` · Preset procedures that fill a step's fields in one click |
 | 21348–21570 | `export` | `src/0900_export.js` · Exporting figures to High-DPI PNG, SVG, and bundled ZIP archives |
-| 21571–22566 | `tutorial: interactive protein purification guide` | `src/0910_tutorial.js` ·  |
-| 22567–22734 | `trainer: session and state` | `src/0911_trainer_engine_core.js` · Session model, state, the three PRNG streams |
-| 22735–22804 | `trainer: operations` | `src/0912_trainer_engine_ops.js` · Operation descriptors and the partition model |
-| 22805–22842 | `trainer: scenarios` | `src/0913_trainer_scenarios.js` · Scenario data and teaching fixtures |
-| 22843–23215 | `trainer: mode and shell` | `src/0914_trainer_mode.js` · Mode, routing, shell and header |
-| 23216–23388 | `trainer: panels` | `src/0915_trainer_panels.js` · Sample card, palette, conditions |
-| 23389–23492 | `trainer: history` | `src/0916_trainer_history.js` · History, branching, comparison |
-| 23493–23592 | `trainer: measurements` | `src/0917_trainer_measurements.js` · Measurements and evidence |
-| 23593–23990 | `example data` | `src/0920_example_data.js` · Built-in demo chromatogram curves and gel images for instant testing |
-| 23991–24027 | `instrument: helpers` | `src/0921_instrument_helpers.js` · PB helpers |
-| 24028–24166 | `instrument: hardware` | `src/0922_instrument_hardware.js` · PB column and system libraries |
-| 24167–24611 | `instrument: chemistry` | `src/0923_instrument_chemistry.js` · PB buffers, proteins and charge/retention chemistry |
-| 24612–24823 | `instrument: methods` | `src/0924_instrument_methods.js` · PB method expansion and collection plan |
-| 24824–26297 | `instrument: engine` | `src/0925_instrument_engine.js` · PB simulate() engine |
-| 26298–26637 | `instrument: state` | `src/0926_instrument_state.js` · PB practice database, backup validation and cpb.v150 carry-over |
-| 26638–26715 | `instrument: shell` | `src/0927_instrument_shell.js` · PB window boot, module tab switching and focus restoration |
-| 26716–27502 | `instrument: structure` | `src/0928_instrument_structure.js` · PB PDB/mmCIF structure parser, surface-patch and His-tag geometry analysis (`analyseStructure`) |
-| 27503–27732 | `instrument: chart` | `src/0929_instrument_chart.js` · PB live chromatogram SVG chart (`Chart`), flow schematic (`flowScheme`), and cursor readout (`readingAt`) |
-| 27733–29092 | `instrument: control` | `src/0930_instrument_control.js` · PB System Control screen, live run playback, manual instructions, queue runner, and onboarding card |
-| 29093–29854 | `instrument: method editor` | `src/0931_instrument_method_editor.js` · PB Method Editor screen, phase library, gradient graph, text instructions, and method validation |
-| 29855–30746 | `instrument: admin` | `src/0932_instrument_admin.js` · PB Administration screen for systems, columns, buffers, proteins, samples, users, log, and backups |
-| 30747–30808 | `instrument: export` | `src/0933_instrument_export.js` · PB UNICORN-style CSV export (`exportForBench`, `quotedField`) for loading simulated runs into a Bench project |
-| 30809–30820 | `app boot` | `src/0939_app_boot.js` · Start-up: example traces, first render, hash routing (#trainer, #tutorial, #instrument, #quick) and storeInit |
+| 21571–22574 | `tutorial: interactive protein purification guide` | `src/0910_tutorial.js` ·  |
+| 22575–22742 | `trainer: session and state` | `src/0911_trainer_engine_core.js` · Session model, state, the three PRNG streams |
+| 22743–22812 | `trainer: operations` | `src/0912_trainer_engine_ops.js` · Operation descriptors and the partition model |
+| 22813–22850 | `trainer: scenarios` | `src/0913_trainer_scenarios.js` · Scenario data and teaching fixtures |
+| 22851–23226 | `trainer: mode and shell` | `src/0914_trainer_mode.js` · Mode, routing, shell and header |
+| 23227–23399 | `trainer: panels` | `src/0915_trainer_panels.js` · Sample card, palette, conditions |
+| 23400–23503 | `trainer: history` | `src/0916_trainer_history.js` · History, branching, comparison |
+| 23504–23603 | `trainer: measurements` | `src/0917_trainer_measurements.js` · Measurements and evidence |
+| 23604–24001 | `example data` | `src/0920_example_data.js` · Built-in demo chromatogram curves and gel images for instant testing |
+| 24002–24038 | `instrument: helpers` | `src/0921_instrument_helpers.js` · PB helpers |
+| 24039–24177 | `instrument: hardware` | `src/0922_instrument_hardware.js` · PB column and system libraries |
+| 24178–24622 | `instrument: chemistry` | `src/0923_instrument_chemistry.js` · PB buffers, proteins and charge/retention chemistry |
+| 24623–24834 | `instrument: methods` | `src/0924_instrument_methods.js` · PB method expansion and collection plan |
+| 24835–26308 | `instrument: engine` | `src/0925_instrument_engine.js` · PB simulate() engine |
+| 26309–26648 | `instrument: state` | `src/0926_instrument_state.js` · PB practice database, backup validation and cpb.v150 carry-over |
+| 26649–26726 | `instrument: shell` | `src/0927_instrument_shell.js` · PB window boot, module tab switching and focus restoration |
+| 26727–27513 | `instrument: structure` | `src/0928_instrument_structure.js` · PB PDB/mmCIF structure parser, surface-patch and His-tag geometry analysis (`analyseStructure`) |
+| 27514–27743 | `instrument: chart` | `src/0929_instrument_chart.js` · PB live chromatogram SVG chart (`Chart`), flow schematic (`flowScheme`), and cursor readout (`readingAt`) |
+| 27744–29103 | `instrument: control` | `src/0930_instrument_control.js` · PB System Control screen, live run playback, manual instructions, queue runner, and onboarding card |
+| 29104–29865 | `instrument: method editor` | `src/0931_instrument_method_editor.js` · PB Method Editor screen, phase library, gradient graph, text instructions, and method validation |
+| 29866–30757 | `instrument: admin` | `src/0932_instrument_admin.js` · PB Administration screen for systems, columns, buffers, proteins, samples, users, log, and backups |
+| 30758–30819 | `instrument: export` | `src/0933_instrument_export.js` · PB UNICORN-style CSV export (`exportForBench`, `quotedField`) for loading simulated runs into a Bench project |
+| 30820–30831 | `app boot` | `src/0939_app_boot.js` · Start-up: example traces, first render, hash routing (#trainer, #tutorial, #instrument, #quick) and storeInit |
 
 ---
 
