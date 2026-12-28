@@ -27608,12 +27608,13 @@ function setupDesk(){
       el('p',{},'To start a run, select a method in the Method Navigator and choose Run. Start Protocol opens on the result name and location. Method → Start Protocol adds pages for variables, questions and method information. With the column logbook on, column selection follows Start. Administration → Column Logbook registers practice IDs. Run · Add appends a waiting method. Running methods lets you move or remove pending entries. End cancels pending runs.'),
       el('p',{},'Green indicates the selected route. Dashed green means stopped. Gray routes are closed. Waste positions show the route and stop fraction collection. The simulated signals continue. Log filters affect the display only. Use F1 for help.'),
       el('p',{},el('b',{},'What this trainer does not model. '),
-        'Read no lesson into these four. The sample volume you set moves the peaks along the trace but '+
-        'does not change how much material reaches the column, so a loading study done here is not a '+
-        'loading study. Loop injection and Sample pump injection give exactly the same run. The '+
-        'temperature changes the conductivity reading, the peak width and the back pressure, but not '+
-        'where a protein elutes and not the pH of a buffer. And no run marks the column void volume, '+
-        'so you cannot read t0 off the trace. Everything else on screen follows from the properties in '+
+        'Read no lesson into these two. The temperature changes the conductivity reading, the peak '+
+        'width and the back pressure, but not where a protein elutes and not the pH of a buffer. '+
+        'And no run marks the column void volume, so you cannot read t0 off the trace.'),
+      el('p',{},el('b',{},'What it does model. '),
+        'The sample volume sets how much protein reaches the column. Loop and sample-pump injection '+
+        'give the same run when the loop is emptied with exactly the sample volume; emptying it with '+
+        'more buffer lengthens the load. Everything else on screen follows from the properties in '+
         'Administration, and changing one of those changes the run.'),
       el('p',{},el('b',{},'Where your work is kept. '),
         'In this browser, on this computer, and nowhere else. It holds about thirty full results; after '+
