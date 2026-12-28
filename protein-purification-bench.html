@@ -16437,10 +16437,12 @@ const ENTITY_CODECS = {
       rc.blankId = r && typeof r.blankId === 'string' ? r.blankId : '';
       rc.fracs = Array.isArray(r.fracs) ? clonePlain(r.fracs) : r.fracs ? [clonePlain(r.fracs)] : [];
       rc.integ = Array.isArray(r.integ) ? clonePlain(r.integ) : [];
-      /* phase marks and extra curves from a file (#1821): a partial, hand-edited or older project could carry them in a shape the
+      /* phase marks and extra curves from a file (#1821, #1944): a partial, hand-edited or older project could carry them in a shape the
          figure code cannot draw, which crashed render and left the project blank. Keep only well-formed ones. */
       rc.phases = Array.isArray(r.phases) ? r.phases.filter(e => e && typeof e === 'object' && isFinite(+e.x)).map(e => Object.assign({}, clonePlain(e), {x: +e.x})) : [];
-      Object.keys(rc).forEach(k => { const v = rc[k]; if (k !== 'uvs' && v && typeof v === 'object' && !Array.isArray(v) && ('xs' in v || 'ys' in v) && !(Array.isArray(v.xs) && Array.isArray(v.ys) && v.xs.length === v.ys.length)) rc[k] = null; });
+      const isFin = n => (typeof n === 'number' && isFinite(n)) || (typeof n === 'string' && n.trim() !== '' && isFinite(+n));
+      const okCurve = v => !!v && typeof v === 'object' && !Array.isArray(v) && Array.isArray(v.xs) && Array.isArray(v.ys) && v.xs.length > 0 && v.xs.length === v.ys.length && v.xs.every(isFin) && v.ys.every(isFin);
+      Object.keys(rc).forEach(k => { if (k === 'uvs') return; const v = rc[k]; if (/^(?:grad|cond|flow|pres|pressure|temp|pH|ph|uvpath|uv\d{3})$/.test(k) || (v && typeof v === 'object' && !Array.isArray(v) && ('xs' in v || 'ys' in v))) { if (!okCurve(v)) rc[k] = null; else { if (v.xs.some(x => typeof x !== 'number')) v.xs = v.xs.map(Number); if (v.ys.some(y => typeof y !== 'number')) v.ys = v.ys.map(Number); } } });
       if (typeof rc.peaks === 'string') rc.peaks = parsePeaks(rc.peaks);
       if (!Object.prototype.hasOwnProperty.call(r, 'injX') && Object.prototype.hasOwnProperty.call(r, 'injShift')) rc.injX = r.injShift;
       if ((!Object.prototype.hasOwnProperty.call(rc, 'injShift') || rc.injShift == null) && Object.prototype.hasOwnProperty.call(rc, 'injX') && rc.injX != null) {
@@ -16616,7 +16618,9 @@ function migrateProject(rawData){
   const rawGels = keep(rawData.gels, isO);
   const ndIn = rawData.nanodrop !== undefined ? rawData.nanodrop : rawData.ndSamples;
   const rawNd = keep(ndIn, isO);
-  const rawAssays = keep(rawData.assays, isO);
+  const ASSAY_L = ['entries', 'replicates', 'blanks'], ASSAY_O = ['volumes', 'optics', 'proteinOverride', 'kinetics', 'fit', 'conditions', 'standard', 'protocol', 'display'], ASSAY_K = ['id', 'name', 'kind', 'mode', 'stepId', 'runId', ...ASSAY_L, ...ASSAY_O];
+  const okAssay = a => isO(a) && ASSAY_K.some(k => a[k] !== undefined) && ASSAY_L.every(k => a[k] == null || Array.isArray(a[k])) && ASSAY_O.every(k => a[k] == null || isO(a[k])) && (!Array.isArray(a.entries) || !a.entries.length || a.entries.some(isO)) && (!isO(a.kinetics) || a.kinetics.points == null || Array.isArray(a.kinetics.points));
+  const rawAssays = keep(rawData.assays, okAssay);
   const rawRf = Array.isArray(rawData.rawFiles) ? rawData.rawFiles.filter(isO).map(clonePlain) : [];
   const prepOut = ENTITY_CODECS.Prep.fromJSON(rawData.prep);
   let optOut = isO(rawData.opt) ? clonePlain(rawData.opt) : null;
@@ -16668,7 +16672,7 @@ function migrateProject(rawData){
       if (!ip || !isO(ip.data)) return ip;
       const subIn = Object.assign({app: 'HPLC Figure Bench'}, ip.data);
       if (subIn.prep && isO(subIn.prep)) subIn.prep = Object.assign({}, subIn.prep, {nextUid: nextN});
-      const subM = migrateProject(subIn);
+      const subM = migrateProject(subIn); skipped += subM._skipped || 0;
       if (subM.prep && numOr(subM.prep.nextUid, 0) > nextN) nextN = numOr(subM.prep.nextUid, 0);
       return Object.assign({}, ip, {data: Object.assign({}, ip.data, {schemaVersion: SCHEMA_VERSION, runs: subM.runs, traces: subM.traces, gels: subM.gels, ndSamples: subM.nanodrop, assays: subM.assays, prep: subM.prep, opt: subM.opt, struct: subM.struct, srcDiag: subM.srcDiag, rawFiles: subM.rawFiles})});
     });
