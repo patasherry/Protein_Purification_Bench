@@ -8278,10 +8278,11 @@ function ncLines(r){ const p = poolRows(r), ms = poolMeas(r), b = (prep.btw || {
 /* a purification step with no chromatogram: a gravity or batch column, a precipitation, a dialysis, a concentration, anything else */
 const MAN_KINDS = {column: 'Column without a chromatogram', batch: 'Batch binding', precip: 'Precipitation', dialysis: 'Dialysis or buffer exchange', conc: 'Concentration', other: 'Other step'};
 const MAN_NAME = {column: 'Gravity column', batch: 'Batch binding', precip: 'Precipitation', dialysis: 'Dialysis', conc: 'Concentration', other: 'Other step'};
+function manDefName(m){ return m && m.kind === 'dialysis' && DESALT_DEV.test(String(m.resin || '').trim()) ? 'Buffer exchange' : (m && MAN_NAME[m.kind]) || 'Other step'; }
 const manSteps = () => prep.on && Array.isArray(prep.manual) ? prep.manual.filter(m => m && m.id) : [];
 const isManId = id => typeof id === 'string' && /^m\d+$/.test(id) && manSteps().some(m => m.id === id);
 function manObj(m){ const o = prepObj[m.id] || (prepObj[m.id] = {id: m.id, prep: 'manual', gelOff: {}, fracs: [], integ: []}); prep.offs = prep.offs || {}; o.gelOff = prep.offs[m.id] || (prep.offs[m.id] = {});
-  const nm = String(m.name || '').trim() || MAN_NAME[m.kind] || 'Other step';
+  const nm = String(m.name || '').trim() || manDefName(m);
   return Object.assign(o, {name: nm, stepName: nm, inWf: true, shade: '', note: String(m.arrow || '').trim(), wfW: numOr(m.wfW, 1), gelZ: numOr(m.gelZ, 1), man: m, wfDx: numOr(m.wfDx, 0), wfDy: numOr(m.wfDy, 0)}); }
 function manMg(m){ const c = numOr(m.conc, null), v = numOr(m.vol, null); return c !== null && v !== null && c >= 0 && v >= 0 ? c*v : null; }
 function manLines(m){ const t = x => String(x == null ? '' : x).trim(), out = [], c = numOr(m.conc, null), v = numOr(m.vol, null);
@@ -8896,7 +8897,7 @@ function condSVG(k, W, H, fs, aw, r){
     else if (mk === 'batch') { gk = 'man_batch'; gInfo = {resin: rs}; }
     else if (mk === 'precip') { gk = 'man_precip'; gInfo = {resin: rs, arrow: m.arrow}; }
     else if (mk === 'conc') { gk = 'btw_conc'; gInfo = {mwco: mwm ? mwm[1] : '', vOut: m.vol, unit: 'mL'}; }
-    else if (mk === 'dialysis') { gk = prm ? 'cleave' : 'btw_exch'; gInfo = prm ? {mwco: mwm ? mwm[1] : '', protease: prm[1]} : {device: rs, caption: 'Dialysis / Exch.'}; }
+    else if (mk === 'dialysis') { gk = prm ? 'cleave' : 'btw_exch'; gInfo = prm ? {mwco: mwm ? mwm[1] : '', protease: prm[1]} : {device: rs, caption: DESALT_DEV.test(rs) ? 'Buffer exchange' : 'Dialysis / Exch.'}; }
     else { gk = 'man_custom'; gInfo = {name: m.name, resin: rs}; } }
   const rawLines = m ? manLines(m).map(x => typeof x === 'string' ? nbsp(x) : Object.assign({}, x, {t: nbsp(x.t)})) : prepLines(k);
   const wide = W >= fs*27, padL = fs*0.3;
@@ -10560,7 +10561,7 @@ paper.addEventListener('mousemove', e => {
 function wfItem(id){ if (!id) return null; const r = runs.find(x => x.id === id); if (r) return {kind: 'run', r, step: 'run:' + id, title: r.stepName || '', auto: guessStep(r) || r.name, arrow: r.note || '', w: numOr(r.wfW, 1), gz: numOr(r.gelZ, 1), gel: gelsFor(r).length > 0, obj: r, ox: numOr(r.wfDx, 0), oy: numOr(r.wfDy, 0), zoom: !!r.wfZoom, zs: r.wfZoomStyle === 'panel' ? 'panel' : 'inset'};
   if (String(id).startsWith('nc:')) { const rid = id.slice(3), b = (prep.btw || {})[rid]; if (!b) return null; return {kind: 'nc', b, step: 'btw:' + rid, title: b.title || '', auto: 'Concentrated', arrow: b.arrow || '', w: numOr(b.wfW, 0.85), gel: false, ox: numOr(b.wfDx, 0), oy: numOr(b.wfDy, 0)}; }
   if (String(id).startsWith('assay:')) { const aid = id.slice(6), a = assays.find(x => x && String(x.id) === aid); if (!a) return null; return {kind: 'assay', a, step: id, title: a.name || '', auto: 'Activity assay', w: numOr(a.wfW, 1), gel: false, noArrow: true, ox: numOr(a.wfDx, 0), oy: numOr(a.wfDy, 0)}; }
-  const m = manSteps().find(x => x.id === id); if (m) { const o = manObj(m); return {kind: 'man', m, step: 'man:' + id, title: m.name || '', auto: MAN_NAME[m.kind] || 'Other step', arrow: m.arrow || '', w: numOr(m.wfW, 1), gz: numOr(m.gelZ, 1), gel: gelsFor(o).length > 0, obj: o, ox: numOr(m.wfDx, 0), oy: numOr(m.wfDy, 0)}; }
+  const m = manSteps().find(x => x.id === id); if (m) { const o = manObj(m); return {kind: 'man', m, step: 'man:' + id, title: m.name || '', auto: manDefName(m), arrow: m.arrow || '', w: numOr(m.wfW, 1), gz: numOr(m.gelZ, 1), gel: gelsFor(o).length > 0, obj: o, ox: numOr(m.wfDx, 0), oy: numOr(m.wfDy, 0)}; }
   if (id === 'wfstruct') return {kind: 'prep', k: 'struct', step: 'construct', title: (prep.titles || {}).struct || '', auto: PREP_NAME.struct, gel: false, noArrow: true, noW: false, w: numOr(prep.structWfW, 1), ox: wfPos('struct').wfDx, oy: wfPos('struct').wfDy};
   if (['construct', 'transform', 'expr', 'lysis', 'cleave', 'final'].includes(id)) { const defW = id === 'cleave' ? 1.2 : id === 'construct' ? 1.1 : id === 'expr' ? 1 : id === 'final' ? 0.9 : 0.85, defT = id === 'cleave' ? ((p => p ? `${p} cleavage` : 'Protease cleavage')(cleaveProtease())) : (PREP_NAME[id] || id);
     return {kind: 'prep', k: id, step: id, title: (prep.titles || {})[id] || '', auto: defT, w: numOr((prep.wfW || {})[id], defW), gel: false, noArrow: true, ox: wfPos(id).wfDx, oy: wfPos(id).wfDy}; }
@@ -10592,7 +10593,7 @@ function renderWfTool(){
       + `<span class="wfwarn" id="wfTWarn" hidden></span><button type="button" class="mini" data-wf="reset">Reset position</button><button type="button" class="mini" data-wf="edit">Edit step</button><button type="button" class="mini" data-wf="close" aria-label="Close">Done</button><span class="wfhint">Drag to move, Reset position to undo</span>`; }
   const rb = tool.querySelector('[data-wf=reset]'); if (rb) rb.disabled = !(it.ox || it.oy);
   const trHit = G && G.truncTitles && G.truncTitles.find(x => x.id === wfSel), wfTi = tool.querySelector('#wfT'), wfTw = tool.querySelector('#wfTWarn');
-  if (wfTi) wfTi.classList.toggle('condmissing', !!trHit);
+  if (wfTi) { wfTi.placeholder = it.auto; wfTi.classList.toggle('condmissing', !!trHit); }
   if (wfTw) { wfTw.hidden = !trHit; wfTw.textContent = trHit ? `Title is cut off in the figure ("${trHit.shown}") — shorten it${!it.noW && row ? ' or click Width +' : ' or widen the figure'}` : ''; }
   tool.hidden = false; const th = tool.offsetHeight, tw = tool.offsetWidth, ww = wrap.clientWidth, wh = wrap.clientHeight;
   let top = a.y - wr.top - th - 8; if (top < 4) top = b.y - wr.top + 8; if (top + th > wh - 4) top = Math.max(4, wh - th - 4);
@@ -21113,7 +21114,7 @@ $('#ssQuick').addEventListener('click', e => { const b = e.target.closest('butto
   if (b.dataset.qdel) { opt.myQuick = (opt.myQuick || []).filter(x => x.id !== b.dataset.qdel); opt.myQuickDel = (Array.isArray(opt.myQuickDel) ? opt.myQuickDel : []).concat([b.dataset.qdel]); saveOpt(); if (PROJ) PROJ.editSeq = (PROJ.editSeq || 0) + 1; render(); return; }
   if (b.dataset.qsave) { const tgt = quickTarget(kind); if (!tgt) return; const set = {}; (cs ? clFields(CL_KIND[cs.kind]).map(fd => fd.k) : (QUICK_KEYS[kind] || [])).forEach(k => { if (String(tgt[k] ?? '').trim()) set[k] = tgt[k]; });
     if (!Object.keys(set).length) { toast('Fill in some fields first, then save them as a quick fill'); return; }
-    const nm = (kind === 'construct' ? [set.cMethod ? set.cMethod + ' record' : 'Construct record'] : kind === 'expr' ? [set.medium, set.temp ? set.temp + ' °C' : ''] : kind === 'run' ? [set.mCol, set.mFlow ? set.mFlow + ' mL/min' : ''] : kind === 'man' ? [set.name || MAN_NAME[set.kind]] : kind === 'lysis' ? [set.lysMethod, set.lysBuffer] : [Object.values(set)[0]])
+    const nm = (kind === 'construct' ? [set.cMethod ? set.cMethod + ' record' : 'Construct record'] : kind === 'expr' ? [set.medium, set.temp ? set.temp + ' °C' : ''] : kind === 'run' ? [set.mCol, set.mFlow ? set.mFlow + ' mL/min' : ''] : kind === 'man' ? [set.name || (set.kind && manDefName(set))] : kind === 'lysis' ? [set.lysMethod, set.lysBuffer] : [Object.values(set)[0]])
       .filter(Boolean).join(', ').slice(0, 48) || 'My quick fill';
     opt.myQuick = (Array.isArray(opt.myQuick) ? opt.myQuick : []).concat([{id: 'q' + Date.now().toString(36), k: qk, n: nm, set}]); saveOpt(); render(); toast(`Saved "${nm}" as a quick fill`); } });
 /* a step that others follow hands them on to the step before it */
@@ -21152,7 +21153,7 @@ function syncMan(){ const id = curStep.startsWith('man:') ? curStep.slice(4) : '
   const L = wfList().filter(x => x.id !== id), sel = $('#man-after'), oh = `<option value="">Before the first column</option>` + L.map(x => `<option value="${esc(x.id)}">After ${esc(stepTitle(x))}</option>`).join('');
   if (sel._h !== oh) { sel._h = oh; sel.innerHTML = oh; }
   const lab = {column: ['Column or resin', 'Binding and equilibration buffer', 'Elution buffer and volume'], batch: ['Resin', 'Binding buffer', 'Elution buffer and volume'], precip: ['Precipitant', 'Resuspended in', 'Conditions'], dialysis: ['Membrane or device', 'Buffer', 'Conditions'], conc: ['Device', 'Buffer', 'Conditions'], other: ['Material', 'Buffer', 'What was done']}[m.kind] || ['Column or resin', 'Buffer', 'Elution'];
-  $('#manWashL').hidden = !(m.kind === 'column' || m.kind === 'batch'); $('#manResinT').textContent = lab[0]; $('#manBufT').textContent = lab[1]; $('#manElT').textContent = lab[2]; $('#man-name').placeholder = MAN_NAME[m.kind] || 'Other step';
+  $('#manWashL').hidden = !(m.kind === 'column' || m.kind === 'batch'); $('#manResinT').textContent = lab[0]; $('#manBufT').textContent = lab[1]; $('#manElT').textContent = lab[2]; $('#man-name').placeholder = manDefName(m);
   document.querySelectorAll('#prepPanel [data-man]').forEach(el => { if (el === document.activeElement) return; const v = m[el.dataset.man] ?? (el.dataset.man === 'kind' ? 'column' : ''); if (el.value !== String(v)) el.value = v; }); }
 const manEdit = e => { const el = e.target.closest('[data-man]'); if (!el || !curStep.startsWith('man:')) return; const m = (prep.manual || []).find(x => x.id === curStep.slice(4)); if (!m) return;
   m[el.dataset.man] = el.value; if (el.dataset.man === 'after' && el.value === m.id) m.after = ''; render(); };

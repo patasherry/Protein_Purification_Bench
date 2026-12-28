@@ -199,10 +199,11 @@ function ncLines(r){ const p = poolRows(r), ms = poolMeas(r), b = (prep.btw || {
 /* a purification step with no chromatogram: a gravity or batch column, a precipitation, a dialysis, a concentration, anything else */
 const MAN_KINDS = {column: 'Column without a chromatogram', batch: 'Batch binding', precip: 'Precipitation', dialysis: 'Dialysis or buffer exchange', conc: 'Concentration', other: 'Other step'};
 const MAN_NAME = {column: 'Gravity column', batch: 'Batch binding', precip: 'Precipitation', dialysis: 'Dialysis', conc: 'Concentration', other: 'Other step'};
+function manDefName(m){ return m && m.kind === 'dialysis' && DESALT_DEV.test(String(m.resin || '').trim()) ? 'Buffer exchange' : (m && MAN_NAME[m.kind]) || 'Other step'; }
 const manSteps = () => prep.on && Array.isArray(prep.manual) ? prep.manual.filter(m => m && m.id) : [];
 const isManId = id => typeof id === 'string' && /^m\d+$/.test(id) && manSteps().some(m => m.id === id);
 function manObj(m){ const o = prepObj[m.id] || (prepObj[m.id] = {id: m.id, prep: 'manual', gelOff: {}, fracs: [], integ: []}); prep.offs = prep.offs || {}; o.gelOff = prep.offs[m.id] || (prep.offs[m.id] = {});
-  const nm = String(m.name || '').trim() || MAN_NAME[m.kind] || 'Other step';
+  const nm = String(m.name || '').trim() || manDefName(m);
   return Object.assign(o, {name: nm, stepName: nm, inWf: true, shade: '', note: String(m.arrow || '').trim(), wfW: numOr(m.wfW, 1), gelZ: numOr(m.gelZ, 1), man: m, wfDx: numOr(m.wfDx, 0), wfDy: numOr(m.wfDy, 0)}); }
 function manMg(m){ const c = numOr(m.conc, null), v = numOr(m.vol, null); return c !== null && v !== null && c >= 0 && v >= 0 ? c*v : null; }
 function manLines(m){ const t = x => String(x == null ? '' : x).trim(), out = [], c = numOr(m.conc, null), v = numOr(m.vol, null);
