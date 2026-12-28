@@ -94,3 +94,10 @@ Edit this page freely. A domain is a `## ` heading. The `Code:` line names secti
 - Tests: test_0911_trainer_session, test_0912_trainer_imac, test_0912_trainer_reverse_imac, test_0913_trainer_scenario, test_0914_trainer_entry, test_0915_trainer_palette, test_0915_trainer_sample_card, test_0916_trainer_history, test_0917_trainer_measure
 - Worth exploring: molar recovery and tag retention invariants across alternative attempts, non-colour status accessibility, budget accounting, and replay compatibility across model versions.
 - Outside knowledge that helps: Cytiva affinity chromatography handbooks, biochemistry teaching lab literature, WCAG guidance for interactive simulations.
+
+## Instrument mode
+- Covers: the simulated chromatography instrument mode, column and system libraries, buffer and protein retention chemistry, method expansion, and the run simulation engine.
+- Code: `instrument: helpers`, `instrument: hardware`, `instrument: chemistry`, `instrument: methods`, `instrument: engine`
+- Tests: test_0800_instrument_entry, test_0922_instrument_engine
+- Worth exploring: retention and charge chemistry consistency, method expansion edge cases, and clean isolation from the main Bench workspace.
+- Outside knowledge that helps: published chromatography column specifications and retention models.

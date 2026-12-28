@@ -67,6 +67,7 @@ Drop any chromatogram or paste two columns from Excel onto the home screen (or a
 *   **Saved tutorial progress and capstone exercise:** Tutorial progress is stored separately from your projects so you can resume anytime from the home screen.
     The last module carries a fill-in fold-purification exercise on a synthetic prep, marked with a pencil in the module list and a **Your task** box at the top of the module that jumps straight to the first blank cell.
 *   **Simulated chromatography instrument:** Click **"Practice on a simulated instrument"** on the home screen to open the simulated instrument mode. Independent teaching simulator. Not affiliated with or endorsed by Cytiva. Simulated data are not real results.
+    The window shows a temporary engine check (the PB column library) until the instrument screens arrive.
 
 ## Full purification project
 
