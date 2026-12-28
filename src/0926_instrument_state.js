@@ -141,7 +141,14 @@ function mergeInto(raw){
 }
 function showMerged(){
   if(pb$('dialog[open]'))return setTimeout(showMerged,500);
-  pb$('#whoName').textContent=curUser().name;pb$('#whoRole').textContent=curUser().role;
+  renderAdmin();syncMethods();pb$('#whoName').textContent=curUser().name;pb$('#whoRole').textContent=curUser().role;
+  if(MED.draft){ const m=DB.methods.find(x=>x.id===MED.draft.id);
+    if(m&&!dirty()&&JSON.stringify(m)!==MED.base)openMethod(m);
+    else{ renderMethod();
+      /* Only warn about a method the student themselves opened or changed, not the draft the
+         program opened for itself at startup. */
+      if(!m&&(dirty()||MED.touched))saveWarning('The method open in the editor was deleted in another tab. Saving it now creates it again, as a new method.');
+      else if(!m&&DB.methods.length){openMethod(DB.methods[0]);MED.touched=false} } }
 }
 function instrumentStorageSync(e){
   if(MODE!=='instrument')return;

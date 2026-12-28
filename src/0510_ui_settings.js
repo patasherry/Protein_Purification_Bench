@@ -88,7 +88,7 @@ $('#panel').addEventListener('input', onOpt);
 /* the list of shortcuts: the ? button by the settings search, or the ? key anywhere but in a field (#2177) */
 $('#keysBtn').addEventListener('click', () => $('#keysModal').showModal());
 $('#keysClose').addEventListener('click', () => $('#keysModal').close());
-document.addEventListener('keydown', e => { if (e.key !== '?' || e.ctrlKey || e.metaKey || e.altKey || isFormFocus(document.activeElement) || document.querySelector('dialog[open]')) return; e.preventDefault(); $('#keysModal').showModal(); });
+document.addEventListener('keydown', e => { if (MODE === 'instrument') return; if (e.key !== '?' || e.ctrlKey || e.metaKey || e.altKey || isFormFocus(document.activeElement) || document.querySelector('dialog[open]')) return; e.preventDefault(); $('#keysModal').showModal(); });
 /* static guidance folds into one Tips line per section, live status lines stay visible */
 document.querySelectorAll('#panel .grp, #panel details.sub, #bandPanel, #sumPanel').forEach(box => {
   const ps = [...box.querySelectorAll(':scope > p.hint')].filter(p => !p.id || p.id === 'sec-intro'); if (!ps.length) return;
