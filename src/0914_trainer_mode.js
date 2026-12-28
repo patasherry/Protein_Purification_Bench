@@ -71,8 +71,15 @@ function renderPractice(){
   $('#practiceTitle').textContent = demo ? 'Practice demo' : standinCase.name + ' · Guided';
   $('#practiceGoal').textContent = demo ? 'Try a step, then revisit it.' :
     standinCase.goal + ' Starting budget · ' + standinCase.minutes + ' simulated minutes';
-  $('#practiceIdentity').textContent = 'Session ' + s.id + ' · Seed ' + s.seed + ' · ' + s.scenario;
+  const assignEl = $('#practiceAssignmentId');
+  if (assignEl) assignEl.value = s.assignmentId || '';
+  renderPracticeIdentity(s);
   renderPracticeRef(demo);
+}
+function renderPracticeIdentity(s = practiceSession){
+  if (!s) return;
+  $('#practiceIdentity').textContent = 'Session ' + s.id + ' · Seed ' + s.seed + ' · ' + s.scenario +
+    (s.assignmentId ? ' · Assignment ID ' + s.assignmentId : '');
 }
 function renderPracticeRef(demo){
   const ref = $('#practiceRef');
@@ -131,7 +138,7 @@ function parsePracticeHashSeed(hashQuery){
   return {hasSeed: true, ok: parsed.ok, seed: parsed.seed};
 }
 function practiceSessionHasContent(s){
-  return Boolean(s && ((Array.isArray(s.nodes) && s.nodes.length > 0) || (Array.isArray(s.notes) && s.notes.length > 0)));
+  return Boolean(s && ((Array.isArray(s.nodes) && s.nodes.length > 0) || (Array.isArray(s.notes) && s.notes.length > 0) || s.assignmentId));
 }
 function applyPracticeHashQuery(hashQuery, protectExisting = false){
   const req = parsePracticeHashSeed(hashQuery);
@@ -231,7 +238,7 @@ function resumePractice(scenario, hashQuery = null){
   }
 }
 function practiceHasPendingWork(){
-  if (practiceSession && practiceSession.nodes.length > 0) return true;
+  if (practiceSession && (practiceSession.nodes.length > 0 || practiceSession.assignmentId)) return true;
   if ($('#practiceExpectation').value !== '' || $('#practiceReason').value !== '') return true;
   const form = $('#practiceNoteForm');
   if (form) {
@@ -270,6 +277,24 @@ function resetPracticeSession(seed){
   clearPracticeForecast();
   savePractice(freshPractice('standin', seed));
 }
+function syncPracticeAssignmentInput(trimField){
+  if (!practiceSession) return;
+  const el = $('#practiceAssignmentId');
+  const next = normalizePracticeAssignmentId(el.value);
+  if (trimField && el.value !== next) el.value = next;
+  if (practiceSession.assignmentId === next) return;
+  practiceSession = {...practiceSession, assignmentId: next};
+  persistPractice();
+  renderPracticeIdentity(practiceSession);
+}
+$('#practiceAssignmentId').addEventListener('input', () => syncPracticeAssignmentInput(false));
+$('#practiceAssignmentId').addEventListener('change', () => syncPracticeAssignmentInput(true));
+$('#practiceAssignmentId').addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    syncPracticeAssignmentInput(true);
+  }
+});
 $('#practiceNew').onclick = () => {
   const parsed = parsePracticeSeedInput($('#practiceSeed').value, true, true);
   if (!parsed.ok) {
@@ -288,7 +313,8 @@ $('#practiceSeed').addEventListener('keydown', e => {
   }
 });
 $('#practiceNewSaveBtn').onclick = () => {
-  if (practiceSession) saveFile('practice-' + practiceSession.id + '.json', JSON.stringify(practiceSession));
+  syncPracticeAssignmentInput(true);
+  if (practiceSession) saveFile(practiceDownloadName(practiceSession), JSON.stringify(practiceSession));
 };
 $('#practiceNewConfirmBtn').onclick = () => {
   const seed = pendingPracticeNew ? pendingPracticeNew.seed : undefined;
@@ -302,7 +328,10 @@ $('#practiceNewConfirm').addEventListener('keydown', e => {
     hidePracticeNewConfirm(true);
   }
 });
-$('#practiceSave').onclick = () => saveFile('practice-' + practiceSession.id + '.json', JSON.stringify(practiceSession));
+$('#practiceSave').onclick = () => {
+  syncPracticeAssignmentInput(true);
+  saveFile(practiceDownloadName(practiceSession), JSON.stringify(practiceSession));
+};
 $('#practiceOpen').onclick = () => $('#practiceFile').click();
 $('#practiceFile').onchange = async e => {
   const file = e.target.files[0];

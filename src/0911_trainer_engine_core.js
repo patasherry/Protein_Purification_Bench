@@ -1,7 +1,25 @@
 /* ---------- trainer: session and state ---------- */
 const PRACTICE_KEY = 'ppb-trainer-session';
 const PRACTICE_SEED_MAX = 4294967295;
+const PRACTICE_ASSIGNMENT_MAX = 80;
 let practiceSession;
+function normalizePracticeAssignmentId(raw){
+  return String(raw ?? '').trim().slice(0, PRACTICE_ASSIGNMENT_MAX).trim();
+}
+function practiceAssignmentSlug(raw){
+  return normalizePracticeAssignmentId(raw)
+    .replace(/<[^>]*>/g, ' ')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+function practiceDownloadName(s){
+  const id = String(s?.id ?? '');
+  const slug = practiceAssignmentSlug(s?.assignmentId);
+  if (!slug) return 'practice-' + id + '.json';
+  const shortId = id.replace(/[^a-z0-9]/gi, '').slice(0, 8).toLowerCase() || 'session';
+  return 'practice-' + slug + '-' + shortId + '.json';
+}
 function validPracticeSeed(seed){
   return Number.isInteger(seed) && seed >= 0 && seed <= PRACTICE_SEED_MAX && !Object.is(seed, -0);
 }
@@ -18,7 +36,7 @@ function freshPractice(scenario = 'standin', seed){
     kind: PRACTICE_KEY, schemaVersion: 1, modelVersion: '1', scenarioVersion: '1',
     appVersion: APP_VERSION, id: crypto.randomUUID(),
     seed: seed === undefined ? crypto.getRandomValues(new Uint32Array(1))[0] : seed,
-    scenario, nodes: []
+    scenario, assignmentId: '', nodes: []
   };
 }
 function parsePractice(text){
@@ -29,6 +47,9 @@ function parsePractice(text){
       typeof s.appVersion !== 'string' || !Array.isArray(s.nodes) || s.nodes.length > 2000) {
     throw new Error('Unsupported session');
   }
+  if (s.assignmentId === undefined || s.assignmentId === null) s.assignmentId = '';
+  else if (typeof s.assignmentId !== 'string') throw new Error('Invalid assignment ID');
+  else s.assignmentId = normalizePracticeAssignmentId(s.assignmentId);
   const uuidRe = /^[a-f0-9-]{36}$/;
   s.nodes.forEach((node, i) => {
     if (!node || typeof node !== 'object' || !Number.isInteger(node.parent) || node.parent < -1 || node.parent >= i ||
