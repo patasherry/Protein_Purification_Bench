@@ -165,11 +165,13 @@
     <button class="btn" id="practiceDemo" hidden>New demo</button>
     <label id="practiceSeedWrap" for="practiceSeed">Class / Exercise Seed <input type="text" id="practiceSeed" inputmode="numeric" placeholder="Optional (0–4294967295)" autocomplete="off"></label>
     <button class="btn" id="practiceNew">New session</button>
+    <label id="practiceAssignmentWrap" for="practiceAssignmentId">Assignment ID / Lab ID <input type="text" id="practiceAssignmentId" maxlength="80" placeholder="Optional (e.g. Sec02-Bench04)" autocomplete="off" aria-describedby="practiceAssignmentHelp"></label>
     <button class="btn" id="practiceSave">Download session</button>
     <button class="btn" id="practiceOpen">Open session</button>
     <input type="file" id="practiceFile" accept=".json" hidden>
     <span id="practiceStorage"></span>
   </div>
+  <p id="practiceAssignmentHelp">Optional: use a pseudonymous course or bench code (for example, Sec02-Bench04) rather than a personal name. Stored locally and included in downloaded session files and filenames.</p>
   <div id="practiceNewConfirm" role="group" aria-label="Confirm new session" hidden>
     <span id="practiceNewConfirmMsg">Start a new session? This replaces the current session and any unsaved form input.</span>
     <button type="button" class="btn" id="practiceNewSaveBtn" hidden>Download current session</button>

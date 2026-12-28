@@ -357,6 +357,184 @@ const {open, suite, H, src, fs} = require('../lib/harness');
     }
   });
 
+  await T.t('pseudonymous assignment or lab ID on exported sessions', async () => {
+    const sA = await open(), sB = await open();
+    sA.p.setDefaultTimeout(3000);
+    sB.p.setDefaultTimeout(3000);
+    const downloadWithMeta = async (page, sel = '#practiceSave') => {
+      const [dl] = await Promise.all([page.waitForEvent('download'), page.click(sel)]);
+      return {
+        filename: dl.suggestedFilename(),
+        json: JSON.parse(fs.readFileSync(await dl.path(), 'utf8'))
+      };
+    };
+    const readStored = page => page.evaluate(() => {
+      const raw = localStorage.getItem('ppb-trainer-session');
+      return raw ? JSON.parse(raw) : null;
+    });
+    const runPoolA280 = async page => {
+      await page.click('#practiceColumn');
+      const colResult = (await page.innerText('#practiceResult')).trim();
+      const poolVal = await page.locator('#practiceInput option', {hasText: /^Pool · /}).getAttribute('value');
+      await page.selectOption('#practiceInput', poolVal);
+      await page.click('[data-measure="A280"]');
+      const a280 = (await page.innerText('#practiceResult')).trim();
+      const sampleCard = await page.innerText('#practiceSample');
+      return {colResult, a280, sampleCard};
+    };
+    try {
+      await sA.p.click('#practice');
+      await sA.p.waitForSelector('#trainer:not([hidden])');
+      await sB.p.click('#practice');
+      await sB.p.waitForSelector('#trainer:not([hidden])');
+
+      const fieldB = sB.p.locator('#practiceAssignmentId');
+      const hasField = (await fieldB.count()) > 0 && await fieldB.isVisible();
+      let labelText = '', helpText = '', isRequired = true;
+      if (hasField) {
+        const meta = await sB.p.evaluate(() => {
+          const input = document.querySelector('#practiceAssignmentId');
+          const label = document.querySelector('label[for="practiceAssignmentId"]') || input?.closest('label');
+          const descId = input?.getAttribute('aria-describedby');
+          const desc = descId ? document.getElementById(descId) : null;
+          return {
+            labelText: label ? label.innerText.trim() : '',
+            helpText: desc ? desc.innerText.trim() : '',
+            required: Boolean(input?.required)
+          };
+        });
+        labelText = meta.labelText;
+        helpText = meta.helpText;
+        isRequired = meta.required;
+      }
+      T.check('optional Assignment/Lab ID label avoids student name and discloses local storage and file inclusion',
+        hasField &&
+        !isRequired &&
+        /Assignment ID|Lab ID/i.test(labelText) &&
+        !/student\s*name|legal\s*name|full\s*name/i.test(labelText) &&
+        /pseudonym|course|bench/i.test(helpText) &&
+        /local/i.test(helpText) &&
+        /download/i.test(helpText) &&
+        /file/i.test(helpText),
+        `label=${JSON.stringify(labelText)} help=${JSON.stringify(helpText)}`);
+
+      // Check 2: Two Guided Standin sessions with identical seed 424242; empty in A, "Sec02-Bench04 <script>" in B
+      await sA.p.fill('#practiceSeed', '424242');
+      await sA.p.click('#practiceNew');
+      await sB.p.fill('#practiceSeed', '424242');
+      await sB.p.click('#practiceNew');
+      if (hasField) {
+        await sB.p.fill('#practiceAssignmentId', 'Sec02-Bench04 <script>');
+      }
+
+      const outA = await runPoolA280(sA.p);
+      const outB = await runPoolA280(sB.p);
+      const dlA = await downloadWithMeta(sA.p);
+      const dlB = await downloadWithMeta(sB.p);
+
+      const identityB = await sB.p.innerText('#practiceIdentity');
+      const inputValB = hasField ? await sB.p.inputValue('#practiceAssignmentId') : '';
+      const scriptCountB = await sB.p.locator('#trainer script').count();
+
+      T.check('seed 424242 Pool A280 is identical with or without Assignment ID and <script> renders strictly as plain text',
+        dlA.json.scenario === 'standin' &&
+        dlB.json.scenario === 'standin' &&
+        dlA.json.seed === 424242 &&
+        dlB.json.seed === 424242 &&
+        /^\d+\.\d{3} AU$/.test(outA.a280) &&
+        outA.a280 === outB.a280 &&
+        outA.colResult === outB.colResult &&
+        outA.sampleCard === outB.sampleCard &&
+        !JSON.stringify(dlB.json.nodes).includes('Sec02-Bench04') &&
+        inputValB === 'Sec02-Bench04 <script>' &&
+        identityB.includes('Sec02-Bench04 <script>') &&
+        scriptCountB === 0,
+        `A280=(${outA.a280} vs ${outB.a280}) identityB=${identityB}`);
+
+      // Check 3: Download filename sanitization + JSON assignmentId + empty fallback
+      T.check('downloaded session B filename uses sanitized ASCII slug practice-sec02-bench04-*.json and preserves assignmentId in JSON',
+        dlB.filename.startsWith('practice-sec02-bench04-') &&
+        dlB.filename.endsWith('.json') &&
+        /^practice-sec02-bench04-[a-z0-9]+\.json$/.test(dlB.filename) &&
+        dlB.json.assignmentId === 'Sec02-Bench04 <script>' &&
+        dlA.filename === 'practice-' + dlA.json.id + '.json' &&
+        dlA.json.assignmentId === '',
+        `fileB=${dlB.filename} assignB=${JSON.stringify(dlB.json.assignmentId)} fileA=${dlA.filename}`);
+
+      // Re-import session B into page A, verify faithful text round-trip, trimming/80-char cap, empty-slug fallback, and malformed rejection
+      await uploadJson(sA.p, dlB.json);
+      await sA.p.waitForFunction(id => document.querySelector('#practiceIdentity').innerText.includes(id), dlB.json.id);
+      const reimportedVal = hasField ? await sA.p.inputValue('#practiceAssignmentId') : '';
+      const reimportedIdentity = await sA.p.innerText('#practiceIdentity');
+      const reimportedScripts = await sA.p.locator('#trainer script').count();
+
+      let cappedVal = '', fallbackFile = '';
+      if (hasField) {
+        await sA.p.fill('#practiceAssignmentId', '   ' + 'Sec02-Bench04-'.repeat(7) + '   ');
+        const dlCapped = await downloadWithMeta(sA.p);
+        cappedVal = dlCapped.json.assignmentId;
+        await sA.p.fill('#practiceAssignmentId', '   <script>   ');
+        const dlTagOnly = await downloadWithMeta(sA.p);
+        fallbackFile = dlTagOnly.filename;
+      }
+
+      const activeBeforeBad = await readStored(sB.p);
+      await uploadJson(sB.p, {...dlA.json, id: 'bad-assign-type', assignmentId: 12345});
+      await sB.p.waitForFunction(id =>
+        document.querySelector('#practiceNotice').textContent.trim().length > 0 ||
+        document.querySelector('#practiceIdentity').innerText.includes(id), 'bad-assign-type');
+      const badAssignNotice = (await sB.p.innerText('#practiceNotice')).trim();
+      const activeAfterBad = await readStored(sB.p);
+
+      T.check('assignmentId survives re-import as plain text, trims and caps at 80 chars, falls back when slug is empty, and rejects non-string types atomically',
+        reimportedVal === 'Sec02-Bench04 <script>' &&
+        reimportedIdentity.includes('Sec02-Bench04 <script>') &&
+        reimportedScripts === 0 &&
+        typeof cappedVal === 'string' && cappedVal.length > 0 && cappedVal.length <= 80 && cappedVal === cappedVal.trim() &&
+        fallbackFile === 'practice-' + dlB.json.id + '.json' &&
+        badAssignNotice.length > 0 &&
+        activeAfterBad && activeAfterBad.id === activeBeforeBad.id &&
+        activeAfterBad.assignmentId === 'Sec02-Bench04 <script>',
+        `reimport=${JSON.stringify(reimportedVal)} len=${cappedVal.length} fallback=${fallbackFile} notice=${badAssignNotice}`);
+
+      // Check 4: Import a Batch 1 session lacking assignmentId and confirm it loads cleanly with assignmentId === ''
+      const batch1 = structuredClone(dlA.json);
+      batch1.id = 'batch1-no-assignment-id';
+      delete batch1.assignmentId;
+      delete batch1.selectedDecisionId;
+      for (const node of batch1.nodes) {
+        delete node.notes;
+        delete node.prediction;
+        delete node.decisionId;
+        delete node.attemptId;
+      }
+      await uploadJson(sB.p, batch1);
+      await sB.p.waitForFunction(id =>
+        document.querySelector('#practiceIdentity').innerText.includes(id) ||
+        document.querySelector('#practiceNotice').textContent.trim().length > 0, batch1.id);
+      const storedBatch1 = await readStored(sB.p);
+      const dlBatch1 = await downloadWithMeta(sB.p);
+      const inputBatch1 = hasField ? await sB.p.inputValue('#practiceAssignmentId') : null;
+      const noticeBatch1 = (await sB.p.innerText('#practiceNotice')).trim();
+
+      T.check('Batch 1 session lacking assignmentId loads cleanly with assignmentId === ""',
+        noticeBatch1 === '' &&
+        storedBatch1 && storedBatch1.id === batch1.id &&
+        storedBatch1.assignmentId === '' &&
+        dlBatch1.json.id === batch1.id &&
+        dlBatch1.json.nodes.length === 2 &&
+        dlBatch1.json.assignmentId === '' &&
+        dlBatch1.filename === 'practice-' + batch1.id + '.json' &&
+        inputBatch1 === '' &&
+        !(await sB.p.innerText('#practiceIdentity')).includes('Sec02-Bench04'),
+        `notice=${JSON.stringify(noticeBatch1)} assign=${JSON.stringify(dlBatch1.json.assignmentId)} file=${dlBatch1.filename}`);
+    } finally {
+      T.check('no page errors (assignment ID)', !sA.errs.length && !sB.errs.length, [...sA.errs, ...sB.errs].join(' | '));
+      await sA.close();
+      await sB.close();
+    }
+  });
+
   T.check('no page errors', !errs.length, errs.join(' | '));
   await close();
   T.done();

@@ -1040,8 +1040,9 @@ button,input,select,textarea{font-family:inherit}
 .practiceHead strong{color:var(--accent);letter-spacing:.08em;font-size:12px}
 #trainer :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .practiceBar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:16px 0}
-#practiceSeedWrap{display:inline-flex;align-items:center;gap:6px;font-size:13px}
-#practiceSeed{width:13em}
+#practiceSeedWrap,#trainer #practiceAssignmentWrap{display:inline-flex;align-items:center;gap:6px;font-size:13px}
+#practiceSeed,#trainer #practiceAssignmentId{width:13em}
+#trainer #practiceAssignmentHelp{margin:-10px 0 12px;font-size:12px;color:var(--muted)}
 #practiceDemoBadge{font-size:12px;font-weight:600;color:var(--warn);border:1px solid var(--warn);border-radius:4px;padding:2px 6px}
 #practiceNewConfirm{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 12px;padding:10px 12px;background:var(--panel);border:1px solid var(--warn);border-radius:var(--r);font-size:13px}
 #practiceIdentity,#practiceStorage{font-size:13px;color:var(--muted)}
@@ -1692,11 +1693,13 @@ button,input,select,textarea{font-family:inherit}
     <button class="btn" id="practiceDemo" hidden>New demo</button>
     <label id="practiceSeedWrap" for="practiceSeed">Class / Exercise Seed <input type="text" id="practiceSeed" inputmode="numeric" placeholder="Optional (0–4294967295)" autocomplete="off"></label>
     <button class="btn" id="practiceNew">New session</button>
+    <label id="practiceAssignmentWrap" for="practiceAssignmentId">Assignment ID / Lab ID <input type="text" id="practiceAssignmentId" maxlength="80" placeholder="Optional (e.g. Sec02-Bench04)" autocomplete="off" aria-describedby="practiceAssignmentHelp"></label>
     <button class="btn" id="practiceSave">Download session</button>
     <button class="btn" id="practiceOpen">Open session</button>
     <input type="file" id="practiceFile" accept=".json" hidden>
     <span id="practiceStorage"></span>
   </div>
+  <p id="practiceAssignmentHelp">Optional: use a pseudonymous course or bench code (for example, Sec02-Bench04) rather than a personal name. Stored locally and included in downloaded session files and filenames.</p>
   <div id="practiceNewConfirm" role="group" aria-label="Confirm new session" hidden>
     <span id="practiceNewConfirmMsg">Start a new session? This replaces the current session and any unsaved form input.</span>
     <button type="button" class="btn" id="practiceNewSaveBtn" hidden>Download current session</button>
@@ -22564,7 +22567,25 @@ function renderTutorial(modIdx){
 /* ---------- trainer: session and state ---------- */
 const PRACTICE_KEY = 'ppb-trainer-session';
 const PRACTICE_SEED_MAX = 4294967295;
+const PRACTICE_ASSIGNMENT_MAX = 80;
 let practiceSession;
+function normalizePracticeAssignmentId(raw){
+  return String(raw ?? '').trim().slice(0, PRACTICE_ASSIGNMENT_MAX).trim();
+}
+function practiceAssignmentSlug(raw){
+  return normalizePracticeAssignmentId(raw)
+    .replace(/<[^>]*>/g, ' ')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '');
+}
+function practiceDownloadName(s){
+  const id = String(s?.id ?? '');
+  const slug = practiceAssignmentSlug(s?.assignmentId);
+  if (!slug) return 'practice-' + id + '.json';
+  const shortId = id.replace(/[^a-z0-9]/gi, '').slice(0, 8).toLowerCase() || 'session';
+  return 'practice-' + slug + '-' + shortId + '.json';
+}
 function validPracticeSeed(seed){
   return Number.isInteger(seed) && seed >= 0 && seed <= PRACTICE_SEED_MAX && !Object.is(seed, -0);
 }
@@ -22581,7 +22602,7 @@ function freshPractice(scenario = 'standin', seed){
     kind: PRACTICE_KEY, schemaVersion: 1, modelVersion: '1', scenarioVersion: '1',
     appVersion: APP_VERSION, id: crypto.randomUUID(),
     seed: seed === undefined ? crypto.getRandomValues(new Uint32Array(1))[0] : seed,
-    scenario, nodes: []
+    scenario, assignmentId: '', nodes: []
   };
 }
 function parsePractice(text){
@@ -22592,6 +22613,9 @@ function parsePractice(text){
       typeof s.appVersion !== 'string' || !Array.isArray(s.nodes) || s.nodes.length > 2000) {
     throw new Error('Unsupported session');
   }
+  if (s.assignmentId === undefined || s.assignmentId === null) s.assignmentId = '';
+  else if (typeof s.assignmentId !== 'string') throw new Error('Invalid assignment ID');
+  else s.assignmentId = normalizePracticeAssignmentId(s.assignmentId);
   const uuidRe = /^[a-f0-9-]{36}$/;
   s.nodes.forEach((node, i) => {
     if (!node || typeof node !== 'object' || !Number.isInteger(node.parent) || node.parent < -1 || node.parent >= i ||
@@ -22889,8 +22913,15 @@ function renderPractice(){
   $('#practiceTitle').textContent = demo ? 'Practice demo' : standinCase.name + ' · Guided';
   $('#practiceGoal').textContent = demo ? 'Try a step, then revisit it.' :
     standinCase.goal + ' Starting budget · ' + standinCase.minutes + ' simulated minutes';
-  $('#practiceIdentity').textContent = 'Session ' + s.id + ' · Seed ' + s.seed + ' · ' + s.scenario;
+  const assignEl = $('#practiceAssignmentId');
+  if (assignEl) assignEl.value = s.assignmentId || '';
+  renderPracticeIdentity(s);
   renderPracticeRef(demo);
+}
+function renderPracticeIdentity(s = practiceSession){
+  if (!s) return;
+  $('#practiceIdentity').textContent = 'Session ' + s.id + ' · Seed ' + s.seed + ' · ' + s.scenario +
+    (s.assignmentId ? ' · Assignment ID ' + s.assignmentId : '');
 }
 function renderPracticeRef(demo){
   const ref = $('#practiceRef');
@@ -22949,7 +22980,7 @@ function parsePracticeHashSeed(hashQuery){
   return {hasSeed: true, ok: parsed.ok, seed: parsed.seed};
 }
 function practiceSessionHasContent(s){
-  return Boolean(s && ((Array.isArray(s.nodes) && s.nodes.length > 0) || (Array.isArray(s.notes) && s.notes.length > 0)));
+  return Boolean(s && ((Array.isArray(s.nodes) && s.nodes.length > 0) || (Array.isArray(s.notes) && s.notes.length > 0) || s.assignmentId));
 }
 function applyPracticeHashQuery(hashQuery, protectExisting = false){
   const req = parsePracticeHashSeed(hashQuery);
@@ -23049,7 +23080,7 @@ function resumePractice(scenario, hashQuery = null){
   }
 }
 function practiceHasPendingWork(){
-  if (practiceSession && practiceSession.nodes.length > 0) return true;
+  if (practiceSession && (practiceSession.nodes.length > 0 || practiceSession.assignmentId)) return true;
   if ($('#practiceExpectation').value !== '' || $('#practiceReason').value !== '') return true;
   const form = $('#practiceNoteForm');
   if (form) {
@@ -23088,6 +23119,24 @@ function resetPracticeSession(seed){
   clearPracticeForecast();
   savePractice(freshPractice('standin', seed));
 }
+function syncPracticeAssignmentInput(trimField){
+  if (!practiceSession) return;
+  const el = $('#practiceAssignmentId');
+  const next = normalizePracticeAssignmentId(el.value);
+  if (trimField && el.value !== next) el.value = next;
+  if (practiceSession.assignmentId === next) return;
+  practiceSession = {...practiceSession, assignmentId: next};
+  persistPractice();
+  renderPracticeIdentity(practiceSession);
+}
+$('#practiceAssignmentId').addEventListener('input', () => syncPracticeAssignmentInput(false));
+$('#practiceAssignmentId').addEventListener('change', () => syncPracticeAssignmentInput(true));
+$('#practiceAssignmentId').addEventListener('keydown', e => {
+  if (e.key === 'Enter') {
+    e.preventDefault();
+    syncPracticeAssignmentInput(true);
+  }
+});
 $('#practiceNew').onclick = () => {
   const parsed = parsePracticeSeedInput($('#practiceSeed').value, true, true);
   if (!parsed.ok) {
@@ -23106,7 +23155,8 @@ $('#practiceSeed').addEventListener('keydown', e => {
   }
 });
 $('#practiceNewSaveBtn').onclick = () => {
-  if (practiceSession) saveFile('practice-' + practiceSession.id + '.json', JSON.stringify(practiceSession));
+  syncPracticeAssignmentInput(true);
+  if (practiceSession) saveFile(practiceDownloadName(practiceSession), JSON.stringify(practiceSession));
 };
 $('#practiceNewConfirmBtn').onclick = () => {
   const seed = pendingPracticeNew ? pendingPracticeNew.seed : undefined;
@@ -23120,7 +23170,10 @@ $('#practiceNewConfirm').addEventListener('keydown', e => {
     hidePracticeNewConfirm(true);
   }
 });
-$('#practiceSave').onclick = () => saveFile('practice-' + practiceSession.id + '.json', JSON.stringify(practiceSession));
+$('#practiceSave').onclick = () => {
+  syncPracticeAssignmentInput(true);
+  saveFile(practiceDownloadName(practiceSession), JSON.stringify(practiceSession));
+};
 $('#practiceOpen').onclick = () => $('#practiceFile').click();
 $('#practiceFile').onchange = async e => {
   const file = e.target.files[0];
