@@ -162,7 +162,7 @@ function condSVG(k, W, H, fs, aw, r){
     else if (mk === 'batch') { gk = 'man_batch'; gInfo = {resin: rs}; }
     else if (mk === 'precip') { gk = 'man_precip'; gInfo = {resin: rs, arrow: m.arrow}; }
     else if (mk === 'conc') { gk = 'btw_conc'; gInfo = {mwco: mwm ? mwm[1] : '', vOut: m.vol, unit: 'mL'}; }
-    else if (mk === 'dialysis') { gk = prm ? 'cleave' : 'btw_exch'; gInfo = prm ? {mwco: mwm ? mwm[1] : '', protease: prm[1]} : {device: rs, caption: 'Dialysis / Exch.'}; }
+    else if (mk === 'dialysis') { gk = prm ? 'cleave' : 'btw_exch'; gInfo = prm ? {mwco: mwm ? mwm[1] : '', protease: prm[1]} : {device: rs, caption: DESALT_DEV.test(rs) ? 'Buffer exchange' : 'Dialysis / Exch.'}; }
     else { gk = 'man_custom'; gInfo = {name: m.name, resin: rs}; } }
   const rawLines = m ? manLines(m).map(x => typeof x === 'string' ? nbsp(x) : Object.assign({}, x, {t: nbsp(x.t)})) : prepLines(k);
   const wide = W >= fs*27, padL = fs*0.3;
