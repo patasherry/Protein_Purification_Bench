@@ -196,6 +196,7 @@ $('#tl').addEventListener('keydown', e => {
 });
 $('#undoBtn').addEventListener('click', doUndo); $('#redoBtn').addEventListener('click', doRedo);
 window.addEventListener('keydown', e => {
+  if (MODE === 'instrument') return;
   /* a menu, tick box or slider has no undo of its own, so Ctrl+Z there is the app's; in a text or number box it stays the browser's */
   const ae = document.activeElement, inForm = isFormFocus(ae);
   if (inForm && !ae.matches('select, input[type=checkbox], input[type=radio], input[type=range], input[type=color]')) return;
