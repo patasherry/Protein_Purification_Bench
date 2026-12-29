@@ -6329,7 +6329,7 @@ function autoAssign(g){
 function laneTargetName(v){
   const r = runs.find(x => x.id === v); if (r) return r.name;
   const m = isManId(v) ? manSteps().find(x => x.id === v) : null;
-  return PREP_NAME[v] || (m ? m.name || MAN_NAME[m.kind] || 'Other step' : (v === 'marker' ? 'Ladder' : 'Not shown with a run'));
+  return PREP_NAME[v] || (m ? String(m.name || '').trim() || manDefName(m) || 'Other step' : (v === 'marker' ? 'Ladder' : 'Not shown with a run'));
 }
 function laneMatchInfo(g, i){
   const labs = gelLabels(g), l = labs[i] || '', a = laneAssign(g, i), raw = g.assign ? g.assign[i] : undefined;
@@ -15289,7 +15289,7 @@ function assayStepRefOptions(sel){
     opts.push([r.id, shortRunName(r)]);
     if (prep.btw && prep.btw[r.id]) opts.push(['btw:' + r.id, `${ncObj(r).name} after ${shortRunName(r)}`]);
   });
-  (prep.manual || []).forEach(m => opts.push(['man:' + m.id, String(m.name || MAN_KINDS[m.kind] || m.id).trim()]));
+  (prep.manual || []).forEach(m => opts.push(['man:' + m.id, String(m.name || '').trim() || manDefName(m) || m.id]));
   opts.push(['final', 'Final sample']);
   if (curRef && !opts.some(([v]) => v === curRef)) opts.push([curRef, curRef]);
   return opts.map(([v, l]) => `<option value="${esc(v)}"${v === curRef ? ' selected' : ''}>${esc(l)}</option>`).join('');
@@ -15317,7 +15317,7 @@ function applyStandardConcToSteps(a){
       label = 'Lysis';
     } else if (/^(?:man:)?m\d+$/i.test(ref)) {
       const mid = ref.replace(/^man:/i, ''), m = (prep.manual || []).find(x => x && x.id === mid);
-      if (m) { m.conc = valStr; label = String(m.name || MAN_KINDS[m.kind] || m.id).trim(); }
+      if (m) { m.conc = valStr; label = String(m.name || '').trim() || manDefName(m) || m.id; }
     } else if (ref.startsWith('btw:') || ref.startsWith('nc:')) {
       const rid = ref.slice(ref.indexOf(':') + 1), r = runs.find(x => x.id === rid);
       if (r) { prep.btw = prep.btw || {}; prep.btw[rid] = Object.assign({how: 'conc'}, prep.btw[rid], {conc: valStr}); label = `${ncObj(r).name} after ${shortRunName(r)}`; }
