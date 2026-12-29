@@ -27811,7 +27811,7 @@ function setupDesk(){
   pb$('#connect').onclick=connectionDialog;
   pb$('#helpDesk').onclick=()=>{
     const d=el('dialog',{id:'helpWindow'},el('h3',{},'Chromatography Practice Bench  /  '
-      +((document.title.match(/v([\d.]+)/)||[,'--'])[1])),
+      +((pb$('#titlebar .version')?.textContent||'').trim()||'PB v1.7.0')),
       el('div',{class:'dbody'},el('h3',{},'Working across modules'),
       el('p',{},'In Administration, select a system and choose New method. Save in Method Editor, then use Send to System Control to preview the saved method.'),
       el('p',{},'For a series, open Method queue in Method Editor. Add saved methods from one system and save the queue. Choose Run queue in System Control to review all entries before starting.'),
@@ -28031,7 +28031,7 @@ function setState(st){
   pb$('#btnRun').disabled=(activeRun()&&RUN.manualRun)||!connected||viewOnly;
   if(activeRun()&&!RUN.manualRun&&!recording)pb$('#btnRun').textContent='Run · Add…';
   pb$('#markRun').disabled=!activeRun()||!!recording;
-  pb$('#exportBench').disabled=st!=='done';
+  pb$('#exportBench').disabled=st!=='done'||!RUN.result;
   pb$('#btnSwitchUser').disabled=activeRun();
   pb$('#ctlSpeed option[value="0"]').disabled=st==='hold'&&!recording;
   pb$('#ctlPanes').dataset.state=st;
@@ -28992,7 +28992,7 @@ function runningMethods(){
  draw();const timer=setInterval(draw,250);d.addEventListener('close',()=>clearInterval(timer))
 }
 function completedResult(r){
- if(pb$('#m-admin.i-on'))renderAdmin();
+ if(pb$('#m-admin.i-on'))renderAdmin();else related();
 }
 function systemPage(id){
  ADM.page='sys';ADM.selected=id;switchModule('admin')
@@ -29045,10 +29045,44 @@ function historyLink(add,label,name,match){
  const results=DB.results.filter(match);
  if(!results.length)return;
  add('linkedHistory',label+' ('+results.length+')',()=>{
-  const grid=table(['Created','Folder','Result','Profile',''],results.map(r=>[r.created,r.folder||'Results',r.name,r.user||'—','']));
-  const d=controlWindow(label,[el('h3',{},name),grid],'Close',()=>{},'linkedResults');
+  const host=el('div');
+  let d;
+  function afterDelete(){
+   if(RUN.result&&!DB.results.some(x=>x===RUN.result||x.id===RUN.result.id)){
+    RUN.result=null;if(pb$('#exportBench'))pb$('#exportBench').disabled=true
+   }
+   saveDB();introCard();
+   if(pb$('#m-admin.i-on'))renderAdmin();else related();
+   if(!DB.results.some(match)){d?.close();return}
+   draw();
+   (host.querySelector('tbody button')||d?.querySelector('button'))?.focus({preventScroll:true})
+  }
+  function draw(){
+   const current=DB.results.filter(match),editable=canSave()&&!activeRun();
+   const grid=table(['Created','Folder','Result','Profile',''],current.map(r=>[r.created,r.folder||'Results',r.name,r.user||'—','']));
+   grid.querySelectorAll('tbody tr').forEach((tr,i)=>{
+    const r=current[i],cell=tr.lastChild;
+    if(!r.recorded&&r.data?.V?.length)cell.append(button('Export for the Bench',()=>exportForBench(r)));
+    if(editable)cell.append(button('Delete',()=>{
+     DB.results=DB.results.filter(x=>x!==r&&x.id!==r.id);
+     audit('Deleted result',r.name,r.folder||'Results');afterDelete()
+    }))
+   });
+   const head=el('div',{class:'toolbar'},el('h3',{style:'margin:0'},name),el('span',{class:'grow'}));
+   if(editable&&current.length)head.append(button('Delete all',()=>{
+    const list=DB.results.filter(match);
+    if(!list.length||!canSave()||activeRun())return;
+    if(!confirm('Delete all '+list.length+' listed result'+(list.length===1?'':'s')+' from this browser?'))return;
+    const drop=new Set(list.map(x=>x.id));
+    DB.results=DB.results.filter(x=>!list.includes(x)&&!drop.has(x.id));
+    audit('Deleted results',name,list.length+' results');afterDelete()
+   }));
+   host.replaceChildren(head,grid)
+  }
+  draw();
+  d=controlWindow(label,[host],'Close',()=>{},'linkedResults');
   d.querySelector('.dfoot button').remove();
-  (grid.querySelector('tbody button')||d.querySelector('button'))?.focus({preventScroll:true})
+  (host.querySelector('tbody button')||d.querySelector('button'))?.focus({preventScroll:true})
  })
 }
 function related(){
@@ -29077,6 +29111,7 @@ function related(){
   add('methodSystem','System properties',()=>systemPage(MED.draft.system))
  }
  if(page==='control'&&!recording){
+  historyLink(add,'Saved results','Saved practice results',()=>true);
   const m=DB.methods.find(x=>x.id===pb$('#ctlMethod')?.value);
   add('controlSystem','System properties',()=>systemPage(selectedSystem().id));
   if(m)add('editSelected','Edit method',()=>editLinked(m))
