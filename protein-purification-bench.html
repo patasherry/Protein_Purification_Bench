@@ -16416,7 +16416,7 @@ $('#nextHide').addEventListener('click', () => { const k = $('#nextBar').dataset
 const SCHEMA_VERSION = 1;
 /* the build a figure or project came from (#1844): shown on Home and written into every saved and exported project as appVersion,
    so results made before a scientific fix can be told apart. Calendar version; bump it when a change to reported numbers merges. */
-const APP_VERSION = '2026.12.17';
+const APP_VERSION = '2026.12.29';
 { const v = document.getElementById('appVersion'); if (v) v.textContent = 'Version ' + APP_VERSION; }
 const plain = o => { const out = {}; Object.keys(o).forEach(k => { if (k[0] === '_' || typeof o[k] === 'function') return; if ((k === 'injX' || k === 'injShift' || k === 'pathFromFile' || k === 'shift' || k === 'poolConc' || k === 'poolFinalVol' || k === 'ndFinalVol') && !Object.prototype.hasOwnProperty.call(o, k)) return; out[k] = o[k]; }); return out; };
 function clonePlain(v){
@@ -24185,18 +24185,15 @@ const samplesUsing = id => allSamples().filter(s=>Array.isArray(s.comps)&&s.comp
 
 /* -- a protein read from its sequence -- */
 /* Bjellqvist pK set, the one the common sequence tools use. */
-const PK_NTERM=7.50, PK_CTERM=3.55;
 function seqCounts(seq){ const c={}; for(const ch of seq) c[ch]=(c[ch]||0)+1; return c; }
 function seqMW(seq){ let m=18.0153; for(const ch of seq){ if(AA_MASS[ch]==null) return null; m+=AA_MASS[ch]; } return m; }
-function pbSeqCharge(counts,pH,nChains=1){
+function pbSeqCharge(counts,pH,nChains=1,nt=7.5,ct=3.55){
   const n = Math.max(1,+nChains||1);
-  let q = n*(1/(1+Math.pow(10,pH-PK_NTERM)) - 1/(1+Math.pow(10,PK_CTERM-pH)));
+  let q = n*(1/(1+Math.pow(10,pH-nt)) - 1/(1+Math.pow(10,ct-pH)));
   for(const r in PK_POS) if(counts[r]) q += counts[r]/(1+Math.pow(10,pH-PK_POS[r]));
   for(const r in PK_NEG) if(counts[r]) q -= counts[r]/(1+Math.pow(10,PK_NEG[r]-pH));
   return q;
 }
-function pbSeqPI(seq){ const c=seqCounts(seq); let lo=0,hi=14;
-  for(let i=0;i<60;i++){ const mid=(lo+hi)/2; if(pbSeqCharge(c,mid)>0) lo=mid; else hi=mid; } return (lo+hi)/2; }
 /* Gill and von Hippel: A280 of a 1 mg/mL solution in a 1 cm cell. */
 function seqExt(seq,cystine=true){ const c=seqCounts(seq), mw=seqMW(seq);
   const eps = 5500*(c.W||0)+1490*(c.Y||0)+(cystine?125*Math.floor((c.C||0)/2):0);
@@ -27359,15 +27356,17 @@ function analyseStructure(text, opt){
     (unknown>1?'s are not standard amino acids and count':' is not a standard amino acid and counts')+
     ' for nothing in the mass or the pI.');
   /* mass, pI and A280 from the sequence the file holds */
-  const counts = seqCounts(seq.replace(/X/g,''));
-  const mwSeq = seqMW(seq.replace(/X/g,''));
+  const s = seq.replace(/X/g,'');
+  const counts = seqCounts(s);
+  const mwSeq = seqMW(s);
   const chainsKept = new Set(res.map(r => r.chain)).size;
   const mw = (mwSeq || 0) + 18.0153*(chainsKept-1);     /* one terminus pair per chain */
   const ss = structureDisulphides(res);
   const eps = 5500*(counts.W||0) + 1490*(counts.Y||0) + 125*ss;
   const ext = mw ? eps/mw : 0;
+  /* For a multi-chain model pbSeqCharge multiplies the terminal term by chainsKept, so every chain gets the first residue's N-terminal pK and the last residue's C-terminal pK. */
   let lo = 0, hi = 14;
-  for(let i = 0; i < 60; i++){ const mid = (lo+hi)/2; if(pbSeqCharge(counts, mid, chainsKept) > 0) lo = mid; else hi = mid; }
+  for(let i = 0; i < 60; i++){ const mid = (lo+hi)/2; if(pbSeqCharge(counts, mid, chainsKept, PK_NT[s[0]] ?? 7.5, PK_CT[s.at(-1)] ?? 3.55) > 0) lo = mid; else hi = mid; }
   const pI = (lo+hi)/2;
   /* surface histidines, the tag's own excluded across every kept chain (never across chain boundaries or unresolved sequence gaps) */
   const area = structureSasa(res.flatMap(r => r.atoms));
@@ -30108,7 +30107,7 @@ function sequenceReader(onRead){
   if(seq.length<5){ out.textContent='Paste at least five residues.'; return }
   const mw=seqMW(seq);
   if(mw==null){ out.textContent='That sequence has a letter which is not an amino acid.'; return }
-  const pI=pbSeqPI(seq), ext=seqExt(seq);
+  const pI=seqPI(seq), ext=seqExt(seq);
   out.textContent=`${seq.length} residues  ·  ${mw.toFixed(1)} Da  ·  pI ${pI.toFixed(2)}  ·  A280 of 1 mg/mL ${ext.toFixed(3)}`;
   onRead({mw:+mw.toFixed(1),pI:+pI.toFixed(2),ext:+ext.toFixed(3)});
  };

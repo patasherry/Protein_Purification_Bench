@@ -633,15 +633,17 @@ function analyseStructure(text, opt){
     (unknown>1?'s are not standard amino acids and count':' is not a standard amino acid and counts')+
     ' for nothing in the mass or the pI.');
   /* mass, pI and A280 from the sequence the file holds */
-  const counts = seqCounts(seq.replace(/X/g,''));
-  const mwSeq = seqMW(seq.replace(/X/g,''));
+  const s = seq.replace(/X/g,'');
+  const counts = seqCounts(s);
+  const mwSeq = seqMW(s);
   const chainsKept = new Set(res.map(r => r.chain)).size;
   const mw = (mwSeq || 0) + 18.0153*(chainsKept-1);     /* one terminus pair per chain */
   const ss = structureDisulphides(res);
   const eps = 5500*(counts.W||0) + 1490*(counts.Y||0) + 125*ss;
   const ext = mw ? eps/mw : 0;
+  /* For a multi-chain model pbSeqCharge multiplies the terminal term by chainsKept, so every chain gets the first residue's N-terminal pK and the last residue's C-terminal pK. */
   let lo = 0, hi = 14;
-  for(let i = 0; i < 60; i++){ const mid = (lo+hi)/2; if(pbSeqCharge(counts, mid, chainsKept) > 0) lo = mid; else hi = mid; }
+  for(let i = 0; i < 60; i++){ const mid = (lo+hi)/2; if(pbSeqCharge(counts, mid, chainsKept, PK_NT[s[0]] ?? 7.5, PK_CT[s.at(-1)] ?? 3.55) > 0) lo = mid; else hi = mid; }
   const pI = (lo+hi)/2;
   /* surface histidines, the tag's own excluded across every kept chain (never across chain boundaries or unresolved sequence gaps) */
   const area = structureSasa(res.flatMap(r => r.atoms));
