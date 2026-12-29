@@ -1098,10 +1098,11 @@ button,input,select,textarea{font-family:inherit}
 #instrument #protStructReport>div{margin:3px 0}
 :where(#instrument) *{box-sizing:border-box;margin:0;padding:0}
 #instrument{
+ color-scheme:light;
  --mono:Consolas,"SF Mono",Menlo,"DejaVu Sans Mono",monospace; --ui:"Segoe UI",system-ui,Roboto,Arial,sans-serif;
  --chrome:#eef1f4; --chrome2:#e2e7ec; --line:#b9c2cb; --line2:#d4dae0;
  --ink:#1f2933; --ink2:#55616d; --sel:#0b6b74; --sel2:#d6ecef;
- --pane:#fff; --ok:#1f7a3d; --warn:#8a5a10; --bad:#b32d2d;
+ --pane:#fff; --field:#fff; --muted:#55616d; --faint:#6b7785; --hover:#e7edf3; --ok:#1f7a3d; --warn:#8a5a10; --bad:#b32d2d;
  --uv:#1b5e96; --cond:#b36b00; --pct:#2f7d32; --pres:#8e2fa8;
 }
 
