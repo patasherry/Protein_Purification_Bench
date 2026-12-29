@@ -243,7 +243,7 @@ function sequenceReader(onRead){
   if(seq.length<5){ out.textContent='Paste at least five residues.'; return }
   const mw=seqMW(seq);
   if(mw==null){ out.textContent='That sequence has a letter which is not an amino acid.'; return }
-  const pI=pbSeqPI(seq), ext=seqExt(seq);
+  const pI=seqPI(seq), ext=seqExt(seq);
   out.textContent=`${seq.length} residues  ·  ${mw.toFixed(1)} Da  ·  pI ${pI.toFixed(2)}  ·  A280 of 1 mg/mL ${ext.toFixed(3)}`;
   onRead({mw:+mw.toFixed(1),pI:+pI.toFixed(2),ext:+ext.toFixed(3)});
  };

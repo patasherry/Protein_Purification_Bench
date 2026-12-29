@@ -8,18 +8,15 @@
 
 /* -- a protein read from its sequence -- */
 /* Bjellqvist pK set, the one the common sequence tools use. */
-const PK_NTERM=7.50, PK_CTERM=3.55;
 function seqCounts(seq){ const c={}; for(const ch of seq) c[ch]=(c[ch]||0)+1; return c; }
 function seqMW(seq){ let m=18.0153; for(const ch of seq){ if(AA_MASS[ch]==null) return null; m+=AA_MASS[ch]; } return m; }
-function pbSeqCharge(counts,pH,nChains=1){
+function pbSeqCharge(counts,pH,nChains=1,nt=7.5,ct=3.55){
   const n = Math.max(1,+nChains||1);
-  let q = n*(1/(1+Math.pow(10,pH-PK_NTERM)) - 1/(1+Math.pow(10,PK_CTERM-pH)));
+  let q = n*(1/(1+Math.pow(10,pH-nt)) - 1/(1+Math.pow(10,ct-pH)));
   for(const r in PK_POS) if(counts[r]) q += counts[r]/(1+Math.pow(10,pH-PK_POS[r]));
   for(const r in PK_NEG) if(counts[r]) q -= counts[r]/(1+Math.pow(10,PK_NEG[r]-pH));
   return q;
 }
-function pbSeqPI(seq){ const c=seqCounts(seq); let lo=0,hi=14;
-  for(let i=0;i<60;i++){ const mid=(lo+hi)/2; if(pbSeqCharge(c,mid)>0) lo=mid; else hi=mid; } return (lo+hi)/2; }
 /* Gill and von Hippel: A280 of a 1 mg/mL solution in a 1 cm cell. */
 function seqExt(seq,cystine=true){ const c=seqCounts(seq), mw=seqMW(seq);
   const eps = 5500*(c.W||0)+1490*(c.Y||0)+(cystine?125*Math.floor((c.C||0)/2):0);

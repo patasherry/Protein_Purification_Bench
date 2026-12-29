@@ -68,6 +68,7 @@ Drop any chromatogram or paste two columns from Excel onto the home screen (or a
     The last module carries a fill-in fold-purification exercise on a synthetic prep, marked with a pencil in the module list and a **Your task** box at the top of the module that jumps straight to the first blank cell.
 *   **Simulated chromatography instrument:** Click **"Practice on a simulated instrument"** on the home screen to open the simulated instrument mode. Independent teaching simulator. Not affiliated with or endorsed by Cytiva. Simulated data are not real results.
     The instrument mode includes Administration, Method Editor, and System Control so a student can edit and run the three practice methods. After a run finishes, click **"Export for the Bench"** in System Control to save a UNICORN-style CSV (marked as training data), then add that CSV to a Bench project as an ÄKTA run. Practice data and results stay in this browser under `ppb-instrument.v1`, and data saved by the standalone page carries over.
+*   **Sequence-derived pI parity:** The simulated instrument computes pI from a sequence (and from an imported structure's sequence) exactly as the **Protein** panel does, using Bjellqvist residue-specific N- and C-terminal pKa values.
 
 ## Full purification project
 
