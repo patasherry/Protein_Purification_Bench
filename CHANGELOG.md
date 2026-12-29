@@ -4,6 +4,7 @@ This file is generated daily by `tools/changelog.js` from merged pull requests. 
 
 ## Reported numbers changed
 
+- **2026-12-29** · PR #2735 (`APP_VERSION 2026.12.29`) — Instrument mode, part 6: align sequence pI terminal pKa rules with Bench (#2710)
 - **2026-12-17** · PR #2596 — Gels & fractions: use local baseline for fraction mass, yield, and gel-lane load (#2507)
 - **2026-12-17** · PR #2593 — Protein & Methods: print A280 (1 mg/mL) < 0.1 to 3 significant figures (#2509)
 - **2026-12-17** · PR #2592 — SEC: reject calibration fits with non-negative slope and warn clearly (#2508)
@@ -53,6 +54,12 @@ This file is generated daily by `tools/changelog.js` from merged pull requests. 
 
 ### Week of 2026-12-28
 
+- 2026-12-29 · #2735 — Instrument mode, part 6: align sequence pI terminal pKa rules with Bench (#2710) [science]
+- 2026-12-29 · #2734 — Trainer & overlay modes: fix #trainer-demo hash reset, drop/key guards and #instrument header (#2728) [code]
+- 2026-12-29 · #2729 — Instrument mode: preserve light-surface tokens and readable contrast in Dark Mode (#2724) [code]
+- 2026-12-29 · #2730 — Instrument mode: preserve timestamp, column, fractions and UV path in Bench CSV (#2725) [code]
+- 2026-12-29 · #2731 — Use Buffer exchange labels in gel lane tooltips and assay step refs (#2726) [code]
+- 2026-12-29 · #2732 — Instrument mode: export or delete saved results in System Control and fix Help version (#2727) [code]
 - 2026-12-28 · #2723 — Trainer: link Tutorial Modules 5 and 8 to Practice and clarify Home discoverability (#2670) [code]
 - 2026-12-28 · #2722 — Trainer: support optional pseudonymous Assignment or Lab ID (#2675) [code]
 - 2026-12-28 · #2721 — Normalise non-object run curves and count dropped assays in _skipped (#1944) [code]
