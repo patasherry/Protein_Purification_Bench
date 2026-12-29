@@ -111,6 +111,29 @@ const {open, suite, H, src} = require('../lib/harness');
     // uncapped enzyme=15 => signal=229.9 => 2.299 AU (±1%)
     T.check('capped A280 after 3 cleaves', au >= 2.15 && au <= 2.25, text);
   });
+  await T.t('zero-cost chromatogram return and explicit source label', async () => {
+    await newSession();
+    await p.click('#practiceColumn');
+    await p.click('[data-output$="-2"]');
+    await p.click('[data-measure=A280]');
+    const a280Result = await p.innerText('#practiceResult');
+    T.check('Pool A280 explicitly names Pool and step context',
+      a280Result.includes('Pool') && a280Result.includes('Step 1') && /[\d.]+\s*AU/.test(a280Result), a280Result);
+    const nodesBefore = await p.locator('#practiceTree button[data-index]').count();
+    const cardBefore = await p.innerText('#practiceSample');
+    const toggle = p.locator('#practiceResult [data-result-view="chromatogram"]');
+    T.check('chromatogram view switch available after measuring Pool', await toggle.isVisible());
+    await toggle.click();
+    const nodesAfter = await p.locator('#practiceTree button[data-index]').count();
+    const cardAfter = await p.innerText('#practiceSample');
+    T.check('parent column UV trace SVG visible with zero added nodes and zero cost',
+      await p.isVisible('#practiceResult svg[aria-label="Simulated UV chromatogram"]') &&
+      nodesAfter === nodesBefore &&
+      cardAfter === cardBefore, `nodes=${nodesBefore}->${nodesAfter}`);
+    await p.click('#practiceResult [data-result-view="evidence"]');
+    T.check('returning to evidence restores Pool A280',
+      (await p.innerText('#practiceResult')).includes(a280Result.split('\n')[0]));
+  });
   T.check('no page errors', !errs.length, errs.join(' | '));
   await close();
   T.done();
