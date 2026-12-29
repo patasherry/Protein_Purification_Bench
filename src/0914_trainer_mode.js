@@ -1,5 +1,5 @@
 /* ---------- trainer: mode and shell ---------- */
-let practiceToken = 0, practicePending = false;
+let practiceToken = 0, practicePending = false, practiceDemoRoute = false;
 function cancelPractice(){
   if (!practicePending) return;
   practiceToken++;
@@ -22,6 +22,7 @@ async function showPractice(){
     applyProjUI();
     window.scrollTo(0, 0);
     const demoRoute = location.hash === '#trainer-demo';
+    practiceDemoRoute = demoRoute;
     const hashQuery = !demoRoute && location.hash.startsWith('#trainer?') ? location.hash.slice('#trainer?'.length) : null;
     if (!demoRoute && !/^#trainer(?:\?|$)/.test(location.hash)) history.replaceState(history.state, '', '#trainer');
     resumePractice(demoRoute ? 'demo' : undefined, hashQuery);
@@ -51,8 +52,8 @@ document.addEventListener('submit', e => {
 $('#practice').addEventListener('click', showPractice);
 $('#practiceHome').addEventListener('click', () => {
   cancelPractice();
-  hidePracticeNewConfirm();
-  stripPracticeHashQuery();
+  hidePracticeNewConfirm(false, false);
+  if (/^#trainer(?:[?-]|$)/.test(location.hash)) history.replaceState(history.state, '', location.href.split('#')[0]);
   showHome();
   $('#practice').focus();
 });
@@ -276,6 +277,8 @@ function hidePracticeNewConfirm(restoreFocus, clearHash = true){
 }
 function resetPracticeSession(seed){
   hidePracticeNewConfirm(false, true);
+  practiceDemoRoute = false;
+  if (/^#trainer(?:\?|-demo$)/.test(location.hash)) history.replaceState(history.state, '', location.pathname + location.search + '#trainer');
   $('#practiceSeed').value = '';
   clearPracticeForecast();
   savePractice(freshPractice('standin', seed));
@@ -344,6 +347,10 @@ $('#practiceFile').onchange = async e => {
   try {
     const session = parsePractice(await file.text());
     if (practiceSession === before && MODE === 'trainer') {
+      if (session.scenario !== 'demo') {
+        practiceDemoRoute = false;
+        if (/^#trainer(?:\?|-demo$)/.test(location.hash)) history.replaceState(history.state, '', location.pathname + location.search + '#trainer');
+      }
       clearPracticeForecast();
       savePractice(session);
     }
@@ -355,6 +362,7 @@ $('#practiceFile').onchange = async e => {
 $('#practiceDemo').onclick = () => { clearPracticeForecast(); savePractice(freshPractice('demo')); };
 window.addEventListener('hashchange', () => {
   if (location.hash === '#trainer-demo') {
+    practiceDemoRoute = true;
     if (MODE === 'trainer') {
       hidePracticeNewConfirm();
       if (!practiceSession || practiceSession.scenario !== 'demo') {
@@ -368,9 +376,16 @@ window.addEventListener('hashchange', () => {
     if (MODE !== 'trainer') {
       showPractice();
     } else if (location.hash.startsWith('#trainer?')) {
+      practiceDemoRoute = false;
       applyPracticeHashQuery(location.hash.slice('#trainer?'.length));
-    } else if (pendingPracticeNew?.fromHash) {
-      hidePracticeNewConfirm();
+    } else {
+      const wasDemo = practiceDemoRoute;
+      practiceDemoRoute = false;
+      if (pendingPracticeNew?.fromHash) hidePracticeNewConfirm(false, false);
+      if (wasDemo && practiceSession && practiceSession.scenario === 'demo') {
+        if (practiceSessionHasContent(practiceSession) || practiceHasPendingWork()) openPracticeNewConfirm(undefined, false);
+        else resetPracticeSession();
+      }
     }
   }
 });

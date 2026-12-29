@@ -556,12 +556,12 @@ $('#file').addEventListener('change', e => { loadFiles([...e.target.files]); e.t
 $('#gelFile').addEventListener('change', e => { addGelFiles([...e.target.files]); e.target.value = ''; });
 const drop = $('#drop');
 let dragN = 0;
-const inInstrument = e => !!(e.target && e.target.closest && e.target.closest('#instrument'));
-document.addEventListener('dragenter', e => { e.preventDefault(); if (inInstrument(e)) return; dragN++; drop.classList.add('over'); });
-document.addEventListener('dragover', e => { e.preventDefault(); if (inInstrument(e)) return; });
-document.addEventListener('dragleave', e => { e.preventDefault(); if (inInstrument(e)) return; if (--dragN <= 0 || e.relatedTarget === null) { dragN = 0; drop.classList.remove('over'); } });
-document.addEventListener('drop', e => { e.preventDefault(); if (inInstrument(e)) return; dragN = 0; });
-document.addEventListener('drop', e => { e.preventDefault(); if (inInstrument(e)) return; drop.classList.remove('over'); if (e.dataTransfer && e.dataTransfer.files.length) loadFiles([...e.dataTransfer.files]); });
+const inOverlay = e => MODE === 'instrument' || MODE === 'trainer' || MODE === 'tutorial' || !!(e && e.target && e.target.closest && e.target.closest('#instrument, #trainer, #tutorial'));
+document.addEventListener('dragenter', e => { e.preventDefault(); if (inOverlay(e)) return; dragN++; drop.classList.add('over'); });
+document.addEventListener('dragover', e => { e.preventDefault(); if (inOverlay(e)) return; });
+document.addEventListener('dragleave', e => { e.preventDefault(); if (inOverlay(e)) return; if (--dragN <= 0 || e.relatedTarget === null) { dragN = 0; drop.classList.remove('over'); } });
+document.addEventListener('drop', e => { e.preventDefault(); if (inOverlay(e)) return; dragN = 0; });
+document.addEventListener('drop', e => { e.preventDefault(); if (inOverlay(e)) return; drop.classList.remove('over'); if (e.dataTransfer && e.dataTransfer.files.length) loadFiles([...e.dataTransfer.files]); });
 let pasteN = 1;
 $('#pasteAdd').addEventListener('click', () => {
   const txt = $('#pasteText').value; if (!txt.trim()) { toast('Paste two or more columns first'); return; }
