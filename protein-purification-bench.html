@@ -10347,7 +10347,7 @@ $('#panel').addEventListener('input', onOpt);
 /* the list of shortcuts: the ? button by the settings search, or the ? key anywhere but in a field (#2177) */
 $('#keysBtn').addEventListener('click', () => $('#keysModal').showModal());
 $('#keysClose').addEventListener('click', () => $('#keysModal').close());
-document.addEventListener('keydown', e => { if (MODE === 'instrument') return; if (e.key !== '?' || e.ctrlKey || e.metaKey || e.altKey || isFormFocus(document.activeElement) || document.querySelector('dialog[open]')) return; e.preventDefault(); $('#keysModal').showModal(); });
+document.addEventListener('keydown', e => { if (MODE === 'instrument' || MODE === 'trainer' || MODE === 'tutorial') return; if (e.key !== '?' || e.ctrlKey || e.metaKey || e.altKey || isFormFocus(document.activeElement) || document.querySelector('dialog[open]')) return; e.preventDefault(); $('#keysModal').showModal(); });
 /* static guidance folds into one Tips line per section, live status lines stay visible */
 document.querySelectorAll('#panel .grp, #panel details.sub, #bandPanel, #sumPanel').forEach(box => {
   const ps = [...box.querySelectorAll(':scope > p.hint')].filter(p => !p.id || p.id === 'sec-intro'); if (!ps.length) return;
@@ -11145,7 +11145,7 @@ function syncWfLayoutMore(){ const d = $('#wfLayoutMore'); if (!d) return; const
   const pf = $('#projFile'); if (pf) pf.addEventListener('change', rstWfCtx, true);
   const hasJson = fs => [...(fs || [])].some(f => f && /\.json$/i.test(f.name));
   const fl = $('#file'); if (fl) fl.addEventListener('change', e => { if (hasJson(e.target.files)) rstWfCtx(); }, true);
-  document.addEventListener('drop', e => { if (inInstrument(e)) return; if (e.dataTransfer && hasJson(e.dataTransfer.files)) rstWfCtx(); }, true);
+  document.addEventListener('drop', e => { if (inOverlay(e)) return; if (e.dataTransfer && hasJson(e.dataTransfer.files)) rstWfCtx(); }, true);
   const hb = $('#homeBtn'); if (hb) hb.addEventListener('click', rstWfCtx, true);
   const ng = $('#nextGo'); if (ng) ng.addEventListener('click', () => { if ($('#nextBar') && $('#nextBar').dataset.k === 'undoOpen') rstWfCtx(); }, true);
   queueMicrotask(() => { syncWfLayoutMore(); if (ps) ps.addEventListener('input', e => { const d = $('#wfLayoutMore'); if (!d) return; if (e.target.value.trim()) d.classList.toggle('srchmiss', !d.querySelector('label:not(.srchmiss)')); else { if (wfSrch) { const pk = wfCtx(), nd = wfLayoutNonDef(), sig = wfLayoutSig(); d._proj = pk; d._sig = sig; d.open = wfSrch.proj !== pk ? nd : (wfSrch.open || (nd && sig !== wfSrch.sig)); wfSrch = null; } d.classList.remove('srchmiss'); } });
@@ -11988,12 +11988,12 @@ $('#file').addEventListener('change', e => { loadFiles([...e.target.files]); e.t
 $('#gelFile').addEventListener('change', e => { addGelFiles([...e.target.files]); e.target.value = ''; });
 const drop = $('#drop');
 let dragN = 0;
-const inInstrument = e => !!(e.target && e.target.closest && e.target.closest('#instrument'));
-document.addEventListener('dragenter', e => { e.preventDefault(); if (inInstrument(e)) return; dragN++; drop.classList.add('over'); });
-document.addEventListener('dragover', e => { e.preventDefault(); if (inInstrument(e)) return; });
-document.addEventListener('dragleave', e => { e.preventDefault(); if (inInstrument(e)) return; if (--dragN <= 0 || e.relatedTarget === null) { dragN = 0; drop.classList.remove('over'); } });
-document.addEventListener('drop', e => { e.preventDefault(); if (inInstrument(e)) return; dragN = 0; });
-document.addEventListener('drop', e => { e.preventDefault(); if (inInstrument(e)) return; drop.classList.remove('over'); if (e.dataTransfer && e.dataTransfer.files.length) loadFiles([...e.dataTransfer.files]); });
+const inOverlay = e => MODE === 'instrument' || MODE === 'trainer' || MODE === 'tutorial' || !!(e && e.target && e.target.closest && e.target.closest('#instrument, #trainer, #tutorial'));
+document.addEventListener('dragenter', e => { e.preventDefault(); if (inOverlay(e)) return; dragN++; drop.classList.add('over'); });
+document.addEventListener('dragover', e => { e.preventDefault(); if (inOverlay(e)) return; });
+document.addEventListener('dragleave', e => { e.preventDefault(); if (inOverlay(e)) return; if (--dragN <= 0 || e.relatedTarget === null) { dragN = 0; drop.classList.remove('over'); } });
+document.addEventListener('drop', e => { e.preventDefault(); if (inOverlay(e)) return; dragN = 0; });
+document.addEventListener('drop', e => { e.preventDefault(); if (inOverlay(e)) return; drop.classList.remove('over'); if (e.dataTransfer && e.dataTransfer.files.length) loadFiles([...e.dataTransfer.files]); });
 let pasteN = 1;
 $('#pasteAdd').addEventListener('click', () => {
   const txt = $('#pasteText').value; if (!txt.trim()) { toast('Paste two or more columns first'); return; }
@@ -18010,11 +18010,12 @@ let QUICK = null;
 function tutHash(on){ if ((location.hash === '#tutorial') === on) return; try { history.replaceState(history.state, '', location.href.split('#')[0] + (on ? '#tutorial' : '')); } catch (e) { try { location.hash = on ? 'tutorial' : ''; } catch (_) {} } }
 function leaveWorkspace(){ tutHash(false);
   if (MODE === 'trainer') {
+    hidePracticeNewConfirm(false);
     $('#trainer').hidden = true;
-    if (location.hash === '#trainer' || location.hash === '#trainer-demo') history.replaceState(history.state, '', location.href.split('#')[0]);
+    if (/^#trainer(?:[?-]|$)/.test(location.hash)) history.replaceState(history.state, '', location.href.split('#')[0]);
   }
   if (MODE === 'instrument') leaveInstrument();
-  ['#cloneArchiveModal', '#projExplorerModal', '#dirPromptModal', '#dirMoveModal', '#homePromptModal', '#homeMoveModal', '#homeSettingsModal', '#tutGlossaryModal'].forEach(sel => { const m = $(sel); if (m && m.open) m.close(); });
+  ['#cloneArchiveModal', '#projExplorerModal', '#dirPromptModal', '#dirMoveModal', '#homePromptModal', '#homeMoveModal', '#homeSettingsModal', '#tutGlossaryModal', '#keysModal'].forEach(sel => { const m = $(sel); if (m && m.open) m.close(); });
   if (MODE === 'quick' && (runs.length || gels.length || struct || assays.length || (prep.growth && prep.growth.length) || traces.some(t => !t.ex))) { QUICK = {runs, traces, gels, struct, ndSamples, assays, prep, cur, customTagSeq, o: {}}; QKEYS.forEach(k => { QUICK.o[k] = opt[k]; }); }
   const p = PROJ ? flushSave() : saveChain; PROJ = null; MODE = 'home'; return p;
 }
@@ -18081,7 +18082,7 @@ function enterQuickFromHome(){
 }
 let instrumentToken = 0, instrumentBooted = false;
 function renderInstrumentEngine(){ const t = $('#instrumentEngine'); if (!t) return; const p = PROTEIN_LIBRARY[0]; t.querySelector('caption').textContent = 'Net charge of ' + p.name + ' at pH 7.5: Z = ' + pbFmt(netCharge(p.mw, p.pI, 7.5), 1); const tb = t.querySelector('tbody'); tb.textContent = ''; COLUMN_LIBRARY.forEach(c => { const tr = document.createElement('tr'), a = document.createElement('td'), b = document.createElement('td'); a.textContent = c.name; b.textContent = String(c.cv); tr.append(a, b); tb.append(tr); }); }
-async function showInstrument(){ const my = ++instrumentToken; await leaveWorkspace(); if (my !== instrumentToken || MODE !== 'home') return; MODE = 'instrument'; $('#home').hidden = true; $('#tutorial').hidden = true; $('.app').hidden = true; $('#instrument').hidden = false; if (!instrumentBooted) { instrumentBooted = true; boot(false); window.addEventListener('storage', instrumentStorageSync); registerInstrumentListeners(); } else instrumentResume(); renderInstrumentEngine(); if (location.hash !== '#instrument') history.replaceState(history.state, '', location.href.split('#')[0] + '#instrument'); $('#instrumentHome').focus(); }
+async function showInstrument(){ const my = ++instrumentToken; await leaveWorkspace(); if (my !== instrumentToken || MODE !== 'home') return; MODE = 'instrument'; applyProjUI(); $('#home').hidden = true; $('#tutorial').hidden = true; $('.app').hidden = true; $('#instrument').hidden = false; if (!instrumentBooted) { instrumentBooted = true; boot(false); window.addEventListener('storage', instrumentStorageSync); registerInstrumentListeners(); } else instrumentResume(); renderInstrumentEngine(); if (location.hash !== '#instrument') history.replaceState(history.state, '', location.href.split('#')[0] + '#instrument'); $('#instrumentHome').focus(); }
 function leaveInstrument(){ instrumentTeardown(); $('#instrument').hidden = true; if (location.hash === '#instrument') history.replaceState(history.state, '', location.href.split('#')[0]); }
 document.addEventListener('click', e => { if (e.target && e.target.closest && e.target.closest('#homeQuick,#homeExample,#homeTutorial,#homeTutResume,#homeImport,#practice,[data-tut-practice],#projList [data-pid]')) instrumentToken++; }, true);
 $('#newProj').addEventListener('submit', () => { instrumentToken++; });
@@ -18101,8 +18102,8 @@ $('#quickSave').addEventListener('click', async () => { stripBlobIds(); traces =
 function syncProjSum(){ const s = $('#projSettingsName'); if (!s || !PROJ) return; const n = (PROJ.name || '').trim() || 'Untitled project'; if (s.textContent !== n) s.textContent = n; s.parentElement.setAttribute('aria-label', `${n}, project settings`); }
 $('#projName').addEventListener('input', e => { if (!PROJ) return; PROJ.name = e.target.value; syncProjSum(); if (PROJ.directory && Array.isArray(PROJ.directory.folders)) { const rf = PROJ.directory.folders.find(f => f.id === 'root'); if (rf) rf.name = PROJ.name || 'Project'; } queueSave(); });
 function applyProjUI(){
-  const inP = !!PROJ, inT = MODE === 'tutorial', inTr = MODE === 'trainer'; $('#projBackups').hidden = !inP || STORE.mode !== 'local'; $('#projBar').hidden = !inP; $('#homeBtn').hidden = MODE === 'home' || inTr; $('#quickSave').hidden = MODE !== 'quick'; if ($('#quickNote')) $('#quickNote').hidden = !quickHasWork();
-  $('#projOpen').hidden = MODE === 'home' || inT || inTr; $('#projSave').hidden = MODE === 'home' || inT || inTr;
+  const inP = !!PROJ, inT = MODE === 'tutorial', inOv = MODE === 'trainer' || MODE === 'instrument'; $('#projBackups').hidden = !inP || STORE.mode !== 'local'; $('#projBar').hidden = !inP; $('#homeBtn').hidden = MODE === 'home' || inOv; $('#quickSave').hidden = MODE !== 'quick'; if ($('#quickNote')) $('#quickNote').hidden = !quickHasWork();
+  $('#projOpen').hidden = MODE === 'home' || inT || inOv; $('#projSave').hidden = MODE === 'home' || inT || inOv;
   $('#stepsPanel').hidden = !inP; $('#stepSheet').hidden = !inP; $('#stepFoot').hidden = !inP;
   if (inP) { const n = $('#projName'); if (n !== document.activeElement) n.value = PROJ.name; syncProjSum(); syncCloneType(); clHtml = ''; clPickTpl = false; renderProjDirBar(); } document.body.classList.toggle('proj', inP); renderRaw();
 }
@@ -21216,7 +21217,7 @@ $('#tl').addEventListener('keydown', e => {
 });
 $('#undoBtn').addEventListener('click', doUndo); $('#redoBtn').addEventListener('click', doRedo);
 window.addEventListener('keydown', e => {
-  if (MODE === 'instrument') return;
+  if (MODE === 'instrument' || MODE === 'trainer' || MODE === 'tutorial') return;
   /* a menu, tick box or slider has no undo of its own, so Ctrl+Z there is the app's; in a text or number box it stays the browser's */
   const ae = document.activeElement, inForm = isFormFocus(ae);
   if (inForm && !ae.matches('select, input[type=checkbox], input[type=radio], input[type=range], input[type=color]')) return;
@@ -22850,7 +22851,7 @@ function practiceLane(sample){
   return null;
 }
 /* ---------- trainer: mode and shell ---------- */
-let practiceToken = 0, practicePending = false;
+let practiceToken = 0, practicePending = false, practiceDemoRoute = false;
 function cancelPractice(){
   if (!practicePending) return;
   practiceToken++;
@@ -22873,6 +22874,7 @@ async function showPractice(){
     applyProjUI();
     window.scrollTo(0, 0);
     const demoRoute = location.hash === '#trainer-demo';
+    practiceDemoRoute = demoRoute;
     const hashQuery = !demoRoute && location.hash.startsWith('#trainer?') ? location.hash.slice('#trainer?'.length) : null;
     if (!demoRoute && !/^#trainer(?:\?|$)/.test(location.hash)) history.replaceState(history.state, '', '#trainer');
     resumePractice(demoRoute ? 'demo' : undefined, hashQuery);
@@ -22902,8 +22904,8 @@ document.addEventListener('submit', e => {
 $('#practice').addEventListener('click', showPractice);
 $('#practiceHome').addEventListener('click', () => {
   cancelPractice();
-  hidePracticeNewConfirm();
-  stripPracticeHashQuery();
+  hidePracticeNewConfirm(false, false);
+  if (/^#trainer(?:[?-]|$)/.test(location.hash)) history.replaceState(history.state, '', location.href.split('#')[0]);
   showHome();
   $('#practice').focus();
 });
@@ -23127,6 +23129,8 @@ function hidePracticeNewConfirm(restoreFocus, clearHash = true){
 }
 function resetPracticeSession(seed){
   hidePracticeNewConfirm(false, true);
+  practiceDemoRoute = false;
+  if (/^#trainer(?:\?|-demo$)/.test(location.hash)) history.replaceState(history.state, '', location.pathname + location.search + '#trainer');
   $('#practiceSeed').value = '';
   clearPracticeForecast();
   savePractice(freshPractice('standin', seed));
@@ -23195,6 +23199,10 @@ $('#practiceFile').onchange = async e => {
   try {
     const session = parsePractice(await file.text());
     if (practiceSession === before && MODE === 'trainer') {
+      if (session.scenario !== 'demo') {
+        practiceDemoRoute = false;
+        if (/^#trainer(?:\?|-demo$)/.test(location.hash)) history.replaceState(history.state, '', location.pathname + location.search + '#trainer');
+      }
       clearPracticeForecast();
       savePractice(session);
     }
@@ -23206,6 +23214,7 @@ $('#practiceFile').onchange = async e => {
 $('#practiceDemo').onclick = () => { clearPracticeForecast(); savePractice(freshPractice('demo')); };
 window.addEventListener('hashchange', () => {
   if (location.hash === '#trainer-demo') {
+    practiceDemoRoute = true;
     if (MODE === 'trainer') {
       hidePracticeNewConfirm();
       if (!practiceSession || practiceSession.scenario !== 'demo') {
@@ -23219,9 +23228,16 @@ window.addEventListener('hashchange', () => {
     if (MODE !== 'trainer') {
       showPractice();
     } else if (location.hash.startsWith('#trainer?')) {
+      practiceDemoRoute = false;
       applyPracticeHashQuery(location.hash.slice('#trainer?'.length));
-    } else if (pendingPracticeNew?.fromHash) {
-      hidePracticeNewConfirm();
+    } else {
+      const wasDemo = practiceDemoRoute;
+      practiceDemoRoute = false;
+      if (pendingPracticeNew?.fromHash) hidePracticeNewConfirm(false, false);
+      if (wasDemo && practiceSession && practiceSession.scenario === 'demo') {
+        if (practiceSessionHasContent(practiceSession) || practiceHasPendingWork()) openPracticeNewConfirm(undefined, false);
+        else resetPracticeSession();
+      }
     }
   }
 });
