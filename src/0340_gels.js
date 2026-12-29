@@ -68,7 +68,7 @@ function autoAssign(g){
 function laneTargetName(v){
   const r = runs.find(x => x.id === v); if (r) return r.name;
   const m = isManId(v) ? manSteps().find(x => x.id === v) : null;
-  return PREP_NAME[v] || (m ? m.name || MAN_NAME[m.kind] || 'Other step' : (v === 'marker' ? 'Ladder' : 'Not shown with a run'));
+  return PREP_NAME[v] || (m ? String(m.name || '').trim() || manDefName(m) || 'Other step' : (v === 'marker' ? 'Ladder' : 'Not shown with a run'));
 }
 function laneMatchInfo(g, i){
   const labs = gelLabels(g), l = labs[i] || '', a = laneAssign(g, i), raw = g.assign ? g.assign[i] : undefined;

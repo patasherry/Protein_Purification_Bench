@@ -1108,10 +1108,11 @@ button,input,select,textarea{font-family:inherit}
 #instrument #protStructReport>div{margin:3px 0}
 :where(#instrument) *{box-sizing:border-box;margin:0;padding:0}
 #instrument{
+ color-scheme:light;
  --mono:Consolas,"SF Mono",Menlo,"DejaVu Sans Mono",monospace; --ui:"Segoe UI",system-ui,Roboto,Arial,sans-serif;
  --chrome:#eef1f4; --chrome2:#e2e7ec; --line:#b9c2cb; --line2:#d4dae0;
  --ink:#1f2933; --ink2:#55616d; --sel:#0b6b74; --sel2:#d6ecef;
- --pane:#fff; --ok:#1f7a3d; --warn:#8a5a10; --bad:#b32d2d;
+ --pane:#fff; --field:#fff; --muted:#55616d; --faint:#6b7785; --hover:#e7edf3; --ok:#1f7a3d; --warn:#8a5a10; --bad:#b32d2d;
  --uv:#1b5e96; --cond:#b36b00; --pct:#2f7d32; --pres:#8e2fa8;
 }
 
@@ -6329,7 +6330,7 @@ function autoAssign(g){
 function laneTargetName(v){
   const r = runs.find(x => x.id === v); if (r) return r.name;
   const m = isManId(v) ? manSteps().find(x => x.id === v) : null;
-  return PREP_NAME[v] || (m ? m.name || MAN_NAME[m.kind] || 'Other step' : (v === 'marker' ? 'Ladder' : 'Not shown with a run'));
+  return PREP_NAME[v] || (m ? String(m.name || '').trim() || manDefName(m) || 'Other step' : (v === 'marker' ? 'Ladder' : 'Not shown with a run'));
 }
 function laneMatchInfo(g, i){
   const labs = gelLabels(g), l = labs[i] || '', a = laneAssign(g, i), raw = g.assign ? g.assign[i] : undefined;
@@ -15289,7 +15290,7 @@ function assayStepRefOptions(sel){
     opts.push([r.id, shortRunName(r)]);
     if (prep.btw && prep.btw[r.id]) opts.push(['btw:' + r.id, `${ncObj(r).name} after ${shortRunName(r)}`]);
   });
-  (prep.manual || []).forEach(m => opts.push(['man:' + m.id, String(m.name || MAN_KINDS[m.kind] || m.id).trim()]));
+  (prep.manual || []).forEach(m => opts.push(['man:' + m.id, String(m.name || '').trim() || manDefName(m) || m.id]));
   opts.push(['final', 'Final sample']);
   if (curRef && !opts.some(([v]) => v === curRef)) opts.push([curRef, curRef]);
   return opts.map(([v, l]) => `<option value="${esc(v)}"${v === curRef ? ' selected' : ''}>${esc(l)}</option>`).join('');
@@ -15317,7 +15318,7 @@ function applyStandardConcToSteps(a){
       label = 'Lysis';
     } else if (/^(?:man:)?m\d+$/i.test(ref)) {
       const mid = ref.replace(/^man:/i, ''), m = (prep.manual || []).find(x => x && x.id === mid);
-      if (m) { m.conc = valStr; label = String(m.name || MAN_KINDS[m.kind] || m.id).trim(); }
+      if (m) { m.conc = valStr; label = String(m.name || '').trim() || manDefName(m) || m.id; }
     } else if (ref.startsWith('btw:') || ref.startsWith('nc:')) {
       const rid = ref.slice(ref.indexOf(':') + 1), r = runs.find(x => x.id === rid);
       if (r) { prep.btw = prep.btw || {}; prep.btw[rid] = Object.assign({how: 'conc'}, prep.btw[rid], {conc: valStr}); label = `${ncObj(r).name} after ${shortRunName(r)}`; }
@@ -27810,7 +27811,7 @@ function setupDesk(){
   pb$('#connect').onclick=connectionDialog;
   pb$('#helpDesk').onclick=()=>{
     const d=el('dialog',{id:'helpWindow'},el('h3',{},'Chromatography Practice Bench  /  '
-      +((document.title.match(/v([\d.]+)/)||[,'--'])[1])),
+      +((pb$('#titlebar .version')?.textContent||'').trim()||'PB v1.7.0')),
       el('div',{class:'dbody'},el('h3',{},'Working across modules'),
       el('p',{},'In Administration, select a system and choose New method. Save in Method Editor, then use Send to System Control to preview the saved method.'),
       el('p',{},'For a series, open Method queue in Method Editor. Add saved methods from one system and save the queue. Choose Run queue in System Control to review all entries before starting.'),
@@ -28030,7 +28031,7 @@ function setState(st){
   pb$('#btnRun').disabled=(activeRun()&&RUN.manualRun)||!connected||viewOnly;
   if(activeRun()&&!RUN.manualRun&&!recording)pb$('#btnRun').textContent='Run · Add…';
   pb$('#markRun').disabled=!activeRun()||!!recording;
-  pb$('#exportBench').disabled=st!=='done';
+  pb$('#exportBench').disabled=st!=='done'||!RUN.result;
   pb$('#btnSwitchUser').disabled=activeRun();
   pb$('#ctlSpeed option[value="0"]').disabled=st==='hold'&&!recording;
   pb$('#ctlPanes').dataset.state=st;
@@ -28991,7 +28992,7 @@ function runningMethods(){
  draw();const timer=setInterval(draw,250);d.addEventListener('close',()=>clearInterval(timer))
 }
 function completedResult(r){
- if(pb$('#m-admin.i-on'))renderAdmin();
+ if(pb$('#m-admin.i-on'))renderAdmin();else related();
 }
 function systemPage(id){
  ADM.page='sys';ADM.selected=id;switchModule('admin')
@@ -29044,10 +29045,44 @@ function historyLink(add,label,name,match){
  const results=DB.results.filter(match);
  if(!results.length)return;
  add('linkedHistory',label+' ('+results.length+')',()=>{
-  const grid=table(['Created','Folder','Result','Profile',''],results.map(r=>[r.created,r.folder||'Results',r.name,r.user||'—','']));
-  const d=controlWindow(label,[el('h3',{},name),grid],'Close',()=>{},'linkedResults');
+  const host=el('div');
+  let d;
+  function afterDelete(){
+   if(RUN.result&&!DB.results.some(x=>x===RUN.result||x.id===RUN.result.id)){
+    RUN.result=null;if(pb$('#exportBench'))pb$('#exportBench').disabled=true
+   }
+   saveDB();introCard();
+   if(pb$('#m-admin.i-on'))renderAdmin();else related();
+   if(!DB.results.some(match)){d?.close();return}
+   draw();
+   (host.querySelector('tbody button')||d?.querySelector('button'))?.focus({preventScroll:true})
+  }
+  function draw(){
+   const current=DB.results.filter(match),editable=canSave()&&!activeRun();
+   const grid=table(['Created','Folder','Result','Profile',''],current.map(r=>[r.created,r.folder||'Results',r.name,r.user||'—','']));
+   grid.querySelectorAll('tbody tr').forEach((tr,i)=>{
+    const r=current[i],cell=tr.lastChild;
+    if(!r.recorded&&r.data?.V?.length)cell.append(button('Export for the Bench',()=>exportForBench(r)));
+    if(editable)cell.append(button('Delete',()=>{
+     DB.results=DB.results.filter(x=>x!==r&&x.id!==r.id);
+     audit('Deleted result',r.name,r.folder||'Results');afterDelete()
+    }))
+   });
+   const head=el('div',{class:'toolbar'},el('h3',{style:'margin:0'},name),el('span',{class:'grow'}));
+   if(editable&&current.length)head.append(button('Delete all',()=>{
+    const list=DB.results.filter(match);
+    if(!list.length||!canSave()||activeRun())return;
+    if(!confirm('Delete all '+list.length+' listed result'+(list.length===1?'':'s')+' from this browser?'))return;
+    const drop=new Set(list.map(x=>x.id));
+    DB.results=DB.results.filter(x=>!list.includes(x)&&!drop.has(x.id));
+    audit('Deleted results',name,list.length+' results');afterDelete()
+   }));
+   host.replaceChildren(head,grid)
+  }
+  draw();
+  d=controlWindow(label,[host],'Close',()=>{},'linkedResults');
   d.querySelector('.dfoot button').remove();
-  (grid.querySelector('tbody button')||d.querySelector('button'))?.focus({preventScroll:true})
+  (host.querySelector('tbody button')||d.querySelector('button'))?.focus({preventScroll:true})
  })
 }
 function related(){
@@ -29076,6 +29111,7 @@ function related(){
   add('methodSystem','System properties',()=>systemPage(MED.draft.system))
  }
  if(page==='control'&&!recording){
+  historyLink(add,'Saved results','Saved practice results',()=>true);
   const m=DB.methods.find(x=>x.id===pb$('#ctlMethod')?.value);
   add('controlSystem','System properties',()=>systemPage(selectedSystem().id));
   if(m)add('editSelected','Edit method',()=>editLinked(m))
@@ -30768,9 +30804,14 @@ function exportForBench(r){
     ['Pre-column pressure','MPa','PR'],
     ['System flow','ml/min','FL']
   ];
-  const col=DB.columns.find(c=>c.id===r.columnId)||COLUMN_LIBRARY.find(c=>c.id===r.columnId)||{};
-  const runLog=[[0,`Method Run ${r.created||''} Method: ${r.methodName||''} Result: ${r.name||''}`]];
-  if(col.cv!=null&&col.cv!=='') runLog.push([0,`Base CV, ${col.cv} {ml}, ${String(r.columnName||'').replace(/,/g,' ')}, ${col.cv} ml`]);
+  const n=Math.min(r.data.V.length,...cur.map(c=>(r.data[c[2]]||[]).length));
+  const uvPath=+r.uvPath;
+  if(Number.isFinite(uvPath)&&uvPath>0) cur.push(['UV cell path','mm',null,uvPath]);
+  const col=DB.columns.find(c=>c.id===r.columnId)||COLUMN_LIBRARY.find(c=>c.id===r.columnId)||r.parameters?.column||{};
+  const stamp=String(r.created||'').trim().replace(/^(\d{4}-\d{2}-\d{2}\s+\d{1,2}:\d{2})(?!:\d)/,'$1:00');
+  const runLog=[[0,`Method Run ${stamp} Method: ${r.methodName||''} Result: ${r.name||''}`]];
+  const colName=String(r.columnName||'').replace(/,/g,' ').trim();
+  if(col.cv!=null&&col.cv!=='') runLog.push([0,colName?`Base CV, ${col.cv} {ml}, ${colName}${/\b\d+(?:\.\d+)?\s*mL\b$/i.test(colName)?'':`, ${col.cv} ml`}`:`Base CV, ${col.cv} {ml}, any, ${col.cv} ml`]);
   const seenPhase=new Set();
   for(const s of r.segs||[]){
     const k=s.phaseId!=null?s.phaseId:s.label;
@@ -30778,7 +30819,15 @@ function exportForBench(r){
     seenPhase.add(k);
     runLog.push([s.v0,'Phase '+s.label]);
   }
-  const fracs=(r.fractions||[]).map(f=>[f.v0,f.id]);
+  const rf=r.fractions||[];
+  const fracs=[];
+  for(let i=0;i<rf.length;i++){
+    const f=rf[i],next=rf[i+1];
+    fracs.push([f.v0,f.id]);
+    if(next&&next.v0>f.v1+1e-6) fracs.push([f.v1,'Waste']);
+  }
+  if(rf.length) runLog.push([rf[rf.length-1].v1,'Fractionation stopped']);
+  runLog.sort((a,b)=>a[0]-b[0]);
   const inj=[];
   if(r.injectionStarted!==false){
     const injSeg=(r.segs||[]).find(s=>s.injection);
@@ -30789,10 +30838,9 @@ function exportForBench(r){
   L.push(cur.map(()=>quotedField(r.name)+'\t'+quotedField(r.name)).concat(evs.map(()=>quotedField(r.name)+'\t'+quotedField(r.name))).join('\t'));
   L.push(cur.map(c=>quotedField(c[0])+'\t'+quotedField(c[0])).concat(evs.map(e=>quotedField(e[0])+'\t'+quotedField(e[0]))).join('\t'));
   L.push(cur.map(c=>`"ml"\t"${c[1]}"`).concat(evs.map(()=>`"ml"\t""`)).join('\t'));
-  const n=Math.min(r.data.V.length,...cur.map(c=>(r.data[c[2]]||[]).length));
   const rows=Math.max(n,...evs.map(e=>e[1].length));
   for(let i=0;i<rows;i++){
-    const cCells=i<n?cur.map(c=>`${r.data.V[i].toFixed(4)}\t${r.data[c[2]][i]}`):cur.map(()=>'\t');
+    const cCells=i<n?cur.map(c=>`${r.data.V[i].toFixed(4)}\t${c[2]?r.data[c[2]][i]:c[3]}`):cur.map(()=>'\t');
     const eCells=evs.map(e=>i<e[1].length?`${e[1][i][0].toFixed(4)}\t${quotedField(e[1][i][1])}`:'\t');
     L.push(cCells.concat(eCells).join('\t'));
   }
@@ -30812,7 +30860,7 @@ function exportForBench(r){
   L.push(`"Simulated"\t"Chromatography Practice Bench - training data, not a real run"`);
   L.push('');
   L.push('"Fraction"\t"Start ml"\t"End ml"\t"Pooled"');
-  (r.fractions||[]).forEach(f=>L.push(`"${f.id}"\t${f.v0.toFixed(3)}\t${f.v1.toFixed(3)}\t"${(r.pooled||[]).includes(f.id)?'yes':'no'}"`));
+  rf.forEach(f=>{const fid=String(f.id??'');L.push(`${quotedField(toNumInfo(fid,true)?'Tube '+fid:fid)}\t${f.v0.toFixed(3)}\t${f.v1.toFixed(3)}\t"${(r.pooled||[]).includes(f.id)?'yes':'no'}"`)});
   download(r.name+'.csv','text/csv',L.join('\r\n'));
   pbToast('CSV saved. Add it to a Bench project as an ÄKTA run.');
 }
