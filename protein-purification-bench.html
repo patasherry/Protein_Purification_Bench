@@ -30769,9 +30769,14 @@ function exportForBench(r){
     ['Pre-column pressure','MPa','PR'],
     ['System flow','ml/min','FL']
   ];
-  const col=DB.columns.find(c=>c.id===r.columnId)||COLUMN_LIBRARY.find(c=>c.id===r.columnId)||{};
-  const runLog=[[0,`Method Run ${r.created||''} Method: ${r.methodName||''} Result: ${r.name||''}`]];
-  if(col.cv!=null&&col.cv!=='') runLog.push([0,`Base CV, ${col.cv} {ml}, ${String(r.columnName||'').replace(/,/g,' ')}, ${col.cv} ml`]);
+  const n=Math.min(r.data.V.length,...cur.map(c=>(r.data[c[2]]||[]).length));
+  const uvPath=+r.uvPath;
+  if(Number.isFinite(uvPath)&&uvPath>0) cur.push(['UV cell path','mm',null,uvPath]);
+  const col=DB.columns.find(c=>c.id===r.columnId)||COLUMN_LIBRARY.find(c=>c.id===r.columnId)||r.parameters?.column||{};
+  const stamp=String(r.created||'').trim().replace(/^(\d{4}-\d{2}-\d{2}\s+\d{1,2}:\d{2})(?!:\d)/,'$1:00');
+  const runLog=[[0,`Method Run ${stamp} Method: ${r.methodName||''} Result: ${r.name||''}`]];
+  const colName=String(r.columnName||'').replace(/,/g,' ').trim();
+  if(col.cv!=null&&col.cv!=='') runLog.push([0,colName?`Base CV, ${col.cv} {ml}, ${colName}${/\b\d+(?:\.\d+)?\s*mL\b$/i.test(colName)?'':`, ${col.cv} ml`}`:`Base CV, ${col.cv} {ml}, any, ${col.cv} ml`]);
   const seenPhase=new Set();
   for(const s of r.segs||[]){
     const k=s.phaseId!=null?s.phaseId:s.label;
@@ -30779,7 +30784,15 @@ function exportForBench(r){
     seenPhase.add(k);
     runLog.push([s.v0,'Phase '+s.label]);
   }
-  const fracs=(r.fractions||[]).map(f=>[f.v0,f.id]);
+  const rf=r.fractions||[];
+  const fracs=[];
+  for(let i=0;i<rf.length;i++){
+    const f=rf[i],next=rf[i+1];
+    fracs.push([f.v0,f.id]);
+    if(next&&next.v0>f.v1+1e-6) fracs.push([f.v1,'Waste']);
+  }
+  if(rf.length) runLog.push([rf[rf.length-1].v1,'Fractionation stopped']);
+  runLog.sort((a,b)=>a[0]-b[0]);
   const inj=[];
   if(r.injectionStarted!==false){
     const injSeg=(r.segs||[]).find(s=>s.injection);
@@ -30790,10 +30803,9 @@ function exportForBench(r){
   L.push(cur.map(()=>quotedField(r.name)+'\t'+quotedField(r.name)).concat(evs.map(()=>quotedField(r.name)+'\t'+quotedField(r.name))).join('\t'));
   L.push(cur.map(c=>quotedField(c[0])+'\t'+quotedField(c[0])).concat(evs.map(e=>quotedField(e[0])+'\t'+quotedField(e[0]))).join('\t'));
   L.push(cur.map(c=>`"ml"\t"${c[1]}"`).concat(evs.map(()=>`"ml"\t""`)).join('\t'));
-  const n=Math.min(r.data.V.length,...cur.map(c=>(r.data[c[2]]||[]).length));
   const rows=Math.max(n,...evs.map(e=>e[1].length));
   for(let i=0;i<rows;i++){
-    const cCells=i<n?cur.map(c=>`${r.data.V[i].toFixed(4)}\t${r.data[c[2]][i]}`):cur.map(()=>'\t');
+    const cCells=i<n?cur.map(c=>`${r.data.V[i].toFixed(4)}\t${c[2]?r.data[c[2]][i]:c[3]}`):cur.map(()=>'\t');
     const eCells=evs.map(e=>i<e[1].length?`${e[1][i][0].toFixed(4)}\t${quotedField(e[1][i][1])}`:'\t');
     L.push(cCells.concat(eCells).join('\t'));
   }
@@ -30813,7 +30825,7 @@ function exportForBench(r){
   L.push(`"Simulated"\t"Chromatography Practice Bench - training data, not a real run"`);
   L.push('');
   L.push('"Fraction"\t"Start ml"\t"End ml"\t"Pooled"');
-  (r.fractions||[]).forEach(f=>L.push(`"${f.id}"\t${f.v0.toFixed(3)}\t${f.v1.toFixed(3)}\t"${(r.pooled||[]).includes(f.id)?'yes':'no'}"`));
+  rf.forEach(f=>{const fid=String(f.id??'');L.push(`${quotedField(toNumInfo(fid,true)?'Tube '+fid:fid)}\t${f.v0.toFixed(3)}\t${f.v1.toFixed(3)}\t"${(r.pooled||[]).includes(f.id)?'yes':'no'}"`)});
   download(r.name+'.csv','text/csv',L.join('\r\n'));
   pbToast('CSV saved. Add it to a Bench project as an ÄKTA run.');
 }
