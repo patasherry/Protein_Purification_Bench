@@ -111,6 +111,44 @@ const {open, suite, H, src} = require('../lib/harness');
     // uncapped enzyme=15 => signal=229.9 => 2.299 AU (±1%)
     T.check('capped A280 after 3 cleaves', au >= 2.15 && au <= 2.25, text);
   });
+  await T.t('cross-attempt isolation for root sample evidence', async () => {
+    await newSession();
+    await p.click('[data-measure=gel]');
+    T.check('attempt 1 displays root gel',
+      await p.locator('#practiceResult svg[aria-label="Teaching gel"]').count() === 1);
+    await p.click('#practiceTree [data-index="-1"]');
+    const startResult = await p.innerText('#practiceResult');
+    T.check('returning to Start hides attempt 1 root gel',
+      await p.locator('#practiceResult svg[aria-label="Teaching gel"]').count() === 0 &&
+      /no measurement/i.test(startResult),
+      startResult);
+    await p.click('#practiceCleave');
+    const attempt2Result = await p.innerText('#practiceResult');
+    T.check('attempt 2 never displays attempt 1 root gel',
+      await p.locator('#practiceResult svg[aria-label="Teaching gel"]').count() === 0 &&
+      !attempt2Result.includes('Authored teaching material'),
+      attempt2Result);
+  });
+  await T.t('zero-cost return to parent column chromatogram after A280', async () => {
+    await newSession();
+    await p.click('#practiceColumn');
+    await p.locator('#practiceResult button[data-output]', {hasText: 'Pool'}).click();
+    await p.click('[data-measure=A280]');
+    const nodesBefore = await p.locator('#practiceTree button[data-index]').count();
+    const cardBefore = await p.innerText('#practiceSample');
+    const a280Result = await p.innerText('#practiceResult');
+    T.check('A280 result names Pool', a280Result.includes('Pool') && /\d+\.\d{3}\s*AU/.test(a280Result), a280Result);
+    const chromBtn = p.locator('#practiceResult [data-result-view="chromatogram"]');
+    if (!T.check('chromatogram view switch available', await chromBtn.isVisible())) return;
+    await chromBtn.click();
+    const nodesAfter = await p.locator('#practiceTree button[data-index]').count();
+    const cardAfter = await p.innerText('#practiceSample');
+    const uvVisible = await p.isVisible('#practiceResult svg[aria-label="Simulated UV chromatogram"]');
+    T.check('UV chromatogram SVG visible after switch', uvVisible);
+    T.check('zero history nodes and zero time/volume spent',
+      nodesAfter === nodesBefore && cardAfter === cardBefore,
+      `nodes=${nodesBefore}->${nodesAfter}`);
+  });
   T.check('no page errors', !errs.length, errs.join(' | '));
   await close();
   T.done();

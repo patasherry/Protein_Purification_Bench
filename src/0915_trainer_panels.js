@@ -89,14 +89,43 @@ function processPractice(op){
   const output = op === 'column' ? id + '-0' : id;
   if (recordPractice(op, summary, output, {input,id}, prediction)) clearPracticeForecast();
 }
-function renderPracticeOutputs(){
-  if (practiceSession.nodes[practiceIndex]?.op !== 'column') return;
-  const {outputs} = practiceInventory(practiceSession,practiceIndex);
+let practiceResultView = 'evidence';
+function practiceParentColumn(path, sampleId){
+  if (!sampleId) return null;
+  let colNum = 0;
+  let match = null;
+  for (let i = 0; i < path.length; i++) {
+    const node = path[i];
+    if (node.op !== 'column') continue;
+    colNum++;
+    const idx = practiceSession.nodes.indexOf(node);
+    if (idx < 0) continue;
+    const {outputs} = practiceInventory(practiceSession, idx);
+    if (outputs.some(o => o.sampleId === sampleId)) {
+      match = {node, index: idx, step: i + 1, colNum, outputs};
+    }
+  }
+  return match;
+}
+function practiceSampleContext(path, sample){
+  if (!sample) return '';
+  if (sample.sampleId === standinCase.start.sampleId) return sample.name;
+  const parent = practiceParentColumn(path, sample.sampleId);
+  return parent ? sample.name + ' (column ' + parent.colNum + ')' : sample.name;
+}
+function renderPracticeOutputs(colInfo){
+  if (!colInfo) {
+    if (practiceSession.nodes[practiceIndex]?.op !== 'column') return;
+    const {outputs} = practiceInventory(practiceSession,practiceIndex);
+    colInfo = {outputs, colNum: practicePath(practiceSession, practiceIndex).filter(n => n.op === 'column').length};
+  }
+  const {outputs, colNum} = colInfo;
   const trace = practiceTrace(outputs);
   const max = Math.max(1,...trace.map(point => point.y));
   const points = trace.map(point => (34+point.x*26).toFixed(1) + ',' + (160-point.y*130/max).toFixed(1));
   const description = outputs.map(o => o.name + ' ' + practiceSignal(o).toFixed(1)).join(', ');
   $('#practiceResult').insertAdjacentHTML('beforeend',
+    '<p><strong>Column ' + colNum + '</strong> · Nickel column chromatogram</p>' +
     '<svg viewBox="0 0 360 200" role="img" aria-label="Simulated UV chromatogram" width="100%">' +
     '<path d="M30 25 V160 H350" fill="none" stroke="currentColor"/>' +
     '<polyline fill="none" stroke="var(--accent)" stroke-width="2" points="' + points.join(' ') + '"/>' +
@@ -104,6 +133,74 @@ function renderPracticeOutputs(){
     '<text x="327" y="175">12</text><text x="136" y="191">Volume (mL)</text></g></svg>' +
     '<p>Peak height (mAU) · ' + esc(description) + '</p>' +
     outputs.map(o => '<button class="btn" data-output="' + esc(o.sampleId) + '">' + esc(o.name) + '</button>').join(''));
+}
+function renderPracticeResult(){
+  const box = $('#practiceResult');
+  box.replaceChildren();
+  const node = practiceSession.nodes[practiceIndex];
+  if (practiceSession.scenario === 'demo') {
+    box.removeAttribute('data-sample-id');
+    box.textContent = node?.summary || 'Choose an action to begin.';
+    return;
+  }
+  const path = practicePath(practiceSession, practiceIndex);
+  const sample = selectedPracticeSample();
+  if (!sample) {
+    box.removeAttribute('data-sample-id');
+    box.textContent = 'Choose an action to begin.';
+    return;
+  }
+  box.dataset.sampleId = sample.sampleId;
+  const label = practiceSampleContext(path, sample);
+  const parentCol = practiceParentColumn(path, sample.sampleId);
+  const isCurrentCol = node?.op === 'column';
+  const showChrom = parentCol && (practiceResultView === 'chromatogram' || isCurrentCol);
+  if (showChrom) {
+    renderPracticeOutputs(parentCol);
+    if (!isCurrentCol) {
+      box.insertAdjacentHTML('beforeend',
+        ' <button class="btn" type="button" data-result-view="evidence">View evidence for ' + esc(label) + '</button>');
+      return;
+    }
+  }
+  const records = [];
+  path.forEach((n, i) => {
+    if (standinCase.measurements[n.op] && n.conditions?.input === sample.sampleId) {
+      records.push({node: n, step: i + 1});
+    }
+  });
+  if (!records.length) {
+    if (!isCurrentCol && node?.op === 'cleave' && node.output === sample.sampleId) {
+      box.insertAdjacentHTML('beforeend', '<p><strong>' + esc(label) + '</strong> · ' + esc(node.summary) + '</p>');
+    } else {
+      box.insertAdjacentHTML('beforeend',
+        '<p><strong>' + esc(label) + '</strong> · No measurements have been recorded for this sample yet.</p>');
+    }
+  } else {
+    const activeIdx = records.findIndex(r => r.node === node);
+    const ordered = activeIdx >= 0
+      ? [...records.slice(0, activeIdx), ...records.slice(activeIdx + 1), records[activeIdx]]
+      : records;
+    for (const {node: mNode, step} of ordered) {
+      const mLabel = standinCase.measurements[mNode.op] || mNode.op;
+      const before = practiceInventory(practiceSession, mNode.parent).samples.get(sample.sampleId);
+      const valid = before && Number.isInteger(mNode.conditions?.ordinal);
+      if (mNode.op === 'gel') {
+        renderPracticeGel(valid ? before : null, label, step, mLabel, valid);
+      } else {
+        const value = valid
+          ? practiceMeasurementSummary(practiceSession, before, mNode.op, mNode.conditions.ordinal)
+          : 'Unavailable (cannot re-derive)';
+        box.insertAdjacentHTML('beforeend',
+          '<p><strong>' + esc(label) + '</strong> · Step ' + step + ' · ' + esc(mLabel) + '</p>' +
+          '<p>' + esc(value) + '</p>');
+      }
+    }
+  }
+  if (parentCol && !showChrom) {
+    box.insertAdjacentHTML('beforeend',
+      '<p><button class="btn" type="button" data-result-view="chromatogram">View column ' + parentCol.colNum + ' chromatogram</button></p>');
+  }
 }
 
 let practiceState;
@@ -126,8 +223,15 @@ function renderPracticeInventory(){
 $('#practiceInput').onchange = () => {
   renderPracticeSample();
   renderPracticePalette();
+  renderPracticeResult();
 };
 $('#practiceResult').onclick = e => {
+  const viewBtn = e.target.closest('[data-result-view]');
+  if (viewBtn) {
+    practiceResultView = viewBtn.dataset.resultView;
+    renderPracticeResult();
+    return;
+  }
   if (!e.target.dataset.output) return;
   $('#practiceInput').value = e.target.dataset.output;
   $('#practiceInput').onchange();

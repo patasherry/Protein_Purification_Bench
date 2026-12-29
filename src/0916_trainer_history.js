@@ -63,7 +63,6 @@ function renderPracticeHistory(){
   const legend = document.createElement('small');
   legend.textContent = '∥ Shared inventory and clock · Revisit a step and act again to fork a new attempt.';
   tree.append(legend);
-  $('#practiceResult').textContent = nodes[practiceIndex]?.summary || 'Choose an action to begin.';
 }
 $('#practiceTree').onclick = e => {
   const button = e.target.closest('button');

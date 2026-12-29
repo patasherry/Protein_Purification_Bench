@@ -63,8 +63,8 @@ function renderPractice(){
   renderPracticeSample();
   renderPracticePalette();
   renderPracticePrediction();
-  renderPracticeOutputs();
-  renderPracticeGel();
+  practiceResultView = practiceSession.nodes[practiceIndex]?.op === 'column' ? 'chromatogram' : 'evidence';
+  renderPracticeResult();
   renderPracticeNotes();
   const s = practiceSession;
   const demo = s.scenario === 'demo';
