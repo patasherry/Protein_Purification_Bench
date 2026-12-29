@@ -72,18 +72,18 @@ Reserve sections 0921–0938 for the instrument mode; 0939 is app boot.
 | 23621–24018 | `example data` | `src/0920_example_data.js` · Built-in demo chromatogram curves and gel images for instant testing |
 | 24019–24055 | `instrument: helpers` | `src/0921_instrument_helpers.js` · PB helpers |
 | 24056–24194 | `instrument: hardware` | `src/0922_instrument_hardware.js` · PB column and system libraries |
-| 24195–24639 | `instrument: chemistry` | `src/0923_instrument_chemistry.js` · PB buffers, proteins and charge/retention chemistry |
-| 24640–24851 | `instrument: methods` | `src/0924_instrument_methods.js` · PB method expansion and collection plan |
-| 24852–26325 | `instrument: engine` | `src/0925_instrument_engine.js` · PB simulate() engine |
-| 26326–26665 | `instrument: state` | `src/0926_instrument_state.js` · PB practice database, backup validation and cpb.v150 carry-over |
-| 26666–26743 | `instrument: shell` | `src/0927_instrument_shell.js` · PB window boot, module tab switching and focus restoration |
-| 26744–27530 | `instrument: structure` | `src/0928_instrument_structure.js` · PB PDB/mmCIF structure parser, surface-patch and His-tag geometry analysis (`analyseStructure`) |
-| 27531–27760 | `instrument: chart` | `src/0929_instrument_chart.js` · PB live chromatogram SVG chart (`Chart`), flow schematic (`flowScheme`), and cursor readout (`readingAt`) |
-| 27761–29155 | `instrument: control` | `src/0930_instrument_control.js` · PB System Control screen, live run playback, manual instructions, queue runner, and onboarding card |
-| 29156–29917 | `instrument: method editor` | `src/0931_instrument_method_editor.js` · PB Method Editor screen, phase library, gradient graph, text instructions, and method validation |
-| 29918–30809 | `instrument: admin` | `src/0932_instrument_admin.js` · PB Administration screen for systems, columns, buffers, proteins, samples, users, log, and backups |
-| 30810–30883 | `instrument: export` | `src/0933_instrument_export.js` · PB UNICORN-style CSV export (`exportForBench`, `quotedField`) for loading simulated runs into a Bench project |
-| 30884–30895 | `app boot` | `src/0939_app_boot.js` · Start-up: example traces, first render, hash routing (#trainer, #tutorial, #instrument, #quick) and storeInit |
+| 24195–24636 | `instrument: chemistry` | `src/0923_instrument_chemistry.js` · PB buffers, proteins and charge/retention chemistry |
+| 24637–24848 | `instrument: methods` | `src/0924_instrument_methods.js` · PB method expansion and collection plan |
+| 24849–26322 | `instrument: engine` | `src/0925_instrument_engine.js` · PB simulate() engine |
+| 26323–26662 | `instrument: state` | `src/0926_instrument_state.js` · PB practice database, backup validation and cpb.v150 carry-over |
+| 26663–26740 | `instrument: shell` | `src/0927_instrument_shell.js` · PB window boot, module tab switching and focus restoration |
+| 26741–27529 | `instrument: structure` | `src/0928_instrument_structure.js` · PB PDB/mmCIF structure parser, surface-patch and His-tag geometry analysis (`analyseStructure`) |
+| 27530–27759 | `instrument: chart` | `src/0929_instrument_chart.js` · PB live chromatogram SVG chart (`Chart`), flow schematic (`flowScheme`), and cursor readout (`readingAt`) |
+| 27760–29154 | `instrument: control` | `src/0930_instrument_control.js` · PB System Control screen, live run playback, manual instructions, queue runner, and onboarding card |
+| 29155–29916 | `instrument: method editor` | `src/0931_instrument_method_editor.js` · PB Method Editor screen, phase library, gradient graph, text instructions, and method validation |
+| 29917–30808 | `instrument: admin` | `src/0932_instrument_admin.js` · PB Administration screen for systems, columns, buffers, proteins, samples, users, log, and backups |
+| 30809–30882 | `instrument: export` | `src/0933_instrument_export.js` · PB UNICORN-style CSV export (`exportForBench`, `quotedField`) for loading simulated runs into a Bench project |
+| 30883–30894 | `app boot` | `src/0939_app_boot.js` · Start-up: example traces, first render, hash routing (#trainer, #tutorial, #instrument, #quick) and storeInit |
 
 ---
 
