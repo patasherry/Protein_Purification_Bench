@@ -22851,7 +22851,40 @@ function practiceLane(sample){
   return null;
 }
 /* ---------- trainer: mode and shell ---------- */
-let practiceToken = 0, practicePending = false, practiceDemoRoute = false;
+const PRACTICE_STANDIN_STASH = 'ppb-trainer-standin';
+let practiceToken = 0, practicePending = false, practiceDemoRoute = false, practiceStandinStash = null;
+function clearStandinStash(){
+  practiceStandinStash = null;
+  try { sessionStorage.removeItem(PRACTICE_STANDIN_STASH); } catch {}
+}
+function stashStandinForDemo(){
+  let raw = null;
+  if (practiceSession && practiceSession.scenario === 'standin') {
+    raw = JSON.stringify(practiceSession);
+  } else {
+    try {
+      const saved = localStorage.getItem(PRACTICE_KEY);
+      if (saved && parsePractice(saved).scenario === 'standin') raw = saved;
+    } catch {}
+  }
+  if (!raw) return;
+  practiceStandinStash = raw;
+  try { sessionStorage.setItem(PRACTICE_STANDIN_STASH, raw); } catch {}
+}
+function takeStashedStandin(){
+  let raw = practiceStandinStash;
+  if (!raw) {
+    try { raw = sessionStorage.getItem(PRACTICE_STANDIN_STASH); } catch {}
+  }
+  clearStandinStash();
+  if (!raw) return null;
+  try {
+    const parsed = parsePractice(raw);
+    return parsed.scenario === 'standin' ? parsed : null;
+  } catch {
+    return null;
+  }
+}
 function cancelPractice(){
   if (!practicePending) return;
   practiceToken++;
@@ -22905,6 +22938,21 @@ $('#practice').addEventListener('click', showPractice);
 $('#practiceHome').addEventListener('click', () => {
   cancelPractice();
   hidePracticeNewConfirm(false, false);
+  practiceDemoRoute = false;
+  if (practiceSession && practiceSession.scenario === 'demo') {
+    clearPracticeForecast();
+    const restored = takeStashedStandin();
+    if (restored) {
+      savePractice(restored);
+    } else {
+      practiceSession = undefined;
+      practiceIndex = -1;
+      try {
+        const saved = localStorage.getItem(PRACTICE_KEY);
+        if (saved && parsePractice(saved).scenario === 'demo') localStorage.removeItem(PRACTICE_KEY);
+      } catch {}
+    }
+  }
   if (/^#trainer(?:[?-]|$)/.test(location.hash)) history.replaceState(history.state, '', location.href.split('#')[0]);
   showHome();
   $('#practice').focus();
@@ -22963,6 +23011,7 @@ function renderPracticeRef(demo){
   body.replaceChildren(meta, table);
 }
 function savePractice(s){
+  if (s && s.scenario === 'standin') clearStandinStash();
   hidePracticeNewConfirm();
   practiceIndex = s.scenario === 'standin' && s.selectedDecisionId !== undefined ?
     (s.selectedDecisionId === null ? -1 : s.nodes.findIndex(n => n.decisionId === s.selectedDecisionId)) : s.nodes.length - 1;
@@ -23022,8 +23071,28 @@ function resumePractice(scenario, hashQuery = null){
   const hasQuery = hashQuery !== null;
   if (practiceSession) {
     if (scenario === 'demo' && practiceSession.scenario !== 'demo') {
+      stashStandinForDemo();
       clearPracticeForecast();
       return savePractice(freshPractice('demo'));
+    }
+    if (scenario !== 'demo' && practiceSession.scenario === 'demo') {
+      hidePracticeNewConfirm(false, false);
+      clearPracticeForecast();
+      const restored = takeStashedStandin() || freshPractice('standin');
+      if (hasQuery) {
+        const keep = practiceSessionHasContent(restored);
+        const req = parsePracticeHashSeed(hashQuery);
+        if (req.hasSeed && req.ok && !keep) {
+          $('#practiceSeed').value = '';
+          savePractice(freshPractice('standin', req.seed));
+          stripPracticeHashQuery();
+          return;
+        }
+        savePractice(restored);
+        applyPracticeHashQuery(hashQuery, keep);
+        return;
+      }
+      return savePractice(restored);
     }
     if (hasQuery) {
       const keep = practiceSessionHasContent(practiceSession) || practiceHasPendingWork();
@@ -23062,12 +23131,16 @@ function resumePractice(scenario, hashQuery = null){
   try {
     const loaded = parsePractice(raw);
     if (scenario === 'demo' && loaded.scenario !== 'demo') {
+      stashStandinForDemo();
       clearPracticeForecast();
       return savePractice(freshPractice('demo'));
     }
+    const target = scenario !== 'demo' && loaded.scenario === 'demo'
+      ? (takeStashedStandin() || freshPractice('standin'))
+      : loaded;
     clearPracticeForecast();
     if (hasQuery) {
-      const keep = practiceSessionHasContent(loaded);
+      const keep = practiceSessionHasContent(target);
       const req = parsePracticeHashSeed(hashQuery);
       if (req.hasSeed && req.ok && !keep) {
         $('#practiceSeed').value = '';
@@ -23075,11 +23148,11 @@ function resumePractice(scenario, hashQuery = null){
         stripPracticeHashQuery();
         return;
       }
-      savePractice(loaded);
+      savePractice(target);
       applyPracticeHashQuery(hashQuery, keep);
       return;
     }
-    savePractice(loaded);
+    savePractice(target);
   }
   catch {
     const req = hasQuery ? parsePracticeHashSeed(hashQuery) : {hasSeed: false};
@@ -23218,6 +23291,7 @@ window.addEventListener('hashchange', () => {
     if (MODE === 'trainer') {
       hidePracticeNewConfirm();
       if (!practiceSession || practiceSession.scenario !== 'demo') {
+        stashStandinForDemo();
         clearPracticeForecast();
         savePractice(freshPractice('demo'));
       }
@@ -23228,15 +23302,20 @@ window.addEventListener('hashchange', () => {
     if (MODE !== 'trainer') {
       showPractice();
     } else if (location.hash.startsWith('#trainer?')) {
+      const wasDemo = practiceDemoRoute;
       practiceDemoRoute = false;
-      applyPracticeHashQuery(location.hash.slice('#trainer?'.length));
+      const hashQuery = location.hash.slice('#trainer?'.length);
+      if (wasDemo && practiceSession && practiceSession.scenario === 'demo') {
+        resumePractice(undefined, hashQuery);
+      } else {
+        applyPracticeHashQuery(hashQuery);
+      }
     } else {
       const wasDemo = practiceDemoRoute;
       practiceDemoRoute = false;
       if (pendingPracticeNew?.fromHash) hidePracticeNewConfirm(false, false);
       if (wasDemo && practiceSession && practiceSession.scenario === 'demo') {
-        if (practiceSessionHasContent(practiceSession) || practiceHasPendingWork()) openPracticeNewConfirm(undefined, false);
-        else resetPracticeSession();
+        resumePractice();
       }
     }
   }
