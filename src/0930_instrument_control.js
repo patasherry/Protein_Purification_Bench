@@ -166,7 +166,7 @@ function buildControl(){
     DB.settings.speed=+e.target.value; saveDB(); if(moving())tickStart();
   };
   pb$('#btnManual').onclick=()=>activeRun()?manualDialog():manualStart();
-  pb$('#exportBench').onclick=()=>{if(!RUN.result)return;exportForBench(RUN.result);};
+  pb$('#exportBench').onclick=()=>{if(!canExportResult(RUN.result))return;exportForBench(RUN.result);};
   setupControlTools();
   refreshControl();
   if(eng){const box=el('details',{id:'instrumentEngineBox'},el('summary',{},'Engine check'),eng);root.append(box);}
@@ -288,7 +288,8 @@ function setState(st){
   pb$('#btnRun').disabled=(activeRun()&&RUN.manualRun)||!connected||viewOnly;
   if(activeRun()&&!RUN.manualRun&&!recording)pb$('#btnRun').textContent='Run · Add…';
   pb$('#markRun').disabled=!activeRun()||!!recording;
-  pb$('#exportBench').disabled=st!=='done'||!RUN.result;
+  pb$('#exportBench').disabled=st!=='done'||!canExportResult(RUN.result);
+  pb$('#exportBench').title=st==='done'&&RUN.result&&!canExportResult(RUN.result)?'At least two volume readings are required to export an ÄKTA curve.':'Save this run as a CSV that a Bench project reads as an ÄKTA run.';
   pb$('#btnSwitchUser').disabled=activeRun();
   pb$('#ctlSpeed option[value="0"]').disabled=st==='hold'&&!recording;
   pb$('#ctlPanes').dataset.state=st;
@@ -515,7 +516,8 @@ function finishRun(manual){
   if(!res.manual){res.methodSnapshot=structuredClone(RUN.options.method);res.sampleId=RUN.options.sample.id}
   res.name=freeName(res.name,res.folder||'Results');   /* another tab may have taken the name since the start dialog */
   audit('Run '+(manual?'ended early':'completed'),s.system.name,res.name);DB.events[0].resultId=res.id;RUN.result=res; DB.results.unshift(res);
-  pb$('#exportBench').disabled=false;
+  pb$('#exportBench').disabled=!canExportResult(res);
+  pb$('#exportBench').title=canExportResult(res)?'Save this run as a CSV that a Bench project reads as an ÄKTA run.':'At least two volume readings are required to export an ÄKTA curve.';
   const saved=saveDB();
   pb$('#sbColumn').textContent='Column: '+curColumn().name+(curColumn().fouling>1.15?'  (fouled)':'');
   pb$('#sbSystem').textContent='System: '+s.system.name;
@@ -537,7 +539,7 @@ function finishRun(manual){
   status('Run finished.');
   introCard();
   if(manual){pb$('#ctlPhase').textContent='Ended early';pb$('#sbState').replaceChildren(el('span',{class:'i-pill hold'},'Ended early'));drawReadouts()}
-  pbToast((manual?'Run ended early.':'Run complete.')+' Export for the Bench to analyse it.');
+  pbToast((manual?'Run ended early.':'Run complete.')+(canExportResult(res)?' Export for the Bench to analyse it.':''));
 }
 
 /* manual instruction dialog */
@@ -1305,9 +1307,8 @@ function historyLink(add,label,name,match){
   const host=el('div');
   let d;
   function afterDelete(){
-   if(RUN.result&&!DB.results.some(x=>x===RUN.result||x.id===RUN.result.id)){
-    RUN.result=null;if(pb$('#exportBench'))pb$('#exportBench').disabled=true
-   }
+   if(RUN.result&&!DB.results.some(x=>x===RUN.result||x.id===RUN.result.id))RUN.result=null;
+   if(pb$('#exportBench'))pb$('#exportBench').disabled=RUN.state!=='done'||!canExportResult(RUN.result);
    saveDB();introCard();
    if(pb$('#m-admin.i-on'))renderAdmin();else related();
    if(!DB.results.some(match)){d?.close();return}
@@ -1319,7 +1320,11 @@ function historyLink(add,label,name,match){
    const grid=table(['Created','Folder','Result','Profile',''],current.map(r=>[r.created,r.folder||'Results',r.name,r.user||'—','']));
    grid.querySelectorAll('tbody tr').forEach((tr,i)=>{
     const r=current[i],cell=tr.lastChild;
-    if(!r.recorded&&r.data?.V?.length)cell.append(button('Export for the Bench',()=>exportForBench(r)));
+    if(!r.recorded&&r.data?.V?.length){
+     const exp=button('Export for the Bench',()=>exportForBench(r));
+     if(!canExportResult(r)){exp.disabled=true;exp.title='At least two volume readings are required to export an ÄKTA curve.'}
+     cell.append(exp)
+    }
     if(editable)cell.append(button('Delete',()=>{
      DB.results=DB.results.filter(x=>x!==r&&x.id!==r.id);
      audit('Deleted result',r.name,r.folder||'Results');afterDelete()
