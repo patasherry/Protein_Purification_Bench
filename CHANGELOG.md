@@ -54,6 +54,10 @@ This file is generated daily by `tools/changelog.js` from merged pull requests. 
 
 ### Week of 2026-12-28
 
+- 2026-12-30 · #2743 — docs: add practice experience evaluation and remake options (rev 3) [ux/docs]
+- 2026-12-30 · #2742 — Instrument mode: guard 1-point exports, manual injections and legacy FL fallback (#2739) [code]
+- 2026-12-30 · #2741 — Trainer: preserve Guided Standin across #trainer-demo visits (#2738) [code]
+- 2026-12-30 · #2740 — Instrument & Trainer CSS: Dark Mode selection tokens, table nowrap and 1280px input widths (#2737) [code]
 - 2026-12-29 · #2735 — Instrument mode, part 6: align sequence pI terminal pKa rules with Bench (#2710) [science]
 - 2026-12-29 · #2734 — Trainer & overlay modes: fix #trainer-demo hash reset, drop/key guards and #instrument header (#2728) [code]
 - 2026-12-29 · #2729 — Instrument mode: preserve light-surface tokens and readable contrast in Dark Mode (#2724) [code]
