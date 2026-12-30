@@ -3,16 +3,20 @@
 /* Chromatogram export as tab-separated text: a volume and a reading column for each curve, then the
    run details. A leading = + - or @ in a name would run as a formula in a spreadsheet, so it is quoted. */
 function quotedField(value){return '"'+String(value??'').replace(/^(?=\s*[=+\-@])/,"'").replace(/[\r\n\t]/g,' ').replaceAll('"','""')+'"'}
+function canExportResult(r){return !r?.recorded&&Array.isArray(r?.data?.V)&&r.data.V.length>=2}
 function exportForBench(r){
-  if(!r)return;
+  if(!canExportResult(r))return;
   const cur=[
     ['UV '+(r.uvWave||280)+' nm','mAU','UV'],
     ['Conductivity','mS/cm','CO'],
     ['Conc B','%','PB'],
-    ['Pre-column pressure','MPa','PR'],
-    ['System flow','ml/min','FL']
+    ['Pre-column pressure','MPa','PR']
   ];
+  const hasFl=Array.isArray(r.data.FL)&&r.data.FL.length>0;
+  if(hasFl) cur.push(['System flow','ml/min','FL']);
   const n=Math.min(r.data.V.length,...cur.map(c=>(r.data[c[2]]||[]).length));
+  if(n<2)return;
+  if(!hasFl&&Number.isFinite(+r.flow)&&+r.flow>0) cur.push(['System flow','ml/min',null,+r.flow]);
   const uvPath=+r.uvPath;
   if(Number.isFinite(uvPath)&&uvPath>0) cur.push(['UV cell path','mm',null,uvPath]);
   const col=DB.columns.find(c=>c.id===r.columnId)||COLUMN_LIBRARY.find(c=>c.id===r.columnId)||r.parameters?.column||{};
@@ -40,6 +44,11 @@ function exportForBench(r){
   if(r.injectionStarted!==false){
     const injSeg=(r.segs||[]).find(s=>s.injection);
     if(injSeg) inj.push([injSeg.v0,'Injection']);
+    else if(r.injectionStarted===true&&Number.isFinite(+r.injectionVolume)) inj.push([+r.injectionVolume,'Injection']);
+    else{
+      const origin=(r.valveEvents||[]).find(x=>x&&['direct','inject'].includes(x.action)&&Number.isFinite(+x.at));
+      if(origin) inj.push([+origin.at,'Injection']);
+    }
   }
   const evs=[['Run Log',runLog],['Fraction',fracs],['Injection',inj]];
   const L=[];
