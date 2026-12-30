@@ -1040,8 +1040,9 @@ button,input,select,textarea{font-family:inherit}
 .practiceHead strong{color:var(--accent);letter-spacing:.08em;font-size:12px}
 #trainer :focus-visible{outline:3px solid var(--accent);outline-offset:3px}
 .practiceBar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:16px 0}
-#practiceSeedWrap,#trainer #practiceAssignmentWrap{display:inline-flex;align-items:center;gap:6px;font-size:13px}
-#practiceSeed,#trainer #practiceAssignmentId{width:13em}
+#practiceSeedWrap,#trainer #practiceAssignmentWrap{display:inline-flex;align-items:center;flex-wrap:wrap;gap:6px;font-size:13px;max-width:100%}
+#practiceSeed{width:16.5em;max-width:100%}
+#trainer #practiceAssignmentId{width:19.5em;max-width:100%}
 #trainer #practiceAssignmentHelp{margin:-10px 0 12px;font-size:12px;color:var(--muted)}
 #practiceDemoBadge{font-size:12px;font-weight:600;color:var(--warn);border:1px solid var(--warn);border-radius:4px;padding:2px 6px}
 #practiceNewConfirm{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:0 0 12px;padding:10px 12px;background:var(--panel);border:1px solid var(--warn);border-radius:var(--r);font-size:13px}
@@ -1111,7 +1112,7 @@ button,input,select,textarea{font-family:inherit}
  color-scheme:light;
  --mono:Consolas,"SF Mono",Menlo,"DejaVu Sans Mono",monospace; --ui:"Segoe UI",system-ui,Roboto,Arial,sans-serif;
  --chrome:#eef1f4; --chrome2:#e2e7ec; --line:#b9c2cb; --line2:#d4dae0;
- --ink:#1f2933; --ink2:#55616d; --sel:#0b6b74; --sel2:#d6ecef;
+ --ink:#1f2933; --ink2:#55616d; --sel:#0b6b74; --sel2:#d6ecef; --accent:#0066d6; --accent-soft:#dbe9fb;
  --pane:#fff; --field:#fff; --muted:#55616d; --faint:#6b7785; --hover:#e7edf3; --ok:#1f7a3d; --warn:#8a5a10; --bad:#b32d2d;
  --uv:#1b5e96; --cond:#b36b00; --pct:#2f7d32; --pres:#8e2fa8;
 }
@@ -1145,7 +1146,7 @@ button,input,select,textarea{font-family:inherit}
 #instrument .toolbar .grow{flex:1}
 #instrument .toolbar select,#instrument .toolbar input{width:auto;min-width:72px}
 #instrument .toolbar>span{white-space:nowrap;color:var(--ink2)}
-#instrument .i-btn{padding:4px 11px;border:1px solid var(--line);background:linear-gradient(#fff,#f1f4f7);border-radius:3px}
+#instrument .i-btn{padding:4px 11px;border:1px solid var(--line);background:linear-gradient(#fff,#f1f4f7);border-radius:3px;white-space:nowrap}
 #instrument .i-btn:hover{background:linear-gradient(#fff,#e7edf3);border-color:#9aa7b4}
 #instrument .i-btn:active{background:#e3eaf1}
 #instrument .i-btn:disabled{opacity:.45;cursor:default;background:#f4f6f8}
@@ -1364,6 +1365,7 @@ button,input,select,textarea{font-family:inherit}
 #instrument .adminDetails{border-left:1px solid #cbd7de;background:#f4f8fa;overflow-wrap:anywhere}
 #instrument .adminDetails .tagline{font:12px var(--mono);color:#526979}#instrument .adminDetails table{background:white}
 #instrument #m-admin .i-g :is(td,th){padding:7px 9px;font-size:12px;overflow-wrap:anywhere}
+#instrument #protGrid td:not(:first-child),#instrument #bufGrid td:not(:first-child),#instrument table.i-g td.num,#instrument table.i-g td:last-child{white-space:nowrap}#instrument #protGrid~table.i-g td:last-child{white-space:normal}
 #instrument #m-admin tr.i-sel{background:#dceff5;box-shadow:inset 3px 0 #027e77}
 #instrument #ap-sys tr[tabindex]{cursor:pointer}#instrument #ap-sys tr[tabindex]:hover{background:#e8f4f9}
 #instrument .online td:nth-child(2){color:#007054}#instrument .offline{color:#767676}
