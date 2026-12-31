@@ -1,27 +1,44 @@
 # The practice experience: evaluation and remake options
 
-**Revision 3, 2026-12-30.** Revision 1 was reviewed from four angles and reversed in
-revision 2. Revision 2 was then reviewed again, by an agent that ran the trainer's
-model directly against `d7548ea` rather than reading it. **That review upholds the
-reversal and finds three errors in revision 2 itself, one of which retracts a defect
-and one of which retracts a teaching claim.** It also finds two traps that would have
-cost PR cycles. Sections 9 and 10 record what each revision got wrong.
+**Revision 4, 2026-12-30.** Revision 1 was reviewed from four angles and reversed in
+revision 2. Revision 2 was reviewed by running the trainer's model directly against
+`d7548ea`, producing revision 3 (`04150cc`, PR `#2743`). Revision 3 was then reviewed a
+second time by executing the *instrument's* `simulate()` engine on `His6-SUMO-Standin`
+as well, and by auditing all 239 test suites, the open trainer issue queue and
+`README.md`.
 
-The direction is unchanged. The content of both recommended options has changed:
-Option D gains an end-of-run check and a `modelVersion` bump, loses its import item,
-and has its caption item rewritten. **Option B is no longer free**, for a biochemical
-reason given in section 6.
+**The strategic direction — Option D now, then Option B, no rewrite — holds.** What
+changes in revision 4 is execution fidelity:
 
-A sixth pass then copy-edited revision 3 itself, finding five stale revision 2 lines
-that had survived the rewrite and contradicted their own corrections, two missing
-collision entries, and one anchor that removes the need to invent any constants at
-all. Those are folded in here and listed at the end of section 10.
+- **A live workspace defect (`#2663`) was missing entirely:** switching `Current
+  sample` leaves the previous tube's gel or A280 on screen, measuring a tube erases
+  the chromatogram, and clicking back to the chromatogram rewinds the measurement and
+  silently forks a new attempt on the next click (section 4). Two PRs (`#2733`,
+  `#2736`) already failed CI on `#2663` because of anchored regex checks on
+  `#practiceResult` that also constrain Option D item 11.
+- **Running `simulate()` exposed two Option B (Phase C7) physics surprises:** on a
+  5 mL nickel column (`ni5`), untagged cleaved `Standin` elutes **100 percent in
+  `Wash` (`lost` at 37.3 mL) and 0 percent in `Flow-through` (`plateaus`)** with a
+  false `washloss` warning unless `metalSites: 0` and a post-load chase window are
+  configured; and a 6 mL load in 250 mM imidazole loses 88 percent on a 1 mL column
+  (`ni1`) **but still binds 64 percent on a 5 mL column (`ni5`)**, because 20 mM
+  Buffer A overtakes the 1.2 CV sample plug inside the bed (section 6).
+- **Chromatogram and gel physics had two more traps:** `practiceTrace` plots total
+  amount on a hardcoded `0–12 mL` axis (N12), tutorial lane `'FT2'` (`src/0910:409`)
+  is crude lysate rather than capture-eluate background, and Coomassie `bandOpacity`
+  stains moles rather than mass in 20 µL (N5).
+- **Option D's compatibility, test-collision and documentation requirements are
+  tightened:** `modelVersion: '2'` and Historical `modelVersion: '1'` support are
+  *both* required (not either/or), four missing test-collision rows are added to
+  section 6, and five invalidated bullets in `README.md:31-60` plus nine overlapping
+  issues are mapped. Sections 9, 10 and 11 record what each revision got wrong.
 
-Verified against the built app at `d7548ea`. `node tools/build.js --check` rebuilds it
-byte-identically, so the line references below are citable. Revision 3's numeric
-claims were confirmed by executing `practiceSignal`, `practiceColumn`,
-`practiceCleavage`, `practiceRecovery`, `practiceLane` and `parsePractice` outside the
-browser, not by inspection.
+Verified against the built app at `1d2ca81` (identical to `d7548ea` across `src/` and
+`protein-purification-bench.html`). `node tools/build.js --check` passes
+byte-identically, so the line references below are citable. Numeric claims were
+confirmed by executing `practiceSignal`, `practiceColumn`, `practiceCleavage`,
+`practiceRecovery`, `practiceLane`, `parsePractice`, `expandMethod`, `zImac` and
+`simulate` outside the browser, not by inspection.
 
 Read alongside Patrick's `docs/GOALS.md`, which owns the project's priorities, and
 `docs/INSTRUMENT_INTEGRATION_PLAN.md`, which owns the instrument integration and is
@@ -39,8 +56,9 @@ The instinct is right. The reason is not the one revision 1 gave.
 feature." The worst is that **cleaving the
 tag raises the reported A280 by 83 percent** while the protein mass in the tube rises
 by 2 percent. Cutting a protein in half cannot create absorbance. That one number
-would end a thoughtful student's trust in everything else on the screen. Ten defects,
-plus one import check now narrowed to almost nothing, are listed in section 2.
+would end a thoughtful student's trust in everything else on the screen. Eleven
+numerical and trace defects, plus one narrowed import check, are listed in section 2,
+and a live evidence-attribution bug in the workspace itself is added in section 4.
 
 **Nothing the student does has a consequence, and nothing they conclude gets a
 reply.** There is no point at which the exercise ends and says whether the target was
@@ -50,7 +68,7 @@ gives targeted feedback on every wrong quiz answer. The trainer is a regression 
 its own neighbour.
 
 Revision 2 blamed this on the sample map retaining all four fractions. **That was
-wrong, and revision 3 retracts it.** Keeping every tube is what specification section
+wrong, and revision 3 retracted it.** Keeping every tube is what specification section
 8 asks for, and it is right: tubes sit in an ice rack and a student may work more than
 one. The missing consequence is a commitment step, not a disappearing tube. See T2.
 
@@ -114,6 +132,12 @@ percent rise, while total protein mass rises about 2 percent. Cutting one fusion
 a target plus a tag creates two countable parts from one, and absorbance appears from
 nothing.
 
+On reverse IMAC after cleavage, N1 actively points the student at the wrong tube:
+`Flow-through` prints peak height **91.8** (`1.822 AU`) while `Pool` prints **99.6**
+(`2.011 AU`), ranking `Pool` higher than `Flow-through` even when the student cleaved
+properly, purely because the 13.5 kDa `His6-SUMO` tag (`90` molar parts) is credited
+with the same 280 nm absorbance per mole as the 50.4 kDa `Standin` target.
+
 This is the worst number in the trainer, and it is directly adjacent to the lesson,
 since cleavage is what the exercise is about. The correct model already exists in the
 same build: per-species extinction at `src/0923:20`, the missing-coefficient warning
@@ -149,37 +173,50 @@ button labelled **Pool** then still announces the answer, which is N10.
 Revision 1 called the fix "make the factors sum to the load." That is wrong. Liquid
 volume is never conserved across a column, because buffer is added. The defect is that
 tube volume is a function of load volume at all. The fix needs a nominal column
-volume: flow-through is roughly load plus void, and wash, elution and strip are counts
+volume: flow-through is load plus hold-up/chase, and wash, elution and strip are counts
 of CV. A knock-on artifact is the fabricated 1.65-fold concentration in the Pool, which
 looks plausible and is pure arithmetic.
 
 ### N5. The gel contradicts itself and the other readouts
 
-Three separate faults, verified by rendering:
+Four separate faults, verified by rendering:
 
 - The IMAC flow-through returns lane `'blank'` from `practiceLane`
   (`src/0913:28-37`), because the function ignores `background`. The panel says "No
   visible bands" while A280 on the same tube reads 0.090. Two readouts disagree.
+  **Trap caught in revision 4:** revisions 2 and 3 pointed at the tutorial's 13-band
+  `'FT2'` lane (`src/0910:409`) for this. Do not use `'FT2'`. `'FT2'` is the *crude
+  lysate* flow-through from IMAC #1, whereas the trainer starts from `Capture eluate`
+  (`'A10'`, ~85 percent pure, currently drawn with zero contaminant bands despite
+  holding `background: 15`). Using `'FT2'` on the flow-through makes twelve thick
+  lysate bands appear out of nowhere that were absent from the sample loaded onto the
+  column. Render `background` consistently across every tube that holds it — including
+  `Capture eluate` and `Wash` — using the co-purifying ~70 kDa chaperone band from
+  tutorial lane `'A9'` (`src/0910:411`).
 - On a reverse-column wash, all four bands render at opacity 0.10 to 0.12, invisible,
   while the caption claims bands at 64, 50.4, 27 and 13.5. The caption is computed
   from the band list, not from what was drawn.
 - The ladder carries no masses, so the one skill being taught, reading a band against
-  a ladder, is the thing removed. The tutorial already has a correct 13-band lane at
-  `src/0910:409`, unused here.
+  a ladder, is the thing removed.
+- **Coomassie stains mass in the 20 µL aliquot, not total moles in the tube.**
+  `bandOpacity` (`src/0917:80-85`) scales by total molar `sample.parts[part] / 100`,
+  ignoring both molecular weight and dilution (`#2672`). In `Cleavage mixture`, the
+  13.5 kDa `His6-SUMO` tag (`0.865` opacity) stains identically to the 50.4 kDa
+  `Standin` target (`0.865` opacity) despite carrying 3.7-fold less protein mass, and
+  diluting a fraction does not dim its gel lane, removing the reason to concentrate
+  before gelling.
 
-Band intensity also uses total parts in the fraction rather than concentration times
-the 20 µL charged, which removes the reason to concentrate before gelling.
-
-### N6 to N11, in brief
+### N6 to N12, in brief
 
 | | Defect | Where |
 |---|---|---|
 | N6 | No loss term anywhere. Every profile array sums to exactly 1.0, so "where did the target go" has exactly one possible answer, another fraction | `src/0913:20` |
-| N7 | No imidazole or buffer state. The start is an IMAC *eluate* and the first operation offered is another nickel column, rewarded with 92 percent binding. In reality it would bind nothing. The instrument models this properly | `src/0923:91,124-129` |
+| N7 | No imidazole or buffer state. The start is an IMAC *eluate* and the first operation offered is another nickel column, rewarded with 92 percent binding. In reality high imidazole disrupts rebinding. The instrument models this properly | `src/0923:91,124-129`, `src/0925:282-330` |
 | N8 | Infinite column capacity. No saturation, no breakthrough. The instrument has both | `src/0925:507-536` |
 | N9 | `Math.min(5, enzyme + 5)` caps protease, so a second cleavage adds none, and the protease is free and never consumed | `src/0912:63` |
 | N10 | "Pool" is presented as a place the protein already is. In a real purification pooling is the judgement the student is supposed to make. This teaches a misconception, and the label gives the answer as effectively as the caption in N3 | `src/0913:18` |
-| N11 | **Narrowed in revision 3, and mostly retracted.** Forged measurements do not import. `parsePractice` recomputes every summary and `practiceSummaryMatches` rejects a mismatch outside ±0.001 AU or ±0.1 U, so `999.999 AU` throws `Invalid measurement summary`, and `practiceMeasurements` redraws `● Measured` from `practiceInventory` rather than trusting the file. What remains unvalidated is the `preview` summary string, which renders in `#practiceResult` and not as a measurement | `src/0911:62,78-83`, `src/0917:12-20,25-29` |
+| N11 | **Narrowed in revisions 3 and 4.** Forged measurements do not import: `parsePractice` recomputes every measurement summary and `practiceSummaryMatches` rejects mismatches outside ±0.001 AU or ±0.1 U (`999.999 AU` throws `Invalid measurement summary`, already covered by `tests/data/trainer_tampered_a280.json`), and `practiceMeasurements` redraws `● Measured` from `practiceInventory`. What `parsePractice` still trusts unvalidated is `node.summary` on `preview`, `column`, `cleave`, and `demo` `step` nodes, which render in `#practiceResult` and `#practiceNotebook` step headings | `src/0911:56,62,83-108`, `src/0917:12-20,25-29` |
+| N12 | **Added in revision 4.** `practiceTrace` draws four equal 3 mL Gaussians on a hardcoded `0–12 mL` axis with peak height equal to total `practiceSignal(sample)` rather than concentration (`practiceSignal / volume`). That matched `A280` only while every fraction shared `3000 µL`. As soon as N4 introduces unequal CV-based volumes (~64 mL across four fractions on a 5 mL column), a `0–12 mL` X-axis contradicts the sample cards fivefold and plotting total amount as mAU height violates Beer-Lambert across unequal fractions | `src/0912:17-24`, `src/0915:95-104` |
 
 **N7 and N8 cannot be fixed by tuning the weight arrays.** They need a model. That is
 the honest scientific case for replacing the engine, and it is section 6's Option B.
@@ -196,7 +233,7 @@ This is the single biggest contributor to the experience feeling flat, and it is
 regression from `0910_tutorial.js`, where every quiz distractor carries its own
 targeted correction.
 
-**Revision 3 sharpens this into the one missing piece that matters most.** The
+**Revision 3 sharpened this into the one missing piece that matters most.** The
 exercise has no completion state. A student can run every operation, measure
 everything, fill the notebook, and never be told whether they ended up holding
 purified target. Prediction feedback, Option D item 6, closes the loop on individual
@@ -206,11 +243,11 @@ rest of Option D worth testing on students.
 
 ### T2. Nothing can go wrong, but not for the reason revision 2 gave
 
-**Retracted and replaced.** Revision 2 said retaining all four column outputs violates
-the specification. It does not. Specification section 8 explicitly asks for every
-output to stay in the sample inventory so a student can inspect or work several tubes
-from one run, which is what an ice rack is. Revision 2 cited section 6 against section
-8 and did not notice the conflict was in its own reading.
+**Retracted and replaced in revision 3.** Revision 2 said retaining all four column
+outputs violates the specification. It does not. Specification section 8 explicitly
+asks for every output to stay in the sample inventory so a student can inspect or work
+several tubes from one run, which is what an ice rack is. Revision 2 cited section 6
+against section 8 and did not notice the conflict was in its own reading.
 
 Two real mechanisms remove the consequence.
 
@@ -272,12 +309,36 @@ are vocabulary with no payoff.
 
 ---
 
-## 4. Interface wording
+## 4. Interface wording and evidence synchronisation
+
+### Live evidence-attribution and tree-rewind defect (`#2663`, added in revision 4)
+
+Revisions 1 to 3 missed the worst live interaction bug in the workspace:
+
+- **Switching `Current sample` leaves the wrong tube's evidence on screen.**
+  `#practiceInput.onchange` (`src/0915:126-129`) updates `#practiceSample` and
+  `#practicePalette`, **and never updates `#practiceResult` or `#practicePrediction`**.
+  Run SDS-PAGE on `Flow-through`, then switch `Current sample` to unmeasured `Wash`:
+  the middle pane reads `Wash (Unmeasured)` while the right pane still shows
+  `Flow-through`'s 50.4 kDa gel band under the generic lane header `"Sample"`
+  (`src/0917:98`).
+- **Measuring a tube erases the chromatogram, and re-viewing the chromatogram rewinds
+  the measurement and forks a new attempt.** Measurements (`A280`, `gel`, `activity`)
+  are stored as child nodes in `practiceSession.nodes`. Measuring `Flow-through`
+  advances `practiceIndex` off the `column` node, so `renderPracticeOutputs`
+  (`src/0915:93`) exits early and wipes out the UV trace and the four fraction
+  buttons. If the student clicks the `column` node in `#practiceTree` to look at the
+  chromatogram again, `practiceIndex` rewinds *before* their measurement (`Flow-through`
+  reverts to `Unmeasured` on the card), and measuring a second fraction from there
+  sees an existing child on `column` (`src/0916:21`) and silently forks **`Attempt 2`**,
+  stranding the first measurement on an abandoned branch.
+
+### Interface wording
 
 | On screen | Problem |
 |---|---|
 | `Pool · 2f89b2` | A UUID fragment as a sample name, in the dropdown the student uses constantly |
-| `Attempt 1 ∥ gel` | Fires whenever `conditions.input` differs from the parent's output, which includes the ordinary case of measuring a fraction. The symbol marks things that are not parallel work |
+| `Attempt 1 ∥ gel` | Fires whenever `conditions.input` differs from the parent's output, which includes the ordinary case of measuring a fraction (`#2633`). The symbol marks things that are not parallel work |
 | Attempt numbering | Increments on forks the student did not knowingly make, so the reflection artifact misreports their own work |
 | `Guided default ·` | The prefix repeats under every button. The bodies do differ, and one is good: "Affinity depends on the tag. Which output will you inspect?" |
 | `Session 4fa4bc32-…` | Printed in full, permanently |
@@ -309,40 +370,51 @@ Every item but the last two lives in the code revision 1 proposed to delete.
 The cost ranking in revision 1 was inverted. Measured ranking is **D, then B, then A,
 then C**.
 
-### Option D. Fix the numbers and the goal line. Do this first, under every other option
+### Option D. Fix the numbers, the workspace sync and the goal line. Do this first, under every other option
 
-Revision 1's list of eight is corrected here. Three items changed, two were wrong.
+Revision 1's list of eight is corrected and completed here.
 
-| | Fix | Change from revision 1 |
+| | Fix | Change across revisions |
 |---|---|---|
-| 1 | Weight A280 by per-species extinction so cleavage stops creating absorbance (N1) | **New, and the most important** |
-| 2 | Activity in U/mL from the sample in hand, keeping fusion and target together (N2) | Qualified. The naive fix breaks the gel |
-| 3 | Replace the ranked peak heights with a neutral statement of the collection windows, keeping a text alternative in `#practiceResult` (N3) | **Rewritten in revision 3.** Deleting the caption removes the accessible alternative that specification section 21 requires and that an existing check asserts |
-| 4 | Give the column a nominal CV and derive tube volumes from it (N4) | **Rewritten.** "Make the factors sum to 1" was wrong |
-| 5 | Masses on the ladder, a lane for background, caption derived from what rendered (N5) | **Rewritten.** Deleting the caption alone would leave no evidence at all |
-| 6 | Make the prediction specific and binding, then show it against the result (T3) | **New, and the cheapest high-value item** |
+| 1 | Weight A280 by per-species extinction so cleavage stops creating absorbance (N1, `#2629`) | **New in rev 2, and the most important** |
+| 2 | Activity in U/mL from the sample in hand, keeping fusion and target together (N2, `#2630`) | Qualified. The naive fix breaks the gel |
+| 3 | Replace the ranked peak heights with a neutral statement of the collection windows, keeping a text alternative in `#practiceResult` (N3) | **Rewritten in rev 3.** Deleting the caption removes the accessible alternative that specification section 21 requires and that an existing check asserts |
+| 4 | Give the column a nominal CV, derive tube volumes from it, and scale `practiceTrace` volume windows and concentration heights to match (N4, N12, `#2669`) | **Expanded in rev 4.** Fixes `practiceTrace`'s hardcoded `0–12 mL` total-amount Gaussians alongside the tube volumes |
+| 5 | Masses on the ladder, consistent `'A9'`-style co-purifying background band(s) across all tubes holding background, mass-in-20-µL Coomassie opacity, and caption derived from what rendered (N5, `#2669`, `#2672`) | **Refined in rev 4.** Drops crude-lysate `'FT2'`, which broke mass balance against `Capture eluate`, and weights stain by mass concentration |
+| 6 | Make the prediction specific (fraction choice on `column`) and evaluate it on reveal, while keeping blank predictions non-blocking (T3) | **Clarified in rev 4.** Blocking `#practiceColumn` when blank breaks all 12 trainer suites |
 | 7 | Rewrite the goal line to something the interface supports | Promoted from a footnote |
-| 8 | Collapse session seed, assignment ID and UUID behind one control | Unchanged |
-| 9 | Name samples in words, and only mark genuine forks | Unchanged |
-| 10 | Validate the `preview` summary string, the one string `parsePractice` still trusts (N11) | **Narrowed in revision 3.** Measurement validation is already implemented and the item as written was a no-op |
-| 11 | An end-of-run check: a submit-the-final-tube card evaluating whether the chosen tube holds cleaved target, whether identity was backed by a gel, and what the yield was (T1, T2) | **New in revision 3, and the highest-leverage item here.** Roughly forty lines, and the only one that turns the exercise into a loop |
-| 12 | Bump `modelVersion` to `2`, or accept and flag version 1 sessions | **New in revision 3.** Mandatory, not optional. See below |
-| — | ~~Rewrite both palette hints~~ | **Dropped.** Only the prefix repeats |
+| 8 | Collapse session seed, assignment ID and UUID behind one control (after updating the three suites that probe them on entry) | Qualified in rev 4 with its full collision footprint |
+| 9 | Name samples in words (`#2665`), and only mark genuine forks (`#2633`) | Unchanged |
+| 10 | Validate `node.summary` on `preview`, `column`, `cleave` and `demo` `step` nodes (N11) | **Widened in rev 4.** `preview` was not the only unvalidated `node.summary` in `parsePractice` |
+| 11 | An end-of-run check: a submit-the-final-tube card outside `#practiceResult` evaluating whether the chosen tube holds cleaved target, whether identity was backed by a gel, and what the yield and elapsed time were (T1, T2) | **New in rev 3; DOM placement guarded in rev 4** so `#practiceResult` measurement regexes do not break |
+| 12 | Write `modelVersion: '2'` on new sessions **and** accept `modelVersion: '1'` sessions in Historical mode, displaying recorded `last.summary` on `#practiceSample` as well as `#practiceResult` | **Corrected in rev 4.** Both halves are mandatory, not either/or. See below |
+| 13 | Bind `#practiceResult` evidence strictly to the selected `sample.sampleId` along `practicePath`, and allow re-viewing the active column chromatogram without rewinding `practiceIndex` or forking an attempt (`#2663`) | **New in rev 4.** Keeps measurement text inside `#practiceResult` clean of extra chrome |
+| 14 | Update `README.md:31-60` (five invalidated bullets) and `docs/SIM_MODEL.md` in lockstep, and reconcile the nine overlapping open/parked trainer issues | **New in rev 4.** Required by `AGENTS.md` Rule 4 and prevents colliding worker dispatches |
+| — | ~~Rewrite both palette hints~~ | **Dropped in rev 2.** Only the prefix repeats |
 
-Roughly three days, plus item 11.
+Roughly four days in sequenced PRs.
 
-**Item 12 is a correctness requirement, not housekeeping.** `parsePractice` validates
-a saved session's summary strings against live math. Items 1, 2 and 4 change that
-math, so every session saved under `modelVersion: '1'` will throw
-`Invalid measurement summary` on reopen the moment they merge. Either the version
-bumps or version 1 sessions are accepted with a flag. Anything else silently breaks
-saved student work, which is worse than any defect on this list.
+**Item 12 is both halves, not either/or.** Revision 3 wrote "either the version bumps
+or version 1 sessions are accepted with a flag." Neither half works alone:
+
+- Bump `freshPractice` to `modelVersion: '2'` and tighten `parsePractice` to
+  `s.modelVersion !== '2'`, and every saved `modelVersion: '1'` session throws
+  `Unsupported session`, violating `AGENTS.md` backward compatibility and
+  `docs/TRAINER_BATCH2.md §1` ("Batch 1 sessions must keep opening").
+- Accept `modelVersion: '1'` in `parsePractice` without updating
+  `practiceMeasurements` (`src/0917:27`), and reopening a v1 session displays live
+  recalculated **v2** `U/mL` on `#practiceSample` right beside recorded **v1**
+  `91.4 U` / `2.100 AU` in `#practiceResult` (`src/0916:66`).
+
+New sessions must write `modelVersion: '2'`, `parsePractice` must accept
+`modelVersion: '1'` in Historical mode, and `practiceMeasurements` must render the
+recorded `last.summary` when `practiceSession.modelVersion === '1'`.
 
 Item 6 carries a smaller version of the same trap. `restorePracticeDecisions` must go
 on accepting `improvement`, `loss`, `little` and `unsure`, or existing notebook
-fixtures and batch 2 session files stop loading. Note also that "which fraction holds
-the target" is a question about a `column` step. A `cleave` step needs its own prompt
-or none.
+fixtures and batch 2 session files stop loading, and blank predictions must remain
+non-blocking (`prediction: null`). Note also that "which fraction holds the target" is
+a question about a `column` step; a `cleave` step needs its own prompt or none.
 
 **The exact checks these items collide with**, each needing an amendment with
 justification and, for the numeric ones, Patrick's sign-off rather than auto-merge:
@@ -351,12 +423,28 @@ justification and, for the numeric ones, Patrick's sign-off rather than auto-mer
 |---|---|---|
 | `test_0917_trainer_measure.js:110-113` | Post-cleavage A280 between 2.15 and 2.25 | Item 1. The bound is the N1 inflation written down as expected |
 | `test_0917_trainer_measure.js:24`, `test_0911_trainer_session.js:222` | Summary ends ` U`, matching `/^\d+\.\d U$/` | Item 2, which moves to U/mL |
-| `test_0912_trainer_imac.js:20,24,48-51` | `Peak height` present, a button labelled `Pool`, and volumes shrinking across repeated columns | Items 3 and 4. Fixed-CV volumes do not shrink |
+| `test_0911_trainer_session.js:220-222,444`, `test_0916_trainer_notebook.js:181` | `innerText('#practiceResult').trim()` matches anchored `/^\d+\.\d{3} AU$/` and `/^\d+\.\d U$/` | Items 11 and 13 (`#2663`). Putting sample labels, a `"View chromatogram"` button or the submit card inside `#practiceResult` breaks 4 checks (killed PRs `#2733` and `#2736`) |
+| `test_0912_trainer_imac.js:18`, `test_0916_trainer_notebook.js:160` | Chromatogram `polyline` has exactly `240` coordinate pairs | Item 4 (N12), if `practiceTrace` changes total point count across unequal CV windows |
+| `test_0912_trainer_imac.js:20,24,48-51` | `Peak height` present, a button labelled `Pool`, and volumes shrinking across repeated columns | Items 3 and 4, and Decision 1 (`Pool` → `Eluate`). Fixed-CV volumes do not shrink |
 | `test_0916_trainer_history.js:91`, `test_0916_trainer_notebook.js:165` | `2996 µL`, `3000 µL` | Item 4 |
 | `test_0917_trainer_measure.js:14,21,26,38,42`, `test_0916_trainer_history.js:50,57,91`, `test_0916_trainer_notebook.js:165` | Remaining-minute strings: `478 min`, `435 min`, `431 min`, `390 min`, `358 min`, `298 min` | Decision 4, if the `Remaining` row leaves `#practiceSample` and only `Elapsed` stays |
-| `test_0912_trainer_reverse_imac.js:20` | `No visible bands` on the uncleaved flow-through | Item 5, which gives background a lane |
+| `test_0912_trainer_reverse_imac.js:20` | `No visible bands` on the uncleaved flow-through | Item 5, which gives background a visible band |
+| `test_0916_trainer_notebook.js:147-232` | Selects `'loss'`, `'unsure'`, `'improvement'` in `#practiceExpectation` and asserts blank predictions record `null` | Item 6, if UI `<option>` values change or predictions become mandatory |
 | `test_0913_trainer_scenario.js:12` | `/Compare.*480/` on `#practiceGoal` | Item 7 |
-| `test_0911_trainer_session.js` throughout, 22 reads plus `/^Pool · /` at `:187` and `:378`, and `test_0913_trainer_scenario.js:20`, `test_0914_trainer_demo_restore.js:27,53,78`, `test_0916_trainer_notebook.js:125` | Read `innerText('#practiceIdentity')` | Items 8 and 9. Collapsing the identity block into a closed `<details>` hides its `innerText` in Chromium, so item 8 breaks every one of these by construction. Four suites, not one |
+| `test_0040_instrument_selection_and_wrap.js:157-192`, `test_0911_trainer_session.js:391-425`, `test_0914_trainer_demo_restore.js:18` | Immediately on `#practice` entry, `#practiceSeed` and `#practiceAssignmentId` are `.isVisible()`, accept `.fill()`, and have `clientWidth >= placeholder` | Item 8. Collapsing the bar inputs behind a closed disclosure gives `clientWidth === 0` and `.isVisible() === false`, breaking 3 suites before `#practiceIdentity` is even read |
+| `test_0911_trainer_session.js` (22 reads, plus `/^Pool · /` at `:187,378`), `test_0913_trainer_scenario.js:20`, `test_0914_trainer_demo_restore.js:27,53,78`, `test_0916_trainer_notebook.js:125` | Read `innerText('#practiceIdentity')` | Items 8 and 9. Collapsing `#practiceIdentity` into a closed `<details>` hides its `innerText` in Chromium across four suites |
+| `test_0916_trainer_history.js:52,64` | Asserts `'Attempt 1 ∥'` after running a second column on a single selected output (`Pool`) | Item 9 (`#2633`). The test hardcodes today's false-parallel bug |
+
+**Documentation and queue sync (Item 14).** `README.md:31-60` currently carries five
+claims that Option D and Decision 3 invalidate: the `Practice` button name (`:31`),
+the `improvement / loss / little change / unsure` prediction options (`:39`),
+`"Reopen a recorded observation for free"` (`:53`), `"compare a direct run with a
+branch..."` (`:57`), and `"activity readout reports simulated units... shared time
+budget"` (`:59`). Under `AGENTS.md` Rule 4, the PRs changing those behaviours must
+update `README.md` and `docs/SIM_MODEL.md` together. Nine open or parked GitHub issues
+also overlap Option D and Option B (`#2629`, `#2630`, `#2633`, `#2663`, `#2665`,
+`#2669`, `#2671`, `#2672`, `#2673`); link or supersede them so the queue manager does
+not dispatch conflicting branches.
 
 Say plainly what D does not do: **it makes the trainer less misleading, not
 scientifically sound.** N6 to N8 survive every item on this list.
@@ -368,35 +456,52 @@ into the instrument engine. Keep the shell, the tree, the sample card, the noteb
 and the prediction. Add comparison and the debrief. This is phase C7 of the
 integration plan plus the two remaining Milestone 3 cards.
 
-**It fixes the science, and revision 3 shows it is not free.** Imidazole and buffer
-state (N7), column capacity and breakthrough (N8), a real loss term (N6) and
-extinction weighting (N1) all come with the engine.
+**It fixes the science, and revisions 3 and 4 show it is not a drop-in swap.**
+Imidazole and buffer state (N7), column capacity and breakthrough (N8), a real loss
+term (N6) and extinction weighting (N1) all come with `simulate()`. Executing
+`simulate()` directly on 6.0 mL of `His6-SUMO-Standin` across `ni1` (1 mL) and `ni5`
+(5 mL) revealed **two biochemical and engine couplings** that C7 must address:
 
-**But turning on N7 breaks the exercise, and this is the most important finding in
-revision 3.** The scenario starts from a capture eluate at roughly 250 mM imidazole.
-Model imidazole faithfully and keep the present two-button palette, and the second
-nickel column binds nothing: His6-SUMO, His6-Ulp1 and uncut fusion all wash straight
-through together with the cleaved target, and reverse IMAC fails to separate anything.
-The teaching case Patrick named on 2026-12-17, running a nickel column without
-cleaving first, stops working for the wrong reason.
+1. **High-imidazole carryover (`250 mM`) breaks reverse IMAC, and its severity depends
+   on column volume.** The scenario starts from a capture eluate at ~250 mM imidazole.
+   Keep the present two-button palette without lowering imidazole before reverse IMAC,
+   and `His6-SUMO`, `His6-Ulp1` and uncut fusion fail to bind cleanly (`simulate()`
+   emits `nobind` and `samplebuf` warnings and dumps tagged material into the
+   flow-through alongside cleaved `Standin`). Interestingly, revision 3's blanket
+   claim that an uncleaved 250 mM capture eluate "binds nothing" is true on **`ni1`
+   (1 mL, 6 CV plug → 88 percent lost to flow-through, 12 percent bound)**, **but not
+   on Decision 1's `ni5` (5 mL, 1.2 CV plug)**, where 20 mM Buffer A overtakes the
+   short sample plug inside the 3.5 mL mobile-phase volume and **re-adsorbs 64 percent
+   (`6.30 / 9.80 mg`) onto the lower bed**. Either way, C7 needs one of two remedies:
+   - **A third operation, buffer exchange or dialysis**, parked as `#2673`, teaching
+     the buffer-carryover problem explicitly.
+   - **Or cleavage states its own dialysis conditions**, cleaving with `His6-Ulp1`
+     while dialysing into 20 mM imidazole binding buffer — which **tutorial module 5
+     already teaches verbatim** right above the trainer handoff button
+     (`src/0910:316-317,336`: *"Dialyze overnight at 4 °C with His6-Ulp1 to cut tag
+     AND remove high imidazole"*; note `standinCase.costs.cleave.minutes` is currently
+     `60`, not overnight).
+2. **Untagged `Standin` lands 100 percent in `Wash` (`lost`), 0 percent in
+   `Flow-through` (`plateaus`), on `ni5` unless `metalSites: 0` and a post-load chase
+   window are set.** In `zImac` (`src/0923:112-120`), an untagged non-host protein
+   (`tag: null`) with no explicit `metalSites` defaults to `stated = 0.8` ($z = 0.704$)
+   weak background retardation. Combined with `ni5`'s 3.5 mL hold-up volume
+   (`vm = 0.70 * 5.0`), running `simulate()` on 6.0 mL of cleaved `Standin` in 20 mM
+   imidazole (`sample` phase `25–31 mL`, `wash` `31–81 mL`) puts **`0.00 mg` in
+   `plateaus` and all `7.06 mg` in `lost` at `centerV = 37.29 mL`** (12.3 mL after
+   injection starts, tailing to ~40 mL), and emits a `washloss` warning
+   (`src/0925:650`: *"what comes off during the wash is lost, not collected as
+   product"*) that assumes bind-and-elute mode and is backwards for reverse IMAC. When
+   C7 wires `practiceColumn()` to `simulate()`, cleaved `Standin` needs
+   `metalSites: 0`, `washloss` must not fire on an intentionally untagged
+   reverse-IMAC product, and the `Flow-through` collection window must span `load`
+   plus `1.5–2 CV` of post-load chase (tutorial module 5 collects `20.0 mL` at
+   `src/0910:515`).
 
-So C7 cannot land alone. It needs one of two things alongside it:
-
-- **A third operation, buffer exchange or dialysis**, parked as `#2673`. This is the
-  honest version, since the buffer problem between steps is one of the things the
-  trainer is supposed to teach.
-- **Or the cleavage step states its own conditions**, cleaving with His6-Ulp1 during
-  dialysis into 20 mM imidazole binding buffer, which is the standard wet-lab SUMO
-  protocol. Cheaper, and it explains to the student exactly why the post-cleavage
-  column binds when the capture eluate would not.
-
-Either is small. Neither is optional, and neither is currently scheduled.
-
-It also keeps a low-load novice interface in
-front of a high-fidelity model, which is the standard pattern for this kind of
-teaching tool, and it is the only option that can be *sequenced*, worked example to
-completion problem to independent attempt, because the shell and the engine are
-separable.
+With those two couplings handled, Option B keeps a low-load novice interface in front
+of a high-fidelity model, which is the standard pattern for this kind of teaching
+tool, and it is the only option that can be *sequenced*, worked example to completion
+problem to independent attempt, because the shell and the engine are separable.
 
 Revision 1's objection, "two interfaces over one engine, maintained forever", is a
 maintenance cost, not a teaching cost, and it is the cost worth paying. Option A
@@ -435,11 +540,12 @@ eventual destination and the wrong front door.
 
 - **E. Two clearly named practice doors.** Revision 1 made a version of this its
   section 7 conclusion and then left it out of the options. Revision 2 framed it as a
-  single Practice entry opening a chooser. **Revision 3 drops the chooser**, because
-  hiding either button breaks every suite that clicks it: twelve trainer suites on
-  `#practice` and ten instrument suites on `#homeInstrument`. Keeping both buttons
-  directly clickable on `#home` and naming them properly costs nothing in tests and
-  fixes the same confusion. It belongs in Option D.
+  single Practice entry opening a chooser. **Revision 3 dropped the chooser**, because
+  hiding either button breaks every suite that clicks it: twelve trainer suites (plus
+  `test_0040_instrument_selection_and_wrap`) on `#practice` and ten instrument suites
+  on `#homeInstrument`. Keeping both buttons directly clickable on `#home` and naming
+  them properly costs nothing in tests and fixes the same confusion. It belongs in
+  Option D.
 - **F. The trainer as a shell that launches the instrument for each step.** Never
   considered. It would defuse the two-interfaces objection raised against B, by making
   the instrument the executor rather than a parallel product.
@@ -452,8 +558,8 @@ eventual destination and the wrong front door.
 
 The reasoning is the project's own, not mine. `docs/GOALS.md` puts wrong numbers at
 priority 2 and rewrites under what not to spend time on. Option D is almost entirely
-wrong numbers. Option B reaches the remaining science through an engine that is
-already written, tested and in the build.
+wrong numbers and broken evidence display. Option B reaches the remaining science
+through an engine that is already written, tested and in the build.
 
 **And then stop and watch somebody use it.** The honest position, which revision 1
 obscured by recommending a rewrite, is that **no student has ever used this app.**
@@ -467,8 +573,8 @@ here.
 
 ## 8. Decisions for Patrick
 
-Revision 3's reviewer answered all five. The answers are recorded here as
-recommendations. The decisions remain Patrick's.
+The reviews answered all five. The answers are recorded here as recommendations. The
+decisions remain Patrick's.
 
 1. **Approve the number changes.** Items 1, 2 and 4 of Option D alter reported values,
    which is your call under the repo's own rule.
@@ -480,9 +586,12 @@ recommendations. The decisions remain Patrick's.
    and `standinCase.start` out of the denominator entirely, so the student has to
    multiply by volume themselves to judge recovery, which is what tutorial module 7
    teaches. **Volumes:** anchor to a nominal 5 mL Ni-NTA column, flow-through at load
-   plus one CV, wash 5 CV, eluate 3 CV, strip 2 CV, and rename `Pool` to `Eluate`.
+   plus **1.5 to 2 CV** (`14–16 mL`, or `20 mL` matching `src/0910:515`, so the window
+   already covers hold-up and chase when C7 switches to `simulate()`), wash 5 CV
+   (`25 mL`), eluate 3 CV (`15 mL`), strip 2 CV (`10 mL`), and rename `Pool` to
+   `Eluate`.
 
-   **No new constants are needed, and this is the cleanest finding in six reviews.**
+   **No new constants are needed, and this is the cleanest finding in the reviews.**
    `src/0910_tutorial.js:514-519,788,804` already carries a self-consistent set for
    His6-SUMO-Standin, for the same 6.0 mL capture pool the trainer starts from:
 
@@ -497,13 +606,15 @@ recommendations. The decisions remain Patrick's.
    Ulp1. Activity is 6.55 U/nmol for both the fusion and the free target, so it is
    conserved per mole and not per mass, which is the distinction tutorial module 7
    already teaches and the trainer currently contradicts. The start state follows:
-   6.0 mL, 153 nmol, 9.80 mg of fusion with roughly 15 percent host background,
-   A280 about 2.68, about 167 U/mL.
+   6.0 mL, 153 nmol, 9.80 mg of fusion with roughly 15 percent host background
+   (`1.73 mg`), A280 about 2.68, about 167 U/mL.
 
    The His6-SUMO row is worth keeping for its own sake. One tyrosine and no tryptophan
-   means free tag stains hard on Coomassie and is nearly invisible at 280 nm, which is
-   exactly what module 6 at `src/0910:788` teaches and exactly the reason the gel is
-   the only readout that resolves cleavage state.
+   means free tag stains on Coomassie and is nearly invisible at 280 nm, which is
+   exactly what module 6 at `src/0910:788` teaches and why on reverse IMAC `Flow-through`
+   carries 76.4 percent of total UV absorbance·mL against 13.1 percent in `Eluate`
+   (while a narrow `Eluate` peak can still rival a broad `Flow-through` plateau in raw
+   mAU height, as `src/0910:291` illustrates).
 
    Using these rather than inventing a second set means a student crossing from module
    5 or 8 into the trainer meets the same protein, not a near-miss of it.
@@ -523,9 +634,9 @@ recommendations. The decisions remain Patrick's.
    first sound vague, and its tooltip still promises NanoDrop decisions that do not
    exist. Rename them to a guided purification challenge that follows the tutorial and
    a simulated FPLC instrument, and fix the tooltip. **Do not put them behind a
-   chooser.** Both ids are clicked directly by twenty-two suites, so a chooser turns an
-   afternoon of work into a test migration. The replacement tooltip has to stay at or
-   above 25 characters and still match `/simulated|trainer|exercise/i`, which
+   chooser.** Both ids are clicked directly by twenty-three suites, so a chooser turns
+   an afternoon of work into a test migration. The replacement tooltip has to stay at
+   or above 25 characters and still match `/simulated|trainer|exercise/i`, which
    `test_0914_trainer_entry.js:229-233` asserts.
 4. **Does the budget stay?** It currently restricts without teaching.
    *Recommended: keep it as a tracked cost, not a lockout.* Blocking a student with
@@ -533,11 +644,12 @@ recommendations. The decisions remain Patrick's.
    nothing. Keep volume depletion physical, since you cannot load from an empty tube,
    show elapsed bench time, and report it when the final tube is submitted.
 5. **Can the seam test run?** Five students, one afternoon, tutorial into trainer.
-   *Recommended: after Option D and item 11, before C7.* Running it now just surfaces
-   the 83 percent A280, the blank flow-through lane, the `Pool 95.0` spoiler and a
-   goal line the interface cannot support. Two or three small PRs plus the end-of-run
-   check make the seam honest enough that five think-aloud sessions will settle how
-   much of Option B students actually need.
+   *Recommended: after Option D (including items 11 and 13), before C7.* Running it
+   now just surfaces the 83 percent A280, the stale gel left on screen when changing
+   tubes, the blank flow-through lane, the `Pool 95.0` spoiler and a goal line the
+   interface cannot support. Fixing Option D plus the end-of-run check makes the seam
+   honest enough that five think-aloud sessions will settle how much of Option B
+   students actually need.
 
 ---
 
@@ -571,17 +683,17 @@ should be last.
 
 ## 10. What revision 2 got wrong
 
-Found by executing the model rather than reading it.
+Found by executing the trainer's model rather than reading it.
 
 | Claim in revision 2 | Status |
 |---|---|
-| N11, that a hand-edited session imports fabricated measurements as `● Measured`, and Option D item 10 to fix it | **Mostly retracted.** `parsePractice` recomputes and `practiceSummaryMatches` rejects to ±0.001 AU. `999.999 AU` throws. The item was a no-op. A residual hole remains in the `preview` string only |
+| N11, that a hand-edited session imports fabricated measurements as `● Measured`, and Option D item 10 to fix it | **Mostly retracted.** `parsePractice` recomputes and `practiceSummaryMatches` rejects to ±0.001 AU. `999.999 AU` throws. The item was a no-op for measurements; only non-measurement `node.summary` strings remain unvalidated |
 | T2, that retaining all four fractions violates specification section 6 | **Retracted.** Section 8 asks for exactly that behaviour, and it is correct. The missing consequence is a commitment step and the broken `∥` accounting, `#2671` |
 | "modules 4 and 7" in section 1 | Wrong. Those are 0-indexed source values. The UI modules are 5 and 8. Section 7's "module 5" was right |
-| Option D item 3, delete the peak-height caption | Harmful as written. It is the accessible text alternative required by specification section 21, and after cleavage UV genuinely shows two peaks, so UV alone is ambiguous without a gel. Replace the ranking, keep the alternative |
+| Option D item 3, delete the peak-height caption | Harmful as written. It is the accessible text alternative required by specification section 21, and in real reverse IMAC (`src/0910:291`) a narrow bound peak can still rival a broad flow-through plateau in mAU height even though flow-through carries 76.4 percent of UV area. Replace the ranking, keep the alternative |
 | Option B "fixes the science for free" | Overstated. Honest imidazole modelling breaks reverse IMAC under the present two-button palette. C7 needs a buffer-exchange operation or a redefined cleavage step |
 | Option D as a complete first pass | Incomplete. It leaves the exercise with no completion state. The end-of-run check is now item 11 |
-| Option D landability, "six collide with passing checks" | Right in kind, vague in fact. The seven named checks are now tabulated in section 6, including one that item 8 breaks by construction |
+| Option D landability, "six collide with passing checks" | Right in kind, vague in fact. The exact colliding checks are now tabulated in section 6 |
 | Session replay compatibility | Not considered. Changing the numbers invalidates every saved `modelVersion: '1'` session |
 
 Claims that survived this review unchanged: the line counts, 1,123 trainer lines with
@@ -599,10 +711,25 @@ the characteristic failure of a document revised in place.
 | N3 still said "delete the caption" while section 6 and section 10 called deleting it harmful | Now says replace the ranking, keep the alternative |
 | T3 still said two giveaways "should go" | Replaced or removed |
 | Option A still said "module 4 and 7 buttons" | Modules 5 and 8 |
-| Decision 3 recommended Option E and then described something Option E was not | Option E redefined as two named doors, chooser dropped, with the 22-suite reason |
+| Decision 3 recommended Option E and then described something Option E was not | Option E redefined as two named doors, chooser dropped, with the suite-collision reason |
 | T4 to T7 cited `goals.md` for the transfer requirement | Specification section 23. Citing the planning doc is the error section 9 charged against revision 1 |
-| "Eleven defects" in the lead, after N11 was narrowed | Ten plus one narrowed check |
+| "Eleven defects" in the lead, after N11 was narrowed | Reconciled with section 2's actual defect count |
 | N1 cited `src/0925:682` alone | Added `1209-1214`, where absorbance is actually multiplied by `ext` |
 
-Revision 3's substantive claims survived this pass unchanged, including the imidazole
-finding, the `modelVersion` requirement and the end-of-run check.
+---
+
+## 11. What revision 3 missed
+
+Found on a seventh pass by executing the instrument's `simulate()` engine on
+`His6-SUMO-Standin` (revision 3 had executed only the trainer's toy functions) and by
+auditing all 239 test suites, `README.md` and the open trainer issue queue.
+
+| Blind spot in revision 3 | What executing the code and auditing the suites showed |
+|---|---|
+| Missed `#2663`: stale evidence on `#practiceInput` change, chromatogram erasure on measurement, and silent branch-forking when re-viewing the trace | Switching `Current sample` (`src/0915:126-129`) leaves the previous tube's gel or A280 in `#practiceResult`; measuring advances `practiceIndex` off `column` and wipes the trace (`src/0915:93`); clicking `column` in `#practiceTree` rewinds the measurement and forks `Attempt 2` on the next measurement (`src/0916:21`). Now in section 4 and Option D item 13. Two PRs (`#2733`, `#2736`) failed CI here because four checks assert anchored `/^\d+\.\d{3} AU$/` and `/^\d+\.\d U$/` on `innerText('#practiceResult')` — which also forbids putting item 11's submit card inside `#practiceResult` |
+| Did not execute `simulate()` for Option B (Phase C7): missed untagged `Standin` landing 100% in `Wash` (`lost`) on `ni5` and column-size dependence of 250 mM imidazole | In `zImac` (`src/0923:112-120`), untagged `Standin` (`tag: null`, no `metalSites: 0`) gets default `stated = 0.8` ($z = 0.704$), so on `ni5` (3.5 mL hold-up) all `7.06 mg` elutes at `37.29 mL` inside `Wash` (`lost`, `0.00 mg` in `plateaus`) with a backwards bind-and-elute `washloss` warning (`src/0925:650`). And 6 mL at 250 mM imidazole loses 88% on `ni1` (1 mL) **but still binds 64% on `ni5` (5 mL)** as Buffer A overtakes the 1.2 CV sample plug. Decision 1's `Flow-through` window is widened to `load + 1.5–2 CV` (`14–16 mL` or `20 mL`), and C7's `metalSites: 0` + `washloss` requirements are recorded in section 6 |
+| Missed `practiceTrace` (`N12`): hardcoded `0–12 mL` X-axis and total-amount peak heights | `practiceTrace` (`src/0912:17-24`) plots four 3 mL Gaussians (`0–12 mL`) with height = total `practiceSignal(sample)`. That only agreed with `A280` when all four fractions were `3000 µL`; unequal CV volumes break both the axis and Beer-Lambert height scaling (and two checks assert `240` polyline points). Also noted in N1: on current `main`, N1 ranks post-cleavage reverse-IMAC `Pool` (`99.6`, `2.011 AU`) *above* `Flow-through` (`91.8`, `1.822 AU`) |
+| Recommended tutorial lane `'FT2'` (`src/0910:409`) for background in N5, and missed molar vs mass Coomassie staining | `'FT2'` is 13-band crude lysate; `Capture eluate` (`'A10'`) draws zero background bands despite `background: 15`, so `'FT2'` creates 12 lysate bands out of nowhere on the flow-through. Background must use `'A9'`'s co-purifying ~70 kDa band (`src/0910:411`) consistently across all background-bearing tubes, and `bandOpacity` (`src/0917:80-85`) must weight by `parts * mass_kDa / volume` rather than total moles (`#2672`) |
+| Framed Option D item 12 (`modelVersion`) as either/or, and narrowed item 10 to `preview` alone | Bumping to `'2'` without accepting `'1'` breaks Batch 1 files (`TRAINER_BATCH2.md §1`); accepting `'1'` without updating `practiceMeasurements` (`src/0917:27`) shows live v2 `U/mL` on `#practiceSample` beside saved v1 `91.4 U` in `#practiceResult`. Both halves are required. And `parsePractice` (`src/0911:83-108`) also leaves `column`, `cleave` and `demo` `step` summaries unvalidated |
+| Missed four test-suite collision groups in section 6 | Collapsing `#practiceSeed` and `#practiceAssignmentId` (item 8) breaks `test_0040_instrument_selection_and_wrap:157-192` (`clientWidth === 0`), `test_0911_trainer_session:391-425` (`.isVisible()`) and `test_0914_trainer_demo_restore:18` (`.fill()`); fixing false `∥` (item 9) collides with `test_0916_trainer_history:52,64`; changing `#practiceExpectation` or making predictions mandatory (item 6) collides with `test_0916_trainer_notebook:147-232` (and all 12 trainer suites if blocking) |
+| Missed `README.md` (`AGENTS.md` Rule 4), `docs/SIM_MODEL.md`, and nine overlapping open/parked issues | Five bullets in `README.md:31-60` contradict Option D and Decision 3, and `#2629`, `#2630`, `#2633`, `#2663`, `#2665`, `#2669`, `#2671`, `#2672`, `#2673` overlap Option D/B and must be linked or superseded (item 14) |
