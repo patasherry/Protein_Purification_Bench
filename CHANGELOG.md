@@ -54,6 +54,7 @@ This file is generated daily by `tools/changelog.js` from merged pull requests. 
 
 ### Week of 2026-12-28
 
+- 2026-12-31 · #2744 — docs: update practice experience evaluation to revision 4 [ux/docs]
 - 2026-12-30 · #2743 — docs: add practice experience evaluation and remake options (rev 3) [ux/docs]
 - 2026-12-30 · #2742 — Instrument mode: guard 1-point exports, manual injections and legacy FL fallback (#2739) [code]
 - 2026-12-30 · #2741 — Trainer: preserve Guided Standin across #trainer-demo visits (#2738) [code]
