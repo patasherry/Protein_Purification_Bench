@@ -518,7 +518,7 @@ function finishRun(manual){
   audit('Run '+(manual?'ended early':'completed'),s.system.name,res.name);DB.events[0].resultId=res.id;RUN.result=res; DB.results.unshift(res);
   pb$('#exportBench').disabled=!canExportResult(res);
   pb$('#exportBench').title=canExportResult(res)?'Save this run as a CSV that a Bench project reads as an ÄKTA run.':'At least two volume readings are required to export an ÄKTA curve.';
-  const saved=saveDB();
+  const saved=saveDB(res);
   pb$('#sbColumn').textContent='Column: '+curColumn().name+(curColumn().fouling>1.15?'  (fouled)':'');
   pb$('#sbSystem').textContent='System: '+s.system.name;
   pb$('#logTitle').textContent=saved?'Run log · saved locally':'Run log · memory only';
@@ -1337,9 +1337,12 @@ function historyLink(add,label,name,match){
     if(!confirm('Delete all '+list.length+' listed result'+(list.length===1?'':'s')+' from this browser?'))return;
     const drop=new Set(list.map(x=>x.id));
     DB.results=DB.results.filter(x=>!list.includes(x)&&!drop.has(x.id));
+    if(!DB.results.length)evictedResults=0;
     audit('Deleted results',name,list.length+' results');afterDelete()
    }));
-   host.replaceChildren(head,grid)
+   const note=evictedResults>0?el('p',{class:'i-hint',role:'status'},
+    'Oldest '+evictedResults+' result'+(evictedResults===1?' was':'s were')+' removed from saved history to stay within the local browser storage limit (newest '+MAX_SAVED_RESULTS+' results, max '+(MAX_DB_BYTES/1e6).toFixed(1)+' MB).'):null;
+   host.replaceChildren(...(note?[head,note,grid]:[head,grid]))
   }
   draw();
   d=controlWindow(label,[host],'Close',()=>{},'linkedResults');

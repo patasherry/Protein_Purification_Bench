@@ -17112,7 +17112,7 @@ const PEND = id => 'hfb-pending-' + id, isDirty = P => !!P && (P.editSeq || 0) >
 function savedTo(P, seq){ P.savedSeq = Math.max(P.savedSeq || 0, seq || 0); if (!isDirty(P)) { try { localStorage.removeItem(PEND(P.id)); } catch (e) {} } }
 function writePending(){ if (!PROJ || !isDirty(PROJ) || PROJ.blocked) return; const light = r => { const o = plain(r); RUN_HEAVY.forEach(k => delete o[k]); delete o.rows; return o; };
   const pLight = JSON.parse(JSON.stringify(prep)); if (pLight && pLight.cloning && Array.isArray(pLight.cloning.stages)) pLight.cloning.stages.forEach(s => { if (s && s.gel) { s.gel.image = ''; s.gel.origImage = ''; delete s.gel.adjImage; } });
-  try { localStorage.setItem(PEND(PROJ.id), JSON.stringify({t: Date.now(), rev: PROJ.rev, name: PROJ.name, prep: pLight, o: Object.fromEntries(QKEYS.concat(['tagPreset', 'tagPos']).map(k => [k, opt[k]])), runIds: runs.map(r => r.id), gelIds: gels.map(g => g.id), runNames: runs.map(r => r.name), runs: runs.map(light), gels: gels.map(g => { const o = plain(g); ['src', 'thumb', 'out', 'pix', 'hist', 'crop', 'cropPrev', 'bandHist', 'image', 'image16'].forEach(k => delete o[k]); return o; }), assays: assays.map(assayClone)})); } catch (e) {} }
+  try { localStorage.setItem(PEND(PROJ.id), JSON.stringify({t: Date.now(), rev: PROJ.rev, name: PROJ.name, prep: pLight, o: Object.fromEntries(QKEYS.concat(['tagPreset', 'tagPos']).map(k => [k, opt[k]])), runIds: runs.map(r => r.id), gelIds: gels.map(g => g.id), runNames: runs.map(r => r.name), runs: runs.map(light), gels: gels.map(g => { const o = plain(g); ['src', 'thumb', 'out', 'pix', 'hist', 'crop', 'cropPrev', 'bandHist', 'image', 'image16'].forEach(k => delete o[k]); return o; }), assays: assays.map(assayClone)})); } catch (e) { setSaveState('Local crash-backup full — wait for save or export project', true); } }
 function applyPending(P, meta){ let pd = null; try { pd = JSON.parse(localStorage.getItem(PEND(P.id)) || 'null'); } catch (e) {} if (!pd) return false;
   if ((pd.rev || 0) < (P.rev || 0) || pd.t < (meta.updated || 0)) { try { localStorage.removeItem(PEND(P.id)); } catch (e) {} return false; }
   P.name = pd.name || P.name; if (pd.prep && typeof pd.prep === 'object') {
@@ -26405,6 +26405,8 @@ function simulate(opts){
 
 /* ================================================================= STATE == */
 const DB_KEY='ppb-instrument.v1';
+const MAX_SAVED_RESULTS=20, MAX_DB_BYTES=3500000;
+let evictedResults=0;
 const DEFAULT_DB = () => ({
   users:[ { id:'admin', name:'Lab administrator', role:'Administrator' },
           { id:'student', name:'Student', role:'Operator' } ],
@@ -26470,6 +26472,7 @@ function loadDB(){
   freshDB();
 }
 function freshDB(){
+  evictedResults=0;
   DB = DEFAULT_DB();
   ['imac','aiex','sec'].forEach(k=>{
     const col = k==='imac'?'ni1':k==='aiex'?'q6':'secwide';
@@ -26582,7 +26585,22 @@ function freeName(base,folder){
   for(let i=2;i<999;i++)if(!taken(base+' ('+i+')'))return base+' ('+i+')';
   return base+' '+pbUid().slice(0,4);
 }
-function saveDB(){
+function capResults(keep){
+  let dropped=0;
+  const dropOldest=()=>{
+    for(let i=DB.results.length-1;i>=0;i--){
+      if(keep&&(DB.results[i]===keep||DB.results[i].id===keep.id))continue;
+      DB.results.splice(i,1); dropped++; return true;
+    }
+    return false;
+  };
+  while(DB.results.length>MAX_SAVED_RESULTS&&dropOldest());
+  let raw=JSON.stringify(DB);
+  while(raw.length>MAX_DB_BYTES&&dropOldest())raw=JSON.stringify(DB);
+  if(dropped)evictedResults+=dropped;
+  return raw;
+}
+function saveDB(keep){
   let merged=true;
   try{
     if(saveBlocked)throw Error();
@@ -26591,7 +26609,7 @@ function saveDB(){
       if(mergeStored(now))setTimeout(showMerged,0);
       else{ merged=false; throw Error('merge'); }
     }
-    const raw=JSON.stringify(DB); localStorage.setItem(DB_KEY,raw); storedRaw=raw; pb$('#saveWarning')?.remove(); return true; }
+    const raw=capResults(keep); localStorage.setItem(DB_KEY,raw); storedRaw=raw; pb$('#saveWarning')?.remove(); return true; }
   catch(e){
     saveWarning(merged?'Changes are in memory only. Back up the database in Administration before closing.'
       :'Saved data changed in another tab and cannot be combined with this tab. Back up the database in Administration, then reload the page.');
@@ -28358,7 +28376,7 @@ function finishRun(manual){
   audit('Run '+(manual?'ended early':'completed'),s.system.name,res.name);DB.events[0].resultId=res.id;RUN.result=res; DB.results.unshift(res);
   pb$('#exportBench').disabled=!canExportResult(res);
   pb$('#exportBench').title=canExportResult(res)?'Save this run as a CSV that a Bench project reads as an ÄKTA run.':'At least two volume readings are required to export an ÄKTA curve.';
-  const saved=saveDB();
+  const saved=saveDB(res);
   pb$('#sbColumn').textContent='Column: '+curColumn().name+(curColumn().fouling>1.15?'  (fouled)':'');
   pb$('#sbSystem').textContent='System: '+s.system.name;
   pb$('#logTitle').textContent=saved?'Run log · saved locally':'Run log · memory only';
@@ -29177,9 +29195,12 @@ function historyLink(add,label,name,match){
     if(!confirm('Delete all '+list.length+' listed result'+(list.length===1?'':'s')+' from this browser?'))return;
     const drop=new Set(list.map(x=>x.id));
     DB.results=DB.results.filter(x=>!list.includes(x)&&!drop.has(x.id));
+    if(!DB.results.length)evictedResults=0;
     audit('Deleted results',name,list.length+' results');afterDelete()
    }));
-   host.replaceChildren(head,grid)
+   const note=evictedResults>0?el('p',{class:'i-hint',role:'status'},
+    'Oldest '+evictedResults+' result'+(evictedResults===1?' was':'s were')+' removed from saved history to stay within the local browser storage limit (newest '+MAX_SAVED_RESULTS+' results, max '+(MAX_DB_BYTES/1e6).toFixed(1)+' MB).'):null;
+   host.replaceChildren(...(note?[head,note,grid]:[head,grid]))
   }
   draw();
   d=controlWindow(label,[host],'Close',()=>{},'linkedResults');

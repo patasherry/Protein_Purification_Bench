@@ -2,6 +2,8 @@
 
 /* ================================================================= STATE == */
 const DB_KEY='ppb-instrument.v1';
+const MAX_SAVED_RESULTS=20, MAX_DB_BYTES=3500000;
+let evictedResults=0;
 const DEFAULT_DB = () => ({
   users:[ { id:'admin', name:'Lab administrator', role:'Administrator' },
           { id:'student', name:'Student', role:'Operator' } ],
@@ -67,6 +69,7 @@ function loadDB(){
   freshDB();
 }
 function freshDB(){
+  evictedResults=0;
   DB = DEFAULT_DB();
   ['imac','aiex','sec'].forEach(k=>{
     const col = k==='imac'?'ni1':k==='aiex'?'q6':'secwide';
@@ -179,7 +182,22 @@ function freeName(base,folder){
   for(let i=2;i<999;i++)if(!taken(base+' ('+i+')'))return base+' ('+i+')';
   return base+' '+pbUid().slice(0,4);
 }
-function saveDB(){
+function capResults(keep){
+  let dropped=0;
+  const dropOldest=()=>{
+    for(let i=DB.results.length-1;i>=0;i--){
+      if(keep&&(DB.results[i]===keep||DB.results[i].id===keep.id))continue;
+      DB.results.splice(i,1); dropped++; return true;
+    }
+    return false;
+  };
+  while(DB.results.length>MAX_SAVED_RESULTS&&dropOldest());
+  let raw=JSON.stringify(DB);
+  while(raw.length>MAX_DB_BYTES&&dropOldest())raw=JSON.stringify(DB);
+  if(dropped)evictedResults+=dropped;
+  return raw;
+}
+function saveDB(keep){
   let merged=true;
   try{
     if(saveBlocked)throw Error();
@@ -188,7 +206,7 @@ function saveDB(){
       if(mergeStored(now))setTimeout(showMerged,0);
       else{ merged=false; throw Error('merge'); }
     }
-    const raw=JSON.stringify(DB); localStorage.setItem(DB_KEY,raw); storedRaw=raw; pb$('#saveWarning')?.remove(); return true; }
+    const raw=capResults(keep); localStorage.setItem(DB_KEY,raw); storedRaw=raw; pb$('#saveWarning')?.remove(); return true; }
   catch(e){
     saveWarning(merged?'Changes are in memory only. Back up the database in Administration before closing.'
       :'Saved data changed in another tab and cannot be combined with this tab. Back up the database in Administration, then reload the page.');
