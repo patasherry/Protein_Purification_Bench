@@ -4,6 +4,7 @@ This file is generated daily by `tools/changelog.js` from merged pull requests. 
 
 ## Reported numbers changed
 
+- **2027-01-02** · PR #2766 — Instrument method editor: report the first over-limit phase in columnWarnings instead of only the worst buffer (#2748)
 - **2026-12-29** · PR #2735 (`APP_VERSION 2026.12.29`) — Instrument mode, part 6: align sequence pI terminal pKa rules with Bench (#2710)
 - **2026-12-17** · PR #2596 — Gels & fractions: use local baseline for fraction mass, yield, and gel-lane load (#2507)
 - **2026-12-17** · PR #2593 — Protein & Methods: print A280 (1 mg/mL) < 0.1 to 3 significant figures (#2509)
@@ -54,6 +55,9 @@ This file is generated daily by `tools/changelog.js` from merged pull requests. 
 
 ### Week of 2026-12-28
 
+- 2027-01-02 · #2766 — Instrument method editor: report the first over-limit phase in columnWarnings instead of only the worst buffer (#2748) [science]
+- 2027-01-02 · #2767 — docs: add a teaching objective to GOALS.md and rank it fourth [ux/docs]
+- 2027-01-02 · #2764 — Instrument storage & Projects: cap persisted DB.results curve history and surface localStorage quota failures in writePending (#2750) [code]
 - 2026-12-31 · #2744 — docs: update practice experience evaluation to revision 4 [ux/docs]
 - 2026-12-30 · #2743 — docs: add practice experience evaluation and remake options (rev 3) [ux/docs]
 - 2026-12-30 · #2742 — Instrument mode: guard 1-point exports, manual injections and legacy FL fallback (#2739) [code]
