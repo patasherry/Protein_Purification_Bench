@@ -29559,17 +29559,29 @@ function columnWarnings(m=MED.draft){
     buffers the method names, so the editor can say it first. */
  if(s&&col&&Number.isFinite(+s.flow)&&+s.flow>0){
   const limit=Number.isFinite(+s.pressureLimit)&&+s.pressureLimit>0?+s.pressureLimit:+col.maxPressure;
-  const fouling=+col.fouling||1,tv=tempViscFactor(+s.temp);
-  let worst=0,worstBuf=null;
-  for(const id of new Set((m?.phases||[]).flatMap(ph=>[ph.p?.inletA,ph.p?.inletB]).filter(Boolean))){
-   const b=bufById(id);if(!b)continue;
-   const q=pressurePerFlow(col,(+b.visc||1.02)*tv,fouling)*(+s.flow);
-   if(q>worst){worst=q;worstBuf=b}
+  const fouling=+col.fouling||1,tv=tempViscFactor(+s.temp),flow=+s.flow;
+  const plan=expandMethod(m,col);
+  let first=null,firstP=0,worst=0,worstSeg=null;
+  for(const seg of plan.segs){
+   const A=bufById(seg.inletA),B=bufById(seg.inletB);
+   const va=+A?.visc||1.02,vb=+B?.visc||1.02;
+   let segWorst=0;
+   for(const b of [Math.min(seg.b0,seg.b1)/100,Math.max(seg.b0,seg.b1)/100]){
+    const q=pressurePerFlow(col,(va+(vb-va)*b)*tv,fouling)*flow;
+    if(q>segWorst)segWorst=q;
+   }
+   if(!first&&segWorst>limit+1e-9){first=seg;firstP=segWorst}
+   if(segWorst>worst){worst=segWorst;worstSeg=seg}
   }
-  if(worstBuf&&worst>limit+1e-9)
-   out.push('At '+s.flow+' mL/min this method reaches about '+worst.toFixed(2)+' MPa on '+worstBuf.name+
-    ', above the '+limit.toFixed(2)+' MPa limit, so the run alarms and pauses there and collects nothing after it. Run at '+
-    (limit/Math.max(worst/(+s.flow),1e-6)).toFixed(1)+' mL/min or less.');
+  if(first){
+   /* Leave a small margin for the simulator's 0.004 MPa pressure noise so the
+      recommended flow actually finishes without tripping the alarm. */
+   const safe=Math.floor((Math.max(limit-0.012,limit*0.9)/Math.max(worst/flow,1e-6))*10)/10;
+   const later=worstSeg&&worstSeg!==first&&worst>firstP+0.005?' (peaking at about '+worst.toFixed(2)+' MPa in '+worstSeg.label+')':'';
+   out.push('At '+s.flow+' mL/min this method first reaches about '+firstP.toFixed(2)+' MPa in '+first.label+
+    ', above the '+limit.toFixed(2)+' MPa limit, so the run alarms and pauses there and collects nothing after it'+later+'. Run at '+
+    safe.toFixed(1)+' mL/min or less.');
+  }
  }
  const phases=m?.phases||[];
  for(let i=0;i<phases.length;i++){
