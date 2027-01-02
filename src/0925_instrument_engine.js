@@ -99,6 +99,49 @@ function secKav(col,mw){
   return clamp((hi-Math.log10(mw))/(hi-lo),0,1);
 }
 
+/* Walk expanded run segments in execution order to find the peak pressure and
+   the first segment exceeding `limit`. Shared by simulate() and the Method
+   Editor's columnWarnings() pre-run check. */
+function walkSegmentPressures(segs, col, flow, temp, fouling, limit, sample, opts){
+  const tv = tempViscFactor(+temp);
+  const useSample = opts?.useSample ?? true;
+  let predPressure = 0, predAt = null, peakSample = false, peakLabel = '';
+  let haltAt = null, haltSeg = null, haltPressure = 0, haltSample = false;
+  for(const s of segs){
+    const A = bufById(s.inletA), B = bufById(s.inletB);
+    const va = +A.visc||1.02, vb = +B.visc||1.02;   /* a buffer written without one is water-like */
+    /* While the sample is going on, the sample is what reaches the pump head
+       and the bed: a glycerol or ethanol sample, or a very concentrated one,
+       raises the pressure over the whole of the load. */
+    const vs = (s.sample && useSample) ? sampleVisc(sample) : null;
+    const sampleDriven = !!(s.sample && sample!=null && vs!=null && vs > va);
+    let worst = 0, at = s.v0;
+    for(const b of [0, 1]){
+      const frac = (b ? Math.max(s.b0,s.b1) : Math.min(s.b0,s.b1))/100;
+      const visc = (vs!=null ? Math.max(vs, va) : va + (vb-va)*frac)*tv;
+      const p = pressurePerFlow(col,visc,fouling)*flow;
+      if(p > predPressure){
+        predPressure = p;
+        predAt = { seg:s, visc };
+        peakSample = sampleDriven;
+        peakLabel = s.label || '';
+      }
+      if(p > worst){
+        worst = p;
+        /* a rising gradient reaches its own worst at the end of the segment */
+        at = (b && s.b1!==s.b0) ? s.v1 : s.v0;
+      }
+    }
+    if(haltSeg==null && worst > limit){
+      haltAt = +Math.min(at, s.v1).toFixed(3);
+      haltSeg = s;
+      haltPressure = worst;
+      haltSample = sampleDriven;
+    }
+  }
+  return { predPressure, predAt, peakSample, peakLabel, haltAt, haltSeg, haltPressure, haltSample };
+}
+
 /* ---- the simulation ------------------------------------------------- */
 function simulate(opts){
   const { method, column:col, system:sys, sample, columnState } = opts;
@@ -182,39 +225,9 @@ function simulate(opts){
      The live controller alarms on the sampled curve, so a student always saw
      it; a caller that reads the result without sampling the curve, which is
      every test and every grading script, was told nothing. */
-  let predPressure = 0, predAt = null;
-  for(const s of segs){
-    const A = bufById(s.inletA), B = bufById(s.inletB);
-    for(const b of [Math.min(s.b0,s.b1)/100, Math.max(s.b0,s.b1)/100]){
-      const va = +A.visc||1.02, vb = +B.visc||1.02;   /* a buffer written without one is water-like */
-      /* While the sample is going on, the sample is what reaches the pump head
-         and the bed: a glycerol or ethanol sample, or a very concentrated one,
-         raises the pressure over the whole of the load. */
-      const vs = s.sample ? sampleVisc(sample) : null;
-      const visc = (vs!=null ? Math.max(vs, va) : va + (vb-va)*b)*tempViscFactor(+plan.settings.temp);
-      const p = pressurePerFlow(col,visc,fouling)*flow;
-      if(p > predPressure){ predPressure = p; predAt = { seg:s, visc }; }
-    }
-  }
-  predPressure = +predPressure.toFixed(4);
-  /* The volume at which the alarm goes off, which is where the run ends: the
-     start of the first segment whose own pressure is over the limit. */
-  let haltAt = null, haltSeg = null;
-  for(const s of segs){
-    const A = bufById(s.inletA), B = bufById(s.inletB);
-    const va = +A.visc||1.02, vb = +B.visc||1.02;
-    const vs = s.sample ? sampleVisc(sample) : null;
-    let worst = 0, at = s.v0;
-    for(const b of [0, 1]){
-      const frac = (b ? Math.max(s.b0,s.b1) : Math.min(s.b0,s.b1))/100;
-      const visc = (vs!=null ? Math.max(vs, va) : va + (vb-va)*frac)*tempViscFactor(+plan.settings.temp);
-      const q = pressurePerFlow(col,visc,fouling)*flow;
-      if(q > worst){ worst = q;
-        /* a rising gradient reaches its own worst at the end of the segment */
-        at = (b && s.b1!==s.b0) ? s.v1 : s.v0; }
-    }
-    if(worst > limit){ haltAt = +Math.min(at, s.v1).toFixed(3); haltSeg = s; break; }
-  }
+  const pw = walkSegmentPressures(segs, col, flow, +plan.settings.temp, fouling, limit, sample);
+  const predPressure = +pw.predPressure.toFixed(4), predAt = pw.predAt;
+  const haltAt = pw.haltAt, haltSeg = pw.haltSeg;
   if(predPressure > limit)
     faults.push({ k:'pressure', sev:'bad',
       msg:`At ${flow} mL/min this method reaches about ${predPressure.toFixed(3)} MPa, above the `+

@@ -310,26 +310,38 @@ function checkMethod(m=MED.draft){
  return issues;
 }
 /* Column limits are advice, not errors, so a student can still run the method and see the alarm. */
-function columnWarnings(m=MED.draft){
+function columnWarnings(m=MED.draft,sample){
  const s=m?.phases[0]?.p,col=DB.columns.find(c=>c.id===m?.column),out=[];
  if(s&&col&&s.flow>col.maxFlow)out.push('Flow '+s.flow+' mL/min is above the '+col.maxFlow+' mL/min limit of '+col.name+'.');
  if(s&&col&&s.pressureLimit>col.maxPressure)out.push('The pressure limit of '+s.pressureLimit+' MPa is above the '+col.maxPressure+' MPa limit of '+col.name+'.');
- /* What the run would reach, before the student starts it. The engine raises the
-    same thing as a fault during the run; this is the same arithmetic on the
-    buffers the method names, so the editor can say it first. */
+ /* What the run would reach, before the student starts it. Walk the expanded
+    method segments with the same shared helper as simulate(), so the editor
+    reports the first phase that exceeds the limit (and any later higher peak). */
  if(s&&col&&Number.isFinite(+s.flow)&&+s.flow>0){
+  const flow=+s.flow;
   const limit=Number.isFinite(+s.pressureLimit)&&+s.pressureLimit>0?+s.pressureLimit:+col.maxPressure;
-  const fouling=+col.fouling||1,tv=tempViscFactor(+s.temp);
-  let worst=0,worstBuf=null;
-  for(const id of new Set((m?.phases||[]).flatMap(ph=>[ph.p?.inletA,ph.p?.inletB]).filter(Boolean))){
-   const b=bufById(id);if(!b)continue;
-   const q=pressurePerFlow(col,(+b.visc||1.02)*tv,fouling)*(+s.flow);
-   if(q>worst){worst=q;worstBuf=b}
+  const fouling=+col.fouling||1;
+  const hasSamplePhase=(m?.phases||[]).some(ph=>ph.type==='sample');
+  const activeSample=sample!==undefined?sample
+   :(hasSamplePhase&&typeof sampleById==='function'?sampleById(pb$('#ctlSample')?.value):null);
+  const {segs}=expandMethod(m,col);
+  const pw=walkSegmentPressures(segs,col,flow,+s.temp,fouling,limit,activeSample,{useSample:!!activeSample});
+  if(pw.haltSeg&&pw.haltPressure>limit+1e-9){
+   const firstLabel=pw.haltSeg.label||'First phase';
+   const peakLabel=pw.peakLabel||'a later phase';
+   const peakHigher=pw.predAt?.seg&&pw.predAt.seg!==pw.haltSeg&&pw.predPressure>pw.haltPressure+0.005;
+   const firstSampleClause=pw.haltSample&&activeSample?' (with '+activeSample.name+')':'';
+   const peakSampleClause=peakHigher&&pw.peakSample&&activeSample?' (with '+activeSample.name+')':'';
+   const laterNote=peakHigher?' (peaking later at about '+pw.predPressure.toFixed(2)+' MPa in '+peakLabel+peakSampleClause+')':'';
+   const bufferNote=hasSamplePhase&&!activeSample?' (assuming buffer viscosity; select a sample in System Control to include sample viscosity)':'';
+   const safeLimit=Math.max(0,limit-0.012);
+   const safeRaw=safeLimit/Math.max(pw.predPressure/flow,1e-6);
+   const safeText=safeRaw>=0.1?(Math.floor(safeRaw*10)/10).toFixed(1):(Math.floor(safeRaw*100)/100).toFixed(2);
+   out.push('At '+s.flow+' mL/min this method first exceeds the '+limit.toFixed(2)+' MPa limit in '+
+    firstLabel+firstSampleClause+' at about '+pw.haltPressure.toFixed(2)+' MPa'+laterNote+
+    ', so the run alarms and pauses there and collects nothing after it'+bufferNote+
+    '. Run at '+safeText+' mL/min or less.');
   }
-  if(worstBuf&&worst>limit+1e-9)
-   out.push('At '+s.flow+' mL/min this method reaches about '+worst.toFixed(2)+' MPa on '+worstBuf.name+
-    ', above the '+limit.toFixed(2)+' MPa limit, so the run alarms and pauses there and collects nothing after it. Run at '+
-    (limit/Math.max(worst/(+s.flow),1e-6)).toFixed(1)+' mL/min or less.');
  }
  const phases=m?.phases||[];
  for(let i=0;i<phases.length;i++){
